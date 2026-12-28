@@ -1,0 +1,7 @@
+# help.c is generated, so compile everything before running the pot target
+import('i18n').gettext('mhwaveedit', args: [
+  '--directory=' + meson.project_build_root(),
+  '--keyword=N_',
+  '--copyright-holder=Magnus Hjorth',
+  '--msgid-bugs-address=magnus.hjorth@home.se',
+])

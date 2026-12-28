@@ -894,7 +894,7 @@ static void print_format(Dataformat *fmt)
 }
 
 #define SBUFLEN 32
-void conversion_selftest(void)
+gboolean conversion_selftest(void)
 {    
      guint samplesizes[] = { 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 
 			     4, 4, 4, 4, 4, 4, 4, 4,
@@ -939,7 +939,7 @@ void conversion_selftest(void)
      convert_array(sbuf,&dataformat_sample_t,pcm_buf2,fmt,256);
      for (i=0; i<256; i++)
 	  printf("%d -> %f -> %d\n",pcm_buf[i],sbuf[i],pcm_buf2[i]);
-     return;
+     return FALSE;
 #endif
 
      /* puts(""); */
@@ -1110,6 +1110,7 @@ void conversion_selftest(void)
      }
 
      if (!err) puts(_("No errors detected!"));
+     return err;
 #undef SBUFLEN
 }
 

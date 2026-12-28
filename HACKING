@@ -11,8 +11,8 @@ mhWaveEdit is written completely in C, and tries to be as portable as
 possible. There's no point in being more portable than GTK+ though, 
 since we depend on it. 
 
-The only hard dependency is GTK+, version 1.2 or newer. All other 
-dependencies should be autodetected by the configure script or at 
+The only hard dependency is GTK+, version 2.24 or newer. All other 
+dependencies should be autodetected by Meson or at 
 runtime. In general I prefer calling separate programs, such as 
 Lame and SoX, rather than using libraries, because programs can be 
 portably detected at runtime so the user can install these programs 

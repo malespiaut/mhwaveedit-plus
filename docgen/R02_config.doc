@@ -1,41 +1,52 @@
-Configure options
+Build options
 
-For most people, just using ./configure without any arguments should work fine, but here are some options that the configure-script supports:
+For most people, just using meson setup build without any arguments should work fine, but here are some options that it supports. Run meson configure build to see all of them.
 
---disable-gtk2
-
-  If you have both GTK+ 1.2 and GTK+ 2.0 installed and want to use GTK+ 1.2, 
-  specify this option.
-
---without-portaudio 
---without-sdl
---without-alsalib
---without-oss
---without-jack
+-Dportaudio=disabled
+-Dsdl=disabled
+-Dalsa=disabled
+-Doss=disabled
+-Djack=disabled
+-Dpulse=disabled
+-Desound=disabled
+-Darts=disabled
+-Dsun=disabled
   
   Specifying this option will leave out a sound driver, even if 
-  it's libs and headers are found.
+  it's libs and headers are found. Use enabled instead of disabled to 
+  make a missing library an error.
 
---without-libsndfile
---without-libsamplerate
+-Dlibsndfile=disabled
+-Dlibsamplerate=disabled
+-Dladspa=disabled
 
-  Specifying this option will leave out libsndfile/libsamplerate 
+  Specifying this option will leave out libsndfile/libsamplerate/LADSPA 
   support, even if the library is found.
 
---with-libsndfile=prefix
---with-libsamplerate=prefix
+-Dnls=false
 
-  This lets you specify the prefix where libsndfile/libsamplerate is 
-  installed if it wasn't auto-detected.
+  This option leaves out the translations.
 
---with-double-samples
+-Ddouble_samples=true
 
   Use double precision floating point numbers for sample processing. If
   you intend to edit 32-bit files, you should enable this. 
-  
---without-check-casts
 
-  This option disables the run-time type cast checking. It makes some parts of
-  the program faster, but makes it harder to debug.
+-Ddefault_driver=driver
 
+  Default sound driver: auto, oss, alsa, pulse, jack, sun, pa, sdl, esound, 
+  arts or dummy.
 
+-Ddefault_ladspa_path=path
+
+  Path to use if the LADSPA_PATH variable is not set.
+
+-Ddefault_mixerapp=command
+
+  Default command for the "launch mixer" button.
+
+-Dbuild_date=string
+-Dbuild_time=string
+
+  Fixed strings to use instead of the compile date and time, for 
+  reproducible builds.
