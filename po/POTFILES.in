@@ -37,12 +37,8 @@ src/samplesizedialog.c
 src/sound-alsalib.c
 src/sound.c
 src/sound-dummy.c
-src/sound-esound.c
 src/sound-jack.c
-src/sound-oss.c
-src/sound-portaudio.c
-src/sound-sdl.c
-src/sound-sun.c
+src/sound-pulse.c
 src/soxdialog.c
 src/speeddialog.c
 src/statusbar.c
