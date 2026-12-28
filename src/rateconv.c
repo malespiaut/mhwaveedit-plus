@@ -316,10 +316,13 @@ static gint sox_write_main(struct convdata_sox *cd, gpointer buf,
 	  return purged?cd->format.samplebytes:0;     
      /* puts("sox_write: calling write..."); */
 #ifdef PIPE_BUF
-     i = write(cd->fds[0],buf,MIN(bufsize,PIPE_BUF));
+     bufsize = MIN(bufsize,PIPE_BUF);
 #else
-     i = write(cd->fds[0],buf,MIN(bufsize,fpathconf(cd->fds[0], _PC_PIPE_BUF)));
+     bufsize = MIN(bufsize,fpathconf(cd->fds[0], _PC_PIPE_BUF));
 #endif
+     /* Write whole frames only, a split frame would be sent twice */
+     bufsize -= bufsize % cd->format.samplebytes;
+     i = write(cd->fds[0],buf,bufsize);
      /* printf("tried = %d, got = %d\n",(int)bufsize,i); */
      if (i == 0) {
 	  user_error(_("Unexpected EOF in connection to subprocess"));
@@ -448,8 +451,8 @@ static gint sox_read(gpointer convdata, gpointer buf, guint bufsize)
 	  }
 	  g_free(p);
 	  if (i<=0) return i;
-	  return (i / cd->convert_from_format.samplebytes) * 
-	       cd->format.samplebytes;
+	  return (i / cd->format.samplebytes) * 
+	       cd->convert_from_format.samplebytes;
      }
      return sox_read_main(cd,buf,bufsize);     
 }
