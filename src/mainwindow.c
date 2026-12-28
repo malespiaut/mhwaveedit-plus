@@ -2581,7 +2581,7 @@ static void mainwindow_init(Mainwindow *obj)
 	  load_recent();
      }
 
-     /* Ställ in datastrukturen */
+     /* StÃ¤ll in datastrukturen */
      obj->view = CHUNKVIEW(chunk_view_new());
 
      chunk_view_set_timescale(

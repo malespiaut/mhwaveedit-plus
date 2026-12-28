@@ -180,9 +180,9 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
      /* Svart bakgrund */
      gdk_draw_rectangle( image, get_gc(BACKGROUND,wid), TRUE, xs, 0, 
 			 1+xe-xs,h);
-     /* Om det inte finns någon sampling laddad, stanna här. */
+     /* Om det inte finns nÃ¥gon sampling laddad, stanna hÃ¤r. */
      if (d == NULL || d->chunk->length == 0) return;
-     /* Rita ut markeringen med speciell färg */
+     /* Rita ut markeringen med speciell fÃ¤rg */
      if (d->selstart != d->selend && d->selstart < d->viewend &&
 	 d->selend > d->viewstart) {
 	  if (d->selstart > d->viewstart)
@@ -204,7 +204,7 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
 	  
 	  // printf("i = %d, j = %d\n",i,j);
      }
-     /* Rita gråa streck */
+     /* Rita grÃ¥a streck */
      j = h/d->chunk->format.channels;
      for (i=0; i<d->chunk->format.channels; i++) {
 	  y = j/2 + i*j;	  

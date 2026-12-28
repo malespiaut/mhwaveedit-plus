@@ -60,7 +60,7 @@ typedef struct _Chunk {
      GList *parts;               /* All items should be of type DataPart */
 
      /* These must match the sum of the parts */
-     off_t length;             /* Number of samples */
+     off_t length;             /*Â Number of samples */
      off_t size;               /* Number of bytes (should always be 
 				* length*format.samplesize*format.channels) */
 

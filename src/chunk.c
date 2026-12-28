@@ -327,8 +327,8 @@ static gboolean has_fake_pcm(Chunk *c)
      return FALSE;
 }
 
-/* Allmän funktion för stegvis bearbetning av en Chunk.
- * Funktionen läser steg för steg av chunken och anropar proc.  
+/* AllmÃ¤n funktion fÃ¶r stegvis bearbetning av en Chunk.
+ * Funktionen lÃ¤ser steg fÃ¶r steg av chunken och anropar proc.  
  * Efter allt data skickats in kommer eof_proc (om != NULL) att anropas med 
  * samplesize=0.
  */
@@ -519,8 +519,8 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
 	  return ds;
 }
 
-/* Allmän funktion för stegvis avläsning av en Chunk. proc kommer att anropas 
- * en gång för varje sampling i chunken */
+/* AllmÃ¤n funktion fÃ¶r stegvis avlÃ¤sning av en Chunk. proc kommer att anropas 
+ * en gÃ¥ng fÃ¶r varje sampling i chunken */
 
 gboolean chunk_parse(Chunk *chunk, chunk_parse_proc proc, 
 		     gboolean allchannels, gboolean convert, int dither_mode, 
