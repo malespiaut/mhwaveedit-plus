@@ -100,7 +100,7 @@ The other messages in the app use the same dialogs from `um.c`.
 | Exit with two unsaved files: Save, Discard and Cancel | Works: Cancel kept both files open, Save wrote the first file, Discard left the second unchanged |
 
 ALSA, JACK, PulseAudio and real sound hardware were not tested here.
-Crash after stopping PulseAudio playback: see #51.
+The crash after stopping PulseAudio playback (#51) has been fixed since.
 
 ## Existing behaviour that may look like a regression
 - Saving a file clears its undo history.
