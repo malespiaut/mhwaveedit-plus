@@ -106,7 +106,7 @@ msgstr "По умолчанию отображать _временные отметки"
 
 #: src/configdialog.c:531
 msgid "Show _horizontal zoom slider by default"
-msgstr "По умолчанию отображать управление _горизонтальным масштабом"
+msgstr "По умолчанию отображать управление го_ризонтальным масштабом"
 
 #: src/configdialog.c:541
 msgid "Show _vertical zoom slider by default"
