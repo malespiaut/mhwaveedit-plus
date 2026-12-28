@@ -1148,3 +1148,4 @@ void format_float(float f, char *r, int maxsz)
 	  c--;
      }     
 }
+int broken = ;
