@@ -2,15 +2,9 @@ Build options
 
 For most people, just using meson setup build without any arguments should work fine, but here are some options that it supports. Run meson configure build to see all of them.
 
--Dportaudio=disabled
--Dsdl=disabled
 -Dalsa=disabled
--Doss=disabled
 -Djack=disabled
 -Dpulse=disabled
--Desound=disabled
--Darts=disabled
--Dsun=disabled
   
   Specifying this option will leave out a sound driver, even if 
   it's libs and headers are found. Use enabled instead of disabled to 
@@ -34,8 +28,7 @@ For most people, just using meson setup build without any arguments should work 
 
 -Ddefault_driver=driver
 
-  Default sound driver: auto, oss, alsa, pulse, jack, sun, pa, sdl, esound, 
-  arts or dummy.
+  Default sound driver: auto, alsa, pulse, jack or dummy.
 
 -Ddefault_ladspa_path=path
 

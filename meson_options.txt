@@ -4,19 +4,13 @@ option('ladspa', type: 'feature', description: 'LADSPA effect support')
 option('nls', type: 'boolean', value: true, description: 'Translations')
 
 option('alsa', type: 'feature', description: 'ALSA sound driver')
-option('arts', type: 'feature', description: 'aRts sound driver')
-option('esound', type: 'feature', description: 'EsounD sound driver')
 option('jack', type: 'feature', description: 'JACK sound driver')
-option('oss', type: 'feature', description: 'OSS sound driver')
-option('portaudio', type: 'feature', description: 'PortAudio (v18) sound driver')
 option('pulse', type: 'feature', description: 'PulseAudio sound driver')
-option('sdl', type: 'feature', description: 'SDL 1.2 sound driver')
-option('sun', type: 'feature', description: 'Sun audio sound driver')
 
 option('double_samples', type: 'boolean', value: false,
   description: 'Use double precision floating point numbers for sound processing (slower, but may increase quality for 24/32-bit samples)')
 option('default_driver', type: 'combo', value: 'auto',
-  choices: ['auto', 'oss', 'alsa', 'pulse', 'jack', 'sun', 'pa', 'sdl', 'esound', 'arts', 'dummy'],
+  choices: ['auto', 'alsa', 'pulse', 'jack', 'dummy'],
   description: 'Default sound driver')
 option('default_ladspa_path', type: 'string', value: '/usr/lib/ladspa:/usr/local/lib/ladspa',
   description: 'Path to use if the LADSPA_PATH variable is not set')

@@ -44,32 +44,8 @@ static gboolean output_want_data_cached;
   #include "sound-alsalib.c"
 #endif
 
-#ifdef HAVE_OSS
-  #include "sound-oss.c"
-#endif
-
 #ifdef HAVE_JACK
   #include "sound-jack.c"
-#endif
-
-#ifdef HAVE_SUN
-  #include "sound-sun.c"
-#endif
-
-#if defined (HAVE_PORTAUDIO)
-  #include "sound-portaudio.c"
-#endif
-
-#if defined (HAVE_SDL)
-  #include "sound-sdl.c"
-#endif
-
-#ifdef HAVE_ESOUND
-#include "sound-esound.c"
-#endif
-
-#ifdef HAVE_ARTSC
-#include "sound-artsc.c"
 #endif
 
 #ifdef HAVE_PULSEAUDIO
@@ -112,15 +88,6 @@ struct sound_driver {
 
 static struct sound_driver drivers[] = {
 
-#ifdef HAVE_OSS
-     { "Open Sound System", "oss", oss_preferences, oss_init, oss_quit, 
-       oss_output_select_format,
-       oss_output_want_data, oss_output_play, oss_output_stop, 
-       oss_output_clear_buffers,NULL,NULL,
-       input_supported_true, oss_input_select_format,
-       oss_input_store, oss_input_stop },
-#endif
-
 #ifdef HAVE_ALSALIB
      { "ALSA", "alsa", alsa_show_preferences, alsa_init, alsa_quit, 
        alsa_output_select_format,
@@ -139,58 +106,6 @@ static struct sound_driver drivers[] = {
        mhjack_input_supported_formats,  
        mhjack_input_select_format, mhjack_input_store, mhjack_input_stop,
        mhjack_input_stop, mhjack_get_xrun_count },
-#endif
-
-#ifdef HAVE_SUN
-     { "Sun audio", "sun", NULL, sunaud_init, sunaud_quit,
-       sunaud_output_select_format, sunaud_output_want_data,
-       sunaud_output_play, sunaud_output_stop,
-       sunaud_output_clear_buffers,
-       sunaud_output_suggest_format, NULL, 
-       input_supported_true,sunaud_input_select_format,sunaud_input_store,
-       sunaud_input_stop,NULL,sunaud_input_overrun_count },
-#endif
-
-#if defined (HAVE_PORTAUDIO)
-     { "PortAudio", "pa", NULL, portaudio_init, portaudio_quit, 
-       portaudio_output_select_format,
-       portaudio_output_want_data, portaudio_output_play, 
-       portaudio_output_stop,
-       portaudio_output_clear_buffers, 
-       NULL, NULL,
-       portaudio_input_supported_formats,  
-       portaudio_input_select_format, portaudio_input_store, 
-       portaudio_input_stop, NULL, portaudio_input_overrun_count }, 
-#endif
-
-#if defined (HAVE_SDL)
-     { N_("SDL (output only)"), "sdl", NULL, sdl_init, sdl_quit, 
-       sdl_output_select_format, 
-       sdl_output_want_data, sdl_output_play, sdl_output_stop, 
-       sdl_output_clear_buffers, NULL, NULL,
-       NULL, NULL, NULL, NULL, NULL },
-#endif
-
-#ifdef HAVE_ESOUND
-
-     { "ESound", "esound", esound_preferences, esound_init, esound_quit,
-       esound_output_select_format, 
-       esound_output_want_data, esound_output_play, esound_output_stop,
-       esound_output_clear_buffers, NULL, NULL,
-       input_supported_true,  
-       esound_input_select_format, esound_input_store, esound_input_stop },
-
-#endif
-
-#ifdef HAVE_ARTSC
-
-     { "aRts", "arts", NULL, mharts_init, mharts_quit,
-       mharts_output_select_format, 
-       mharts_output_want_data, mharts_output_play, mharts_output_stop,
-       mharts_output_clear_buffers, mharts_output_suggest_format, NULL,
-       input_supported_true,  
-       mharts_input_select_format, mharts_input_store, mharts_input_stop },
-
 #endif
 
 #ifdef HAVE_PULSEAUDIO
@@ -221,15 +136,12 @@ static guint current_driver = 0;
 
 static gchar *autodetect_order[] = { 
      /* Sound servers. These must auto-detect properly */
-     "jack", "pulse", "esound", "arts", 
+     "jack", "pulse", 
      /* "Direct" API:s that don't auto-detect properly. 
       * If compiled in they probably work. */
-     "alsa", "sun", 
-     /* "Direct" API:s that may or may not work and doesn't autodetect 
-      * properly */
-     "oss", 
+     "alsa", 
      /* Drivers that shouldn't be used unless everything else fails */
-     "pa", "sdl", "dummy", 
+     "dummy", 
 };
 
 gchar *sound_driver_name(void)
@@ -304,6 +216,12 @@ void sound_driver_show_preferences(gchar *id)
 	       drivers[i].preferences();
 }
 
+static void show_driver_error(gpointer msg)
+{
+     popup_error(msg);
+     g_free(msg);
+}
+
 static void sound_init_driver(char *name)
 {
      gchar *d,**p;
@@ -331,10 +249,19 @@ static void sound_init_driver(char *name)
 	  }
      }
      if (i == ARRAY_LENGTH(drivers)) {
+	  sound_init_driver("auto");
 	  d = g_strdup_printf(_("Invalid driver name: %s\nUsing '%s' driver "
-				"instead"),name,drivers[0].name);
-	  user_error(d);
-	  current_driver = 0;
+				"instead"),name,sound_driver_name());
+	  if (driver_option != NULL) {
+	       user_error(d);
+	       g_free(d);
+	  } else {
+	       /* Forget the invalid setting so this is only reported once */
+	       inifile_set(INI_SETTING_SOUNDDRIVER,"auto");
+	       /* The GUI isn't up yet, so show the message later */
+	       mainloop_defer_once(show_driver_error,0,d);
+	  }
+	  return;
      }
 
      drivers[current_driver].init(FALSE);
