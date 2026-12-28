@@ -1495,7 +1495,7 @@ static void chunk_zero_crossing_init(gint sample_size) {
      chunk_zero_crossing_saved_sample = g_malloc(sample_size);
 }
 
-static void chunk_zero_crossing_cleanup() {
+static void chunk_zero_crossing_cleanup(void) {
      if(chunk_zero_crossing_saved_sample != NULL) {
           g_free(chunk_zero_crossing_saved_sample);
           chunk_zero_crossing_saved_sample = NULL;
