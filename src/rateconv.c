@@ -231,12 +231,13 @@ static gpointer sox_new(struct driver_data *driver, gboolean realtime,
      Dataformat fmt;
      gchar c[512],d[64],e[64];
      if (format->type == DATAFORMAT_FLOAT || format->samplesize == 3 ||
-	 XOR(format->bigendian,IS_BIGENDIAN)) {
+	 format->packing != 0 || XOR(format->bigendian,IS_BIGENDIAN)) {
 	  cd.converting = TRUE;
 	  memcpy(&(cd.convert_from_format),format,sizeof(Dataformat));
 	  cd.format.type = DATAFORMAT_PCM;
 	  cd.format.samplerate = format->samplerate;
 	  cd.format.samplesize = 4;
+	  cd.format.packing = 0;
 	  cd.format.channels = format->channels;
 	  cd.format.sign = FALSE;
 	  cd.format.bigendian = IS_BIGENDIAN;
@@ -251,7 +252,8 @@ static gpointer sox_new(struct driver_data *driver, gboolean realtime,
      sox_dialog_format_string(e,sizeof(e),&fmt);
      /* driver->id+4 converts driver name to effect name, for example 
       * "sox_resample" to "resample" */
-     g_snprintf(c,sizeof(c),"sox %s - %s - %s",d,e,driver->id+4);
+     g_snprintf(c,sizeof(c),"sox %s - %s - %s",d,e,
+		sox_dialog_rate_effect(driver->id+4));
      /* puts(c); */
      cd.pipehandle = pipe_dialog_open_pipe(c,cd.fds,TRUE);
      if (cd.pipehandle == NULL) return NULL;

@@ -99,6 +99,12 @@ void sox_dialog_format_string(gchar *buf, guint bufsize, Dataformat *fmt)
 		     fmt->channels);
 }
 
+const gchar *sox_dialog_rate_effect(const gchar *name)
+{
+     /* SoX 14.4 removed "resample" and "polyphase" in favour of "rate" */
+     return (sox_version < 1404) ? name : "rate";
+}
+
 /* Get the version number from the first line of the output from 'sox -h'.
  * Unknown versions are treated as version 14.4. */
 static int parse_version(gchar *line)
