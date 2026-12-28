@@ -156,13 +156,19 @@ static gboolean iosource_dispatch_main(GTimeVal *current_time)
      struct io_group *grp;
      int i,j,k;
      GTimeVal tv;
+     gushort revents;
 
-     for (l=iosources; l!=NULL; l=l->next) {
+     l = iosources;
+     while (l != NULL) {
 	  src = (struct io_source *)l->data;
-	  if (src->enabled && src->pfd.revents != 0) {
-	       src->cb(src,src->pfd.fd,src->pfd.revents,src->user_data);
+	  revents = src->pfd.revents;
+	  if (src->enabled && revents != 0) {
 	       src->pfd.revents = 0;
-	  }
+	       src->cb(src,src->pfd.fd,revents,src->user_data);
+	       /* The callback may have freed any source, so start over */
+	       l = iosources;
+	  } else
+	       l = l->next;
      }
      for (l=iogroups; l!=NULL; l=l->next) {
 	  grp = (struct io_group *)l->data;
