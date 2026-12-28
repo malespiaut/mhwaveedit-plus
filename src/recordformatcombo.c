@@ -190,9 +190,6 @@ static void record_format_combo_class_init(GtkObjectClass *klass)
 			 GTK_SIGNAL_OFFSET(RecordFormatComboClass,
 					   format_dialog_request),
 			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
-     
-     gtk_object_class_add_signals(GTK_OBJECT_CLASS(klass),
-				  record_format_combo_signals,LAST_SIGNAL);
 }
 
 static void record_format_combo_init(GtkObject *obj)

@@ -368,7 +368,6 @@ static void setup_echos(EffectDialog *ed, gchar *gain_name, gint lines,
      gchar buf[64];
      guint i;
      GList *l;
-     GtkRequisition req;
 
      sd->i1 = lines;
      a = gtk_vbox_new(FALSE,8);
@@ -416,10 +415,6 @@ static void setup_echos(EffectDialog *ed, gchar *gain_name, gint lines,
 	  l = g_list_append(l,translate_strip(N_("Modulation|Triangular")));
 	  for (i=0; i<lines; i++) {
 	       c = combo_new();
-	       gtk_widget_size_request(c,&req);
-#ifdef COMBO_OLDSCHOOL
-	       gtk_widget_set_usize(c,req.width/2,req.height);
-#endif
 	       sd->ca[i] = COMBO(c);
 	       combo_set_items(COMBO(c),l,0);
 	       gtk_table_attach(GTK_TABLE(b),c,4,5,i+1,i+2,GTK_FILL,0,0,0);

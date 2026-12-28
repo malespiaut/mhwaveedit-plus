@@ -59,7 +59,6 @@ static void list_object_class_init(GtkObjectClass *klass)
 			 GTK_SIGNAL_OFFSET(ListObjectClass,item_notify),
 			 gtk_marshal_NONE__POINTER, GTK_TYPE_NONE, 
 			 1, GTK_TYPE_POINTER);
-     gtk_object_class_add_signals(klass,list_object_signals,LAST_SIGNAL);
 }
 
 static void list_object_init(GtkObject *obj)

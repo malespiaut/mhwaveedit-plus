@@ -73,10 +73,6 @@
 
 /* #define SHOW_DEBUG_MENU */
 
-#if GTK_MAJOR_VERSION < 2
-#define INV_SPEED
-#endif
-
 #ifdef FIXED_DATE
 #define BUILD_DATE FIXED_DATE
 #else
@@ -193,12 +189,7 @@ static void procstart(StatusBar *bar, gpointer user_data)
      Mainwindow *w = MAINWINDOW(user_data);
      mainwindow_set_sensitive(w,FALSE);
      w->esc_pressed_flag = FALSE;
-#if GTK_MAJOR_VERSION > 1
      gtk_window_present(GTK_WINDOW(w));
-#else
-     if (GTK_WIDGET(w)->window)
-	  gdk_window_raise(GTK_WIDGET(w)->window);
-#endif
      gtk_grab_add(GTK_WIDGET(w));
 }
 
@@ -329,17 +320,17 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
      gtk_widget_show_all(GTK_WIDGET(b2));
 
      if (lsd == NULL)
-	  filename = get_filename ( old_filename, "*.wav", title_text, 
+	  filename = get_filename ( old_filename, title_text, 
 				    TRUE, GTK_WIDGET(b2));
      else if (old_filename == NULL)
-	  filename = get_filename (lsd, "*.wav", title_text, TRUE, 
+	  filename = get_filename (lsd, title_text, TRUE, 
 				   GTK_WIDGET(b2));
      else { 
 	  c = strrchr(old_filename, '/');
 	  if (!c) c=old_filename;
 	  else c = c+1;
 	  d = g_strjoin("/",lsd,c,NULL);
-	  filename = get_filename(d, "*.wav", title_text, TRUE, 
+	  filename = get_filename(d, title_text, TRUE, 
 				  GTK_WIDGET(b2));
 	  g_free(d);
      }
@@ -472,13 +463,8 @@ static void do_play(Mainwindow *w, off_t start, off_t end, gboolean loop)
 	 !(player_playing() && playing_document == w->doc))
 	  speed_reset = TRUE;
      if (speed_reset) document_stop(w->doc,FALSE);
-#ifdef INV_SPEED
-     if (speed_reset) gtk_adjustment_set_value(w->speed_adj,-1.0);
-     document_play(w->doc, start, end, loop, -w->speed_adj->value);     
-#else
      if (speed_reset) gtk_adjustment_set_value(w->speed_adj,1.0);
      document_play(w->doc, start, end, loop, w->speed_adj->value);
-#endif
      update_desc(w);
 }
 
@@ -789,11 +775,11 @@ static void file_open(GtkMenuItem *menuitem, gpointer user_data)
      gchar *c;
      Mainwindow *w = MAINWINDOW ( user_data );     
      if (w->doc != NULL && w->doc->filename != NULL)
-	  c = get_filename(w->doc->filename,"*.wav",_("Load File"),FALSE,NULL);
+	  c = get_filename(w->doc->filename,_("Load File"),FALSE,NULL);
      else {
 	  c = inifile_get("lastOpenFile",NULL);
 	  if (c == NULL) c = inifile_get("lastSaveFile",NULL);
-	  c = get_filename(c,"*.wav", _("Load File"), FALSE, NULL);
+	  c = get_filename(c, _("Load File"), FALSE, NULL);
      }
      if (!c) return;
      mainwindow_open(w,c);
@@ -1352,10 +1338,8 @@ static void help_readme(GtkMenuItem *menuitem, gpointer user_data)
      int i;
      GtkWidget *scrolledwindow1, *viewport1, *label2;
      gchar *c;
-#if GTK_MAJOR_VERSION == 2
      Mainwindow *mw = MAINWINDOW(user_data);
      PangoFontDescription *pfd;
-#endif
      ag = gtk_accel_group_new();
 
      window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
@@ -1400,7 +1384,6 @@ static void help_readme(GtkMenuItem *menuitem, gpointer user_data)
 	c = get_help_page_contents(i);
 	label2 = gtk_label_new (c);
 	g_free(c);
-#if GTK_MAJOR_VERSION == 2
 if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 {
      pfd = pango_font_description_copy_static(GTK_WIDGET(mw)->style->font_desc);
@@ -1408,7 +1391,6 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
      gtk_widget_modify_font(label2, pfd);
      pango_font_description_free(pfd);
 }
-#endif
 	gtk_container_add (GTK_CONTAINER (viewport1), label2);
 	GTK_WIDGET_SET_FLAGS (label2, GTK_CAN_FOCUS);
 	gtk_label_set_justify (GTK_LABEL (label2), GTK_JUSTIFY_LEFT);
@@ -1423,11 +1405,7 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
      }
 
      /* Show default page (defined in help.h) */
-#if GTK_MAJOR_VERSION == 1
-     gtk_notebook_set_page (GTK_NOTEBOOK (notebook), HELP_PAGE_DEFAULT);
-#else
      gtk_notebook_set_current_page (GTK_NOTEBOOK(notebook),HELP_PAGE_DEFAULT);
-#endif
      gtk_notebook_set_tab_pos (GTK_NOTEBOOK (notebook), GTK_POS_LEFT);
 
      box2 = gtk_vbox_new (FALSE, 10);
@@ -1460,7 +1438,7 @@ static void help_about(void)
      gchar *p;
      GtkWidget *a,*b,*c;
      ag = gtk_accel_group_new();
-     a = gtk_window_new(GTK_WINDOW_DIALOG);
+     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
 gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_title(GTK_WINDOW(a),_("About mhWaveEdit"));
      gtk_container_set_border_width(GTK_CONTAINER(a),5);
@@ -2201,11 +2179,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      GtkWidget *t,*b,*r;
      GdkPixmap *p;
      GdkBitmap *bmp;
-#if GTK_MAJOR_VERSION == 2
      t = gtk_toolbar_new();
-#else
-     t = gtk_toolbar_new(GTK_ORIENTATION_HORIZONTAL, GTK_TOOLBAR_ICONS);
-#endif
      p = gdk_pixmap_colormap_create_from_xpm_d(
 	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
 	  button_open_xpm);
@@ -2459,8 +2433,7 @@ static void mainwindow_value_changed(GtkAdjustment *adjustment,
      off_t s,e;
      s = (off_t)adjustment->value;
      e = (off_t)(adjustment->value + adjustment->page_size);
-     /* Due to rounding, these can become out of range. 
-      * Especially for GTK1 where value and page_size are gfloats */
+     /* Due to rounding, these can become out of range.  */
      if (s < 0) s = 0;
      if (e <= s) e = s+1; else if (e > d->chunk->length) e = d->chunk->length;
      document_set_view(d, s, e);
@@ -2509,9 +2482,6 @@ static void mainwindow_speed_changed(GtkAdjustment *adjustment,
      gchar c[32];
      gfloat f;
      f = adjustment->value;
-#ifdef INV_SPEED     
-     f = -f;
-#endif
      if (w->doc == playing_document)
 	  player_set_speed(f);
     g_snprintf(c,sizeof(c),"S: %d%%",(int)(f*100.0+0.5));
@@ -2557,11 +2527,7 @@ static gint speed_scale_press(GtkWidget *widget, GdkEventButton *event, gpointer
 {
      Mainwindow *mw = MAINWINDOW(user_data);
      if (event->button == 3) {
-#ifdef INV_SPEED
-	  gtk_adjustment_set_value(mw->speed_adj, -1.0);
-#else
 	  gtk_adjustment_set_value(mw->speed_adj, 1.0);
-#endif
 	  return TRUE;
      }
      return FALSE;
@@ -2603,13 +2569,8 @@ static void mainwindow_init(Mainwindow *obj)
      gtk_signal_connect( GTK_OBJECT(obj->vertical_zoom_adj), "value-changed",
 			 GTK_SIGNAL_FUNC(mainwindow_vertical_zoom_changed),
 			 obj);
-#ifdef INV_SPEED
-     obj->speed_adj =
-	  GTK_ADJUSTMENT(gtk_adjustment_new(-1.0,-2.0,0.20,0.01,0.1,0.2));
-#else
      obj->speed_adj =
 	  GTK_ADJUSTMENT(gtk_adjustment_new(1.0,0.0,2.2,0.01,0.1,0.2));
-#endif
      gtk_signal_connect(GTK_OBJECT(obj->speed_adj),"value-changed",
 			GTK_SIGNAL_FUNC(mainwindow_speed_changed),
 			obj);
@@ -2681,13 +2642,7 @@ static void mainwindow_init(Mainwindow *obj)
 		      GTK_EXPAND|GTK_FILL|GTK_SHRINK,0,0);
 
      c = gtk_vscale_new ( obj->zoom_adj );
-     /* GTK1 doesn't work well with using the right mouse button press event. 
-      * As a work around, we use the release event instead */
-#if GTK_MAJOR_VERSION > 1
      gtk_signal_connect(GTK_OBJECT(c),"button_press_event",GTK_SIGNAL_FUNC(hzoom_scale_press),obj);
-#else
-     gtk_signal_connect(GTK_OBJECT(c),"button_release_event",GTK_SIGNAL_FUNC(hzoom_scale_press),obj);
-#endif
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      gtk_table_attach(GTK_TABLE(b),c,2,3,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
@@ -2695,11 +2650,7 @@ static void mainwindow_init(Mainwindow *obj)
      obj->hzoom_slider = c;
 
      c = gtk_vscale_new ( obj->vertical_zoom_adj );
-#if GTK_MAJOR_VERSION > 1
      gtk_signal_connect(GTK_OBJECT(c),"button_press_event",GTK_SIGNAL_FUNC(vzoom_scale_press),obj);
-#else
-     gtk_signal_connect(GTK_OBJECT(c),"button_release_event",GTK_SIGNAL_FUNC(vzoom_scale_press),obj);
-#endif
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      gtk_table_attach(GTK_TABLE(b),c,1,2,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
@@ -2707,17 +2658,11 @@ static void mainwindow_init(Mainwindow *obj)
      obj->vzoom_slider = c;
 
      c = gtk_vscale_new ( obj->speed_adj );
-#if GTK_MAJOR_VERSION > 1
      gtk_signal_connect(GTK_OBJECT(c),"button_press_event",GTK_SIGNAL_FUNC(speed_scale_press),obj);
-#else
-     gtk_signal_connect(GTK_OBJECT(c),"button_release_event",GTK_SIGNAL_FUNC(speed_scale_press),obj);
-#endif
      gtk_scale_set_digits(GTK_SCALE(c),2);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      /* gtk_range_set_update_policy(GTK_RANGE(c),GTK_UPDATE_DELAYED); */
-#ifndef INV_SPEED
      gtk_range_set_inverted(GTK_RANGE(c),TRUE);
-#endif
      gtk_table_attach(GTK_TABLE(b),c,3,4,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
      obj->need_chunk_items = g_list_append(obj->need_chunk_items,c);
      obj->speed_slider = c;
