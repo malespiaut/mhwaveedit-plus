@@ -211,8 +211,9 @@ static gboolean process_input(RecordDialog *rd)
 {
      guint32 x,y;
      gchar buf[4096]; 
-     guint c,d,e;
-     sample_t peak,rms,avg,*sp,*sq,s,pmax;
+     guint c,d,e,n;
+     sample_t peak,*sp,*sq,s,pmax;
+     gdouble rms,avg; /* A float sum is too inexact for the RMS of a constant */
      guint32 clip_amount,clip_size;
      int i;
      gboolean finish_mode = record_dialog_stopflag;
@@ -265,6 +266,7 @@ static gboolean process_input(RecordDialog *rd)
      /* Calculate statistics */
      sq = &(rd->analysis_sbuf[rd->analysis_samples]);
      d = rd->current_format->channels;
+     n = rd->analysis_samples / d;
      for (c=0; c<d; c++) {
 	  peak = rms = avg = 0.0;
 	  clip_size = clip_amount = 0;
@@ -274,11 +276,12 @@ static gboolean process_input(RecordDialog *rd)
 	       avg += s;
 	       s = fabs(s);
 	       if (s > peak) peak = s;
-	       rms += s*s;
+	       rms += (gdouble)s*s;
 	       *sp = s; /* Save the abs value for clipping calculation */
 	  }
-	  avg /= ((sample_t)rd->analysis_samples);
-	  rms = sqrt((rms)/ ((sample_t)rd->analysis_samples) - avg*avg);
+	  avg /= n;
+	  /* Rounding can make the difference slightly negative */
+	  rms = sqrt(MAX(rms/n - avg*avg, 0.0));
 	  pmax = maximum_float_value(&(rd->current_format->fmt));
 	  /* Since the conversion routines were changed for 1.2.9, this
 	   * algo can give false alarms, but only when you're _very_ near 
@@ -748,9 +751,9 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
 	  g_free(rd->analysis_sbuf);
      }
      rd->databuf = ringbuf_new(2*df->samplebytes*df->samplerate);
-     /* Do analysis on 0.1 s parts. */
-     rd->analysis_bytes = df->samplebytes * df->samplerate / 10;
-     rd->analysis_samples = df->channels * df->samplerate / 10;
+     /* Do analysis on 0.1 s parts, rounded down to whole frames. */
+     rd->analysis_bytes = df->samplebytes * (df->samplerate / 10);
+     rd->analysis_samples = df->channels * (df->samplerate / 10);
      rd->analysis_buf = g_malloc(rd->analysis_bytes);
      rd->analysis_sbuf = g_malloc(sizeof(sample_t) * rd->analysis_samples); 
 

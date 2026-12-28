@@ -93,7 +93,7 @@ The other messages in the app use the same dialogs from `um.c`.
 | Play, loop, follow, change speed, stop | Works on screen. **Not tested:** the sound itself, because the dummy driver is silent |
 | Apply one built-in, one LADSPA and one SoX effect | Normalize works (peak 0.708 to 1.000). LADSPA works (gain 0.5 halved the left channel only, as set in the panel). **Broken:** SoX effects fail with SoX_ng (#49), and crash the app on a 32-bit float file (#59). |
 | Cancel a long operation with Esc | Works: a sample rate conversion of a 3 minute file stopped and left the file unchanged |
-| Record a few seconds | Works: record, pause, finish and save gave 4 seconds of silence, which is all the dummy driver delivers. **Broken:** the RMS value (#54). |
+| Record a few seconds | Works: record, pause, finish and save gave 4 seconds of silence, which is all the dummy driver delivers. The wrong RMS value (#54) has been fixed since. |
 | Save, close, reopen and compare | Works: a copy saved after reopening is identical, byte for byte |
 | Change a preference and restart | Works for "Show time scale by default". **Broken:** no checkbox for the horizontal zoom slider (#55). |
 | Kill the app during an edit, then recover the session | Works only for an effect on the whole file (tested with Normalize): it comes back as an untitled 32-bit float file and matches a normal 16-bit save of the same edit within 2 steps of 16 bit (dithering). **Broken (#58):** after Cut, or Copy and Paste, nothing is offered and the edit is lost without a message. After Normalize on a selection, only that part comes back, as its own file. |
