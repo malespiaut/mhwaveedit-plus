@@ -905,6 +905,8 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_container_add(GTK_CONTAINER(d),e);
     f = GTK_WIDGET(cd->time_scale_default);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
+    f = GTK_WIDGET(cd->hzoom_default);
+    gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     f = GTK_WIDGET(cd->vzoom_default);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     f = GTK_WIDGET(cd->speed_default);
