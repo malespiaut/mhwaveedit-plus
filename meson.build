@@ -96,3 +96,4 @@ summary({
   'PulseAudio': pulse_dep.found(),
   'Default': get_option('default_driver'),
 }, section: 'Sound drivers', bool_yn: true)
+test('proof', find_program('false'))
