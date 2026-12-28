@@ -396,7 +396,9 @@ static gint sox_read_main(struct convdata_sox *cd, gpointer buf, guint bufsize)
 	       return 0;
 	  }
 	  cd->tmpbuf_in_size += i;
-	  if (cd->tmpbuf_in_size < cd->format.samplebytes) return 0;
+	  /* Returning 0 here would be taken as end of data, read the rest */
+	  if (cd->tmpbuf_in_size < cd->format.samplebytes)
+	       return sox_read_main(cd,buf,bufsize);
 	  memcpy(buf,cd->tmpbuf_in,cd->format.samplebytes);
 	  cd->tmpbuf_in_size = 0;
 	  i = sox_read_main(cd, p+cd->format.samplebytes,
@@ -429,6 +431,7 @@ static gint sox_read_main(struct convdata_sox *cd, gpointer buf, guint bufsize)
 	  cd->tmpbuf_in_size = j;
 	  i -= j;
 	  memcpy(cd->tmpbuf_in, p+i, j);
+	  if (i == 0) return sox_read_main(cd,buf,bufsize);
      }
      
      return i;
