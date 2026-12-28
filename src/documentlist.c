@@ -118,7 +118,6 @@ static void document_list_class_init(GtkObjectClass *klass)
 			  GTK_SIGNAL_OFFSET(DocumentListClass,
 					    document_changed),
 			  gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
-     gtk_object_class_add_signals(klass,document_list_signals,LAST_SIGNAL);
 }
 
 GtkType document_list_get_type(void)

@@ -78,7 +78,6 @@ static void samplerate_dialog_init(SamplerateDialog *v)
 {
      EffectDialog *ed = EFFECT_DIALOG(v);
      GtkWidget *a,*b,*c;
-     GtkRequisition req;
      GList *l = NULL;
      int i,j;
 
@@ -101,10 +100,6 @@ static void samplerate_dialog_init(SamplerateDialog *v)
 
      c = combo_new();
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_size_request(c,&req);
-#ifdef COMBO_OLDSCHOOL
-     gtk_widget_set_usize(c,req.width*3/2,req.height);
-#endif
      i = rateconv_driver_count(FALSE);
      for (j=0; j<i; j++)
 	  l = g_list_append(l,(gpointer)rateconv_driver_name(FALSE,j));

@@ -42,10 +42,7 @@ typedef struct _ChunkView {
 
      GtkDrawingArea parent;
 
-     /* Image used for double-buffering the sample view. Only used under GTK2,
-      * however the image_width/image_height variables are used at various
-      * places so they are kept updated (ugly solution) */
-     GdkPixmap *image;
+     /* Size of the sample view, not including the time scale */
      guint image_width,image_height;     
 
 
@@ -70,7 +67,7 @@ typedef struct _ChunkViewClass {
 
      /* Emitted when the user double-clicked somewhere in the view */
      /* The off_t pointer is because off_t values aren't directly supported by
-      * the GTK (1.2) type system */
+      * the GTK type system */
      void (*double_click)(ChunkView *view, off_t *sample);
 
 } ChunkViewClass;
@@ -94,8 +91,6 @@ void chunk_view_set_timescale(ChunkView *cv, gboolean scale_visible);
 gboolean chunk_view_update_cache(ChunkView *cv);
 
 void chunk_view_force_repaint(ChunkView *cv);
-
-void chunk_view_use_backing_pixmap(ChunkView *cv, gboolean use_pixmap);
 
 void chunk_view_set_scale(ChunkView *cv, gfloat scale);
 

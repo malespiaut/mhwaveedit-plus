@@ -180,9 +180,6 @@ static void document_class_init(GtkObjectClass *klass)
 	  gtk_signal_new("state-changed", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
 			 GTK_SIGNAL_OFFSET(DocumentClass,state_changed),
 			 gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
-
-     gtk_object_class_add_signals(klass,document_signals,LAST_SIGNAL);
-
 }
 
 GtkType document_get_type(void)

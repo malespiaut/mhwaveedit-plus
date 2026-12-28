@@ -50,8 +50,6 @@ static void effect_dialog_class_init(GtkObjectClass *klass)
 	  gtk_signal_new("target-changed",GTK_RUN_FIRST,GTK_CLASS_TYPE(klass),
 			 GTK_SIGNAL_OFFSET(EffectDialogClass,target_changed),
 			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
-
-     gtk_object_class_add_signals(klass,effect_dialog_signals,LAST_SIGNAL);
 }
 
 gboolean effect_dialog_apply(EffectDialog *ed)

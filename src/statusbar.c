@@ -116,7 +116,6 @@ static void status_bar_class_init(GtkObjectClass *klass)
 	  gtk_signal_new("progress-end", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
 			 GTK_SIGNAL_OFFSET(StatusBarClass,progress_end),
 			 gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
-     gtk_object_class_add_signals(klass,status_bar_signals,LAST_SIGNAL);
 }
 
 GtkType status_bar_get_type(void)

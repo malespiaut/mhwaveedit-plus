@@ -46,8 +46,6 @@ void user_error(char *msg);
 void popup_error(char *msg);
 void user_warning(char *msg);
 
-extern int user_message_flag;
-
 gchar *user_input(gchar *label, gchar *title, gchar *defvalue, 
 		  gboolean (*validator)(gchar *c), GtkWindow *below);
 gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue, 

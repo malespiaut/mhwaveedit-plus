@@ -94,7 +94,7 @@ struct _Datasource {
 
      Dataformat format;
 
-     off_t length;             /* Number of samples */
+     off_t length;             /*Â Number of samples */
      off_t bytes;               /* Number of bytes in file. */
 
      guint opencount;            /* To keep track of nested open/close calls */

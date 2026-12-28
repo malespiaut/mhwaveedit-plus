@@ -738,32 +738,16 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_widget_set_usize(GTK_WIDGET(b11),150,150);
      eb->effect_list_container = GTK_CONTAINER(b11);
 
-#ifdef GTK_STOCK_GOTO_TOP
      b121 = gtk_button_new_from_stock(GTK_STOCK_GOTO_TOP);
-#else
-     b121 = gtk_button_new_with_label(_("Top"));
-#endif
      gtk_signal_connect(GTK_OBJECT(b121),"clicked",
 			GTK_SIGNAL_FUNC(top_click),eb);
-#ifdef GTK_STOCK_GO_UP
      b122 = gtk_button_new_from_stock(GTK_STOCK_GO_UP);
-#else
-     b122 = gtk_button_new_with_label(_("Up"));
-#endif
      gtk_signal_connect(GTK_OBJECT(b122),"clicked",
 			GTK_SIGNAL_FUNC(up_click),eb);
-#ifdef GTK_STOCK_GO_DOWN
      b123 = gtk_button_new_from_stock(GTK_STOCK_GO_DOWN);
-#else
-     b123 = gtk_button_new_with_label(_("Down"));
-#endif
      gtk_signal_connect(GTK_OBJECT(b123),"clicked",
 			GTK_SIGNAL_FUNC(down_click),eb);
-#ifdef GTK_STOCK_GOTO_BOTTOM
      b124 = gtk_button_new_from_stock(GTK_STOCK_GOTO_BOTTOM);
-#else
-     b124 = gtk_button_new_with_label(_("Bottom"));
-#endif
      gtk_signal_connect(GTK_OBJECT(b124),"clicked",
 			GTK_SIGNAL_FUNC(bottom_click),eb);
 
@@ -794,19 +778,11 @@ static void effect_browser_init(EffectBrowser *eb)
 					     "effect"));
      eb->close_after = GTK_TOGGLE_BUTTON(b24);
 
-#ifdef GTK_STOCK_APPLY
      b251 = gtk_button_new_from_stock(GTK_STOCK_APPLY);
-#else
-     b251 = gtk_button_new_with_label(_("Apply"));
-#endif
      gtk_signal_connect(GTK_OBJECT(b251),"clicked",(GtkSignalFunc)apply_click,
 			eb);
 
-#ifdef GTK_STOCK_CLOSE
      b252 = gtk_button_new_from_stock(GTK_STOCK_CLOSE);
-#else
-     b252 = gtk_button_new_with_label(_("Close"));
-#endif
      gtk_widget_add_accelerator (b252, "clicked", ag, GDK_Escape, 0, (GtkAccelFlags) 0);
      gtk_signal_connect_object(GTK_OBJECT(b252),"clicked",
 			       (GtkSignalFunc)effect_browser_close,

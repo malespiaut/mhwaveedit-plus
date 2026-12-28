@@ -40,6 +40,6 @@ typedef struct {
     EffectDialogClass edc;
 } CombineChannelsDialogClass;
 
-GtkType combine_channels_dialog_get_type();
+GtkType combine_channels_dialog_get_type(void);
 
 #endif

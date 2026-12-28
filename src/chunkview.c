@@ -37,7 +37,6 @@ enum { VIEW_CHANGED_SIGNAL, SELECTION_CHANGED_SIGNAL, CURSOR_CHANGED_SIGNAL,
        CHUNK_CHANGED_SIGNAL, DOUBLE_CLICK_SIGNAL, LAST_SIGNAL };
 static guint chunk_view_signals[LAST_SIGNAL] = { 0 };
 
-static void chunk_view_update_image(ChunkView *view, guint xs, guint xe);
 static void chunk_view_redraw_samples(ChunkView *cv, off_t start, off_t end);
 static gint calc_x(ChunkView *cv, off_t sample, off_t width);
 static int chunk_view_autoscroll(gpointer timesource, GTimeVal *current_time,
@@ -46,8 +45,6 @@ static int chunk_view_autoscroll(gpointer timesource, GTimeVal *current_time,
 static void chunk_view_changed(Document *d, gpointer user_data)
 {
      ChunkView *cv = CHUNKVIEW(user_data);
-     if (cv->image != NULL) 
-	  chunk_view_update_image(cv,0,cv->image_width-1);
      gtk_widget_queue_draw(GTK_WIDGET(cv));
 }
 
@@ -126,10 +123,6 @@ static void chunk_view_cursor_changed(Document *d, gboolean rolling,
 static void chunk_view_destroy (GtkObject *object)
 {
      ChunkView *cv = CHUNKVIEW(object);
-     if (cv->image) {
-	  gdk_pixmap_unref(cv->image);
-	  cv->image = NULL;
-     }
      if (cv->doc != NULL) {
 	  gtk_signal_disconnect_by_data(GTK_OBJECT(cv->doc),cv);
 	  gtk_object_unref(GTK_OBJECT(cv->doc));
@@ -180,9 +173,9 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
      /* Svart bakgrund */
      gdk_draw_rectangle( image, get_gc(BACKGROUND,wid), TRUE, xs, 0, 
 			 1+xe-xs,h);
-     /* Om det inte finns någon sampling laddad, stanna här. */
+     /* Om det inte finns nÃ¥gon sampling laddad, stanna hÃ¤r. */
      if (d == NULL || d->chunk->length == 0) return;
-     /* Rita ut markeringen med speciell färg */
+     /* Rita ut markeringen med speciell fÃ¤rg */
      if (d->selstart != d->selend && d->selstart < d->viewend &&
 	 d->selend > d->viewstart) {
 	  if (d->selstart > d->viewstart)
@@ -204,7 +197,7 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
 	  
 	  // printf("i = %d, j = %d\n",i,j);
      }
-     /* Rita gråa streck */
+     /* Rita grÃ¥a streck */
      j = h/d->chunk->format.channels;
      for (i=0; i<d->chunk->format.channels; i++) {
 	  y = j/2 + i*j;	  
@@ -215,33 +208,6 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
      view_cache_draw_part(cv->cache, image, (xs==0)?0:xs-1, xe, h, 
 			  GTK_WIDGET(cv),
 			  cv->scale_factor);
-}
-
-static void chunk_view_update_image(ChunkView *cv, guint xs, guint xe)
-{
-#if GTK_MAJOR_VERSION < 2
-     GtkWidget *wid = GTK_WIDGET(cv);
-     gint w,h;
-     /* printf("chunk_view_update_image: %d->%d\n",xs,xe); */
-     /* gint cx,v1,v2,pv1,pv2; */
-     
-     /* Skapa pixmap */          
-     w = wid->allocation.width;
-     h = wid->allocation.height;
-     if (cv->timescale) h-=font_height;
-     if (cv->image!=NULL && (w != cv->image_width || h != cv->image_height)) {
-	  gdk_pixmap_unref(cv->image);
-	  cv->image = NULL;	  
-     }
-     if (cv->image == NULL) {
-	  cv->image = gdk_pixmap_new(wid->window, w, h, -1);
-	  cv->image_width = w;
-	  cv->image_height = h;
-	  xs = 0;
-	  xe = w-1;
-     }
-     chunk_view_update_image_main(cv,cv->image,xs,xe);
-#endif
 }
 
 struct draw_mark_data {
@@ -283,9 +249,7 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
 {
      char buf[32];
      gint c,i,j;
-#if GTK_MAJOR_VERSION == 2
      PangoLayout *pl;
-#endif
      GtkWidget *widget = GTK_WIDGET(view);
      Document *d = view->doc;
      char *s;
@@ -319,12 +283,6 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
 	       if (s == NULL) continue;
 	       
 	       
-#if GTK_MAJOR_VERSION == 1
-	       i = gdk_string_width( widget->style->font, buf ) / 2;
-	       gtk_draw_string( widget->style, widget->window, 
-				GTK_STATE_NORMAL, j-i, 
-				widget->allocation.height-1, buf );
-#else
 	       /* puts(buf); */
 	       pl = gtk_widget_create_pango_layout( widget, buf );
 	       pango_layout_get_pixel_size(pl, &i, NULL);
@@ -332,7 +290,6 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
 				j-i/2, widget->allocation.height-font_height,
 				pl);
 	       g_object_unref(G_OBJECT(pl));
-#endif
 	  }
      } 
 }
@@ -419,19 +376,8 @@ static gint chunk_view_expose(GtkWidget *widget, GdkEventExpose *event)
 
      /* printf("Expose: (%d,%d)+(%d,%d)\n",event->area.x,event->area.y,
 	event->area.width,event->area.height); */
-#if GTK_MAJOR_VERSION < 2
-     /* This call creates the pixmap if it doesn't exist,
-      * otherwise does nothing (because xe<xs) */	     
-     chunk_view_update_image(cv,1,0);
-
-     gdk_draw_pixmap ( widget->window, get_gc(BLACK,widget), cv->image,
-		       event->area.x, event->area.y, event->area.x, 
-		       event->area.y, event->area.width, 
-		       event->area.height );
-#else
      chunk_view_update_image_main( cv, widget->window, event->area.x, 
 				   event->area.x + event->area.width - 1 );
-#endif
 
      if (d == NULL) return FALSE;
 
@@ -488,11 +434,9 @@ static void chunk_view_size_allocate(GtkWidget *widget, GtkAllocation *all)
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
      GTK_WIDGET_CLASS(parent_class)->size_allocate(widget,all);
-     if (cv->image == NULL) { 	  /* Hack */
-	  cv->image_width = all->width;
-	  cv->image_height = all->height;
-	  if (cv->timescale) cv->image_height -= font_height;
-     }
+     cv->image_width = all->width;
+     cv->image_height = all->height;
+     if (cv->timescale) cv->image_height -= font_height;
      if (d == NULL) return;
      /* Call view_cache_update to make sure the view cache knows the new 
       * size. */
@@ -548,13 +492,11 @@ static gint scroll_wheel(GtkWidget *widget, gdouble mouse_x, int direction)
      return FALSE;
 }
 
-#if GTK_MAJOR_VERSION == 2
 static gint chunk_view_scrollwheel(GtkWidget *widget, GdkEventScroll *event)
 {
      if (event->direction == GDK_SCROLL_DOWN) return scroll_wheel(widget, event->x, -1);
      else return scroll_wheel(widget, event->x, 1);
 }
-#endif
 
 static gint chunk_view_button_press(GtkWidget *widget, GdkEventButton *event)
 {     
@@ -767,9 +709,7 @@ static void chunk_view_class_init(GtkObjectClass *klass)
      wc->button_press_event = chunk_view_button_press;
      wc->motion_notify_event = chunk_view_motion_notify;
      wc->button_release_event = chunk_view_button_release;
-#if GTK_MAJOR_VERSION == 2
      wc->scroll_event = chunk_view_scrollwheel;
-#endif
      cvc->double_click = NULL;
 
      chunk_view_signals[DOUBLE_CLICK_SIGNAL] = 
@@ -777,8 +717,6 @@ static void chunk_view_class_init(GtkObjectClass *klass)
                         GTK_SIGNAL_OFFSET(ChunkViewClass,double_click),
                         gtk_marshal_NONE__POINTER, GTK_TYPE_NONE, 1,
 			GTK_TYPE_POINTER );
-
-     gtk_object_class_add_signals(klass,chunk_view_signals,LAST_SIGNAL);
 }
 
 static void chunk_view_init(GtkObject *obj)
@@ -786,7 +724,6 @@ static void chunk_view_init(GtkObject *obj)
      ChunkView *cv;
      cv = CHUNKVIEW(obj);
      cv->doc = NULL;
-     cv->image = NULL;
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
@@ -794,18 +731,11 @@ static void chunk_view_init(GtkObject *obj)
 			    GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
 			    GDK_POINTER_MOTION_MASK );
      if (!font_height) {
-#if GTK_MAJOR_VERSION == 1
-	  font_height = gdk_string_height( GTK_WIDGET(obj)->style->font, 
-					   "0123456789")+3;
-	  font_width = gdk_string_width( GTK_WIDGET(obj)->style->font,
-					 "0123456789")+3;
-#else
 	  PangoLayout *pl;
 	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(obj), "0123456789" );
 	  pango_layout_get_pixel_size(pl, (gint *)&font_width, 
 				      (gint *)&font_height);
 	  g_object_unref(pl);
-#endif
      }
 }
 
@@ -860,9 +790,6 @@ static void chunk_view_redraw_samples(ChunkView *cv, off_t start, off_t end)
      startpix = calc_x(cv,start,GTK_WIDGET(cv)->allocation.width);
      endpix = calc_x(cv,end,GTK_WIDGET(cv)->allocation.width);
 
-     if (cv->image)
-	  chunk_view_update_image(cv,startpix,endpix);
-
      /* printf("Calling queue_draw on: (%d,%d)+(%d,%d)\n",startpix,0,
 	    1+endpix-startpix,GTK_WIDGET(cv)->allocation.height-
 	    (cv->timescale?font_height:0)); */
@@ -903,7 +830,6 @@ gboolean chunk_view_update_cache(ChunkView *view)
 	       if (i < view->need_redraw_left) view->need_redraw_left=i;
 	       if (j > view->need_redraw_right) view->need_redraw_right=j;
 	  }
-	  chunk_view_update_image(view,i,j);
 	  /* Repaint after 20 pixels have been updated or once per second 
 	   * or we're just finished. */
 	  if (view->need_redraw_right-view->need_redraw_left > 20 || 

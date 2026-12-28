@@ -356,7 +356,7 @@ static off_t get_realpos_main(off_t frames_played)
 	(int)realpos_offset,
 	(int)o);  */
      if (loop && curpos < loopend && o >= loopend) {
-	  /* printf("o före: %Ld",o); */
+	  /* printf("o fÃ¶re: %Ld",o); */
 	  x = o-loopstart;
 	  o = loopstart + x%(loopend-loopstart);
 	  /* printf(", efter: %Ld\n",o); */
