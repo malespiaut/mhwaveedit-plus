@@ -50,5 +50,7 @@ GtkType sox_dialog_get_type(void);
 void sox_dialog_register(void);
 gchar *sox_dialog_first_effect(void);
 void sox_dialog_format_string(gchar *buf, guint bufsize, Dataformat *fmt);
+/* Returns TRUE on failure */
+gboolean sox_dialog_selftest(void);
 
 #endif
