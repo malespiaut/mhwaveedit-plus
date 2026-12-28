@@ -216,6 +216,12 @@ void sound_driver_show_preferences(gchar *id)
 	       drivers[i].preferences();
 }
 
+static void show_driver_error(gpointer msg)
+{
+     popup_error(msg);
+     g_free(msg);
+}
+
 static void sound_init_driver(char *name)
 {
      gchar *d,**p;
@@ -243,10 +249,19 @@ static void sound_init_driver(char *name)
 	  }
      }
      if (i == ARRAY_LENGTH(drivers)) {
+	  sound_init_driver("auto");
 	  d = g_strdup_printf(_("Invalid driver name: %s\nUsing '%s' driver "
-				"instead"),name,drivers[0].name);
-	  user_error(d);
-	  current_driver = 0;
+				"instead"),name,sound_driver_name());
+	  if (driver_option != NULL) {
+	       user_error(d);
+	       g_free(d);
+	  } else {
+	       /* Forget the invalid setting so this is only reported once */
+	       inifile_set(INI_SETTING_SOUNDDRIVER,"auto");
+	       /* The GUI isn't up yet, so show the message later */
+	       mainloop_defer_once(show_driver_error,0,d);
+	  }
+	  return;
      }
 
      drivers[current_driver].init(FALSE);
