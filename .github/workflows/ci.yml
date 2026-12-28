@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Fedora 45 packages GTK 2.24, GTK 3.24, GTK 4.24 and libadwaita 1.10.
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      # glibc-gconv-extra: msgfmt needs KOI8-R for po/ru.po
+      - name: Install dependencies
+        run: >
+          dnf -y install git gcc glibc-gconv-extra meson gettext
+          gtk2-devel gtk3-devel gtk4-devel libadwaita-devel
+          alsa-lib-devel pipewire-jack-audio-connection-kit-devel
+          pulseaudio-libs-devel libsndfile-devel libsamplerate-devel
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: >
+          meson setup build -Dalsa=enabled -Djack=enabled -Dpulse=enabled
+          -Dlibsndfile=enabled -Dlibsamplerate=enabled -Dladspa=enabled
+      # Compiler warnings stay visible in this step's log.
+      - name: Compile
+        run: meson compile -C build
+      - name: Test
+        run: meson test -C build --print-errorlogs
