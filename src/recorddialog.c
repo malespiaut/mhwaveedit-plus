@@ -751,9 +751,9 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
 	  g_free(rd->analysis_sbuf);
      }
      rd->databuf = ringbuf_new(2*df->samplebytes*df->samplerate);
-     /* Do analysis on 0.1 s parts. */
-     rd->analysis_bytes = df->samplebytes * df->samplerate / 10;
-     rd->analysis_samples = df->channels * df->samplerate / 10;
+     /* Do analysis on 0.1 s parts, rounded down to whole frames. */
+     rd->analysis_bytes = df->samplebytes * (df->samplerate / 10);
+     rd->analysis_samples = df->channels * (df->samplerate / 10);
      rd->analysis_buf = g_malloc(rd->analysis_bytes);
      rd->analysis_sbuf = g_malloc(sizeof(sample_t) * rd->analysis_samples); 
 
