@@ -126,7 +126,8 @@ void apply_convert_factor(Dataformat *infmt, Dataformat *outfmt,
 
 gint unnormalized_count(sample_t *buf, gint buflen, Dataformat *target);
 
-void conversion_selftest(void);
+/* Returns TRUE if any test failed */
+gboolean conversion_selftest(void);
 void conversion_performance_test(void);
 
 

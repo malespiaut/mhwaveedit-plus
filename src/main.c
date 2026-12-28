@@ -167,9 +167,9 @@ int main(int argc, char **argv)
                return 0;
 	  } else if (!strcmp(argv[i],"--test")) {
 		puts(_("Testing conversion functions:"));
-		conversion_selftest();
+		b = conversion_selftest();
 		puts(_("Testing conversion functions finished."));
-		return 0;
+		return b ? 1 : 0;
 	  } else if (!strcmp(argv[i],"--perftest")) {
 	       conversion_performance_test();
 	       return 0;
