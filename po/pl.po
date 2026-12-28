@@ -103,7 +103,7 @@ msgstr "Pokaż _czasu skalę domyślnie"
 
 #: src/configdialog.c:530
 msgid "Show _horizontal zoom slider by default"
-msgstr "Pokaż _poziomy suwak powiększenia domyślnie"
+msgstr "Pokaż poz_iomy suwak powiększenia domyślnie"
 
 #: src/configdialog.c:540
 msgid "Show _vertical zoom slider by default"
