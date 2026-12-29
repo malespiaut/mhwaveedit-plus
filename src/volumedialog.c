@@ -65,11 +65,15 @@ static gboolean findtop_proc(void *sample, gint sample_size, Chunk *chunk)
 static void findtop(VolumeDialog *v)
 {
      gfloat f;
+     gboolean stopped;
      Document *d = EFFECT_BROWSER(EFFECT_DIALOG(v)->eb)->dl->selected;
      peak = 0.0;
      if (d == NULL) return;
-     document_parse(d,findtop_proc,FALSE,TRUE,_("Calculating peak volume..."));
+     stopped = document_parse(d,findtop_proc,FALSE,TRUE,
+			      _("Calculating peak volume..."));
      gdk_window_raise(GTK_WIDGET(EFFECT_DIALOG(v)->eb)->window);
+     /* Read error or Esc */
+     if (stopped && peak < 1.0) return;
      f = 100.0 * maximum_float_value(&(d->chunk->format)) / peak;
      if (f < 100.0) f = 100.0;
      floatbox_set(v->start_percent,f);
