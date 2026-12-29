@@ -1944,6 +1944,46 @@ static void test_tempfile_recover(void)
      assert_clean();
 }
 
+/* Large results are written to the file in blocks that split the frames */
+static void test_tempfile_many_channels(void)
+{
+     static const guint channels[] = { 40, 2100 };
+     Dataformat fmt = s16_mono;
+     gint16 *data;
+     guint i,j,k,l,n,size,blocks[4];
+     TempFile tmp;
+
+     for (i=0; i<G_N_ELEMENTS(channels); i++) {
+	  fmt.channels = channels[i];
+	  fmt.samplebytes = fmt.samplesize * fmt.channels;
+	  n = (2 * INI_SETTING_REALMAX_DEFAULT) / fmt.samplebytes;
+	  size = n * fmt.samplebytes;
+	  data = g_malloc(size);
+	  for (j=0; j<size/sizeof(gint16); j++) data[j] = j*7;
+
+	  /* Whole frames, everything at once and two sizes of partial frames */
+	  blocks[0] = fmt.samplebytes;
+	  blocks[1] = size;
+	  blocks[2] = 4096;
+	  blocks[3] = 33;
+	  for (j=0; j<G_N_ELEMENTS(blocks); j++)
+	       for (k=0; k<2; k++) {
+		    tmp = tempfile_init(&fmt,k);
+		    for (l=0; l<size; l+=blocks[j])
+			 g_assert_false(tempfile_write(tmp,(gchar *)data+l,
+						       MIN(blocks[j],size-l)));
+		    assert_chunk(tempfile_finished(tmp),&fmt,data,size);
+	       }
+
+	  /* Stop in the middle of a frame */
+	  tmp = tempfile_init(&fmt,TRUE);
+	  g_assert_false(tempfile_write(tmp,data,fmt.samplebytes+70));
+	  tempfile_abort(tmp);
+	  g_free(data);
+     }
+     assert_clean();
+}
+
 static void test_wav_small_in_memory(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"small.wav",NULL);
@@ -2444,6 +2484,7 @@ int main(int argc, char **argv)
      g_test_add_func("/tempfile/private",test_tempfile_private);
      g_test_add_func("/tempfile/replaced",test_tempfile_replaced);
      g_test_add_func("/tempfile/recover",test_tempfile_recover);
+     g_test_add_func("/tempfile/many-channels",test_tempfile_many_channels);
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
