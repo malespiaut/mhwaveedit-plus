@@ -586,7 +586,7 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
      char *c;
      char buf[12];
      long int m;
-     guint16 s,channels,bits;
+     guint16 s,channels,framebytes,bits;
      guint32 samplerate;
      off_t l,e;
      gboolean rifx = FALSE;
@@ -621,7 +621,8 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
      }
      if (e_fread_u16_xe(&channels,f,rifx) ||
 	 e_fread_u32_xe(&samplerate,f,rifx) ||
-	 e_fseek(f,6,SEEK_CUR) ||
+	 e_fseek(f,4,SEEK_CUR) ||
+	 e_fread_u16_xe(&framebytes,f,rifx) ||
 	 e_fread_u16_xe(&bits,f,rifx) ||
 	 (l>16 && e_fseek(f,l-16,SEEK_CUR))) { 
 	  e_fclose(f); 
@@ -661,6 +662,27 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
      fmt.sign = (bits>8);
      fmt.bigendian = rifx;
      fmt.packing = 0;
+
+     if (channels == 0 || samplerate == 0 || bits == 0 ||
+	 (fmt.type == DATAFORMAT_PCM ? fmt.samplesize > 4 :
+	  (fmt.samplesize != sizeof(float) && 
+	   fmt.samplesize != sizeof(double)))) {
+	  c = g_strdup_printf(_("The file %s can't be opened, because its "
+				"header is damaged or the format is not "
+				"supported (%u channels, %u Hz, %u bits per "
+				"sample)."),filename,channels,samplerate,bits);
+	  user_error(c);
+	  g_free(c);
+	  return NULL;
+     }
+     /* This value isn't needed to read the file */
+     if (framebytes == 0) {
+	  c = g_strdup_printf(_("The header of the file %s is damaged (0 bytes "
+				"per frame). The file is opened anyway."),
+			      filename);
+	  user_warning(c);
+	  g_free(c);
+     }
 
      ds = g_object_new(datasource_get_type(),NULL);
 
