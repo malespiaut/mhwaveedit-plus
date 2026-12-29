@@ -2535,6 +2535,7 @@ static void mainwindow_init(Mainwindow *obj)
      GtkWidget *a,*b,*c;
      GtkRequisition req;
      GtkTargetEntry gte;
+     guint32 vzoom_max;
 
      if (!window_geometry_stack_inited) {
 	  if (inifile_get_gboolean("useGeometry",FALSE))
@@ -2561,8 +2562,10 @@ static void mainwindow_init(Mainwindow *obj)
 							  0.2 ));
      gtk_signal_connect( GTK_OBJECT(obj->zoom_adj), "value-changed",
 			 GTK_SIGNAL_FUNC(mainwindow_zoom_changed), obj);
+     vzoom_max = inifile_get_guint32("vzoomMax",100);
+     if (vzoom_max < 1 || vzoom_max > MAINWINDOW_VZOOM_MAX) vzoom_max = 100;
      obj->vertical_zoom_adj = 
-       GTK_ADJUSTMENT(gtk_adjustment_new ( 0, 0, 0.2 + log (inifile_get_guint32 ("vzoomMax", 100)) / log (100.0), 0.01, 0.1, 0.2 ));
+       GTK_ADJUSTMENT(gtk_adjustment_new ( 0, 0, 0.2 + log (vzoom_max) / log (100.0), 0.01, 0.1, 0.2 ));
      gtk_signal_connect( GTK_OBJECT(obj->vertical_zoom_adj), "value-changed",
 			 GTK_SIGNAL_FUNC(mainwindow_vertical_zoom_changed),
 			 obj);

@@ -64,7 +64,8 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
 	intbox_check(cd->view_quality) ||
 	intbox_check_limit(cd->recent_files,0,MAINWINDOW_RECENT_MAX,
 			   _("number of recent files")) ||
-        intbox_check_limit(cd->vzoom_max,1,9999, _("maximum vertical zoom")) ||
+        intbox_check_limit(cd->vzoom_max,1,MAINWINDOW_VZOOM_MAX,
+			   _("maximum vertical zoom")) ||
 	format_selector_check(cd->fallback_format))
         return;
     /* c = (gchar *)gtk_entry_get_text(GTK_ENTRY(GTK_COMBO(cd->sound_driver)->entry)); */
