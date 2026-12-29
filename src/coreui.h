@@ -88,7 +88,7 @@ void popup_error(char *msg);
 /* Lets the user select one of the strings in the NULL-terminated list choices. 
  * Returns the index, or -1 if the user cancelled. */
 gint user_choice(gchar **choices, guint def, gchar *windowtitle, 
-		 gchar *windowtext, gboolean allow_cancel);
+		 gchar *windowtext);
 
 /* ---- File formats (rawdialog.c, mp3dialog.c) ---- */
 

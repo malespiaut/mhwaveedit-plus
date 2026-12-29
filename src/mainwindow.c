@@ -388,23 +388,25 @@ static gboolean change_check ( Mainwindow *w )
 {
      gint i;
      gchar *c;
+     gboolean b,had_grab;
      if (w->doc == NULL || 
 	 (w->doc->filename != NULL && !document_can_undo(w->doc))) 
 	  return FALSE;
      c = g_strdup_printf( _("Save changes to %s?"),
 			  w->doc->titlename );
+     /* Another window may have the focus. With the grab, this one becomes the 
+      * parent of the dialogs. A busy window has the grab already and must 
+      * keep it. */
+     had_grab = gtk_widget_has_grab(GTK_WIDGET(w));
+     gtk_grab_add(GTK_WIDGET(w));
      i = user_message ( c, UM_YESNOCANCEL );
      g_free(c);
-     switch (i) {
-     case MR_YES:
-	  return mainwindow_save ( w, w->doc->filename );
-     case MR_NO:
-	  return FALSE;
-     case MR_CANCEL:
-	  return TRUE;
-     }
-     g_assert_not_reached();
-     return TRUE;
+     if (i == MR_YES) 
+	  b = mainwindow_save ( w, w->doc->filename );
+     else 
+	  b = (i != MR_NO);
+     if (!had_grab) gtk_grab_remove(GTK_WIDGET(w));
+     return b;
 }
 
 static void mainwindow_destroy(GtkObject *obj)
@@ -1443,10 +1445,10 @@ static void help_about(void)
      GtkWidget *a,*b,*c;
      ag = gtk_accel_group_new();
      a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-gtk_window_set_modal(GTK_WINDOW(a),TRUE);
+     gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_title(GTK_WINDOW(a),_("About mhWaveEdit"));
      gtk_container_set_border_width(GTK_CONTAINER(a),5);
-     gtk_window_set_position (GTK_WINDOW (a), GTK_WIN_POS_CENTER);	// Centre the window
+     set_dialog_parent(GTK_WINDOW(a));
      b = gtk_vbox_new(FALSE,10);
      gtk_container_add(GTK_CONTAINER(a),b);
      gtk_widget_show(b);

@@ -190,7 +190,6 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_widget_show_all(a);
      gtk_window_set_title(GTK_WINDOW(gd),_("Position cursor"));
      gtk_window_add_accel_group(GTK_WINDOW (gd), ag);
-     gtk_window_set_position (GTK_WINDOW (gd), GTK_WIN_POS_CENTER);
 }
 
 static void goto_dialog_class_init(GotoDialogClass *klass)
@@ -202,5 +201,7 @@ GtkWidget *goto_dialog_new(Mainwindow *mw)
      GtkWidget *w;
      w = g_object_new(goto_dialog_get_type(),NULL);
      GOTO_DIALOG(w)->mw = mw;
+     /* Not in init: g_object_new() resets the parent after it */
+     set_dialog_parent(GTK_WINDOW(w));
      return w;
 }

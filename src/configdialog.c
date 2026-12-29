@@ -407,7 +407,6 @@ static void config_dialog_init(ConfigDialog *cd)
 
     gtk_window_set_title(GTK_WINDOW(cd),_("Preferences"));
     gtk_window_set_modal(GTK_WINDOW(cd),TRUE);
-    gtk_window_set_position(GTK_WINDOW (cd), GTK_WIN_POS_CENTER);
     gtk_window_set_default_size(GTK_WINDOW(cd),10,400);
     gtk_container_set_border_width(GTK_CONTAINER(cd),5);
 
@@ -1023,5 +1022,9 @@ static void config_dialog_init(ConfigDialog *cd)
 
 GtkWidget *config_dialog_new(void)
 {
-     return g_object_new(config_dialog_get_type(),NULL);
+     GtkWidget *w;
+     w = g_object_new(config_dialog_get_type(),NULL);
+     /* Not in init: g_object_new() resets the parent after it */
+     set_dialog_parent(GTK_WINDOW(w));
+     return w;
 }
