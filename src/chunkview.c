@@ -138,7 +138,8 @@ static gint calc_x(ChunkView *cv, off_t sample, off_t width)
 {
      Document *d = cv->doc;
      gfloat f,g;
-     if (sample < d->viewstart)
+     /* Nothing has a position in an empty view */
+     if (sample < d->viewstart || d->viewstart == d->viewend)
 	  return -1;
      if (sample > d->viewend )
 	  return width;
@@ -315,6 +316,7 @@ static void draw_timescale(ChunkView *view, GdkEventExpose *event, gboolean text
      i = widget->allocation.height-font_height;
      gdk_draw_line( widget->window, widget->style->white_gc, event->area.x, 
 		    i, event->area.x+event->area.width-1, i);
+     if (d->viewstart == d->viewend) return;
      /* pixels/sec */
 
      /* We want at least font_width pixels/major point 

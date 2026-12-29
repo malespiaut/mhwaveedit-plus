@@ -412,8 +412,10 @@ void document_update(Document *d, Chunk *new_chunk,
      g_object_ref_sink(new_chunk);
 
      /* Update the view. We have three cases: */
-     if ((d->viewend - d->viewstart) >= new_chunk->length) {
-	  /* 1. The resulting chunk is smaller than the current view */
+     if (d->viewstart == d->viewend ||
+	 (d->viewend - d->viewstart) >= new_chunk->length) {
+	  /* 1. The resulting chunk is smaller than the current view, or 
+	   *    the document was empty */
 	  d->viewstart = 0;
 	  d->viewend = new_chunk->length;
      } else if (d->viewend > new_chunk->length) {

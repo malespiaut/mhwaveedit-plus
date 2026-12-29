@@ -35,6 +35,7 @@
 #include "inifile.h"
 #include "sox.h"
 #include "util.h"
+#include "viewcache.h"
 #include "stubs.h"
 
 /* ---- Helpers ---- */
@@ -470,6 +471,25 @@ static void test_document_update(void)
      free_document(d);
 }
 
+/* Audio added to an empty document must be in view */
+static void test_document_update_empty(void)
+{
+     Document *d = new_document();
+     Chunk *orig = g_object_ref(d->chunk);
+
+     document_update(d,chunk_remove_part(d->chunk,0,10),0,-10);
+     g_assert_cmpint(d->chunk->length,==,0);
+     g_assert_cmpint(d->viewend,==,0);
+     document_update(d,chunk_insert(d->chunk,orig,0),0,10);
+     g_assert_cmpint(d->viewstart,==,0);
+     g_assert_cmpint(d->viewend,==,10);
+     document_undo(d);
+     g_assert_cmpint(d->viewend,==,0);
+
+     g_object_unref(orig);
+     free_document(d);
+}
+
 static void test_document_undo(void)
 {
      Document *d = new_document();
@@ -582,7 +602,44 @@ static void test_document_selection(void)
      free_document(d);
 }
 
-/* ---- WAV files ---- */
+/* ---- View cache ---- */
+
+static void assert_view(ViewCache *vc, Chunk *c, gint xres)
+{
+     gint i,lo,hi;
+     while (view_cache_update(vc,c,0,c->length,xres,&lo,&hi)) { }
+     g_assert_true(view_cache_uptodate(vc));
+     g_assert_true(vc->chunk == c);
+     g_assert_cmpint(vc->xres,==,xres);
+     g_assert_nonnull(memchr(vc->calced,3,xres));
+     g_assert_null(memchr(vc->calced,0,xres));
+     for (i=0; i<xres; i++)
+	  g_assert_cmpfloat_with_epsilon(vc->values[2*i+1]*32767,
+					 MAX(vc->offsets[i+1]-1,vc->offsets[i]),
+					 0.01);
+}
+
+/* A document that is emptied, resized and filled again must be redrawn */
+static void test_view_cache_empty(void)
+{
+     Chunk *c = split_chunk();
+     Chunk *empty = g_object_ref_sink(chunk_remove_part(c,0,10));
+     ViewCache *vc = view_cache_new();
+     gint lo,hi;
+
+     g_assert_false(view_cache_update(vc,empty,0,0,20,&lo,&hi));
+     assert_view(vc,c,5);
+     g_assert_false(view_cache_update(vc,empty,0,0,20,&lo,&hi));
+     /* Drawing does nothing then */
+     g_assert_null(vc->calced);
+     assert_view(vc,c,20);
+
+     view_cache_free(vc);
+     g_object_unref(empty);
+     g_object_unref(c);
+     assert_clean();
+}
+
 
 static const guint8 wav_header[44] =
      "RIFF____WAVEfmt \20\0\0\0\1\0__\x44\xAC\0\0________data____";
@@ -1286,10 +1343,12 @@ int main(int argc, char **argv)
      g_test_add_func("/convert/roundtrip",test_convert_roundtrip);
      g_test_add_func("/convert/float",test_convert_float);
      g_test_add_func("/document/update",test_document_update);
+     g_test_add_func("/document/update-empty",test_document_update_empty);
      g_test_add_func("/document/undo",test_document_undo);
      g_test_add_func("/document/update-select",test_document_update_select);
      g_test_add_func("/document/marks",test_document_marks);
      g_test_add_func("/document/selection",test_document_selection);
+     g_test_add_func("/view-cache/empty",test_view_cache_empty);
      g_test_add_func("/wav/formats",test_wav);
      g_test_add_func("/wav/overwrite",test_wav_overwrite);
      g_test_add_func("/wav/empty",test_wav_empty);
