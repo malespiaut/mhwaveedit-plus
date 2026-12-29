@@ -140,7 +140,8 @@ static void get_new_data(void)
 			 varispeed_bufpos = 0;
 			 if (varispeed_bufsize == 0) {
 			      rateconv_write(varispeed_conv,NULL,0);
-			      return;
+			      /* Read what is left in the converter */
+			      break;
 			 }
 		    }
 		    if (varispeed_bufpos < varispeed_bufsize)
