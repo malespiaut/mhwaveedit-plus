@@ -414,6 +414,15 @@ static void mainwindow_destroy(GtkObject *obj)
 	  w->doc = NULL;
      }
 
+     /* The destroy signal can be emitted more than once */
+     g_clear_list(&(w->need_chunk_items),NULL);
+     g_clear_list(&(w->need_selection_items),NULL);
+     g_clear_list(&(w->need_clipboard_items),NULL);
+     g_clear_list(&(w->need_undo_items),NULL);
+     g_clear_list(&(w->need_redo_items),NULL);
+     g_clear_list(&(w->zoom_items),NULL);
+     g_clear_list(&(w->recent),NULL);
+
      if (list_object_get_size(mainwindow_objects) == 0) {
 	  if (clipboard) g_object_unref(clipboard);
 	  clipboard = NULL;
@@ -2048,6 +2057,9 @@ static GtkWidget *create_menu(Mainwindow *w)
      accel_group = gtk_accel_group_new();
      item_factory = gtk_item_factory_new(GTK_TYPE_MENU_BAR,"<main>",
 					 accel_group);
+     /* Freeing the item factory destroys the menu, so keep it with the window */
+     g_object_set_data_full(G_OBJECT(w),"item-factory",item_factory,
+			    g_object_unref);
 
 #ifdef ENABLE_NLS
      gtk_item_factory_set_translate_func(item_factory,
@@ -2079,6 +2091,7 @@ static GtkWidget *create_menu(Mainwindow *w)
      gtk_item_factory_create_items_ac(item_factory,ARRAY_LENGTH(menu_items2),
 				      menu_items2,w,2);
      gtk_window_add_accel_group(GTK_WINDOW(w),accel_group);
+     g_object_unref(accel_group);
 
      for (i=0; i<ARRAY_LENGTH(need_chunk_names); i++)
 	  w->need_chunk_items = 
