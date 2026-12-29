@@ -67,6 +67,9 @@ void close_all_files(void); /* Used after forking */
 void close_all_files_except(int *fds, int count);
 gboolean e_fseek(EFILE *stream, off_t offset, int whence);
 gboolean e_fread(void *data, size_t size, EFILE *stream);
+/* Returns the number of bytes read, which is lower at the end of the file, or
+ * -1 on error. */
+gint e_fread_upto(void *data, size_t size, EFILE *stream);
 gboolean e_fwrite(void *data, size_t size, EFILE *stream);
 gboolean e_fwrite0(size_t size, EFILE *stream);
 off_t e_ftell(EFILE *stream);

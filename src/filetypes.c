@@ -562,13 +562,37 @@ static gboolean wav_check(gchar *filename)
      return TRUE;     
 }
 
-static off_t find_wav_chunk(EFILE *f, char *chunkname, gboolean be)
+/* Skips over the given number of bytes, the rest of the current chunk, and
+ * finds the next chunk with the given name. A chunk with an odd size should be
+ * followed by a padding byte that the size doesn't count. Some programs don't
+ * write it, so if the chunk isn't found we search again without padding. */
+static off_t find_wav_chunk(EFILE *f, char *chunkname, gboolean be,
+			    guint32 skip)
 {
-     char buf[4];
-     guint32 l;
+     char buf[8];
+     guint32 l = skip;
+     gboolean pad = TRUE;
+     off_t start = e_ftell(f);
+     gint i;
+     if (start == -1) return -1;
      while (1) {
-	  if (e_fread(buf,4,f) ||
-	      e_fread_u32_xe(&l,f,be)) return -1;
+	  if (e_fseek(f,(off_t)l + (pad ? l&1 : 0),SEEK_CUR)) return -1;
+	  if (pad) {
+	       i = e_fread_upto(buf,8,f);
+	       if (i < 0) return -1;
+	       /* Chunk names are ASCII. Stopping at anything else avoids
+		* reading through the audio in search of a chunk. */
+	       if (i < 8 || !g_ascii_isprint(buf[0]) ||
+		   !g_ascii_isprint(buf[1]) || !g_ascii_isprint(buf[2]) ||
+		   !g_ascii_isprint(buf[3])) {
+		    if (e_fseek(f,start,SEEK_SET)) return -1;
+		    pad = FALSE;
+		    l = skip;
+		    continue;
+	       }
+	  } else if (e_fread(buf,8,f)) return -1;
+	  memcpy(&l,buf+4,4);
+	  l = be ? GUINT32_FROM_BE(l) : GUINT32_FROM_LE(l);
 	  if (!memcmp(buf,chunkname,4)) {
 #if SIZEOF_OFF_T > 4
 	       return (off_t) l;
@@ -576,7 +600,6 @@ static off_t find_wav_chunk(EFILE *f, char *chunkname, gboolean be)
 	       return (l>=0x80000000) ? 0x7FFFFFFFL : l;
 #endif
 	  }
-	  if (e_fseek(f,(off_t)l,SEEK_CUR)) return -1;
      }     
 }
 
@@ -615,7 +638,7 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	  return NULL;
      }
      if (!memcmp(buf,"RIFX",4)) rifx=TRUE;
-     l = find_wav_chunk(f,"fmt ",rifx);
+     l = find_wav_chunk(f,"fmt ",rifx,0);
      if ((l == -1) || e_fread_u16_xe(&s,f,rifx)) { e_fclose(f); return NULL; }
      if (l>=16 && (e_fread_u16_xe(&channels,f,rifx) ||
 		   e_fread_u32_xe(&samplerate,f,rifx) ||
@@ -642,11 +665,7 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	  return NULL;
 #endif
      }
-     if (l>16 && e_fseek(f,l-16,SEEK_CUR)) { 
-	  e_fclose(f); 
-	  return NULL; 
-     }
-     l = find_wav_chunk(f,"data",rifx);
+     l = find_wav_chunk(f,"data",rifx,l-16);
      m = e_ftell(f);
      if (l == -1 || m == -1) {
 	  e_fclose(f);
