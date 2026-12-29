@@ -1702,6 +1702,9 @@ static void test_wav_bad_header(void)
 	  { 0x55,22,2,0,-1,TRUE }		/* Not PCM */
      };
      guint8 file[44+240] = { 0 }, damaged[sizeof(file)];
+#ifdef HAVE_LIBSNDFILE
+     guint8 ext[68+240];
+#endif
      guint i;
 
      memcpy(file,wav_header,sizeof(wav_header));
@@ -1726,6 +1729,24 @@ static void test_wav_bad_header(void)
      /* Truncated files. Shorter ones aren't seen as wav files. */
      for (i=12; i<sizeof(file); i++)
 	  check_wav_header(file,i,i<44 ? -1 : (i-44)/4,i<44);
+
+#ifdef HAVE_LIBSNDFILE
+     /* WAVE_FORMAT_EXTENSIBLE, which Libsndfile reads */
+     memcpy(ext,file,36);
+     memcpy(ext+36,"\26\0\20\0\3\0\0\0"
+	    "\1\0\0\0\0\0\20\0\x80\0\0\xAA\0\x38\x9B\x71",24);
+     memcpy(ext+60,file+36,8+240);
+     put_le(ext+4,sizeof(ext)-8,4);
+     put_le(ext+16,40,4);
+     put_le(ext+20,0xFFFE,2);
+     check_wav_header(ext,sizeof(ext),60,FALSE);
+     put_le(ext+32,0,2);
+     check_wav_header(ext,sizeof(ext),60,TRUE);
+     put_le(ext+22,0,2);
+     check_wav_header(ext,sizeof(ext),-1,TRUE);
+     for (i=12; i<60; i++)
+	  check_wav_header(ext,i,-1,TRUE);
+#endif
 }
 
 static void test_wav_small_in_memory(void)

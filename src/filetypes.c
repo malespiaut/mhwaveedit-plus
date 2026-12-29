@@ -580,6 +580,15 @@ static off_t find_wav_chunk(EFILE *f, char *chunkname, gboolean be)
      }     
 }
 
+static void warn_framebytes(char *filename)
+{
+     char *c = g_strdup_printf(_("The header of the file %s is damaged (0 "
+				 "bytes per frame). The file is opened "
+				 "anyway."),filename);
+     user_warning(c);
+     g_free(c);
+}
+
 static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 {
      EFILE *f;
@@ -592,6 +601,9 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
      gboolean rifx = FALSE;
      Datasource *ds;
      Dataformat fmt;
+#if defined(HAVE_LIBSNDFILE)
+     Chunk *chunk;
+#endif
      f = e_fopen ( filename, EFILE_READ );
      if (!f) return NULL;
      if (e_fread(buf,12,f)) { e_fclose(f); return NULL; }
@@ -605,11 +617,22 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
      if (!memcmp(buf,"RIFX",4)) rifx=TRUE;
      l = find_wav_chunk(f,"fmt ",rifx);
      if ((l == -1) || e_fread_u16_xe(&s,f,rifx)) { e_fclose(f); return NULL; }
+     if (l>=16 && (e_fread_u16_xe(&channels,f,rifx) ||
+		   e_fread_u32_xe(&samplerate,f,rifx) ||
+		   e_fseek(f,4,SEEK_CUR) ||
+		   e_fread_u16_xe(&framebytes,f,rifx) ||
+		   e_fread_u16_xe(&bits,f,rifx))) {
+	  e_fclose(f);
+	  return NULL;
+     }
      if ( l<16 || (s != 0x0001 && s != 0x0003) ) {
 	  e_fclose(f);
 #if defined(HAVE_LIBSNDFILE)
 	  /* Fall back on Libsndfile for reading non-PCM wav files. */
-	  return sndfile_load(filename,dither_mode,bar);
+	  chunk = sndfile_load(filename,dither_mode,bar);
+	  if (chunk != NULL && l>=16 && framebytes == 0)
+	       warn_framebytes(filename);
+	  return chunk;
 #else
 	  c = g_strdup_printf (_("The file %s is a compressed wav file. This "
 			       "program can only work with uncompressed wav "
@@ -619,12 +642,7 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	  return NULL;
 #endif
      }
-     if (e_fread_u16_xe(&channels,f,rifx) ||
-	 e_fread_u32_xe(&samplerate,f,rifx) ||
-	 e_fseek(f,4,SEEK_CUR) ||
-	 e_fread_u16_xe(&framebytes,f,rifx) ||
-	 e_fread_u16_xe(&bits,f,rifx) ||
-	 (l>16 && e_fseek(f,l-16,SEEK_CUR))) { 
+     if (l>16 && e_fseek(f,l-16,SEEK_CUR)) { 
 	  e_fclose(f); 
 	  return NULL; 
      }
@@ -676,13 +694,7 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	  return NULL;
      }
      /* This value isn't needed to read the file */
-     if (framebytes == 0) {
-	  c = g_strdup_printf(_("The header of the file %s is damaged (0 bytes "
-				"per frame). The file is opened anyway."),
-			      filename);
-	  user_warning(c);
-	  g_free(c);
-     }
+     if (framebytes == 0) warn_framebytes(filename);
 
      ds = g_object_new(datasource_get_type(),NULL);
 
