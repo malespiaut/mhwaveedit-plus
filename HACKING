@@ -39,9 +39,10 @@ harder to debug. Most problems that are solved by threads can be
 solved by other means, for example forking, non-blocking IO, select 
 calls, and/or clever coding. Some sound drivers use threads though.
 
-mhWaveEdit doesn't use the GTK+ main loop, instead I have coded my own 
-(mainloop in main.h), allowing me to control the priority of the 
-different activities.
+The timers, sound driver events and background work in mainloop.h are GSources 
+in the default GLib main context, next to the events of GTK. Their priorities 
+decide which activity runs first. mainloop() runs one iteration of the context 
+and is used to wait inside a function, for example for the answer to a dialog.
 
 -- File handling --
 
@@ -116,13 +117,11 @@ links it must supply them:
 - coreui.h: everything that reaches the user interface, that is progress 
   display, messages and questions, file format dialogs and the process output 
   window.
-- mainloop.h: running the main loop, and adding time and constant sources. 
-  mainloop.c is outside the library because it runs GTK's event loop.
 - sound.h: the output_* functions, called by player.c. sound.c is outside the 
   library because the ALSA, JACK and PulseAudio drivers that it includes have 
   preference dialogs.
 
-tests/test-core.c tests the library, with replacements for those functions in 
+tests/test-*.c test the library, with replacements for those functions in 
 tests/stubs.c. Run it with "meson test". The tests need no display and no 
 sound, and they use a temporary home directory.
 
