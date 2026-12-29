@@ -27,12 +27,12 @@ m_dep = cc.find_library('m', required: false)
 sndfile_dep = dependency('sndfile', required: get_option('libsndfile'))
 samplerate_dep = dependency('samplerate', required: get_option('libsamplerate'))
 dl_dep = dependency('dl', required: get_option('ladspa'))
-deps = [
-  dependency('gtk+-2.0', version: '>= 2.24'),
+core_deps = [
+  dependency('gobject-2.0'),
   m_dep, sndfile_dep, samplerate_dep, dl_dep,
 ]
 if get_option('nls')
-  deps += dependency('intl')
+  core_deps += dependency('intl')
   conf.set('ENABLE_NLS', 1)
 endif
 conf.set('HAVE_LIBSNDFILE', sndfile_dep.found())
@@ -45,7 +45,10 @@ conf.set('HAVE_SYS_LADSPA_H', cc.has_header('ladspa.h'))
 alsa_dep = dependency('alsa', required: get_option('alsa'))
 jack_dep = dependency('jack', version: '>= 0.98.0', required: get_option('jack'))
 pulse_dep = dependency('libpulse', version: '>= 0.9.10', required: get_option('pulse'))
-deps += [alsa_dep, jack_dep, pulse_dep]
+deps = core_deps + [
+  dependency('gtk+-2.0', version: '>= 2.24'),
+  alsa_dep, jack_dep, pulse_dep,
+]
 
 conf.set('HAVE_ALSALIB', alsa_dep.found())
 conf.set('HAVE_JACK', jack_dep.found())
