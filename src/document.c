@@ -38,7 +38,7 @@ enum { VIEW_CHANGED_SIGNAL, SELECTION_CHANGED_SIGNAL, CURSOR_CHANGED_SIGNAL,
        STATE_CHANGED_SIGNAL, LAST_SIGNAL };
 static guint document_signals[LAST_SIGNAL] = { 0 };
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(Document,document,G_TYPE_INITIALLY_UNOWNED)
 
 static void document_set_cursor_main(Document *d, off_t cursorpos, 
 				     gboolean playslave, gboolean running,
@@ -90,9 +90,8 @@ static gboolean marklist_equal(struct MarkList *l1, struct MarkList *l2)
      return TRUE;
 }
 
-static void document_init(GtkObject *obj)
+static void document_init(Document *d)
 {
-     Document *d = DOCUMENT(obj);
      d->filename = NULL;
      d->lossy = FALSE;
      d->titlename = NULL;
@@ -113,7 +112,7 @@ static void clear_history(struct HistoryEntry *h)
 	  while (h->next != NULL) h=h->next;
 	  while (h != NULL) {
 	       if (h->chunk != NULL) {
-		    gtk_object_unref(GTK_OBJECT(h->chunk));
+		    g_object_unref(h->chunk);
 		    h->chunk = NULL;
 	       }
 	       clear_marklist(&(h->marks));
@@ -125,7 +124,7 @@ static void clear_history(struct HistoryEntry *h)
      }     
 }
 
-static void document_destroy(GtkObject *object)
+static void document_dispose(GObject *object)
 {
      Document *d = DOCUMENT(object);     
      if (d->filename != NULL) {
@@ -137,13 +136,13 @@ static void document_destroy(GtkObject *object)
 	  d->titlename = NULL;
      }
      if (d->chunk != NULL) {
-	  gtk_object_unref(GTK_OBJECT(d->chunk));
+	  g_object_unref(d->chunk);
 	  d->chunk = NULL;
      }
      clear_history(d->history_pos);
      d->history_pos = NULL;
      list_object_remove(document_objects,object);
-     parent_class->destroy(object);
+     G_OBJECT_CLASS(document_parent_class)->dispose(object);
 }
 
 static void document_state_changed(Document *d)
@@ -151,51 +150,31 @@ static void document_state_changed(Document *d)
      list_object_notify(document_objects,d);
 }
 
-static void document_class_init(GtkObjectClass *klass)
+static void document_class_init(DocumentClass *klass)
 {
-     DocumentClass *dc = DOCUMENT_CLASS(klass);
-     parent_class = gtk_type_class(gtk_object_get_type());
-     
-     klass->destroy = document_destroy;
-     dc->view_changed = NULL;
-     dc->selection_changed = NULL;
-     dc->cursor_changed = NULL;
-     dc->state_changed = document_state_changed;
+     G_OBJECT_CLASS(klass)->dispose = document_dispose;
+     klass->state_changed = document_state_changed;
 
      document_signals[VIEW_CHANGED_SIGNAL] = 
-	  gtk_signal_new("view-changed", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(DocumentClass,view_changed),
-			 gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
+	  g_signal_new("view-changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(DocumentClass,view_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
      document_signals[SELECTION_CHANGED_SIGNAL] = 
-	  gtk_signal_new("selection-changed", GTK_RUN_FIRST, 
-			 GTK_CLASS_TYPE(klass), 
-			 GTK_SIGNAL_OFFSET(DocumentClass,selection_changed),
-			 gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
+	  g_signal_new("selection-changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(DocumentClass,selection_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
      document_signals[CURSOR_CHANGED_SIGNAL] = 
-	  gtk_signal_new("cursor-changed", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(DocumentClass,cursor_changed),
-			 gtk_marshal_NONE__BOOL, GTK_TYPE_NONE, 1, 
-			 GTK_TYPE_BOOL);
+	  g_signal_new("cursor-changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(DocumentClass,cursor_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_BOOLEAN);
      document_signals[STATE_CHANGED_SIGNAL] = 
-	  gtk_signal_new("state-changed", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(DocumentClass,state_changed),
-			 gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
-}
-
-GtkType document_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "Document",
-	       sizeof(Document),
-	       sizeof(DocumentClass),
-	       (GtkClassInitFunc) document_class_init,
-	       (GtkObjectInitFunc) document_init
-	  };
-	  id = gtk_type_unique(gtk_object_get_type(),&info);
-     }
-     return id;
+	  g_signal_new("state-changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(DocumentClass,state_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 Document *document_new_with_file(gchar *filename, StatusBar *bar)
@@ -248,19 +227,18 @@ static void document_set_filename(Document *d, gchar *filename,
 void document_forget_filename(Document *d)
 {
      document_set_filename(d,NULL,FALSE);
-     gtk_signal_emit(GTK_OBJECT(d),document_signals[STATE_CHANGED_SIGNAL]);
+     g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
 }
 
 Document *document_new_with_chunk(Chunk *chunk, gchar *sourcename,
 				  StatusBar *bar)
 {
-     Document *d = (Document *)gtk_type_new(document_get_type());
+     Document *d = (Document *)g_object_new(document_get_type(),NULL);
      /* Don't send the notify signal from document_objects here, since we 
       * haven't added the document yet. */
      document_set_filename(d,sourcename,FALSE);
      d->chunk = chunk;
-     gtk_object_ref(GTK_OBJECT(chunk));
-     gtk_object_sink(GTK_OBJECT(chunk));
+     g_object_ref_sink(chunk);
      d->viewstart = 0;
      d->viewend = chunk->length;
      d->bar = bar;
@@ -287,8 +265,7 @@ gboolean document_save(Document *d, gchar *filename, gint type_id,
 	  clear_history(d->history_pos);
 	  d->history_pos = NULL;
 	  document_set_filename(d,filename,TRUE);
-	  gtk_signal_emit(GTK_OBJECT(d),
-			  document_signals[STATE_CHANGED_SIGNAL]);
+	  g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
      }
      return b;
 }
@@ -299,7 +276,7 @@ static void cursor_cb(off_t pos, off_t bufpos, gboolean is_running)
      if (playing_document != NULL) {
 	  if (!is_running) playing_document=NULL; 
 	  document_set_cursor_main(d,pos,TRUE,is_running,bufpos);
-	  if (!is_running) gtk_object_unref(GTK_OBJECT(d));
+	  if (!is_running) g_object_unref(d);
      }     
 }
 
@@ -332,10 +309,10 @@ void document_play(Document *d, off_t start, off_t end, gboolean loop,
 	   * since for very short files the cursor_cb might be called
 	   * immediately with is_running==FALSE */
 	  playing_document = d;
-	  gtk_object_ref(GTK_OBJECT(d));
+	  g_object_ref(d);
 	  if (player_play(d->chunk,start,end,loop,cursor_cb)) {
 	       playing_document = NULL;
-	       gtk_object_unref(GTK_OBJECT(d));
+	       g_object_unref(d);
 	  }
      }
 
@@ -383,7 +360,7 @@ static void fix_history(Document *d)
 	  /* Create a new history entry and add it to the history */ 
 	  h = g_malloc0(sizeof(*h));
 	  h->chunk = d->chunk;
-	  gtk_object_ref(GTK_OBJECT(d->chunk));
+	  g_object_ref(d->chunk);
 	  h->selstart = d->selstart;
 	  h->selend = d->selend;
 	  h->viewstart = d->viewstart;
@@ -429,10 +406,9 @@ void document_update(Document *d, Chunk *new_chunk,
 	  player_stop();
 
      /* Set the new chunk */
-     gtk_object_unref(GTK_OBJECT(d->chunk));
+     g_object_unref(d->chunk);
      d->chunk = new_chunk;
-     gtk_object_ref(GTK_OBJECT(new_chunk));
-     gtk_object_sink(GTK_OBJECT(new_chunk));
+     g_object_ref_sink(new_chunk);
 
      /* Update the view. We have three cases: */
      if ((d->viewend - d->viewstart) >= new_chunk->length) {
@@ -495,7 +471,7 @@ void document_update(Document *d, Chunk *new_chunk,
      fix_history(d);
 
      /* Emit signal */
-     gtk_signal_emit(GTK_OBJECT(d),document_signals[STATE_CHANGED_SIGNAL]);
+     g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
 }
 
 void document_update_select(Document *d, Chunk *new_chunk, 
@@ -537,11 +513,11 @@ gboolean document_apply(Document *d, chunk_filter_proc proc,
 	  r = chunk_filter( p, proc, eof_proc, amount,
 			    convert, dither_editing, d->bar, title);
 	  /* procend(w); */
-	  gtk_object_sink(GTK_OBJECT(p));
+	  object_sink(p);
 	  if (r) {
 	       rlen = r->length;
 	       c = chunk_replace_part(d->chunk,u,plen,r);
-	       gtk_object_sink(GTK_OBJECT(r));
+	       object_sink(r);
 	       /* If the result is longer, report the difference as an 
 		* insertion at the old selection's right endpoint
 		* If the result is shorter, report the difference as a 
@@ -575,7 +551,7 @@ void document_parse(Document *d, chunk_parse_proc proc,
 	  chunk_parse(c,proc,allchannels,convert,dither_editing,
 		      d->bar,title,0,FALSE);
 	  /* procend(w); */
-	  gtk_object_sink(GTK_OBJECT(c));
+	  object_sink(c);
      }
 }
 
@@ -600,11 +576,11 @@ gboolean document_apply_cb(Document *d, document_apply_proc proc,
 	  p = chunk_get_part(d->chunk, u, d->selend - u);
 	  plen = p->length;
 	  r = proc( p, d->bar, user_data );
-	  gtk_object_sink(GTK_OBJECT(p));
+	  object_sink(p);
 	  if (r) {
 	       rlen = r->length;
 	       c = chunk_replace_part(d->chunk,u,plen,r);
-	       gtk_object_sink(GTK_OBJECT(r));
+	       object_sink(r);
 	       /* If the result is longer, report the difference as an 
 		* insertion at the old selection's right endpoint
 		* If the result is shorter, report the difference as a 
@@ -672,9 +648,7 @@ static void document_set_cursor_main(Document *d, off_t cursorpos,
      d->old_playbufpos = d->playbufpos;
      d->playbufpos = running ? bufpos : -1;
 
-     gtk_signal_emit(GTK_OBJECT(d),
-		     document_signals[CURSOR_CHANGED_SIGNAL],
-		     running);	  
+     g_signal_emit(d,document_signals[CURSOR_CHANGED_SIGNAL],0,running);
 }
 
 void document_set_cursor(Document *d, off_t cursorpos)
@@ -721,7 +695,7 @@ void document_set_view(Document *d, off_t viewstart, off_t viewend)
      if (d->viewstart != viewstart || d->viewend != viewend) {
 	  d->viewstart = viewstart;
 	  d->viewend = viewend;
-	  gtk_signal_emit(GTK_OBJECT(d),document_signals[VIEW_CHANGED_SIGNAL]);
+	  g_signal_emit(d,document_signals[VIEW_CHANGED_SIGNAL],0);
      }
 }
 
@@ -756,8 +730,7 @@ void document_set_selection(Document *d, off_t selstart, off_t selend)
 	  d->old_selend = d->selend;
 	  d->selstart = selstart;
 	  d->selend = selend;
-	  gtk_signal_emit(GTK_OBJECT(d),
-			  document_signals[SELECTION_CHANGED_SIGNAL]);
+	  g_signal_emit(d,document_signals[SELECTION_CHANGED_SIGNAL],0);
      }
 }
 
@@ -805,8 +778,7 @@ void document_set_mark(Document *d, gchar *label, off_t position)
 	       } else {
 		    d->marks.places[i] = position;
 	       }
-	       gtk_signal_emit(GTK_OBJECT(d),
-			       document_signals[STATE_CHANGED_SIGNAL]);
+	       g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
 	       return;
 	  }
      if (d->marks.length == d->marks.alloced) {
@@ -819,8 +791,7 @@ void document_set_mark(Document *d, gchar *label, off_t position)
      d->marks.names[d->marks.length] = g_strdup(label);
      d->marks.places[d->marks.length] = position;
      d->marks.length ++;
-     gtk_signal_emit(GTK_OBJECT(d),
-		     document_signals[STATE_CHANGED_SIGNAL]);
+     g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
 }
 
 off_t document_get_mark(Document *d, const gchar *label)
@@ -837,8 +808,7 @@ void document_clear_marks(Document *d)
 {
      if (d->marks.length > 0) {
 	  clear_marklist(&(d->marks));
-	  gtk_signal_emit(GTK_OBJECT(d),
-			  document_signals[STATE_CHANGED_SIGNAL]);
+	  g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
      }
 }
 
@@ -868,12 +838,12 @@ static void get_state_from_history(Document *d)
      d->viewend = d->history_pos->viewend;
      d->selstart = d->history_pos->selstart;
      d->selend = d->history_pos->selend;
-     gtk_object_unref(GTK_OBJECT(d->chunk));
+     g_object_unref(d->chunk);
      d->chunk = d->history_pos->chunk;
-     gtk_object_ref(GTK_OBJECT(d->chunk));
+     g_object_ref(d->chunk);
      if (d->cursorpos > d->chunk->length) d->cursorpos = d->chunk->length;
      copy_marklist(&(d->marks),&(d->history_pos->marks));
-     gtk_signal_emit(GTK_OBJECT(d),document_signals[STATE_CHANGED_SIGNAL]);
+     g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
 }
 
 void document_undo(Document *d)

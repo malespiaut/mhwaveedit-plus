@@ -312,7 +312,7 @@ static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar,
      r = pipe_dialog_pipe_chunk(chunk,cmd_buf,FALSE,dither_editing,bar,
 				&clipcount);
      if (r != NULL && clipwarn(clipcount,TRUE)) {
-	  gtk_object_sink(GTK_OBJECT(r));
+	  object_sink(r);
 	  return NULL;
      }
      return r;
@@ -333,10 +333,10 @@ static Chunk *sox_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 	  (chunk->format.samplesize == 3 || chunk->format.packing!=0))) {
 	  c = chunk_convert_sampletype(chunk,&stype);
 	  d = sox_dialog_apply_proc_main(c,bar,user_data);
-	  gtk_object_sink(GTK_OBJECT(c));
+	  object_sink(c);
 	  if (d == NULL) return NULL; /* SoX failed or the user cancelled */
 	  r = chunk_convert_sampletype(d,&(chunk->format));
-	  gtk_object_sink(GTK_OBJECT(d));
+	  object_sink(d);
 	  return r;
      } else
 	  return sox_dialog_apply_proc_main(chunk,bar,user_data);

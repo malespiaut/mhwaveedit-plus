@@ -30,9 +30,9 @@
 #include "statusbar.h"
 #include "dataformat.h"
 
-#define DATASOURCE(obj) GTK_CHECK_CAST(obj,datasource_get_type(),Datasource)
-#define DATASOURCE_CLASS(klass) GTK_CHECK_CLASS_CAST(klass,datasource_get_type(),DatasourceClass)
-#define IS_DATASOURCE(obj) GTK_CHECK_TYPE(obj,datasource_get_type())
+#define DATASOURCE(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,datasource_get_type(),Datasource)
+#define DATASOURCE_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,datasource_get_type(),DatasourceClass)
+#define IS_DATASOURCE(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,datasource_get_type())
 
 #ifndef HAVE_LIBSNDFILE
 #define SNDFILE void
@@ -88,7 +88,7 @@ struct _Datasource;
 
 struct _Datasource {
 
-     GtkObject object;
+     GInitiallyUnowned object;
 
      gint type;
 
@@ -143,11 +143,11 @@ struct _Datasource {
 typedef struct _Datasource Datasource;
 
 typedef struct {
-     GtkObjectClass klass;
+     GInitiallyUnownedClass klass;
 } DatasourceClass;
 
 
-GtkType datasource_get_type(void);
+GType datasource_get_type(void);
 
 /* ------------ 
  * CONSTRUCTORS 
@@ -244,6 +244,15 @@ guint datasource_read_array_fp(Datasource *source, off_t sampleno,
 /* -------
  * VARIOUS 
  * ------- */
+
+
+/* Frees the Chunk or Datasource obj if it's still floating, i.e. if nobody has
+ * taken a reference to it. Otherwise does nothing. */
+static inline void object_sink(gpointer obj)
+{
+     g_object_ref_sink(obj);
+     g_object_unref(obj);
+}
 
 
 /* Returns the number of active Datasource objects */

@@ -409,13 +409,13 @@ static void mainwindow_destroy(GtkObject *obj)
      list_object_remove(mainwindow_objects, obj);
 
      if ( w->doc != NULL ) {
-	  gtk_signal_disconnect_by_data(GTK_OBJECT(w->doc),obj);
-	  gtk_object_unref(GTK_OBJECT(w->doc));
+	  g_signal_handlers_disconnect_by_data(w->doc,obj);
+	  g_object_unref(w->doc);
 	  w->doc = NULL;
      }
 
      if (list_object_get_size(mainwindow_objects) == 0) {
-	  if (clipboard) gtk_object_unref ( GTK_OBJECT(clipboard) );
+	  if (clipboard) g_object_unref(clipboard);
 	  clipboard = NULL;
 	  quitflag = TRUE;
 	  geometry_stack_save_to_inifile("windowGeometry",
@@ -731,16 +731,15 @@ static Mainwindow *mainwindow_set_document(Mainwindow *w, Document *d,
      }
      w->doc = d;
      document_set_followmode(d,w->followmode);
-     gtk_object_ref(GTK_OBJECT(w->doc));
-     gtk_object_sink(GTK_OBJECT(w->doc));
-     gtk_signal_connect(GTK_OBJECT(d),"view_changed",
-			GTK_SIGNAL_FUNC(mainwindow_view_changed),w);
-     gtk_signal_connect(GTK_OBJECT(d),"selection_changed",
-			GTK_SIGNAL_FUNC(mainwindow_selection_changed),w);
-     gtk_signal_connect(GTK_OBJECT(d),"cursor_changed",
-			GTK_SIGNAL_FUNC(mainwindow_cursor_changed),w);
-     gtk_signal_connect(GTK_OBJECT(d),"state_changed",
-			GTK_SIGNAL_FUNC(mainwindow_state_changed),w);
+     g_object_ref_sink(w->doc);
+     g_signal_connect(d,"view_changed",
+		      G_CALLBACK(mainwindow_view_changed),w);
+     g_signal_connect(d,"selection_changed",
+		      G_CALLBACK(mainwindow_selection_changed),w);
+     g_signal_connect(d,"cursor_changed",
+		      G_CALLBACK(mainwindow_cursor_changed),w);
+     g_signal_connect(d,"state_changed",
+		      G_CALLBACK(mainwindow_state_changed),w);
      chunk_view_set_document ( w->view, d );
      document_set_status_bar(d, w->statusbar);
      fix_title(w);
@@ -811,7 +810,7 @@ static void file_saveselection(GtkMenuItem *menuitem, gpointer user_data)
 			w->doc->selend-w->doc->selstart);
      if (!chunk_save(c,fn,type_id,use_defs,dither_editing,w->statusbar))
 	  inifile_set("lastSaveFile",fn);
-     gtk_object_sink(GTK_OBJECT(c));     
+     object_sink(c);     
      g_free(fn);
 }
 
@@ -824,8 +823,8 @@ static void file_close(GtkMenuItem *menuitem, gpointer user_data)
      if (list_object_get_size(mainwindow_objects)==1 &&
 	 w->doc != NULL) {
 	  chunk_view_set_document(w->view, NULL);
-	  gtk_signal_disconnect_by_data(GTK_OBJECT(w->doc),w);
-	  gtk_object_unref(GTK_OBJECT(w->doc));
+	  g_signal_handlers_disconnect_by_data(w->doc,w);
+	  g_object_unref(w->doc);
 	  w->doc = NULL;
 	  fix_title(w);
 	  set_sensitive(w->need_chunk_items,FALSE);
@@ -886,14 +885,13 @@ static void edit_cut(GtkMenuItem *menuitem, gpointer user_data)
      Chunk *chunk, *part;
      Mainwindow *w = MAINWINDOW(user_data);
      g_assert (w->doc->selend != w->doc->selstart);
-     if (clipboard) gtk_object_unref(GTK_OBJECT(clipboard));
+     if (clipboard) g_object_unref(clipboard);
      part = chunk_get_part( w->doc->chunk, w->doc->selstart,
 			    w->doc->selend - w->doc->selstart);
      chunk = chunk_remove_part( w->doc->chunk, w->doc->selstart,
 				w->doc->selend - w->doc->selstart);
      clipboard = part;
-     gtk_object_ref(GTK_OBJECT(clipboard));
-     gtk_object_sink(GTK_OBJECT(clipboard));
+     g_object_ref_sink(clipboard);
 
      document_update(w->doc, chunk, w->doc->selstart, -(clipboard->length));
      list_object_foreach(mainwindow_objects, (GFunc)update_clipboard_items, 
@@ -913,11 +911,10 @@ static void edit_copy(GtkMenuItem *menu_item, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      g_assert (w->doc->selend != w->doc->selstart);
-     if (clipboard) gtk_object_unref(GTK_OBJECT(clipboard));
+     if (clipboard) g_object_unref(clipboard);
      clipboard = chunk_get_part(w->doc->chunk, w->doc->selstart, 
 				w->doc->selend - w->doc->selstart);
-     gtk_object_ref(GTK_OBJECT(clipboard));
-     gtk_object_sink(GTK_OBJECT(clipboard));
+     g_object_ref_sink(clipboard);
 
      list_object_foreach(mainwindow_objects, (GFunc)update_clipboard_items, 
 			 (gpointer)w);
@@ -940,7 +937,7 @@ static void edit_paste(GtkMenuItem *menu_item, gpointer user_data)
      }
      cl = c->length;
      nc = chunk_insert(w->doc->chunk,c,w->doc->cursorpos);     
-     gtk_object_sink(GTK_OBJECT(c));
+     object_sink(c);
 
      cp = w->doc->cursorpos;
      document_update_select(w->doc, nc, cp, cl, cp, cp + cl);
@@ -966,7 +963,7 @@ static void edit_pasteover(GtkMenuItem *menuitem, gpointer user_data)
      orig_len = MIN(w->doc->chunk->length-w->doc->cursorpos, dl);
      c = chunk_replace_part(w->doc->chunk, w->doc->cursorpos, 
 			    orig_len, d);
-     gtk_object_sink(GTK_OBJECT(d));
+     object_sink(d);
 
      document_update_select(w->doc, c, 0, 0, w->doc->cursorpos,
 			    w->doc->cursorpos + dl);
@@ -991,13 +988,13 @@ static void edit_mixpaste(GtkMenuItem *menuitem, gpointer user_data)
      p = chunk_get_part(w->doc->chunk,w->doc->cursorpos,d->length);
      partlen = p->length;
      y = chunk_mix(p,d,dither_editing,w->statusbar);
-     gtk_object_sink(GTK_OBJECT(p));
+     object_sink(p);
      if (!y) return;
      c = chunk_replace_part(w->doc->chunk,w->doc->cursorpos,partlen,y);
-     gtk_object_sink(GTK_OBJECT(y));
+     object_sink(y);
      document_update_select(w->doc, c, 0, 0, w->doc->cursorpos,
 			    w->doc->cursorpos + d->length);
-     gtk_object_sink(GTK_OBJECT(d));
+     object_sink(d);
 }
 
 static void edit_pastetonew(GtkMenuItem *menuitem, gpointer user_data)
@@ -1649,12 +1646,12 @@ static void edit_insertsilence(GtkMenuItem *menuitem, gpointer user_data)
      nc = chunk_insert(w->doc->chunk, c, w->doc->cursorpos);
      cp = w->doc->cursorpos;
      document_update_select(w->doc, nc, cp, c->length, cp, cp + c->length);
-     gtk_object_sink(GTK_OBJECT(c));
+     object_sink(c);
 }
 
 static void edit_clearclipboard(GtkMenuItem *menuitem, gpointer user_data)
 {
-     gtk_object_unref(GTK_OBJECT(clipboard));
+     g_object_unref(clipboard);
      clipboard = NULL;
      list_object_foreach(mainwindow_objects, 
 			 (GFunc)update_clipboard_items, NULL);

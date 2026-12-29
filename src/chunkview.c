@@ -124,8 +124,8 @@ static void chunk_view_destroy (GtkObject *object)
 {
      ChunkView *cv = CHUNKVIEW(object);
      if (cv->doc != NULL) {
-	  gtk_signal_disconnect_by_data(GTK_OBJECT(cv->doc),cv);
-	  gtk_object_unref(GTK_OBJECT(cv->doc));
+	  g_signal_handlers_disconnect_by_data(cv->doc,cv);
+	  g_object_unref(cv->doc);
      }
      cv->doc = NULL;
      parent_class->destroy(object);
@@ -764,21 +764,20 @@ void chunk_view_set_document(ChunkView *cv, Document *doc)
 {
      if (cv->doc == doc) return;
      if (cv->doc != NULL) {
-	  gtk_signal_disconnect_by_data(GTK_OBJECT(cv->doc),cv);
-	  gtk_object_unref(GTK_OBJECT(cv->doc));
+	  g_signal_handlers_disconnect_by_data(cv->doc,cv);
+	  g_object_unref(cv->doc);
      }
      cv->doc = doc;
      if (doc != NULL) { 
-	  gtk_object_ref(GTK_OBJECT(doc)); 
-	  gtk_object_sink(GTK_OBJECT(doc)); 
-	  gtk_signal_connect(GTK_OBJECT(doc),"view_changed",
-			     GTK_SIGNAL_FUNC(chunk_view_changed),cv);
-	  gtk_signal_connect(GTK_OBJECT(doc),"state_changed",
-			     GTK_SIGNAL_FUNC(chunk_view_changed),cv);
-	  gtk_signal_connect(GTK_OBJECT(doc),"selection_changed",
-			     GTK_SIGNAL_FUNC(chunk_view_selection_changed),cv);
-	  gtk_signal_connect(GTK_OBJECT(doc),"cursor_changed",
-			     GTK_SIGNAL_FUNC(chunk_view_cursor_changed),cv);
+	  g_object_ref_sink(doc); 
+	  g_signal_connect(doc,"view_changed",
+			   G_CALLBACK(chunk_view_changed),cv);
+	  g_signal_connect(doc,"state_changed",
+			   G_CALLBACK(chunk_view_changed),cv);
+	  g_signal_connect(doc,"selection_changed",
+			   G_CALLBACK(chunk_view_selection_changed),cv);
+	  g_signal_connect(doc,"cursor_changed",
+			   G_CALLBACK(chunk_view_cursor_changed),cv);
      }
      chunk_view_changed(cv->doc,cv);
 }

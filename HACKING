@@ -54,7 +54,7 @@ Above that is the Datasource layer. Each Datasource object gives access
 to some audio data. The data can be in a file, in memory or converted 
 from another datasource. The Datasources are "immutable", meaning the 
 data never changes after the datasource has been created. The objects 
-are using the standard GtkObject reference counting scheme so data in 
+are using the standard GObject reference counting scheme so data in 
 memory and temporary files are removed when nobody needs them anymore.
 
 The Chunk layer is above the Datasource layer. A Chunk object is a 
