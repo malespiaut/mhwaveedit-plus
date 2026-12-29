@@ -460,7 +460,7 @@ static GtkWidget *other_dialog_build_preset_list(RecordDialog *rd)
 	  if (rf->name == NULL) continue;
 	  a = gtk_list_item_new_with_label(rf->name);
 	  gtk_container_add(GTK_CONTAINER(other_dialog.preset_list),a);
-	  gtk_object_set_data(GTK_OBJECT(a),"fmt",rf);
+	  g_object_set_data(G_OBJECT(a),"fmt",rf);
 	  if (n != NULL && rf->name != NULL && !strcmp(n,rf->name))
 	       x = a;
      }
@@ -471,7 +471,7 @@ static void other_dialog_select_child(GtkList *list, GtkWidget *widget,
 				      gpointer user_data)
 {
      RecordFormat *rf;
-     rf = gtk_object_get_data(GTK_OBJECT(widget),"fmt");
+     rf = g_object_get_data(G_OBJECT(widget),"fmt");
      format_selector_set(other_dialog.fs, &(rf->fmt));
      gtk_entry_set_text(other_dialog.name_entry, rf->name);
 }
@@ -482,7 +482,7 @@ static void other_dialog_preset_item_added(ListObject *lo, RecordFormat *rf,
      GtkWidget *a;
      a = gtk_list_item_new_with_label(rf->name);
      gtk_container_add(GTK_CONTAINER(other_dialog.preset_list),a);
-     gtk_object_set_data(GTK_OBJECT(a),"fmt",rf);
+     g_object_set_data(G_OBJECT(a),"fmt",rf);
      gtk_widget_show(a);
 }
 
@@ -493,7 +493,7 @@ static void other_dialog_preset_item_removed(ListObject *lo, gpointer item,
      gpointer p;
      l = gtk_container_get_children(GTK_CONTAINER(other_dialog.preset_list));
      for (; l!=NULL; l=l->next) {
-	  p = gtk_object_get_data(GTK_OBJECT(l->data),"fmt");
+	  p = g_object_get_data(G_OBJECT(l->data),"fmt");
 	  if (p == item) {
 	       gtk_container_remove(GTK_CONTAINER(other_dialog.preset_list),
 				    GTK_WIDGET(l->data));

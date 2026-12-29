@@ -234,10 +234,10 @@ static void color_select(GtkList *list, GtkWidget *widget,
 			 gpointer user_data)
 {
      GtkColorSelection *cs = GTK_COLOR_SELECTION(user_data);
-     GdkColor *c = (GdkColor *)gtk_object_get_user_data(GTK_OBJECT(widget));
+     GdkColor *c = (GdkColor *)g_object_get_data(G_OBJECT(widget),"user_data");
      gdouble color[4];
      
-     gtk_object_set_user_data(GTK_OBJECT(cs),widget);
+     g_object_set_data(G_OBJECT(cs),"user_data",widget);
      color[0] = ((gdouble)(c->red))/65535.0;
      color[1] = ((gdouble)(c->green))/65535.0;
      color[2] = ((gdouble)(c->blue))/65535.0;
@@ -252,8 +252,8 @@ static void color_set(GtkColorSelection *selection, gpointer user_data)
      GtkWidget *widget;
      GdkColor *c;
      gtk_color_selection_get_color(selection,color);
-     widget = GTK_WIDGET(gtk_object_get_user_data(GTK_OBJECT(selection)));
-     c = gtk_object_get_user_data(GTK_OBJECT(widget));
+     widget = GTK_WIDGET(g_object_get_data(G_OBJECT(selection),"user_data"));
+     c = g_object_get_data(G_OBJECT(widget),"user_data");
      c->red = (guint)(color[0]*65535.0);
      c->green = (guint)(color[1]*65535.0);
      c->blue = (guint)(color[2]*65535.0);
@@ -304,8 +304,8 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
      for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++) {
 	  e = gtk_list_item_new();
-	  gtk_object_set_user_data(GTK_OBJECT(e),
-				   (gpointer)(&ctable[i-FIRST_CUSTOM_COLOR]));
+	  g_object_set_data(G_OBJECT(e),"user_data",
+			    (gpointer)(&ctable[i-FIRST_CUSTOM_COLOR]));
 	  gtk_container_add(GTK_CONTAINER(d),e);
 	  f = gtk_hbox_new(FALSE,3);
 	  gtk_container_set_border_width(GTK_CONTAINER(f),3);
@@ -397,12 +397,12 @@ static void tempdir_up_click(GtkButton *button, gpointer user_data)
      w = cd->selected_tempdir;
      pos = gtk_list_child_position(cd->tempdirs,w);
      if (pos == 0) return;
-     gtk_object_ref(GTK_OBJECT(w));
+     g_object_ref(w);
      gtk_container_remove(GTK_CONTAINER(cd->tempdirs),w);
      l = g_list_append(NULL,w);
      gtk_list_insert_items(cd->tempdirs,l,pos-1);
      gtk_list_toggle_row(cd->tempdirs,w);
-     gtk_object_unref(GTK_OBJECT(w));
+     g_object_unref(w);
 }
 
 static void tempdir_down_click(GtkButton *button, gpointer user_data)
@@ -414,12 +414,12 @@ static void tempdir_down_click(GtkButton *button, gpointer user_data)
      w = cd->selected_tempdir;
      pos = gtk_list_child_position(cd->tempdirs,w);
      /* if (pos == 0) return; */
-     gtk_object_ref(GTK_OBJECT(w));
+     g_object_ref(w);
      gtk_container_remove(GTK_CONTAINER(cd->tempdirs),w);
      l = g_list_append(NULL,w);
      gtk_list_insert_items(cd->tempdirs,l,pos+1);
      gtk_list_toggle_row(cd->tempdirs,w);
-     gtk_object_unref(GTK_OBJECT(w));
+     g_object_unref(w);
 }
 
 static void tempdir_browse_click(GtkButton *button, gpointer user_data)

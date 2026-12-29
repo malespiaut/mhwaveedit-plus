@@ -173,10 +173,10 @@ gpointer mp3_get_settings(void)
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
      gtk_widget_show_all(a);
      
-     gtk_object_ref(GTK_OBJECT(mp3_get_settings_data.type_combo));
-     gtk_object_ref(GTK_OBJECT(mp3_get_settings_data.subtype_combo));
-     gtk_object_ref(GTK_OBJECT(mp3_get_settings_data.arg_entry));
-     gtk_object_ref(GTK_OBJECT(mp3_get_settings_data.set_default));
+     g_object_ref(mp3_get_settings_data.type_combo);
+     g_object_ref(mp3_get_settings_data.subtype_combo);
+     g_object_ref(mp3_get_settings_data.arg_entry);
+     g_object_ref(mp3_get_settings_data.set_default);
 
      mp3_get_settings_data.destroyed_flag = FALSE;
      mp3_get_settings_data.ok_flag = FALSE;
@@ -220,10 +220,10 @@ gpointer mp3_get_settings(void)
 	  }	  
      } else p = NULL;
 
-     gtk_object_unref(GTK_OBJECT(mp3_get_settings_data.type_combo));
-     gtk_object_unref(GTK_OBJECT(mp3_get_settings_data.subtype_combo));
-     gtk_object_unref(GTK_OBJECT(mp3_get_settings_data.arg_entry));
-     gtk_object_unref(GTK_OBJECT(mp3_get_settings_data.set_default));
+     g_object_unref(mp3_get_settings_data.type_combo);
+     g_object_unref(mp3_get_settings_data.subtype_combo);
+     g_object_unref(mp3_get_settings_data.arg_entry);
+     g_object_unref(mp3_get_settings_data.set_default);
      
      g_list_free(mp3_get_settings_data.preset_list);
      g_list_foreach(mp3_get_settings_data.bitrate_list,(GFunc)g_free,NULL);

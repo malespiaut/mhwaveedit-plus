@@ -259,7 +259,7 @@ static gboolean echo_func(GtkWidget *widget, GdkEvent *event, gpointer user_data
 static void user_choice_select_child(GtkList *list, GtkWidget *widget,
 				     gpointer user_data)
 {
-     user_choice_choice = gtk_object_get_data(GTK_OBJECT(widget),"choice");
+     user_choice_choice = g_object_get_data(G_OBJECT(widget),"choice");
 }
 
 gint user_choice(gchar **choices, guint def, gchar *windowtitle, 
@@ -297,7 +297,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      gtk_list_set_selection_mode(GTK_LIST(list),GTK_SELECTION_SINGLE);
      for (i=0; choices[i]!=NULL; i++) {
 	  w = gtk_list_item_new_with_label(choices[i]);
-	  gtk_object_set_data(GTK_OBJECT(w),"choice",choices+i);
+	  g_object_set_data(G_OBJECT(w),"choice",choices+i);
 	  gtk_container_add(GTK_CONTAINER(list),w);
 	  if (i == def) gtk_list_select_child(GTK_LIST(list),w);
      }

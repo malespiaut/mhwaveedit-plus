@@ -315,8 +315,8 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
      b2 = GTK_BOX(gtk_vbox_new(FALSE,8));
      gtk_box_pack_start(b2,GTK_WIDGET(b1),FALSE,FALSE,0);
 
-     gtk_object_ref(GTK_OBJECT(usedef));
-     gtk_object_ref(GTK_OBJECT(typesel));
+     g_object_ref(usedef);
+     g_object_ref(typesel);
 
      gtk_widget_show_all(GTK_WIDGET(b2));
 
@@ -340,8 +340,8 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
      *type_id = combo_selected_index(COMBO(typesel)) - 1;
 
      g_free(lsd);
-     gtk_object_unref(GTK_OBJECT(typesel));
-     gtk_object_unref(GTK_OBJECT(usedef));
+     g_object_unref(typesel);
+     g_object_unref(usedef);
      return filename;
      
 }
