@@ -219,13 +219,11 @@ static gboolean color_expose(GtkWidget *widget, GdkEventExpose *event,
 			     gpointer user_data)
 {
      GdkColor *c = (GdkColor *)user_data;
-     GdkGC *gc;
-     gc = gdk_gc_new(gtk_widget_get_window(widget));     
-     gdk_gc_set_foreground(gc,c);
-     gdk_draw_rectangle(gtk_widget_get_window(widget),gc,TRUE,
-			event->area.x,event->area.y,event->area.width,
-			event->area.height);
-     gdk_gc_unref(gc);
+     cairo_t *cr;
+     cr = gdk_cairo_create(gtk_widget_get_window(widget));
+     gdk_cairo_set_source_color(cr,c);
+     cairo_paint(cr);
+     cairo_destroy(cr);
      return TRUE;
 }
 
@@ -257,7 +255,6 @@ static void color_set(GtkColorSelection *selection, gpointer user_data)
      c->red = (guint)(color[0]*65535.0);
      c->green = (guint)(color[1]*65535.0);
      c->blue = (guint)(color[2]*65535.0);
-     gdk_colormap_alloc_color(gdk_colormap_get_system(),c,FALSE,TRUE);     
      gtk_widget_queue_draw(widget);
 }
 

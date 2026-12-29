@@ -52,7 +52,7 @@ extern gchar *color_names[];
 extern gchar *color_inifile_entry[];
 
 GdkColor *get_color(enum Color c);
-GdkGC *get_gc(enum Color c, GtkWidget *wid);
+void set_source_color(cairo_t *cr, enum Color c);
 void set_custom_colors(GdkColor *c);
 void save_colors(void);
 

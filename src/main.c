@@ -228,8 +228,9 @@ int main(int argc, char **argv)
 
 
 
-static gboolean color_alloced[LAST_COLOR] = { 0 };
-GdkColor color_table[LAST_COLOR];
+static GdkColor color_table[LAST_COLOR] = {
+     [WHITE] = { 0, 0xffff, 0xffff, 0xffff }
+};
 
 /* old defaults
 GdkColor factory_default_colors[] = {
@@ -246,7 +247,6 @@ GdkColor factory_default_colors[] = {
      { 0, 43776, 11776, 0 }, { 0, 0xff00, 0xff00, 0xff00 },
      { 0, 0x8000, 0x8000, 0x8000 }, { 0, 0x6200, 0x7c00, 0x5e00 }
 };
-static GdkGC *gc_table[LAST_COLOR] = { };
 
 gchar *color_names[] = {
     N_("Black"),
@@ -271,27 +271,12 @@ gchar *color_inifile_entry[] = { NULL, NULL, "colorBG",
 
 GdkColor *get_color(enum Color c)
 {
-     if (!color_alloced[c]) {
-	  if (c == BLACK) 
-	       gdk_color_black(gdk_colormap_get_system(),&color_table[c]);
-	  else if (c == WHITE)
-	       gdk_color_white(gdk_colormap_get_system(),&color_table[c]);
-	  else {
-	       gdk_colormap_alloc_color(gdk_colormap_get_system(),
-					&color_table[c],FALSE,TRUE);	       
-	  }
-     }
-     color_alloced[c] = TRUE;
      return &color_table[c];
 }
 
-GdkGC *get_gc(enum Color c, GtkWidget *w)
+void set_source_color(cairo_t *cr, enum Color c)
 {
-     if (gc_table[c] == NULL) {
-	  gc_table[c] = gdk_gc_new(gtk_widget_get_window(w));
-	  gdk_gc_set_foreground(gc_table[c],get_color(c));
-     }
-     return gc_table[c];
+     gdk_cairo_set_source_color(cr,&color_table[c]);
 }
 
 static void parse_color(gchar *str, GdkColor *color)
@@ -329,13 +314,6 @@ void set_custom_colors(GdkColor *c)
      } else 
 	  memcpy(&color_table[FIRST_CUSTOM_COLOR],c,
 		 CUSTOM_COLOR_COUNT*sizeof(GdkColor));
-     memset(color_alloced,0,sizeof(color_alloced));
-     for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++) {
-	  if (gc_table[i] != NULL) {
-	       gdk_gc_unref(gc_table[i]);
-	       gc_table[i] = NULL;
-	  }
-     }
      mainwindow_repaint_views();
 }
 
