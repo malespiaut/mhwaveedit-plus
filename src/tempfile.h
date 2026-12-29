@@ -82,6 +82,13 @@ gchar *get_temp_directory(guint num);
 gchar *get_temp_filename(guint dirnum);
 gchar *get_temp_filename_d(gchar *dir);
 
+/* The temporary files are in directories with this name, followed by the
+ * process ID and random characters, inside the temporary directories. */
+#define PRIVATE_DIR_PREFIX "mhwaveedit-dir-"
+
+/* Removes the private directories of this process that are empty */
+void remove_private_directories(void);
+
 
 /* Creates a wav file header for the specified sample format and size and 
  * puts it in the supplied buffer. 

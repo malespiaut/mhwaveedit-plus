@@ -259,13 +259,47 @@ gchar *get_temp_directory(guint num)
 
 G_LOCK_DEFINE_STATIC(tempfile);
 
+/* Maps each used temporary directory to our private directory inside it */
+static GHashTable *private_dirs = NULL;
+
+/* Temporary files can have any permissions, since they may have been moved
+ * here or be linked to a saved file. So they are kept in a directory that only
+ * the user can open. */
+static gchar *get_private_directory(gchar *dir)
+{
+     gchar *c;
+     if (private_dirs == NULL)
+	  private_dirs = g_hash_table_new_full(g_str_hash,g_str_equal,g_free,
+					       g_free);
+     c = g_hash_table_lookup(private_dirs,dir);
+     if (c != NULL && file_is_directory(c)) return c;
+     c = g_strdup_printf("%s/" PRIVATE_DIR_PREFIX "%d-XXXXXX",dir,
+			 (int)getpid());
+     /* If this fails, the error is reported when the file can't be opened */
+     g_mkdtemp(c);
+     g_hash_table_insert(private_dirs,g_strdup(dir),c);
+     return c;
+}
+
+void remove_private_directories(void)
+{
+     GHashTableIter iter;
+     gpointer c;
+     if (private_dirs == NULL) return;
+     g_hash_table_iter_init(&iter,private_dirs);
+     while (g_hash_table_iter_next(&iter,NULL,&c)) rmdir(c);
+     g_hash_table_destroy(private_dirs);
+     private_dirs = NULL;
+}
+
 gchar *get_temp_filename_d(gchar *dir)
 {
      gchar *c;
      /* printf("%s\n",d); */
      G_LOCK(tempfile);
      if (dir != NULL)
-	  c =  g_strdup_printf("%s/mhwaveedit-temp-%d-%04d-%d",dir,
+	  c =  g_strdup_printf("%s/mhwaveedit-temp-%d-%04d-%d",
+			       get_private_directory(dir),
 			       (int)getpid(),++tempfile_count,
 			       session_get_id());
      else c = NULL;
