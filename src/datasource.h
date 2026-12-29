@@ -113,6 +113,8 @@ struct _Datasource {
 	       off_t offset;  /* Offset of data in file (bytes) */
 	       EFILE *handle;
 	       off_t pos;     /* Current position in file (bytes) */
+	       gboolean can_link; /* TEMPFILE created by us and not yet saved
+				   * under another name (see wav_save) */
 	  } virtual;
 
 	  /* --- DATASOURCE_REAL ---*/

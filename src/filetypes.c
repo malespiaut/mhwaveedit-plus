@@ -24,7 +24,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
+#ifdef __linux__
+#include <sys/xattr.h>
+#endif
 #include <signal.h>
 #include <unistd.h>
 #include <errno.h>
@@ -355,6 +359,57 @@ static gchar *resource_fork_name(gchar *filename)
      return name;
 }
 
+/* Gives a newly saved file the permissions of the file that it replaces. The
+ * new file must be in a private folder. If something can't be kept, access is
+ * removed, so that the file isn't opened up to more people than before. */
+static gboolean copy_permissions(gchar *from, gchar *to)
+{
+     struct stat old,new;
+     mode_t mode;
+     gboolean group_kept;
+     gchar *c;
+     gint i;
+#ifdef __linux__
+     static const gchar acl_name[] = "system.posix_acl_access";
+     gchar acl[65536]; /* XATTR_SIZE_MAX */
+     ssize_t acl_size;
+#endif
+
+     if (stat(from,&old) || stat(to,&new)) goto fail;
+     mode = old.st_mode & 0777;
+     /* Only root can keep the owner */
+     group_kept = (chown(to,old.st_uid,old.st_gid) == 0 ||
+		   chown(to,-1,old.st_gid) == 0 ||
+		   new.st_gid == old.st_gid);
+     /* The old group now has the access of all others, and the new group had it
+      * before, so give both only what both had. */
+     if (!group_kept) mode &= 0700 | (((mode>>3) & mode & 7) * 011);
+
+#ifdef __linux__
+     /* The new file may have got an ACL from the folder */
+     removexattr(to,acl_name);
+     acl_size = getxattr(from,acl_name,acl,sizeof(acl));
+     /* With an ACL, the group bits of the mode are a limit for all its entries
+      * and not the access of the group, so they can't be used without it. */
+     if (acl_size < 0 ? (errno != ENODATA && errno != ENOTSUP) :
+	 (!group_kept || setxattr(to,acl_name,acl,acl_size,0) != 0))
+	  mode &= 0700;
+#endif
+
+     if (chmod(to,mode) == 0) return FALSE;
+     /* Some file systems don't have modes, but show the same for all files */
+     i = errno;
+     if (stat(to,&new) == 0 && (new.st_mode & 0777) == mode) return FALSE;
+     errno = i;
+
+fail:
+     c = g_strdup_printf(_("Could not set the permissions of %s: %s"),to,
+			 strerror(errno));
+     user_error(c);
+     g_free(c);
+     return TRUE;
+}
+
 /* Gives a newly saved file its right name. The old file must be gone. If this
  * fails, the new file is kept. */
 static gboolean move_saved_file(gchar *newfile, gchar *filename)
@@ -466,6 +521,10 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
 	  g_free(d);
      }
      status_bar_end_progress(bar);
+
+     if (!res && replace)
+	  res = copy_permissions(target,savename) ||
+	       (file_exists(forkname) && copy_permissions(target,forkname));
 
      /* The old file may still be in use, so we may need to move or copy it
       * into a tempfile... */
@@ -705,18 +764,21 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 
      /* If we're saving an entire TEMPFILE and it's in WAV format, we can just 
       * link to it (this speeds up things like saving directly after
-      * recording). If linking fails, we do a regular save. */
+      * recording). If linking fails, we do a regular save. Links share their
+      * permissions, so only the first save may link, and never to a file that
+      * was moved here by datasource_backup_unlink. */
      if (chunk->parts != NULL) {
 	  dp = (DataPart *)chunk->parts->data;
 	  ds = dp->ds;
      }
      if (dp != NULL && chunk->parts->next == NULL &&
 	 dp->position == 0 && dp->length == ds->length && 
-	 (ds->type == DATASOURCE_TEMPFILE) &&
+	 (ds->type == DATASOURCE_TEMPFILE) && ds->data.virtual.can_link &&
 	 (ds->data.virtual.offset == 44 || 
 	  (ieee_le_compatible && ds->data.virtual.offset == 58)) && 
 	 wav_check(ds->data.virtual.filename) &&
 	 link(ds->data.virtual.filename,filename) == 0) {
+	  ds->data.virtual.can_link = FALSE;
 	  return FALSE;
      } else {
           /* Regular saving */
@@ -1225,8 +1287,10 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar *progname,
 	  r=wav_load(tempname,dither_mode,bar);
 	  if (r != NULL) {
 	       ds = ((DataPart *)(r->parts->data))->ds;
-	       if (ds->type == DATASOURCE_VIRTUAL)
+	       if (ds->type == DATASOURCE_VIRTUAL) {
 	            ds->type = DATASOURCE_TEMPFILE;
+		    ds->data.virtual.can_link = TRUE;
+	       }
 	  }
      }
      status_bar_end_progress(bar);

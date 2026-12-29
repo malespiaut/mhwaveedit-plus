@@ -27,6 +27,11 @@
 #include <locale.h>
 #include <signal.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
+#ifdef __linux__
+#include <errno.h>
+#include <sys/xattr.h>
+#endif
 #include <unistd.h>
 #include <glib/gstdio.h>
 #ifdef HAVE_LIBSNDFILE
@@ -1414,6 +1419,207 @@ static void test_save_link(void)
      assert_clean();
 }
 
+static guint file_mode(const gchar *filename)
+{
+     GStatBuf s;
+     g_assert_no_errno(g_stat(filename,&s));
+     return s.st_mode & 07777;
+}
+
+/* A replaced file keeps its permissions, a new file follows the umask */
+static void test_save_permissions(void)
+{
+     static const gchar *exts[] = { "wav","raw",
+#ifdef HAVE_LIBSNDFILE
+				    "aiff","flac","sd2"
+#endif
+     };
+     static const guint modes[] = { 0600, 0640, 0604, 0664, 0755, 0666 };
+     gchar *dir = g_build_filename(g_getenv("HOME"),"d",NULL);
+     gchar *filename,*fork,*link;
+     Chunk *c = split_chunk();
+     mode_t mask = umask(027);
+     gid_t groups[64];
+     GStatBuf s;
+     guint i,j;
+     int n;
+
+     g_assert_no_errno(g_mkdir(dir,0777));
+     for (i=0; i<G_N_ELEMENTS(exts); i++) {
+	  filename = g_strdup_printf("%s/a.%s",dir,exts[i]);
+	  fork = g_strdup_printf("%s/._a.%s",dir,exts[i]);
+	  link = g_strdup_printf("%s/link.%s",g_getenv("HOME"),exts[i]);
+	  g_assert_no_errno(symlink(filename,link));
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_cmphex(file_mode(filename),==,0640);
+	  for (j=0; j<G_N_ELEMENTS(modes); j++) {
+	       g_test_message("%s %o",filename,modes[j]);
+	       g_assert_no_errno(g_chmod(filename,modes[j]));
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       g_assert_cmphex(file_mode(filename),==,modes[j]);
+	       if (g_file_test(fork,G_FILE_TEST_EXISTS))
+		    g_assert_cmphex(file_mode(fork),==,modes[j]);
+	       g_assert_false(chunk_save(c,link,-1,TRUE,DITHER_NONE,NULL));
+	       g_assert_cmphex(file_mode(filename),==,modes[j]);
+	  }
+
+	  /* Root can keep everything, others can keep their own groups */
+	  n = getgroups(G_N_ELEMENTS(groups),groups);
+	  g_assert_no_errno(g_chmod(filename,0640));
+	  if (geteuid() == 0 && chown(filename,1234,1234) == 0) {
+	       groups[0] = 1234;
+	       n = 1;
+	  }
+	  for (j=0; (int)j<n; j++) {
+	       if (geteuid() != 0 && chown(filename,-1,groups[j]) != 0)
+		    continue;
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       g_assert_cmphex(file_mode(filename),==,0640);
+	       g_assert_no_errno(g_stat(filename,&s));
+	       g_assert_cmpint(s.st_gid,==,groups[j]);
+	       if (groups[j] == 1234 && geteuid() == 0)
+		    g_assert_cmpint(s.st_uid,==,1234);
+	  }
+	  g_unlink(fork);
+	  g_unlink(link);
+	  g_unlink(filename);
+	  g_free(link);
+	  g_free(fork);
+	  g_free(filename);
+     }
+     umask(mask);
+     g_object_unref(c);
+     g_assert_no_errno(g_rmdir(dir));
+     g_free(dir);
+     assert_clean();
+}
+
+/* The first save of a temporary WAV file only links to it. That must not make
+ * different saved files share their permissions. */
+static void test_save_shared(void)
+{
+     static const gint16 data[] = { 1,2,3,4 };
+     static const struct { guint mask,old; } modes[] = {
+	  { 0077,0644 }, { 0022,0600 }, { 0022,0666 } };
+     gchar *home = g_strdup(g_getenv("HOME"));
+     gchar *a = g_build_filename(home,"a.wav",NULL);
+     gchar *b = g_build_filename(home,"b.wav",NULL);
+     gchar *names[2];
+     Dataformat le = s16_mono;
+     TempFile tmp;
+     Document *d;
+     Chunk *c;
+     mode_t mask = umask(022);
+     GStatBuf s;
+     guint i,j,new;
+
+     le.bigendian = FALSE;
+     for (i=0; i<2*G_N_ELEMENTS(modes); i++) {
+	  /* Save a new file and over an old one, in both orders */
+	  new = i&1;
+	  names[new] = a;
+	  names[!new] = b;
+	  umask(modes[i/2].mask);
+	  g_assert_true(g_file_set_contents(b,"x",1,NULL));
+	  g_assert_no_errno(g_chmod(b,modes[i/2].old));
+	  tmp = tempfile_init(&le,TRUE);
+	  g_assert_false(tempfile_write(tmp,(gpointer)data,sizeof(data)));
+	  c = g_object_ref_sink(tempfile_finished(tmp));
+	  for (j=0; j<2; j++) {
+	       g_assert_false(chunk_save(c,names[j],-1,TRUE,DITHER_NONE,NULL));
+	       g_assert_no_errno(g_stat(names[j],&s));
+	       g_assert_cmpint(s.st_nlink,==,j==0 ? 2 : 1);
+	  }
+	  g_assert_cmphex(file_mode(a),==,0666 & ~modes[i/2].mask);
+	  g_assert_cmphex(file_mode(b),==,modes[i/2].old);
+	  assert_chunk(chunk_load(a,DITHER_NONE,NULL),&le,data,sizeof(data));
+	  assert_chunk(chunk_load(b,DITHER_NONE,NULL),&le,data,sizeof(data));
+	  g_object_unref(c);
+	  g_unlink(a);
+	  g_unlink(b);
+     }
+
+     /* An opened file becomes a temporary file when it's saved over */
+     umask(022);
+     inifile_set_guint32(INI_SETTING_REALMAX,1);
+     c = split_chunk();
+     g_assert_false(chunk_save(c,a,-1,TRUE,DITHER_NONE,NULL));
+     g_assert_false(chunk_save(c,b,-1,TRUE,DITHER_NONE,NULL));
+     g_object_unref(c);
+     g_assert_no_errno(g_chmod(a,0600));
+     for (i=0; i<2; i++) {
+	  d = g_object_ref_sink(document_new_with_file(a,NULL));
+	  g_assert_false(document_save(d,a,-1,TRUE));
+	  if (i == 0)
+	       g_assert_false(document_save(d,a,-1,TRUE));
+	  else
+	       g_unlink(b);
+	  g_assert_false(document_save(d,b,-1,TRUE));
+	  g_assert_cmphex(file_mode(a),==,0600);
+	  g_assert_cmphex(file_mode(b),==,0644);
+	  g_object_unref(d);
+     }
+     inifile_set_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT);
+
+     umask(mask);
+     g_unlink(a);
+     g_unlink(b);
+     g_free(a);
+     g_free(b);
+     g_free(home);
+     assert_clean();
+}
+
+#ifdef __linux__
+/* With an ACL, the group bits of the mode are not the access of the group */
+static void test_save_acl(void)
+{
+     static const gchar access[] = "system.posix_acl_access";
+     /* user::rw-, user:<id>:rw-, group::---, mask::rw-, other::---. See
+      * linux/posix_acl_xattr.h */
+     guint8 acl[] = { 2,0,0,0,
+		      1,0, 6,0, 255,255,255,255,
+		      2,0, 6,0, 0,0,0,0,
+		      4,0, 0,0, 255,255,255,255,
+		      16,0, 6,0, 255,255,255,255,
+		      32,0, 0,0, 255,255,255,255 };
+     guint8 buf[256];
+     gchar *dir = g_build_filename(g_getenv("HOME"),"d",NULL);
+     gchar *filename = g_build_filename(dir,"a.wav",NULL);
+     Chunk *c = split_chunk();
+
+     put_le(acl+16,getuid(),4);
+     g_assert_no_errno(g_mkdir(dir,0777));
+     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+     if (setxattr(filename,access,acl,sizeof(acl),0) != 0)
+	  g_test_skip("The file system has no ACLs");
+     else {
+	  g_assert_cmphex(file_mode(filename),==,0660);
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_cmphex(file_mode(filename),==,0660);
+	  g_assert_cmpmem(buf,getxattr(filename,access,buf,sizeof(buf)),
+			  acl,sizeof(acl));
+
+	  /* A file without an ACL doesn't get one from the folder */
+	  g_assert_no_errno(removexattr(filename,access));
+	  g_assert_no_errno(g_chmod(filename,0640));
+	  acl[6] = 7;	/* New folders need x */
+	  g_assert_no_errno(setxattr(dir,"system.posix_acl_default",acl,
+				     sizeof(acl),0));
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_cmphex(file_mode(filename),==,0640);
+	  g_assert_cmpint(getxattr(filename,access,buf,sizeof(buf)),==,-1);
+	  g_assert_cmpint(errno,==,ENODATA);
+     }
+     g_object_unref(c);
+     g_unlink(filename);
+     g_assert_no_errno(g_rmdir(dir));
+     g_free(filename);
+     g_free(dir);
+     assert_clean();
+}
+#endif
+
 static void test_wav_small_in_memory(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"small.wav",NULL);
@@ -1904,6 +2110,11 @@ int main(int argc, char **argv)
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
+     g_test_add_func("/save/permissions",test_save_permissions);
+     g_test_add_func("/save/shared",test_save_shared);
+#ifdef __linux__
+     g_test_add_func("/save/acl",test_save_acl);
+#endif
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
