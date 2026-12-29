@@ -332,7 +332,7 @@ static gboolean process_input(RecordDialog *rd)
 	  get_time_s(rd->current_format->samplerate,
 		     rd->written_bytes/rd->current_format->samplebytes,
 		     0, buf);
-	  if ( strcmp(buf, GTK_WINDOW(rd)->title) ) {
+	  if ( strcmp(buf, gtk_window_get_title(GTK_WINDOW(rd))) ) {
 	       gtk_window_set_title(GTK_WINDOW(rd),buf);
 	       /* Also update the remaining time here */
 	       set_limit_label(rd);
@@ -669,14 +669,14 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
      Dataformat *df;
      GtkWidget *a,*b;
      gint i;
+     GtkWidget *child = gtk_bin_get_child(rd->vu_frame);
 
      /* printf("record_dialog_set_format: %s fresh=%d\n",rf->name,
 	rd->format_combo_fresh); */
      input_stop();
      rd->current_format = NULL;
-     if (rd->vu_frame->child != NULL)
-	  gtk_container_remove(GTK_CONTAINER(rd->vu_frame),
-			       rd->vu_frame->child);
+     if (child != NULL)
+	  gtk_container_remove(GTK_CONTAINER(rd->vu_frame),child);
      g_free(rd->peak_labels);
      g_free(rd->maxpeak_labels);
      g_free(rd->maxpeak_values);
@@ -785,7 +785,7 @@ static void record_dialog_start(GtkButton *button, gpointer user_data)
 
 	  /* Toggle pause mode */
 	  rd->paused = !rd->paused;	  
-	  gtk_label_set_text(GTK_LABEL(GTK_BIN(rd->record_button)->child),
+	  gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(rd->record_button))),
 			     rd->paused?_("Resume recording"):_("Pause recording"));
 	  gtk_label_set_text(rd->status_label,rd->paused?
 			     translate_strip(N_("RecordStatus|Paused")):
@@ -805,10 +805,10 @@ static void record_dialog_start(GtkButton *button, gpointer user_data)
      }
 
      gtk_widget_set_sensitive(GTK_WIDGET(rd->format_combo),FALSE);
-     gtk_label_set_text(GTK_LABEL(GTK_BIN(rd->record_button)->child),
+     gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(rd->record_button))),
 			_("Pause recording"));
      rd->paused = FALSE;
-     gtk_label_set_text(GTK_LABEL(GTK_BIN(rd->close_button)->child),
+     gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(rd->close_button))),
 			_("Finish"));
      rd->tf = tempfile_init(rd->current_format,TRUE);
      rd->written_bytes = 0;

@@ -161,7 +161,7 @@ gboolean floatbox_check_limit(Floatbox *box, float lowest, float highest,
 static void floatbox_adj_changed(GtkAdjustment *adjustment, gpointer user_data)
 {
      Floatbox *box = FLOATBOX(user_data);
-     box->val = box->adj->value;
+     box->val = gtk_adjustment_get_value(box->adj);
      floatbox_update_text(box);
      g_signal_emit(box,floatbox_signals[NUMCHANGED_SIGNAL],0,box->val);     
 }

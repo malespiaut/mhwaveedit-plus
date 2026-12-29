@@ -44,12 +44,14 @@ static void status_bar_expose(GtkWidget *widget, GdkEventExpose *event,
 {
      StatusBar *bar = STATUSBAR(user_data);
      GdkGC *gc;
+     GtkAllocation al;
      
      if (bar->mode == 1) {
+	  gtk_widget_get_allocation(widget,&al);
 	  gc = get_gc(PROGRESS,widget);
 	  gdk_gc_set_clip_rectangle(gc,&(event->area));
-	  gdk_draw_rectangle(widget->window, gc, TRUE, 
-			     widget->allocation.x,event->area.y,
+	  gdk_draw_rectangle(gtk_widget_get_window(widget), gc, TRUE, 
+			     al.x,event->area.y,
 			     bar->bar_width,event->area.height);
 
 	  gdk_gc_set_clip_mask(gc,NULL);
@@ -87,8 +89,11 @@ static void status_bar_size_allocate(GtkWidget *widget,
 {
      StatusBar *sb = STATUSBAR(widget);
      GtkWidget *daw = GTK_WIDGET(sb->da);
-     if (daw->allocation.height != allocation->height || 
-	 daw->allocation.width != allocation->width) {
+     GtkAllocation al;
+
+     gtk_widget_get_allocation(daw,&al);
+     if (al.height != allocation->height || 
+	 al.width != allocation->width) {
 	  gtk_widget_set_usize(daw,allocation->width,allocation->height);
      }
      GTK_WIDGET_CLASS(status_bar_parent_class)->size_allocate(widget,allocation);
@@ -309,18 +314,21 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress)
 {
      guint bw,obw;     
      gfloat f;
+     GtkAllocation al;
+
+     gtk_widget_get_allocation(GTK_WIDGET(sb),&al);
      sb->progress_cur += progress;    
      f = ((gfloat)sb->progress_cur)/((gfloat)sb->progress_max);
      if (f > 1.0) f = 1.0;
-     f *= (gfloat)(GTK_WIDGET(sb)->allocation.width);
+     f *= (gfloat)(al.width);
      bw = (guint)f;
      /* Usually, bw should be larger than sb->bar_width since we've done 
       * progress, but it can be smaller if we just shrunk the window. */     
      if (bw > sb->bar_width) {
 	  obw = sb->bar_width;
-	  gtk_widget_queue_draw_area(GTK_WIDGET(sb),sb->da->allocation.x+obw,
-				     sb->da->allocation.y,bw-obw,
-				     sb->da->allocation.height);
+	  gtk_widget_get_allocation(sb->da,&al);
+	  gtk_widget_queue_draw_area(GTK_WIDGET(sb),al.x+obw,al.y,bw-obw,
+				     al.height);
      } else if (bw < sb->bar_width) {
 	  gtk_widget_queue_draw(GTK_WIDGET(sb));
      }

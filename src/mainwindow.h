@@ -41,6 +41,7 @@ typedef struct _Mainwindow {
 
      ChunkView *view;
      GtkAdjustment *view_adj,*zoom_adj,*vertical_zoom_adj,*speed_adj;
+     gdouble zoom_pos; /* Position of zoom_adj for the current view */
      StatusBar *statusbar; 
 
      gboolean sensitive;

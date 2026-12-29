@@ -140,16 +140,19 @@ static void update_file_recent(Mainwindow *w)
      GList *l = recent_filenames;
      GList *m = w->recent;
      gchar *c,*d;
+     GtkWidget *label;
      for (; m!=NULL && l!=NULL; m=m->next,l=l->next,i++) {
 	  d = namepart((gchar *)l->data);
 	  c = g_strdup_printf("%d. %s",i,d);
-	  gtk_label_set_text(GTK_LABEL(GTK_BIN(m->data)->child),c);
+	  label = gtk_bin_get_child(GTK_BIN(m->data));
+	  gtk_label_set_text(GTK_LABEL(label),c);
 	  gtk_widget_set_sensitive(GTK_WIDGET(m->data),TRUE);
 	  g_free(c);
      }
      for (; m!=NULL; m=m->next,i++) {
 	  c = g_strdup_printf("%d.",i);
-	  gtk_label_set_text(GTK_LABEL(GTK_BIN(m->data)->child),c);
+	  label = gtk_bin_get_child(GTK_BIN(m->data));
+	  gtk_label_set_text(GTK_LABEL(label),c);
 	  gtk_widget_set_sensitive(GTK_WIDGET(m->data),FALSE);
 	  g_free(c);
      }
@@ -449,11 +452,13 @@ static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
 
 static void mainwindow_realize(GtkWidget *widget)
 {
+     GdkWindow *win;
      if (GTK_WIDGET_CLASS(mainwindow_parent_class)->realize) 
 	  GTK_WIDGET_CLASS(mainwindow_parent_class)->realize(widget);
-     if (!icon) icon = gdk_pixmap_create_from_xpm_d(widget->window,NULL,NULL,
+     win = gtk_widget_get_window(widget);
+     if (!icon) icon = gdk_pixmap_create_from_xpm_d(win,NULL,NULL,
 						    icon_xpm);
-     gdk_window_set_icon(widget->window,NULL,icon,NULL);     
+     gdk_window_set_icon(win,NULL,icon,NULL);     
 
 }
 
@@ -475,7 +480,8 @@ static void do_play(Mainwindow *w, off_t start, off_t end, gboolean loop)
 	  speed_reset = TRUE;
      if (speed_reset) document_stop(w->doc,FALSE);
      if (speed_reset) gtk_adjustment_set_value(w->speed_adj,1.0);
-     document_play(w->doc, start, end, loop, w->speed_adj->value);
+     document_play(w->doc, start, end, loop,
+		   gtk_adjustment_get_value(w->speed_adj));
      update_desc(w);
 }
 
@@ -683,12 +689,13 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 					  guint info, guint t)
 {
      gchar *c,*d,*e,*f;
-     if (selection_data->length > 0) {
+     gint len = gtk_selection_data_get_length(selection_data);
+     if (len > 0) {
 	  
 	  /* Copy and add extra null for safety */
-	  c = g_malloc(selection_data->length+1);
-	  memcpy(c,selection_data->data,selection_data->length);
-	  c[selection_data->length] = 0;
+	  c = g_malloc(len+1);
+	  memcpy(c,gtk_selection_data_get_data(selection_data),len);
+	  c[len] = 0;
 
 	  gtk_drag_finish(dc, TRUE, FALSE, t);
 	  
@@ -1395,13 +1402,14 @@ static void help_readme(GtkMenuItem *menuitem, gpointer user_data)
 	g_free(c);
 if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 {
-     pfd = pango_font_description_copy_static(GTK_WIDGET(mw)->style->font_desc);
+     GtkStyle *style = gtk_widget_get_style(GTK_WIDGET(mw));
+     pfd = pango_font_description_copy_static(style->font_desc);
      pango_font_description_set_family_static(pfd, "Monospace");
      gtk_widget_modify_font(label2, pfd);
      pango_font_description_free(pfd);
 }
 	gtk_container_add (GTK_CONTAINER (viewport1), label2);
-	GTK_WIDGET_SET_FLAGS (label2, GTK_CAN_FOCUS);
+	gtk_widget_set_can_focus(label2,TRUE);
 	gtk_label_set_justify (GTK_LABEL (label2), GTK_JUSTIFY_LEFT);
 	gtk_label_set_line_wrap (GTK_LABEL (label2), TRUE);
 	gtk_misc_set_alignment (GTK_MISC (label2), 0, 0);
@@ -1429,7 +1437,7 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 				 (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (button, "clicked", ag, GDK_Escape, 0, 
 				 (GtkAccelFlags) 0);
-     GTK_WIDGET_SET_FLAGS (button, GTK_CAN_DEFAULT);
+     gtk_widget_set_can_default(button,TRUE);
      g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_widget_destroy),
 			      window);
      gtk_box_pack_start (GTK_BOX (box2), button, TRUE, TRUE, 0);
@@ -1576,14 +1584,15 @@ static void effects_sandwich(GtkMenuItem *menuitem, gpointer user_data)
 static void view_timescale(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
-     chunk_view_set_timescale(w->view, checkmenuitem->active);
+     chunk_view_set_timescale(w->view,
+			      gtk_check_menu_item_get_active(checkmenuitem));
 }
 
 static void view_horizoom(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      if (w->hzoom_icon == NULL) return;
-     if (checkmenuitem->active) {
+     if (gtk_check_menu_item_get_active(checkmenuitem)) {
 	  gtk_widget_show(w->hzoom_icon);
 	  gtk_widget_show(w->hzoom_slider);
      } else {
@@ -1596,7 +1605,7 @@ static void view_vertzoom(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      if (w->vzoom_icon == NULL) return;
-     if (checkmenuitem->active) {
+     if (gtk_check_menu_item_get_active(checkmenuitem)) {
 	  gtk_widget_show(w->vzoom_icon);
 	  gtk_widget_show(w->vzoom_slider);
 	  gtk_widget_show(GTK_WIDGET(w->vzoom_label));
@@ -1611,7 +1620,7 @@ static void view_speed(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      if (w->speed_icon == NULL) return;
-     if (checkmenuitem->active) {
+     if (gtk_check_menu_item_get_active(checkmenuitem)) {
 	  gtk_widget_show(w->speed_icon);
 	  gtk_widget_show(w->speed_slider);
 	  if (w->show_labels) gtk_widget_show(GTK_WIDGET(w->speed_label));
@@ -1625,12 +1634,12 @@ static void view_speed(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 static void view_sliderlabels(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     w->show_labels = checkmenuitem->active;
+     w->show_labels = gtk_check_menu_item_get_active(checkmenuitem);
      if (w->vzoom_slider == NULL) return;
      if (w->show_labels) {
-	  if (GTK_WIDGET_VISIBLE(w->vzoom_slider))
+	  if (gtk_widget_get_visible(w->vzoom_slider))
 	       gtk_widget_show(GTK_WIDGET(w->vzoom_label));
-	  if (GTK_WIDGET_VISIBLE(w->speed_slider))
+	  if (gtk_widget_get_visible(w->speed_slider))
 	       gtk_widget_show(GTK_WIDGET(w->speed_label));
      } else {
 	  gtk_widget_hide(GTK_WIDGET(w->vzoom_label));
@@ -1641,7 +1650,7 @@ static void view_sliderlabels(GtkCheckMenuItem *checkmenuitem, gpointer user_dat
 static void view_bufpos(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     w->view->show_bufpos = checkmenuitem->active;
+     w->view->show_bufpos = gtk_check_menu_item_get_active(checkmenuitem);
      gtk_widget_queue_draw(GTK_WIDGET(w->view));
 }
 
@@ -2374,43 +2383,36 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      return t;
 }
 
-static gboolean setting_zoom_flag = FALSE;
-
 static void mainwindow_view_changed(Document *d, gpointer user_data)
 {
      float max_samp,min_samp,current_samp;
+     gdouble page_size = d->viewend - d->viewstart, zoom_page = 0.2;
+     GtkAllocation al;
      Mainwindow *w = MAINWINDOW(user_data);
-     w->view_adj->page_size = (d->viewend - d->viewstart);
-     w->view_adj->upper = d->chunk->length;
-     w->view_adj->value = d->viewstart;
-     w->view_adj->step_increment = 16;
-     w->view_adj->page_increment = w->view_adj->page_size / 2;     
-     gtk_adjustment_changed ( w->view_adj );
-     setting_zoom_flag = TRUE;
+     gtk_adjustment_configure ( w->view_adj, d->viewstart, 0, d->chunk->length,
+				16, page_size / 2, page_size );
+     gtk_widget_get_allocation(GTK_WIDGET(w->view),&al);
      max_samp = w->doc->chunk->length;
-     min_samp = GTK_WIDGET(w->view)->allocation.width;
+     min_samp = al.width;
      current_samp = w->doc->viewend - w->doc->viewstart;
      if (current_samp <= min_samp) {
 	  if (current_samp < w->doc->chunk->length) {
 	       /* We are zoomed in as far as the slider allows, or longer, so 
 		* set it to max */
-	       w->zoom_adj->value = 1.0;
-	       w->zoom_adj->page_size = 0.2;
+	       w->zoom_pos = 1.0;
 	       set_sensitive(w->zoom_items,TRUE);
 	  } else {
 	       /* We're viewing the whole chunk and can't zoom in or out */
-	       w->zoom_adj->value = 0.0;
-	       w->zoom_adj->page_size = 1.2;
+	       w->zoom_pos = 0.0;
+	       zoom_page = 1.2;
 	       set_sensitive(w->zoom_items,FALSE);
 	  }
      } else {
-	  w->zoom_adj->value = 
-	       log(current_samp/max_samp)/log(min_samp/max_samp);
-	  w->zoom_adj->page_size = 0.2;
+	  w->zoom_pos = log(current_samp/max_samp)/log(min_samp/max_samp);
 	  set_sensitive(w->zoom_items,TRUE);
      }
-     gtk_adjustment_changed ( w->zoom_adj );
-     setting_zoom_flag = FALSE;
+     gtk_adjustment_set_page_size(w->zoom_adj,zoom_page);
+     gtk_adjustment_set_value(w->zoom_adj,w->zoom_pos);
      update_desc(w);
 }
 
@@ -2445,8 +2447,11 @@ static void mainwindow_value_changed(GtkAdjustment *adjustment,
 {
      Document *d = MAINWINDOW(user_data)->doc;
      off_t s,e;
-     s = (off_t)adjustment->value;
-     e = (off_t)(adjustment->value + adjustment->page_size);
+     gdouble value = gtk_adjustment_get_value(adjustment);
+     s = (off_t)value;
+     e = (off_t)(value + gtk_adjustment_get_page_size(adjustment));
+     /* Set by mainwindow_view_changed */
+     if (s == d->viewstart && e == d->viewend) return;
      /* Due to rounding, these can become out of range.  */
      if (s < 0) s = 0;
      if (e <= s) e = s+1; else if (e > d->chunk->length) e = d->chunk->length;
@@ -2458,14 +2463,19 @@ static void mainwindow_zoom_changed(GtkAdjustment *adjustment,
 {
      gboolean follow_cursor;
      float max_samp,min_samp,target_samp,current_samp;
+     GtkAllocation al;
      Mainwindow *w = MAINWINDOW(user_data);
+     gdouble value = gtk_adjustment_get_value(adjustment);
 
      /* puts("mainwindow_zoom_changed"); */
-     if (setting_zoom_flag) return;
+     /* Set by mainwindow_view_changed. A flag isn't enough: if the user moved
+      * the slider, GTK runs this function again after it returns. */
+     if (value == w->zoom_pos) return;
+     gtk_widget_get_allocation(GTK_WIDGET(w->view),&al);
      current_samp = w->doc->viewend - w->doc->viewstart;
-     min_samp = GTK_WIDGET(w->view)->allocation.width;
+     min_samp = al.width;
      max_samp = w->doc->chunk->length;
-     target_samp = max_samp * pow(min_samp/max_samp,adjustment->value);
+     target_samp = max_samp * pow(min_samp/max_samp,value);
      follow_cursor = target_samp <= current_samp;
      document_zoom(w->doc,current_samp/target_samp,follow_cursor);
 }
@@ -2477,9 +2487,10 @@ static void mainwindow_vertical_zoom_changed(GtkAdjustment *adjustment,
      Mainwindow *w = MAINWINDOW(user_data);
      gchar c[32],d[32];
      int ndec;
-     s = pow(100.0, adjustment->value);
+     gdouble value = gtk_adjustment_get_value(adjustment);
+     s = pow(100.0, value);
      chunk_view_set_scale(w->view, s);
-     ndec = 3-(int)(adjustment->value*2.0);
+     ndec = 3-(int)(value*2.0);
      if (ndec > 0) {
 	  g_snprintf(d,sizeof(d),"V: %%.0%df",ndec);
 	  g_snprintf(c,sizeof(c),d,(float) s);
@@ -2495,7 +2506,7 @@ static void mainwindow_speed_changed(GtkAdjustment *adjustment,
      Mainwindow *w = MAINWINDOW(user_data);
      gchar c[32];
      gfloat f;
-     f = adjustment->value;
+     f = gtk_adjustment_get_value(adjustment);
      if (w->doc == playing_document)
 	  player_set_speed(f);
     g_snprintf(c,sizeof(c),"S: %d%%",(int)(f*100.0+0.5));

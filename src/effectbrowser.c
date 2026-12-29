@@ -215,8 +215,10 @@ static void geom_push(EffectBrowser *eb)
 {
      gchar *c;
      guint pos;
+     GtkAllocation al;
      /* This seems to be the only way to find out handle position */
-     pos = GTK_WIDGET(eb->effect_list_container)->allocation.width;
+     gtk_widget_get_allocation(GTK_WIDGET(eb->effect_list_container),&al);
+     pos = al.width;
      c = g_strdup_printf("%d",pos);
      geometry_stack_push(GTK_WINDOW(eb),c,&geometry_stack);
      g_free(c);
@@ -264,7 +266,7 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 	  else
 	       effect_browser_close(eb);
      } else if (!mwf)
-	  gdk_window_raise(GTK_WIDGET(eb)->window);
+	  gdk_window_raise(gtk_widget_get_window(GTK_WIDGET(eb)));
 }
 
 static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
@@ -818,7 +820,7 @@ static void effect_browser_init(EffectBrowser *eb)
      }
      gtk_container_set_border_width(GTK_CONTAINER(eb),5);
      gtk_container_add(GTK_CONTAINER(eb),b);
-     GTK_WIDGET_SET_FLAGS(GTK_WIDGET(b251),GTK_CAN_DEFAULT);
+     gtk_widget_set_can_default(b251,TRUE);
      gtk_widget_grab_default(GTK_WIDGET(b251));
      gtk_widget_show_all(b);
 }

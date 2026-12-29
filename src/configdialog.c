@@ -220,9 +220,9 @@ static gboolean color_expose(GtkWidget *widget, GdkEventExpose *event,
 {
      GdkColor *c = (GdkColor *)user_data;
      GdkGC *gc;
-     gc = gdk_gc_new(widget->window);     
+     gc = gdk_gc_new(gtk_widget_get_window(widget));     
      gdk_gc_set_foreground(gc,c);
-     gdk_draw_rectangle(widget->window,gc,TRUE,
+     gdk_draw_rectangle(gtk_widget_get_window(widget),gc,TRUE,
 			event->area.x,event->area.y,event->area.width,
 			event->area.height);
      gdk_gc_unref(gc);
@@ -338,7 +338,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(g_free),ctable);
      gtk_container_add(GTK_CONTAINER(c),d);
-     GTK_WIDGET_SET_FLAGS(d,GTK_CAN_DEFAULT);
+     gtk_widget_set_can_default(d,TRUE);
      gtk_widget_grab_default(d);
 
      d = gtk_button_new_with_label("");
@@ -1189,7 +1189,7 @@ static void config_dialog_init(ConfigDialog *cd)
     g_signal_connect(c,"clicked",G_CALLBACK(config_dialog_ok),cd);
 
     gtk_container_add (GTK_CONTAINER (b), c);
-    GTK_WIDGET_SET_FLAGS (c, GTK_CAN_DEFAULT);
+    gtk_widget_set_can_default(c,TRUE);
 
     c = gtk_button_new_with_label("");
     key = gtk_label_parse_uline(GTK_LABEL (GTK_BIN (c)->child), _("_Close"));
@@ -1199,7 +1199,7 @@ static void config_dialog_init(ConfigDialog *cd)
 				(GtkAccelFlags) 0);
     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),cd);
     gtk_container_add (GTK_CONTAINER (b), c);
-    GTK_WIDGET_SET_FLAGS (c, GTK_CAN_DEFAULT);
+    gtk_widget_set_can_default(c,TRUE);
     gtk_widget_show_all(a);
 
     gtk_window_add_accel_group(GTK_WINDOW (cd), ag);

@@ -157,7 +157,7 @@ gboolean intbox_check_limit(Intbox *box, long int lowest, long int highest,
 static void intbox_adj_changed(GtkAdjustment *adjustment, gpointer user_data)
 {
      Intbox *box = INTBOX(user_data);
-     box->val = box->adj->value;
+     box->val = gtk_adjustment_get_value(box->adj);
      intbox_update_text(box);
      g_signal_emit(box,intbox_signals[NUMCHANGED_SIGNAL],0,box->val);
 }
