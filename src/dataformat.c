@@ -134,11 +134,6 @@ gboolean dataformat_get_from_inifile(gchar *ini_prefix, gboolean full,
 	  sign=inifile_get_gboolean(c,FALSE);
 	  g_free(c);
      }
-     result->type = t;
-     result->samplesize = ss;
-     result->packing = pack;
-     result->sign = sign;
-     result->bigendian = end;
      if (full) {
 	  c = g_strdup_printf("%s_SampleRate",ini_prefix);
 	  sr = inifile_get_guint32(c,44100);
@@ -146,9 +141,15 @@ gboolean dataformat_get_from_inifile(gchar *ini_prefix, gboolean full,
 	  c = g_strdup_printf("%s_Channels",ini_prefix);
 	  chn = inifile_get_guint32(c,2);
 	  g_free(c);
+	  if (sr < 1 || chn < 1 || chn > 8) return FALSE;
 	  result->samplerate = sr;
 	  result->channels = chn;
      }
+     result->type = t;
+     result->samplesize = ss;
+     result->packing = pack;
+     result->sign = sign;
+     result->bigendian = end;
      result->samplebytes = result->channels * result->samplesize;
      return TRUE;
 }
