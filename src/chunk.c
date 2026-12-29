@@ -1314,9 +1314,10 @@ Chunk *chunk_get_part(Chunk *chunk, off_t start, off_t length)
      GList *l,*nl=NULL;
      DataPart *dp;
      Chunk *c;
+     g_assert(start <= chunk->length);
      l=chunk->parts;
-     /* Skip beginning parts */
-     while (1) {
+     /* Skip beginning parts. If start is at the end, there are none left. */
+     while (l!=NULL) {
 	  dp = (DataPart *)l->data;
 	  if (start < dp->length) break;
 	  start -= dp->length;
