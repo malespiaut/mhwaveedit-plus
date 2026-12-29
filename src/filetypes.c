@@ -732,7 +732,12 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	    (long int)ds->length);
 	    printf("wav_load: bigendian: %d\n",fmt.bigendian); */
 
-     if (ds->bytes <= MAX_REAL_SIZE)
+     /* Keep small files in memory, so that it doesn't matter if another program
+      * changes them. If that fails, the user has seen a message and we go on using
+      * the file. Temporary files (from a decoder or a crashed session) stay on
+      * disk, so that they can be recovered after a crash. */
+     if (ds->bytes <= MAX_REAL_SIZE &&
+	 !g_str_has_prefix(namepart(filename),"mhwaveedit-temp-"))
 	  datasource_realize(ds,dither_mode);
 
      return chunk_new_from_datasource(ds);

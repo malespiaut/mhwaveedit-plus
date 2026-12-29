@@ -2631,18 +2631,66 @@ static void test_tempfile_finish_error(void)
      assert_clean();
 }
 
+static Datasource *first_datasource(Chunk *c)
+{
+     return ((DataPart *)c->parts->data)->ds;
+}
+
+/* Other programs can change a small file without changing the opened audio */
 static void test_wav_small_in_memory(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"small.wav",NULL);
+     gchar *temp = g_build_filename(g_getenv("HOME"),"mhwaveedit-temp-1-0001-1",
+				    NULL);
+     gchar *contents;
+     gsize size;
+     guint i;
      Chunk *c = split_chunk();
+     Datasource *ds;
 
      g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
      g_object_unref(c);
+     g_assert_true(g_file_get_contents(filename,&contents,&size,NULL));
+     /* The second time, the last sample is cut in half */
+     for (i=0; i<2; i++) {
+	  g_assert_true(g_file_set_contents(filename,contents,size-i,NULL));
+	  c = chunk_load(filename,DITHER_NONE,NULL);
+	  g_assert_nonnull(c);
+	  ds = first_datasource(c);
+	  g_assert_cmpint(ds->type,==,DATASOURCE_REAL);
+	  g_assert_cmpint(ds->bytes,==,ds->length*2);
+	  g_assert_no_errno(truncate(filename,0));
+	  if (i == 0) assert_s16(c,0,1,2,3,4,5,6,7,8,9);
+	  else assert_s16(c,0,1,2,3,4,5,6,7,8);
+     }
+
+     /* The file gets shorter before it's read into memory */
+     g_assert_true(g_file_set_contents(filename,contents,size,NULL));
+     inifile_set_guint32(INI_SETTING_REALMAX,1);
      c = g_object_ref_sink(chunk_load(filename,DITHER_NONE,NULL));
-     if (((DataPart *)c->parts->data)->ds->type != DATASOURCE_REAL)
-	  g_test_incomplete("issue #87");
+     inifile_set_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT);
+     ds = first_datasource(c);
+     g_assert_no_errno(truncate(filename,size-2));
+     g_assert_true(datasource_realize(ds,DITHER_NONE));
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+     g_assert_cmpint(ds->type,==,DATASOURCE_VIRTUAL);
+     g_assert_true(g_file_set_contents(filename,contents,size,NULL));
+     assert_s16(c,0,1,2,3,4,5,6,7,8,9);
      g_object_unref(c);
-     g_unlink(filename);
+
+     /* Temporary files are kept, for recovering them after a crash */
+     g_assert_no_errno(g_rename(filename,temp));
+     c = g_object_ref_sink(chunk_load(temp,DITHER_NONE,NULL));
+     g_assert_false(datasource_backup_unlink(temp));
+     ds = first_datasource(c);
+     g_assert_cmpint(ds->type,==,DATASOURCE_TEMPFILE);
+     g_assert_true(g_file_test(ds->data.virtual.filename,G_FILE_TEST_EXISTS));
+     assert_s16(c,0,1,2,3,4,5,6,7,8,9);
+     g_object_unref(c);
+
+     g_free(contents);
+     g_free(temp);
      g_free(filename);
      assert_clean();
 }

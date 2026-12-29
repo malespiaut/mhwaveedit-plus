@@ -276,7 +276,8 @@ gboolean datasource_dump(Datasource *ds, off_t position, off_t length,
 
 
 /* This reads all the data of the datasource into a memory buffer and converts
- * it into a memory datasource.
+ * it into a memory datasource. If the data can't be read, the datasource is left
+ * unchanged and TRUE is returned.
  */
 
 gboolean datasource_realize(Datasource *ds, int dither_mode);
