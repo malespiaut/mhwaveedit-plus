@@ -2146,8 +2146,6 @@ static void test_convert_bad_rate(void)
      Chunk *c = split_chunk();
      guint i,j;
 
-     /* rateconv_driver_index() only finds methods after this */
-     g_assert_cmpint(rateconv_driver_count(FALSE),>,0);
      for (i=0; i<G_N_ELEMENTS(methods); i++) {
 	  if (rateconv_driver_index(FALSE,methods[i]) == -1) continue;
 	  inifile_set_guint32("speedConv",
@@ -2172,6 +2170,29 @@ static void test_convert_bad_rate(void)
 	  stub_cancel = FALSE;
      }
      inifile_set("speedConv",NULL);
+     g_object_unref(c);
+     assert_clean();
+}
+
+/* The first conversion must use the method from the settings. The methods are
+ * registered only once, so this needs a process of its own. */
+static void test_convert_default_method(void)
+{
+     static const gint16 expected[] = { 0,2,4,6,8 };
+     Dataformat to = s16_mono;
+     Chunk *c;
+
+     if (!g_test_subprocess()) {
+	  g_test_trap_subprocess(NULL,0,0);
+	  g_test_trap_assert_passed();
+	  return;
+     }
+     c = split_chunk();
+     to.samplerate = 22050;
+     inifile_set("RateconvDefault","repeat");
+     assert_chunk(chunk_convert(c,&to,DITHER_NONE,NULL),&to,expected,
+		  sizeof(expected));
+     inifile_set("RateconvDefault",NULL);
      g_object_unref(c);
      assert_clean();
 }
@@ -4099,6 +4120,7 @@ int main(int argc, char **argv)
      g_test_add_func("/efile/write-error",test_efile_write_error);
      g_test_add_func("/pipe/read-error",test_pipe_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);
+     g_test_add_func("/convert/default-method",test_convert_default_method);
      g_test_add_func("/convert/bad-rate",test_convert_bad_rate);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);

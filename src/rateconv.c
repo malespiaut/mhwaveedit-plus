@@ -677,6 +677,7 @@ int rateconv_driver_index(gboolean realtime, const gchar *driver_id)
      GList *l;
      int i;
      struct driver_data *d;
+     register_drivers();
      l = realtime ? realtime_drivers : drivers;
      for (i=0; l!=NULL; i++,l=l->next) {
 	  d = (struct driver_data *)l->data;
