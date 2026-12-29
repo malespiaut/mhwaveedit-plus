@@ -311,14 +311,13 @@ gboolean datasource_dump(Datasource *ds, off_t position,
 gboolean datasource_realize(Datasource *ds, int dither_mode)
 {
      gchar *c;
-     guint32 sz=ds->bytes;
+     /* bytes may include a part of a sample at the end, which can't be read */
+     guint32 sz=ds->length*ds->format.samplebytes;
 
      if (datasource_open(ds)) return TRUE;
 
      c = g_malloc(sz);
-     /* The first test is reversed (issue #87). Until that is fixed, the second one
-      * makes sure that we don't use uninitialised memory after a read error. */
-     if (datasource_read_array(ds,0,sz,c, dither_mode,NULL) || ds->length > 0) {
+     if (datasource_read_array(ds,0,sz,c, dither_mode,NULL) != sz) {
 	  g_free(c);
 	  datasource_close(ds);
 	  return TRUE;
@@ -328,6 +327,7 @@ gboolean datasource_realize(Datasource *ds, int dither_mode)
      datasource_clear(ds);
      ds->type = DATASOURCE_REAL;
      ds->data.real = c;     
+     ds->bytes = sz;
 
      return FALSE;
 }
