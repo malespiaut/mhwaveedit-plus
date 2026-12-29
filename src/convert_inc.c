@@ -778,7 +778,7 @@ static int C_FLOAT_PCM24SNEPM(FTYPE *in, guint32 *out, int count)
 	  l = RINT(UNNORM24S(f));
 	  if (l > 0x7FFFFF || f > 2.0) { l = 0x7FFFFF; cc++; }
 	  else if (l < -0x800000 || f < -2.0) { l = -0x800000; cc++; }
-	  *out = l << 8;
+	  *out = CASTU32(l) << 8;
      }
      return cc;
 }
