@@ -73,7 +73,6 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
 			   _("maximum vertical zoom")) ||
 	format_selector_check(cd->fallback_format))
         return;
-    /* c = (gchar *)gtk_entry_get_text(GTK_ENTRY(GTK_COMBO(cd->sound_driver)->entry)); */
     c = sound_driver_id_from_index(combo_selected_index(cd->sound_driver));
     g_assert(c != NULL);
 
