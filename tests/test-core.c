@@ -471,6 +471,25 @@ static void test_document_update(void)
      free_document(d);
 }
 
+/* Audio added to an empty document must be in view */
+static void test_document_update_empty(void)
+{
+     Document *d = new_document();
+     Chunk *orig = g_object_ref(d->chunk);
+
+     document_update(d,chunk_remove_part(d->chunk,0,10),0,-10);
+     g_assert_cmpint(d->chunk->length,==,0);
+     g_assert_cmpint(d->viewend,==,0);
+     document_update(d,chunk_insert(d->chunk,orig,0),0,10);
+     g_assert_cmpint(d->viewstart,==,0);
+     g_assert_cmpint(d->viewend,==,10);
+     document_undo(d);
+     g_assert_cmpint(d->viewend,==,0);
+
+     g_object_unref(orig);
+     free_document(d);
+}
+
 static void test_document_undo(void)
 {
      Document *d = new_document();
@@ -1235,6 +1254,7 @@ int main(int argc, char **argv)
      g_test_add_func("/convert/roundtrip",test_convert_roundtrip);
      g_test_add_func("/convert/float",test_convert_float);
      g_test_add_func("/document/update",test_document_update);
+     g_test_add_func("/document/update-empty",test_document_update_empty);
      g_test_add_func("/document/undo",test_document_undo);
      g_test_add_func("/document/update-select",test_document_update_select);
      g_test_add_func("/document/marks",test_document_marks);
