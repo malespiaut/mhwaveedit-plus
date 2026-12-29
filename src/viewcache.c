@@ -57,6 +57,7 @@ static void view_cache_clear(ViewCache *vc)
 	  if (vc->handle) chunk_close(vc->handle);
 	  vc->handle = NULL;
 	  g_object_unref(vc->chunk);
+	  vc->chunk = NULL;
      }
      g_free(vc->values);
      vc->values = NULL;
@@ -104,15 +105,7 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 
      /* Special case - empty file */
      if (end_samp == start_samp) {
-	  if (cache->xres != xres) {
-	       g_free(cache->calced);
-	       cache->calced = g_malloc0(xres);
-	       cache->xres = xres;
-	  }
-	  if (low_updated) {
-	       *low_updated = 0;
-	       *high_updated = xres-1;
-	  }
+	  view_cache_clear(cache);
 	  return FALSE;
      }
 

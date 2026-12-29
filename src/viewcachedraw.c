@@ -46,6 +46,10 @@ void view_cache_draw_part(ViewCache *cache, GdkDrawable *d, gint xs, gint xe,
 
      if (cache->calced == NULL) return;
 
+     /* The view may have been resized since the last update */
+     if (xe >= cache->xres) xe = cache->xres-1;
+     if (xs > xe) return;
+
      /* if (xs >= cache->chunk->length) return;
 	if (xe >= cache->chunk->length) xe = cache->chunk->length-1; */
 
