@@ -282,4 +282,5 @@ void inifile_quit(void)
      if (settings_changed) inifile_save();
      g_hash_table_foreach(settings,(GHFunc)do_quit,NULL);
      g_hash_table_destroy(settings);
+     g_free(ininame);
 }

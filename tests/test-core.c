@@ -419,7 +419,6 @@ static Document *new_document(void)
 
 static void free_document(Document *d)
 {
-     document_clear_marks(d);
      g_object_unref(d);
      g_assert_cmpint(list_object_get_size(document_objects),==,0);
      assert_clean();
