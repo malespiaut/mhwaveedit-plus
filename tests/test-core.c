@@ -775,6 +775,56 @@ static void test_sndfile_empty(void)
      g_free(sd2);
      assert_clean();
 }
+
+/* Libsndfile must convert 8-bit samples to the format of the file */
+static void test_sndfile_8bit(void)
+{
+     static const struct { const gchar *name; guint size; gboolean sign; }
+     files[] = {
+	  { "8bit.aiff",1,FALSE }, { "8bit.au",1,TRUE }, { "8bit.flac",1,TRUE },
+	  { "8bit.sf",2,TRUE }
+     };
+     /* More than one block of 1024 stereo samples */
+     guint8 data[6002], expect8[6002];
+     gint16 expect16[6002];
+     Dataformat f = s16_stereo, to;
+     Chunk *c;
+     gchar *filename;
+     guint i,j,sign,flip;
+
+     f.samplesize = 1;
+     f.samplebytes = 2;
+     for (i=0; i<sizeof(data); i++) data[i] = i;
+     for (sign=0; sign<2; sign++) {
+	  f.sign = sign;
+	  c = new_chunk(&f,data,sizeof(data));
+	  for (i=0; i<G_N_ELEMENTS(files); i++) {
+	       g_test_message("%s, sign %u",files[i].name,sign);
+	       filename = g_build_filename(g_getenv("HOME"),files[i].name,NULL);
+	       to = s16_stereo;
+	       to.samplesize = files[i].size;
+	       to.samplebytes = 2*files[i].size;
+	       to.sign = files[i].sign;
+	       flip = (to.sign != f.sign) ? 0x80 : 0;
+	       for (j=0; j<sizeof(data); j++) {
+		    expect8[j] = data[j] ^ flip;
+		    expect16[j] = (gint8)expect8[j] * 256;
+	       }
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_MINIMAL,
+					 NULL));
+	       if (to.samplesize == 1)
+		    assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&to,
+				 expect8,sizeof(expect8));
+	       else
+		    assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&to,
+				 expect16,sizeof(expect16));
+	       g_unlink(filename);
+	       g_free(filename);
+	  }
+	  g_object_unref(c);
+     }
+     assert_clean();
+}
 #endif
 
 static void test_convert_empty(void)
@@ -1167,6 +1217,7 @@ int main(int argc, char **argv)
      g_test_add_func("/wav/empty",test_wav_empty);
 #ifdef HAVE_LIBSNDFILE
      g_test_add_func("/sndfile/empty",test_sndfile_empty);
+     g_test_add_func("/sndfile/8-bit",test_sndfile_8bit);
 #endif
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);

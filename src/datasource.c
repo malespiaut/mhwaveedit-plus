@@ -487,7 +487,8 @@ static guint datasource_sndfile_read_array(Datasource *source,
 {
 #if defined(HAVE_LIBSNDFILE)
      gchar c[256],*d;
-     sf_count_t samples,x;
+     sf_count_t samples,x,i;
+     short *s;
      if (source->data.sndfile.pos != sampleno) {
 	  if (sf_seek(source->data.sndfile.handle,sampleno,SEEK_SET) == -1) {
 	       sf_error_str(source->data.sndfile.handle,c,sizeof(c));
@@ -502,10 +503,15 @@ static guint datasource_sndfile_read_array(Datasource *source,
      samples = size / source->format.samplebytes;
      if (source->format.type == DATAFORMAT_FLOAT) {
 	  x = sf_readf_sample_t(source->data.sndfile.handle,buffer,samples);
-     } else if (source->data.sndfile.raw_readable) {
-	  /* Read raw */
-	  x = sf_read_raw(source->data.sndfile.handle,buffer,size);
-	  x /= source->format.samplebytes;
+     } else if (source->format.samplesize==1) {
+	  /* Read as short. sf_read_raw() returns compressed data for formats
+	   * like FLAC. */
+	  s = (short *)datasource_get_temparea(&(source->read_temparea),
+					       size*sizeof(short));
+	  x = sf_readf_short(source->data.sndfile.handle,s,samples);
+	  for (i=0; i<x*source->format.channels; i++)
+	       ((guint8 *)buffer)[i] = (s[i] >> 8) + 
+		    (source->format.sign ? 0 : 128);
      } else if (source->format.samplesize==2 && source->format.sign) {
 	  /* Read as short */
 	  x = sf_readf_short(source->data.sndfile.handle,buffer,samples);
