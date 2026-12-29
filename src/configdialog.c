@@ -59,6 +59,7 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     GList *la,*lb;
     GtkWidget *w;
     guint i;
+    gint driver;
     ConfigDialog *cd = CONFIG_DIALOG(user_data);
     if (intbox_check(cd->sound_buffer_size) || 
         intbox_check(cd->disk_threshold) ||
@@ -73,11 +74,13 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     c = sound_driver_id_from_index(combo_selected_index(cd->sound_driver));
     g_assert(c != NULL);
 
-    if (gtk_toggle_button_get_active(cd->driver_autodetect))
+    driver = sound_driver_index_from_id(inifile_get(INI_SETTING_SOUNDDRIVER,
+						    DEFAULT_DRIVER));
+    if (gtk_toggle_button_get_active(cd->driver_autodetect)) {
 	 inifile_set(INI_SETTING_SOUNDDRIVER,"auto");
-    else if (combo_selected_index(cd->sound_driver) !=
-	     sound_driver_index_from_id(inifile_get(INI_SETTING_SOUNDDRIVER,
-						    DEFAULT_DRIVER)))
+	 /* An unknown driver was already shown as auto detect */
+	 b = driver >= 0;
+    } else if (combo_selected_index(cd->sound_driver) != driver)
 	 b = inifile_set(INI_SETTING_SOUNDDRIVER,c);
 
     b = cd->sound_buffer_size->val !=
@@ -472,7 +475,6 @@ static void driver_autodetect_toggled(GtkToggleButton *button,
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
      gboolean b;
      b = gtk_toggle_button_get_active(button);
-     if (b) combo_set_selection(cd->sound_driver,sound_driver_index());
      gtk_widget_set_sensitive(GTK_WIDGET(cd->sound_driver), !b);
 }
 
