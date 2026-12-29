@@ -581,9 +581,7 @@ gboolean chunk_parse(Chunk *chunk, chunk_parse_proc proc,
 				    buf,dither_mode,&clipcount);
 	  }
 
-	  g_assert((u / full_size) == readsamples);
-
-	  if (!u) {
+	  if (u != readsamples * full_size) {
 	       chunk_close(ch);
 	       g_free(buf);
 	       status_bar_end_progress(bar);
@@ -1479,6 +1477,7 @@ sample_t chunk_peak_level(Chunk *c, StatusBar *bar)
 /* BEGIN zero-crossing search added by Forest Bond */
 
 static off_t chunk_zero_crossing_seen_samples;
+static gboolean chunk_zero_crossing_found;
 static sample_t *chunk_zero_crossing_saved_sample = NULL;
 
 static gboolean chunk_signal_crossed_zero(sample_t prev, sample_t current)
@@ -1511,6 +1510,24 @@ static void chunk_zero_crossing_save_sample(sample_t *sample,
      memcpy(chunk_zero_crossing_saved_sample, sample, sample_size);
 }
 
+/* Returns -1 if the search failed or was cancelled */
+static off_t chunk_zero_crossing_search(Chunk *c, chunk_parse_proc proc,
+					StatusBar *bar, off_t samplepos,
+					gboolean reverse)
+{
+     gboolean failed;
+     chunk_zero_crossing_seen_samples = 0;
+     chunk_zero_crossing_found = FALSE;
+     failed = chunk_parse(c,proc,TRUE,TRUE,DITHER_NONE,bar,
+			  _("Finding zero-crossing"),samplepos,reverse) &&
+	  !chunk_zero_crossing_found;
+
+     chunk_zero_crossing_cleanup();
+     if (failed) return -1;
+     return reverse ? samplepos - chunk_zero_crossing_seen_samples :
+	  samplepos + chunk_zero_crossing_seen_samples;
+}
+
 static gboolean chunk_zero_crossing_any_proc(void *sample, gint sample_size, 
 				      Chunk *chunk)
 {
@@ -1528,6 +1545,7 @@ static gboolean chunk_zero_crossing_any_proc(void *sample, gint sample_size,
 
      while(current < end) {
           if(chunk_signal_crossed_zero(*prev, *current)) {
+               chunk_zero_crossing_found = TRUE;
                return TRUE;
           }
           current++;
@@ -1541,22 +1559,14 @@ static gboolean chunk_zero_crossing_any_proc(void *sample, gint sample_size,
 
 off_t chunk_zero_crossing_any_forward(Chunk *c, StatusBar *bar,off_t samplepos)
 {
-     chunk_zero_crossing_seen_samples = 0;
-     chunk_parse(c,chunk_zero_crossing_any_proc,TRUE,TRUE,DITHER_NONE,bar,
-		     _("Finding zero-crossing"), samplepos, FALSE);
-
-     chunk_zero_crossing_cleanup();
-     return samplepos + chunk_zero_crossing_seen_samples;
+     return chunk_zero_crossing_search(c,chunk_zero_crossing_any_proc,bar,
+				       samplepos,FALSE);
 }
 
 off_t chunk_zero_crossing_any_reverse(Chunk *c, StatusBar *bar,off_t samplepos)
 {
-     chunk_zero_crossing_seen_samples = 0;
-     chunk_parse(c,chunk_zero_crossing_any_proc,TRUE,TRUE,DITHER_NONE,bar,
-		     _("Finding zero-crossing"), samplepos, TRUE);
-
-     chunk_zero_crossing_cleanup();
-     return samplepos - chunk_zero_crossing_seen_samples;
+     return chunk_zero_crossing_search(c,chunk_zero_crossing_any_proc,bar,
+				       samplepos,TRUE);
 }
 
 static gboolean chunk_zero_crossing_all_proc(void *sample, gint sample_size, 
@@ -1584,28 +1594,20 @@ static gboolean chunk_zero_crossing_all_proc(void *sample, gint sample_size,
           current++;
           prev++;
      }
+     chunk_zero_crossing_found = TRUE;
      return TRUE;
 }
 
 off_t chunk_zero_crossing_all_forward(Chunk *c, StatusBar *bar,off_t samplepos)
 {
-     chunk_zero_crossing_seen_samples = 0;
-     chunk_parse(c,chunk_zero_crossing_all_proc,TRUE,TRUE,DITHER_NONE,bar,
-		     _("Finding zero-crossing"), samplepos, FALSE);
-
-     chunk_zero_crossing_cleanup();
-     return samplepos + chunk_zero_crossing_seen_samples;
+     return chunk_zero_crossing_search(c,chunk_zero_crossing_all_proc,bar,
+				       samplepos,FALSE);
 }
 
 off_t chunk_zero_crossing_all_reverse(Chunk *c, StatusBar *bar,off_t samplepos)
 {
-     chunk_zero_crossing_seen_samples = 0;
-     chunk_parse(c,chunk_zero_crossing_all_proc,TRUE,TRUE,DITHER_NONE,bar,
-		     _("Finding zero-crossing"), samplepos, TRUE);
-
-     chunk_zero_crossing_cleanup();
-
-     return samplepos - chunk_zero_crossing_seen_samples;
+     return chunk_zero_crossing_search(c,chunk_zero_crossing_all_proc,bar,
+				       samplepos,TRUE);
 }
 
 /* END zero-crossing search */

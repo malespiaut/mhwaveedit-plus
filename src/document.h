@@ -171,9 +171,10 @@ gboolean document_apply(Document *d, chunk_filter_proc proc,
 			chunk_filter_proc eof_proc, gint amount,
 			gboolean convert, gchar *title);
 
-/* Same as document_apply but just parses the data, doesn't change it */
-void document_parse(Document *d, chunk_parse_proc proc, 
-		    gboolean allchannels, gboolean convert, gchar *title);
+/* Same as document_apply but just parses the data, doesn't change it. Returns
+ * TRUE if it stopped early: proc returned TRUE, a read error or Esc. */
+gboolean document_parse(Document *d, chunk_parse_proc proc, 
+			gboolean allchannels, gboolean convert, gchar *title);
 
 /* Call a procedure with a chunk representing the selection (or the whole
  * file if nothing selected). The returned Chunk from the procedure will

@@ -890,6 +890,22 @@ static gboolean sndfile_check(gchar *filename)
 		 inifile_get_guint32("sndfileOggMode",1)!=2));
 }
 
+/* Libsndfile 1.2.2 estimates the length of MPEG files, and takes the length of
+ * FLAC files from the header, so check that the end can be read. Start well
+ * before it, since libFLAC 1.5.0 may decode the whole file to find a position
+ * inside the last frame. */
+static gboolean sndfile_length_wrong(SNDFILE *s, SF_INFO *info)
+{
+     sf_count_t left = MIN(info->frames,65536), n;
+     g_autofree float *buf = g_new(float,1024*info->channels);
+     if (sf_seek(s,info->frames-left,SEEK_SET) == -1) return TRUE;
+     for (; left>0; left-=n) {
+	  n = sf_readf_float(s,buf,MIN(left,1024));
+	  if (n <= 0) return TRUE;
+     }
+     return FALSE;
+}
+
 static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
 {
      SF_INFO info = {};
@@ -900,6 +916,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      int rawbuf_size;
      void *rawbuf;
      guint st;
+     gboolean wrong,estimated=FALSE;
      TempFile tmp;
      s = sf_open(filename, SFM_READ, &info);
      if (!s) {
@@ -923,6 +940,13 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      case SF_FORMAT_VORBIS:
 	  if (inifile_get_guint32("sndfileOggMode",1)!=0)
 	       info.seekable = 0;
+	  memcpy(&f,&dataformat_sample_t,sizeof(f));
+	  break;
+
+     case SF_FORMAT_MPEG_LAYER_I:
+     case SF_FORMAT_MPEG_LAYER_II:
+     case SF_FORMAT_MPEG_LAYER_III:
+	  estimated = TRUE;
 	  /* (Fall through on purpose) */
 
 	  /* Default to floating point */	  
@@ -931,6 +955,13 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      f.samplerate = info.samplerate;
      f.channels = info.channels;
      f.samplebytes = f.channels * f.samplesize;
+     /* Libsndfile 1.2.2 reports SF_COUNT_MAX frames for FLAC files without a
+      * stored length. Limit it so that sizes in bytes don't overflow. */
+     if (info.frames >= SF_COUNT_MAX / f.samplebytes) {
+	  info.frames = SF_COUNT_MAX / f.samplebytes;
+	  info.seekable = 0;
+	  estimated = TRUE;
+     }
      ds = g_object_new(datasource_get_type(),NULL);
      ds->type = DATASOURCE_SNDFILE;
      memcpy(&(ds->format),&f,sizeof(f));
@@ -945,11 +976,20 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      if ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_SDS) info.seekable = 0;
      /* Handle seekable chunks */
      if (info.seekable) {
+	  wrong = sndfile_length_wrong(s,&info);
 	  datasource_close(ds);
-	  return chunk_new_from_datasource(ds);
+	  if (!wrong) return chunk_new_from_datasource(ds);
+	  /* A failed seek can leave the handle unusable */
+	  if (datasource_open(ds)) {
+	       object_sink(ds);
+	       return NULL;
+	  }
      }
-     /* Chunk is not seekable, we must dump it into a tempfile. */
+     /* Chunk is not seekable or the length is unknown, we must dump it into a
+      * tempfile. */
      /* puts("Non-native format!!"); */
+     ds->data.sndfile.loading = TRUE;
+     ds->data.sndfile.estimated = estimated;
      tmp = tempfile_init(&f,FALSE);
      status_bar_begin_progress(bar,info.frames,NULL);
      /* Read whole SDS blocks (30, 40 or 60 samples), see above */
@@ -960,7 +1000,10 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
 
 	  st = datasource_read_array(ds,ds->data.sndfile.pos,rawbuf_size,
 				     rawbuf, dither_mode, NULL);
-	  
+	  /* The length was too long by a multiple of the buffer size */
+	  if (st == 0 && ds->length > 0 &&
+	      ds->data.sndfile.pos == ds->length) break;
+
 	  if (st == 0 || tempfile_write(tmp,rawbuf,st) || 
 	      status_bar_progress(bar, st/f.samplebytes)) {
 	       datasource_close(ds);

@@ -538,25 +538,27 @@ gboolean document_apply(Document *d, chunk_filter_proc proc,
 
 
 
-void document_parse(Document *d, chunk_parse_proc proc, 
-		    gboolean allchannels, gboolean convert, gchar *title)
+gboolean document_parse(Document *d, chunk_parse_proc proc, 
+			gboolean allchannels, gboolean convert, gchar *title)
 {
      Chunk *c;
+     gboolean b;
      if ((d->selstart == d->selend) ||
 	 (d->selstart==0 && d->selend >= d->chunk->length)) {
 	  /* procstart(w); */
-	  chunk_parse(d->chunk,proc,allchannels,convert,dither_editing,
-		      d->bar,title,0,FALSE);
+	  b = chunk_parse(d->chunk,proc,allchannels,convert,
+			  dither_editing,d->bar,title,0,FALSE);
 	  /* procend(w); */
      } else {
 	  c = chunk_get_part(d->chunk,d->selstart,
 			     d->selend - d->selstart);
 	  /* procstart(w); */
-	  chunk_parse(c,proc,allchannels,convert,dither_editing,
-		      d->bar,title,0,FALSE);
+	  b = chunk_parse(c,proc,allchannels,convert,dither_editing,
+			  d->bar,title,0,FALSE);
 	  /* procend(w); */
 	  object_sink(c);
      }
+     return b;
 }
 
 

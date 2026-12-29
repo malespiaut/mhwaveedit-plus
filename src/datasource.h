@@ -126,6 +126,10 @@ struct _Datasource {
 	       char *filename;
 	       SNDFILE *handle;
 	       off_t pos; /* Current position in file (samples) */
+	       gboolean loading; /* End the datasource where the reading ends
+				  * instead of failing */
+	       gboolean estimated; /* The length was only an estimate, so an
+				    * early end isn't an error */
 	  } sndfile;
 
 	  /* DATASOURCE_CLONE, DATASOURCE_REF, DATASOURCE_CONVERT and 

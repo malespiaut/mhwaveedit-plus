@@ -1239,7 +1239,266 @@ static void test_sndfile_ogg(void)
      g_free(filename);
      assert_clean();
 }
+
+/* Files that end before the length that Libsndfile reports */
+static void test_sndfile_short(void)
+{
+     static const int formats[] = { SF_FORMAT_FLAC|SF_FORMAT_PCM_16,
+				    SF_FORMAT_MPEG|SF_FORMAT_MPEG_LAYER_III };
+     const guint n = 65536;
+     gchar *filename = g_build_filename(g_getenv("HOME"),"short",NULL);
+     gint16 *data = g_new(gint16,n);
+     float *expected = g_new(float,n);
+     sample_t *buf = g_new(sample_t,n);
+     SF_INFO info;
+     SNDFILE *s;
+     Chunk *c;
+     ChunkHandle *ch;
+     gsize size,step;
+     guint i,j;
+     off_t frames;
+     gboolean full_buffer = FALSE;
+
+     for (i=0; i<n; i++) data[i] = (i*2654435761u) >> 18;
+     for (i=0; i<G_N_ELEMENTS(formats); i++) {
+	  memset(&info,0,sizeof(info));
+	  info.samplerate = 44100;
+	  info.channels = 1;
+	  info.format = formats[i];
+	  s = sf_open(filename,SFM_WRITE,&info);
+	  if (s == NULL) {
+	       g_test_message("format %x is not supported",formats[i]);
+	       continue;
+	  }
+	  g_assert_cmpint(sf_write_short(s,data,n),==,n);
+	  sf_close(s);
+	  s = sf_open(filename,SFM_READ,&info);
+	  g_assert_cmpint(info.frames,==,n);
+	  sf_close(s);
+
+	  size = errdlg_filesize(filename);
+	  step = size/20;
+	  for (size-=step/2; size>step; size-=step) {
+	       g_assert_no_errno(truncate(filename,size));
+	       s = sf_open(filename,SFM_READ,&info);
+	       g_assert_cmpint(info.frames,==,n);
+	       frames = sf_readf_float(s,expected,n);
+	       g_assert_cmpint(frames,>,0);
+	       g_assert_cmpint(frames,<,n);
+	       sf_close(s);
+	       /* sndfile_load() reads 960 frames at a time */
+	       if (frames % 960 == 0) full_buffer = TRUE;
+
+	       c = chunk_load(filename,DITHER_NONE,NULL);
+	       g_assert_nonnull(c);
+	       g_object_ref_sink(c);
+	       /* The length of MPEG files is an estimate, so a wrong length is
+		* no reason for a message */
+	       g_assert_cmpint(stub_message_count,==,i==0);
+	       stub_message_count = 0;
+	       g_assert_cmpint(c->length,==,frames);
+	       ch = chunk_open(c);
+	       g_assert_cmpint(chunk_read_array_fp(ch,0,n,buf,DITHER_NONE,
+						   NULL),==,frames);
+	       chunk_close(ch);
+	       for (j=0; j<frames; j++)
+		    g_assert_cmpfloat_with_epsilon(buf[j],expected[j],0.0001);
+	       g_assert_cmpfloat(chunk_peak_level(c,NULL),>,0.0);
+	       g_object_unref(c);
+	  }
+     }
+     g_assert_true(full_buffer);
+     g_unlink(filename);
+     g_free(filename);
+     g_free(data);
+     g_free(expected);
+     g_free(buf);
+     assert_clean();
+}
+
+/* FLAC files written to a pipe have no length in the header */
+static void test_sndfile_no_length(void)
+{
+     static const struct { int subtype,channels; } formats[] = {
+	  { SF_FORMAT_PCM_S8,1 }, { SF_FORMAT_PCM_16,1 }, { SF_FORMAT_PCM_16,2 }
+     };
+     const guint n = 3000;
+     gchar *filename = g_build_filename(g_getenv("HOME"),"nolength",NULL);
+     gint16 *data = g_new(gint16,2*n), *buf = g_new(gint16,2*n);
+     gchar *file;
+     gsize size;
+     SF_INFO info;
+     SNDFILE *s;
+     Chunk *c;
+     ChunkHandle *ch;
+     guint i,j;
+
+     for (i=0; i<2*n; i++) data[i] = (i*2654435761u) >> 18;
+     for (j=0; j<G_N_ELEMENTS(formats); j++) {
+	  memset(&info,0,sizeof(info));
+	  info.samplerate = 44100;
+	  info.channels = formats[j].channels;
+	  info.format = SF_FORMAT_FLAC|formats[j].subtype;
+	  s = sf_open(filename,SFM_WRITE,&info);
+	  if (s == NULL) {
+	       g_test_skip("FLAC is not supported");
+	       break;
+	  }
+	  g_assert_cmpint(sf_writef_short(s,data,n),==,n);
+	  sf_close(s);
+	  /* Clear the 36-bit sample count, which ends at byte 26 */
+	  g_assert_true(g_file_get_contents(filename,&file,&size,NULL));
+	  g_assert_cmpint(size,>,26);
+	  file[21] &= 0xF0;
+	  memset(file+22,0,4);
+	  g_assert_true(g_file_set_contents(filename,file,size,NULL));
+	  g_free(file);
+	  s = sf_open(filename,SFM_READ,&info);
+	  g_assert_cmpint(info.frames,==,SF_COUNT_MAX);
+	  sf_close(s);
+
+	  c = chunk_load(filename,DITHER_NONE,NULL);
+	  g_assert_nonnull(c);
+	  g_object_ref_sink(c);
+	  g_assert_cmpint(c->length,==,n);
+	  size = n*c->format.samplebytes;
+	  ch = chunk_open(c);
+	  g_assert_cmpint(chunk_read_array(ch,0,size,(gchar *)buf,DITHER_NONE,
+					   NULL),==,size);
+	  chunk_close(ch);
+	  if (c->format.samplesize == 1)
+	       for (i=0; i<n; i++)
+		    g_assert_cmpint(((gint8 *)buf)[i],==,data[i]>>8);
+	  else g_assert_cmpmem(buf,size,data,size);
+	  g_object_unref(c);
+     }
+     g_unlink(filename);
+     g_free(filename);
+     g_free(data);
+     g_free(buf);
+     assert_clean();
+}
 #endif
+
+/* The commands that read through a whole chunk */
+
+static Chunk *peak_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_peak_level(c,bar) < 0.0 ? NULL :
+	  chunk_new_empty(&(c->format),1);
+}
+
+static Chunk *amplify_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_amplify(c,0.5,DITHER_NONE,bar);
+}
+
+static Chunk *ramp_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_volume_ramp(c,0.0,1.0,DITHER_NONE,bar);
+}
+
+static Chunk *samplerate_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_convert_samplerate(c,22050,"repeat",DITHER_NONE,bar);
+}
+
+static Chunk *speed_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_convert_speed(c,2.0,DITHER_NONE,bar);
+}
+
+static Chunk *onechannel_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_onechannel(c,DITHER_NONE,bar);
+}
+
+static Chunk *endpoints_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_interpolate_endpoints(c,TRUE,DITHER_NONE,bar);
+}
+
+static Chunk *mix_first_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_mix(c,user_data,DITHER_NONE,bar);
+}
+
+static Chunk *mix_second_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     return chunk_mix(user_data,c,DITHER_NONE,bar);
+}
+
+static Chunk *sandwich_proc(Chunk *c, StatusBar *bar, gpointer user_data)
+{
+     off_t align;
+     return chunk_sandwich(c,user_data,0,0,&align,DITHER_NONE,bar);
+}
+
+/* A read error must stop every command with a message and leave the document
+ * unchanged */
+static void test_read_error(void)
+{
+     static const gchar *names[] = { "error.wav",
+#ifdef HAVE_LIBSNDFILE
+				     "error.aiff"
+#endif
+     };
+     static const document_apply_proc procs[] = {
+	  peak_proc,amplify_proc,ramp_proc,samplerate_proc,speed_proc,
+	  onechannel_proc,endpoints_proc,mix_first_proc,mix_second_proc,
+	  sandwich_proc
+     };
+     const guint n = 100000; /* Too large to keep in memory */
+     gint16 *data = g_new(gint16,2*n);
+     gchar *filename,*out = g_build_filename(g_getenv("HOME"),"out.wav",NULL);
+     Chunk *good,*bad;
+     Document *d;
+     guint i,j;
+
+     /* No zero crossings */
+     for (i=0; i<2*n; i++) data[i] = 1000 + i%7;
+     good = new_chunk(&s16_stereo,data,2*n*sizeof(gint16));
+     for (i=0; i<G_N_ELEMENTS(names); i++) {
+	  filename = g_build_filename(g_getenv("HOME"),names[i],NULL);
+	  g_assert_false(chunk_save(good,filename,-1,TRUE,DITHER_NONE,NULL));
+	  d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	  bad = d->chunk;
+	  g_assert_cmpint(bad->length,==,n);
+	  g_assert_cmpint(chunk_zero_crossing_any_forward(bad,NULL,0),==,n);
+	  g_assert_cmpint(chunk_zero_crossing_any_reverse(bad,NULL,n),==,0);
+	  g_assert_no_errno(truncate(filename,2*n));
+
+	  for (j=0; j<G_N_ELEMENTS(procs); j++) {
+	       g_test_message("%s, command %u",names[i],j);
+	       g_assert_cmpint(stub_message_count,==,0);
+	       g_assert_true(document_apply_cb(d,procs[j],TRUE,good));
+	       g_assert_cmpint(stub_message_count,>,0);
+	       stub_message_count = 0;
+	       g_assert_true(d->chunk == bad);
+	       g_assert_cmpint(bad->length,==,n);
+	       g_assert_cmpint(bad->opencount,==,0);
+	       g_assert_false(document_can_undo(d));
+	  }
+
+	  g_assert_true(chunk_save(bad,out,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_cmpint(stub_message_count,>,0);
+	  g_assert_false(g_file_test(out,G_FILE_TEST_EXISTS));
+
+	  g_assert_cmpint(chunk_zero_crossing_any_forward(bad,NULL,0),==,-1);
+	  g_assert_cmpint(chunk_zero_crossing_any_reverse(bad,NULL,n),==,-1);
+	  g_assert_cmpint(chunk_zero_crossing_all_forward(bad,NULL,0),==,-1);
+	  g_assert_cmpint(chunk_zero_crossing_all_reverse(bad,NULL,n),==,-1);
+	  stub_message_count = 0;
+
+	  g_object_unref(d);
+	  g_unlink(filename);
+	  g_free(filename);
+     }
+     g_object_unref(good);
+     g_free(out);
+     g_free(data);
+     assert_clean();
+}
 
 static void test_convert_empty(void)
 {
@@ -2431,7 +2690,10 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/choice",test_sndfile_choice);
      g_test_add_func("/sndfile/clip",test_sndfile_clip);
      g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
+     g_test_add_func("/sndfile/short",test_sndfile_short);
+     g_test_add_func("/sndfile/no-length",test_sndfile_no_length);
 #endif
+     g_test_add_func("/chunk/read-error",test_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
