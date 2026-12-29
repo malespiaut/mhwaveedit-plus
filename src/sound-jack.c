@@ -552,6 +552,8 @@ static gint mhjack_output_select_format(Dataformat *format, gboolean silent,
 	 XOR(format->bigendian,ieee_be_compatible))
 	  return -1;
 
+     if (format->channels > ARRAY_LENGTH(mhjack.buffers)) return -1;
+
      if (format->samplerate != jack_get_sample_rate(mhjack.myself)) return -1;
 
      memcpy(&(mhjack.current_format),format,sizeof(Dataformat));
@@ -577,6 +579,7 @@ static gboolean mhjack_output_suggest_format(Dataformat *format,
      result->type = DATAFORMAT_FLOAT;
      result->samplesize = sizeof(float);
      result->bigendian = ieee_be_compatible;
+     result->channels = MIN(format->channels,ARRAY_LENGTH(mhjack.buffers));
      result->samplebytes = result->samplesize * result->channels;
      result->samplerate = jack_get_sample_rate(mhjack.myself);
      result->packing = 0;

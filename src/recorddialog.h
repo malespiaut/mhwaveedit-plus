@@ -55,7 +55,7 @@ typedef struct {
      GtkLabel *limit_set_label;
      GtkButton *disable_limit_button;
      gdouble limit_seconds;
-     float maxpeak_values[8];
+     float *maxpeak_values;
      GtkLabel **peak_labels,**maxpeak_labels,**clip_labels,**rms_labels;
      VuMeter **meters;
 

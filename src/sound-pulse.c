@@ -499,6 +499,8 @@ static gboolean format_to_pulse(Dataformat *format, pa_sample_spec *ss_out)
      } else 
 	  return TRUE;
 
+     if (format->channels > PA_CHANNELS_MAX) return TRUE;
+
      ss_out->format = sf;
      ss_out->rate = format->samplerate;
      ss_out->channels = format->channels;
@@ -616,6 +618,7 @@ static gint pulse_select_format_main(Dataformat *format, gboolean record,
 				     gpointer rf_userdata)
 {
      pa_sample_spec ss;
+     pa_channel_map map;
      int i;
      guint32 u;
 
@@ -628,7 +631,9 @@ static gint pulse_select_format_main(Dataformat *format, gboolean record,
      pulse_data.record_flag = record;
      pulse_data.record_data = NULL;
      pulse_data.stream_state = PA_STREAM_UNCONNECTED;
-     pulse_data.stream = pa_stream_new(pulse_data.ctx, "p", &ss, NULL);
+     /* The default map only has up to 6 channels, NULL would use it */
+     pa_channel_map_init_extend(&map, ss.channels, PA_CHANNEL_MAP_DEFAULT);
+     pulse_data.stream = pa_stream_new(pulse_data.ctx, "p", &ss, &map);
      g_assert(pulse_data.stream != NULL);
      memcpy(&pulse_data.stream_sspec, &ss, sizeof(pa_sample_spec));
      pa_stream_set_state_callback(pulse_data.stream, pulse_stream_state_cb,

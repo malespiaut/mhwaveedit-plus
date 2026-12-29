@@ -193,7 +193,8 @@ static void reset_peaks(GtkButton *button, gpointer user_data)
 {
 	int i;
 	RecordDialog *rd = RECORD_DIALOG(user_data);
-	for (i=0; i<8; i++) rd->maxpeak_values[i] = 0.0;
+	for (i=0; i<rd->current_format->channels; i++) 
+	     rd->maxpeak_values[i] = 0.0;
 }
 
 static void set_limit_label(RecordDialog *rd)
@@ -683,11 +684,13 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
 			       rd->vu_frame->child);
      g_free(rd->peak_labels);
      g_free(rd->maxpeak_labels);
+     g_free(rd->maxpeak_values);
      g_free(rd->rms_labels);
      g_free(rd->clip_labels);
      g_free(rd->meters);
      rd->peak_labels = NULL;
      rd->maxpeak_labels = NULL;
+     rd->maxpeak_values = NULL;
      rd->rms_labels = NULL;
      rd->clip_labels = NULL;
      rd->meters = NULL;
@@ -711,7 +714,7 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
      rd->clip_labels = g_malloc(df->channels*sizeof(GtkLabel *));
      rd->rms_labels = g_malloc(df->channels*sizeof(GtkLabel *));
      rd->meters = g_malloc(df->channels*sizeof(VuMeter *));
-     memset(rd->maxpeak_values,0,sizeof(rd->maxpeak_values));
+     rd->maxpeak_values = g_new0(float,df->channels);
      a = gtk_table_new(6*((df->channels+1)/2),4,FALSE);
      gtk_container_set_border_width(GTK_CONTAINER(a),4);
      
@@ -858,6 +861,7 @@ void record_dialog_init(RecordDialog *obj)
      obj->meters = NULL;
      obj->peak_labels = obj->maxpeak_labels = obj->clip_labels = NULL;
      obj->rms_labels = NULL;
+     obj->maxpeak_values = NULL;
      obj->tf = NULL;
      obj->written_bytes = 0;
      obj->analysis_buf = NULL;
@@ -1018,6 +1022,8 @@ static void record_dialog_destroy(GtkObject *obj)
      rd->analysis_buf = NULL;
      g_free(rd->analysis_sbuf);
      rd->analysis_sbuf = NULL;
+     g_free(rd->maxpeak_values);
+     rd->maxpeak_values = NULL;
      parent_class->destroy(obj);
      if (rd->driver_presets != NULL) {
 	  list_object_foreach(rd->driver_presets, (GFunc)g_free, NULL);
