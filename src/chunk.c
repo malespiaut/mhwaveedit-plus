@@ -43,7 +43,7 @@
 
 gboolean chunk_filter_use_floating_tempfiles;
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(Chunk,chunk,G_TYPE_INITIALLY_UNOWNED)
 
 static GList *chunks = NULL;
 
@@ -52,31 +52,30 @@ guint chunk_alive_count(void)
      return g_list_length ( chunks );
 }
 
-static void chunk_destroy(GtkObject *object)
+static void chunk_dispose(GObject *object)
 {
      Chunk *c;
      GList *l;
      DataPart *dp;
-     /* printf("chunk_destroy: %p\n",object); */
+     /* printf("chunk_dispose: %p\n",object); */
      c=CHUNK(object);
      g_assert(c->opencount == 0);
      if (c->parts) {
 	  for (l=c->parts; l!=NULL; l=l->next) {
 	       dp = (DataPart *)l->data;
-	       gtk_object_unref(GTK_OBJECT(dp->ds));
+	       g_object_unref(dp->ds);
 	       g_free(dp);
 	  }
 	  g_list_free(c->parts);
      }
      c->parts = NULL;
-     parent_class->destroy(object);
+     G_OBJECT_CLASS(chunk_parent_class)->dispose(object);
      chunks = g_list_remove ( chunks, object );
 }
 
-static void chunk_class_init(GtkObjectClass *klass)
+static void chunk_class_init(ChunkClass *klass)
 {
-     parent_class = gtk_type_class(gtk_object_get_type());
-     klass->destroy = chunk_destroy;
+     G_OBJECT_CLASS(klass)->dispose = chunk_dispose;
 }
 
 static void chunk_init(Chunk *object)
@@ -96,25 +95,9 @@ static void chunk_init(Chunk *object)
      chunks = g_list_append( chunks, object );
 }
 
-GtkType chunk_get_type(void)
-{
-     static GtkType id=0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "Chunk",
-	       sizeof(Chunk),
-	       sizeof(ChunkClass),
-	       (GtkClassInitFunc) chunk_class_init,
-	       (GtkObjectInitFunc) chunk_init 
-	  };
-	  id=gtk_type_unique(gtk_object_get_type(),&info);
-     }
-     return id;
-}
-
 static Chunk *chunk_new(void)
 {
-     return gtk_type_new(chunk_get_type());
+     return g_object_new(chunk_get_type(),NULL);
 }
 
 Chunk *chunk_new_silent(Dataformat *format, gfloat seconds)
@@ -247,12 +230,12 @@ Chunk *chunk_convert_sampletype(Chunk *chunk, Dataformat *newtype)
 	  g_assert(ds != NULL);
 	  c2 = chunk_new_from_datasource(ds);
 	  c = chunk_get_part(c2,dp->position,dp->length);
-	  gtk_object_sink(GTK_OBJECT(c2));
+	  object_sink(c2);
 	  if (r != NULL) {
 	       c2 = r;
 	       r = chunk_append(c2,c);
-	       gtk_object_sink(GTK_OBJECT(c2));
-	       gtk_object_sink(GTK_OBJECT(c));
+	       object_sink(c2);
+	       object_sink(c);
 	  } else
 	       r = c;
      }
@@ -272,13 +255,13 @@ static Chunk *chunk_ds_remap(Chunk *chunk, int new_channels, int *map)
 	  new_ds = datasource_channel_map(dp->ds,new_channels,map);
 	  new_chunk = chunk_new_from_datasource(new_ds);
 	  new_chunk_part = chunk_get_part(new_chunk,dp->position,dp->length);
-	  gtk_object_sink(GTK_OBJECT(new_chunk));
+	  object_sink(new_chunk);
 	  if (res == NULL) {
 	       res = new_chunk_part;
 	  } else {
 	       c = chunk_append(res,new_chunk_part);
-	       gtk_object_sink(GTK_OBJECT(res));
-	       gtk_object_sink(GTK_OBJECT(new_chunk_part));
+	       object_sink(res);
+	       object_sink(new_chunk_part);
 	       res = c;
 	  }
      }
@@ -503,7 +486,7 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
      if (cbp != NULL) g_free(cbp);
 
      if (clipwarn(clipcount,TRUE)) {
-	  gtk_object_sink(GTK_OBJECT(ds));
+	  object_sink(ds);
 	  return NULL;
      }
 
@@ -513,7 +496,7 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
 	 !dataformat_samples_equal(&(ds->format),tofmt)) {
 
 	  r = chunk_convert_sampletype(ds,tofmt);
-	  gtk_object_sink(GTK_OBJECT(ds));
+	  object_sink(ds);
 	  return r;
      } else 
 	  return ds;
@@ -748,7 +731,7 @@ Chunk *chunk_mix(Chunk *c1, Chunk *c2, int dither_mode, StatusBar *bar)
      if (!dataformat_equal(&(c1->format),&(m->format))) {
 	  c = chunk_convert_sampletype(m,&(c1->format));
 	  g_assert(c != NULL);
-	  gtk_object_sink(GTK_OBJECT(m));
+	  object_sink(m);
 	  m = c;
      }
 
@@ -768,8 +751,8 @@ Chunk *chunk_mix(Chunk *c1, Chunk *c2, int dither_mode, StatusBar *bar)
      else 
 	  c = chunk_get_part(c2,mixlen,c2->length-mixlen);
      d = chunk_append(m,c);
-     gtk_object_sink(GTK_OBJECT(m));
-     gtk_object_sink(GTK_OBJECT(c));
+     object_sink(m);
+     object_sink(c);
 
      return d;
 #undef BUFLEN
@@ -951,17 +934,17 @@ Chunk *chunk_sandwich(Chunk *c1, Chunk *c2,
      }
 
      /* Floating refs: c1_remap,c2_remap,before,after,mainpart_c1,mainpart_c2 */
-     gtk_object_sink(GTK_OBJECT(c1_remap));
-     gtk_object_sink(GTK_OBJECT(c2_remap));
+     object_sink(c1_remap);
+     object_sink(c2_remap);
 
      if (mp_len > 0) {
 	  mainpart_sw = chunk_sandwich_main(mainpart_c1, mainpart_c2, 
 					    dither_mode, bar);
-	  gtk_object_sink(GTK_OBJECT(mainpart_c1));
-	  gtk_object_sink(GTK_OBJECT(mainpart_c2));
+	  object_sink(mainpart_c1);
+	  object_sink(mainpart_c2);
 	  if (mainpart_sw == NULL) {
-	       if (before != NULL) gtk_object_sink(GTK_OBJECT(before));
-	       if (after != NULL) gtk_object_sink(GTK_OBJECT(after));
+	       if (before != NULL) object_sink(before);
+	       if (after != NULL) object_sink(after);
 	       return NULL;
 	  }
      } else 
@@ -973,8 +956,8 @@ Chunk *chunk_sandwich(Chunk *c1, Chunk *c2,
      if (mainpart_sw != NULL) {
 	  if (c != NULL) {
 	       d = chunk_append(c,mainpart_sw);
-	       gtk_object_sink(GTK_OBJECT(c));
-	       gtk_object_sink(GTK_OBJECT(mainpart_sw));
+	       object_sink(c);
+	       object_sink(mainpart_sw);
 	       c = d;
 	  } else
 	       c = mainpart_sw;	  
@@ -982,8 +965,8 @@ Chunk *chunk_sandwich(Chunk *c1, Chunk *c2,
      if (after != NULL) {
 	  if (c != NULL) {
 	       d = chunk_append(c,after);
-	       gtk_object_sink(GTK_OBJECT(c));
-	       gtk_object_sink(GTK_OBJECT(after));
+	       object_sink(c);
+	       object_sink(after);
 	       c = d;
 	  } else
 	       c = after;
@@ -1105,8 +1088,7 @@ Chunk *chunk_new_from_datasource(Datasource *ds)
      dp->ds = ds;
      dp->position = 0;
      dp->length = ds->length;
-     gtk_object_ref(GTK_OBJECT(ds));
-     gtk_object_sink(GTK_OBJECT(ds));
+     g_object_ref_sink(ds);
      c = chunk_new();
      memcpy(&(c->format),&(ds->format),sizeof(Dataformat));
      c->length = ds->length;
@@ -1258,7 +1240,7 @@ static DataPart *datapart_list_copy(GList *src, GList **dest)
      new->ds = old->ds;
      new->position = old->position;
      new->length = old->length;
-     gtk_object_ref(GTK_OBJECT(old->ds));
+     g_object_ref(old->ds);
      (*dest) = g_list_append((*dest),new);
      return new;
 }
@@ -1434,8 +1416,7 @@ Chunk *chunk_clone_df(Chunk *chunk, Dataformat *format)
 	  ndp->ds = dp->ds;
 	  if (!dataformat_equal(format,&(chunk->format))) 
 	       ndp->ds = datasource_clone_df(ndp->ds, format);
-	  gtk_object_ref(GTK_OBJECT(ndp->ds));
-	  gtk_object_sink(GTK_OBJECT(ndp->ds));
+	  g_object_ref_sink(ndp->ds);
 	  ndp->position = dp->position;
 	  ndp->length = (dp->length * dp->ds->format.samplebytes) /
 	       ndp->ds->format.samplebytes;
@@ -1721,7 +1702,7 @@ Chunk *chunk_new_with_ramp(Dataformat *format, off_t length,
      status_bar_end_progress(bar);
      if (r!=NULL && !dataformat_equal(&(r->format),format)) {
        q = chunk_convert_sampletype(r,format);
-       gtk_object_sink(GTK_OBJECT(r));
+       object_sink(r);
        return q;
      } else 
        return r;
@@ -1764,7 +1745,7 @@ Chunk *chunk_interpolate_endpoints(Chunk *chunk, gboolean falldown_mode,
 	  end = chunk_new_with_ramp(&(chunk->format),i,zeroval,endval,
 				    dither_mode,bar);
 	  if (end == NULL) {
-	       gtk_object_sink(GTK_OBJECT(start));
+	       object_sink(start);
 	       return NULL;
 	  }
 	  mid = chunk_new_empty(&(chunk->format),chunk->length-2*i);
@@ -1773,10 +1754,10 @@ Chunk *chunk_interpolate_endpoints(Chunk *chunk, gboolean falldown_mode,
 	  c = chunk_append(start,mid);
 	  d = chunk_append(c,end);
 
-	  gtk_object_sink(GTK_OBJECT(start));
-	  gtk_object_sink(GTK_OBJECT(mid));
-	  gtk_object_sink(GTK_OBJECT(end));
-	  gtk_object_sink(GTK_OBJECT(c));
+	  object_sink(start);
+	  object_sink(mid);
+	  object_sink(end);
+	  object_sink(c);
 	  return d;
 	  
      }
@@ -1790,7 +1771,7 @@ Chunk *chunk_byteswap(Chunk *chunk)
      fmt.bigendian = !fmt.bigendian;
      c = chunk_clone_df(chunk,&fmt);
      d = chunk_convert(c,&(chunk->format),DITHER_UNSPEC,NULL);
-     gtk_object_sink(GTK_OBJECT(c)); 
+     object_sink(c); 
      return d;
 }
 
@@ -1824,7 +1805,7 @@ Chunk *chunk_convert(Chunk *chunk, Dataformat *new_format,
 	       if (d == NULL) return NULL;
 	       c = chunk_convert_samplerate(d,new_format->samplerate,
 					    conv_driver,dither_mode,bar);
-	       gtk_object_sink(GTK_OBJECT(d));
+	       object_sink(d);
 	       if (c == NULL) return NULL;
 
 	  } else if (new_format->channels > chunk->format.channels) {
@@ -1833,7 +1814,7 @@ Chunk *chunk_convert(Chunk *chunk, Dataformat *new_format,
 					    conv_driver,dither_mode,bar);
 	       if (d == NULL) return NULL;
 	       c = chunk_convert_channels(d,new_format->channels);
-	       gtk_object_sink(GTK_OBJECT(d));
+	       object_sink(d);
 	       if (c == NULL) return NULL;
 
 	  } else {
@@ -1853,7 +1834,7 @@ Chunk *chunk_convert(Chunk *chunk, Dataformat *new_format,
      else d = c;
      if (dataformat_equal(&(d->format),new_format)) return d;
      d = chunk_convert_sampletype(d,new_format);
-     if (c != NULL) gtk_object_sink(GTK_OBJECT(c));
+     if (c != NULL) object_sink(c);
      return d;
 }
 

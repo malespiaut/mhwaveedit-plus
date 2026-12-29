@@ -728,8 +728,8 @@ static void effect_browser_init(EffectBrowser *eb)
      effect_register_update_list();
      add_list_widget_items(eb->list_widget,eb);
 
-     gtk_signal_connect(GTK_OBJECT(effect_list),"item-notify",
-			GTK_SIGNAL_FUNC(list_widget_rebuild),eb);
+     g_signal_connect(effect_list,"item-notify",
+		      G_CALLBACK(list_widget_rebuild),eb);
 
      b11 = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b11),

@@ -127,7 +127,7 @@ static void build_preset_list(void)
      }
      
      preset_list = list_object_new_from_list(l2,FALSE);
-     gtk_object_ref(GTK_OBJECT(preset_list));
+     g_object_ref(preset_list);
 }
 
 static void set_preset(gchar *name, Dataformat *fmt)
@@ -523,14 +523,12 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 
      other_dialog.preset_list = GTK_LIST(gtk_list_new());
      item = other_dialog_build_preset_list(rd);
-     gtk_signal_connect_while_alive
-	  (GTK_OBJECT(preset_list),"item_added",
-	   GTK_SIGNAL_FUNC(other_dialog_preset_item_added),other_dialog.wnd,
-	   GTK_OBJECT(other_dialog.wnd));
-     gtk_signal_connect_while_alive
-	  (GTK_OBJECT(preset_list),"item_removed",
-	   GTK_SIGNAL_FUNC(other_dialog_preset_item_removed),other_dialog.wnd,
-	   GTK_OBJECT(other_dialog.wnd));
+     g_signal_connect_object(preset_list,"item_added",
+			     G_CALLBACK(other_dialog_preset_item_added),
+			     other_dialog.wnd,0);
+     g_signal_connect_object(preset_list,"item_removed",
+			     G_CALLBACK(other_dialog_preset_item_removed),
+			     other_dialog.wnd,0);
 
      a = GTK_WIDGET(other_dialog.wnd);
      gtk_container_set_border_width(GTK_CONTAINER(a),10);
@@ -882,8 +880,7 @@ void record_dialog_init(RecordDialog *obj)
      build_preset_list();
      dp = input_supported_formats(&complete);
      obj->driver_presets = list_object_new_from_list(dp,FALSE);
-     gtk_object_ref(GTK_OBJECT(obj->driver_presets));
-     gtk_object_sink(GTK_OBJECT(obj->driver_presets));
+     g_object_ref_sink(obj->driver_presets);
 
      /* Add components */
      a = gtk_vbox_new(FALSE,10);
@@ -1024,7 +1021,7 @@ static void record_dialog_destroy(GtkObject *obj)
      if (rd->driver_presets != NULL) {
 	  list_object_foreach(rd->driver_presets, (GFunc)g_free, NULL);
 	  list_object_clear(rd->driver_presets, FALSE);
-	  gtk_object_unref(GTK_OBJECT(rd->driver_presets));
+	  g_object_unref(rd->driver_presets);
 	  rd->driver_presets = NULL;
      }
 }

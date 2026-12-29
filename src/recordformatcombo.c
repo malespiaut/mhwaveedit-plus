@@ -38,11 +38,11 @@ static void record_format_combo_destroy(GtkObject *obj)
      RecordFormatCombo *rfc = RECORD_FORMAT_COMBO(obj);
      
      if (rfc->named_presets) {
-	  gtk_object_unref(GTK_OBJECT(rfc->named_presets));
+	  g_object_unref(rfc->named_presets);
 	  rfc->named_presets = NULL;
      }
      if (rfc->nameless_presets) {
-	  gtk_object_unref(GTK_OBJECT(rfc->nameless_presets));
+	  g_object_unref(rfc->nameless_presets);
 	  rfc->nameless_presets = NULL;
      }
      parent_class->destroy(obj);
@@ -225,30 +225,22 @@ GtkWidget *record_format_combo_new(ListObject *named_presets,
      RecordFormatCombo *rfc = 
 	  (RecordFormatCombo *)gtk_type_new(record_format_combo_get_type());
      rfc->named_presets = named_presets;
-     gtk_object_ref(GTK_OBJECT(named_presets));
-     gtk_object_sink(GTK_OBJECT(named_presets));
-     gtk_signal_connect_while_alive(GTK_OBJECT(named_presets),"item_added",
-				    GTK_SIGNAL_FUNC(presets_changed),rfc,
-				    GTK_OBJECT(rfc));
-     gtk_signal_connect_while_alive(GTK_OBJECT(named_presets),"item_removed",
-				    GTK_SIGNAL_FUNC(presets_changed),rfc,
-				    GTK_OBJECT(rfc));
-     gtk_signal_connect_while_alive(GTK_OBJECT(named_presets),"item_notify",
-				    GTK_SIGNAL_FUNC(presets_changed),rfc,
-				    GTK_OBJECT(rfc));
+     g_object_ref_sink(named_presets);
+     g_signal_connect_object(named_presets,"item_added",
+			     G_CALLBACK(presets_changed),rfc,0);
+     g_signal_connect_object(named_presets,"item_removed",
+			     G_CALLBACK(presets_changed),rfc,0);
+     g_signal_connect_object(named_presets,"item_notify",
+			     G_CALLBACK(presets_changed),rfc,0);
 
      rfc->nameless_presets = nameless_presets;
-     gtk_object_ref(GTK_OBJECT(nameless_presets));
-     gtk_object_sink(GTK_OBJECT(nameless_presets));
-     gtk_signal_connect_while_alive(GTK_OBJECT(nameless_presets),"item_added",
-				    GTK_SIGNAL_FUNC(presets_changed),rfc,
-				    GTK_OBJECT(rfc));
-     gtk_signal_connect_while_alive(GTK_OBJECT(nameless_presets),"item_removed",
-				    GTK_SIGNAL_FUNC(presets_changed),rfc,
-				    GTK_OBJECT(rfc));
-     gtk_signal_connect_while_alive(GTK_OBJECT(nameless_presets),"item_notify",
-				    GTK_SIGNAL_FUNC(presets_changed),rfc,
-				    GTK_OBJECT(rfc));
+     g_object_ref_sink(nameless_presets);
+     g_signal_connect_object(nameless_presets,"item_added",
+			     G_CALLBACK(presets_changed),rfc,0);
+     g_signal_connect_object(nameless_presets,"item_removed",
+			     G_CALLBACK(presets_changed),rfc,0);
+     g_signal_connect_object(nameless_presets,"item_notify",
+			     G_CALLBACK(presets_changed),rfc,0);
      rfc->show_other = show_other;
      rfc->current_selection_type = 0;
      rebuild_strings(rfc);

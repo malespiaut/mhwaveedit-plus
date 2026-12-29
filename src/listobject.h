@@ -19,26 +19,28 @@
  */
 
 
-/* This is a GtkObject wrapper around GList with notification signals 
- * and optional automatic refcounting for GtkObjects. 
+/* This is a GObject wrapper around GList with notification signals 
+ * and optional automatic refcounting for GObjects. 
  */
 
 #ifndef LISTOBJECT_H_INCLUDED
 #define LISTOBJECT_H_INCLUDED
 
-#define LIST_OBJECT(obj) GTK_CHECK_CAST(obj,list_object_get_type(),ListObject)
-#define LIST_OBJECT_CLASS(klass) GTK_CHECK_CLASS_CAST(klass,list_object_get_type(),ListObjectClass)
-#define IS_LIST_OBJECT(obj) GTK_CHECK_TYPE(obj,list_object_get_type())
+#include <glib-object.h>
+
+#define LIST_OBJECT(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,list_object_get_type(),ListObject)
+#define LIST_OBJECT_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,list_object_get_type(),ListObjectClass)
+#define IS_LIST_OBJECT(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,list_object_get_type())
 
 typedef struct {
-     GtkObject obj;
+     GInitiallyUnowned obj;
      /* <private> */
      GList *list;
      gboolean do_ref;
 } ListObject;
 
 typedef struct {
-     GtkObjectClass obj_class;
+     GInitiallyUnownedClass obj_class;
      /* Signal sent directly after one item has been removed
       * The signal is sent before dereferencing the object (if do_ref)  */
      void (*item_removed)(ListObject *,gpointer);
@@ -48,12 +50,12 @@ typedef struct {
      void (*item_notify)(ListObject *,gpointer);
 } ListObjectClass;
 
-GtkType list_object_get_type(void);
+GType list_object_get_type(void);
 
 
 /* Creates a new ListObject 
  * do_ref: Enable automatic referencing/derefencing - should only be used
- *         if the list just contains GtkObjects  */
+ *         if the list just contains GObjects  */
 ListObject *list_object_new(gboolean do_ref);
 
 /* Creates a new ListObject from an existing list. The list is "taken over"

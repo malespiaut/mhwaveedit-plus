@@ -34,7 +34,8 @@
 #include "tempfile.h"
 #include "gettext.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(Datasource,datasource,G_TYPE_INITIALLY_UNOWNED)
+
 static GList *datasource_list = NULL;
 
 
@@ -109,13 +110,13 @@ static void datasource_clear(Datasource *ds)
      case DATASOURCE_BYTESWAP:
      case DATASOURCE_CONVERT:
 	  if (ds->data.clone) 
-	       gtk_object_unref(GTK_OBJECT(ds->data.clone));
+	       g_object_unref(ds->data.clone);
 	  ds->data.clone = NULL;
 	  break;
 
      case DATASOURCE_CHANMAP:
 	  if (ds->data.chanmap.clone)
-	       gtk_object_unref(GTK_OBJECT(ds->data.chanmap.clone));
+	       g_object_unref(ds->data.chanmap.clone);
 	  if (ds->data.chanmap.map)
 	       g_free(ds->data.chanmap.map);
 	  ds->data.chanmap.clone = NULL;
@@ -126,35 +127,18 @@ static void datasource_clear(Datasource *ds)
      ds->type = DATASOURCE_SILENCE;
 }
 
-static void datasource_destroy(GtkObject *obj)
+static void datasource_dispose(GObject *obj)
 {     
      Datasource *ds = DATASOURCE(obj);
-     /* printf("datasource_destroy(%p)\n",obj); */
+     /* printf("datasource_dispose(%p)\n",obj); */
      datasource_clear(ds);
      datasource_list = g_list_remove(datasource_list, obj);
-     parent_class->destroy(obj);
+     G_OBJECT_CLASS(datasource_parent_class)->dispose(obj);
 }
 
-static void datasource_class_init(GtkObjectClass *klass)
+static void datasource_class_init(DatasourceClass *klass)
 {
-     parent_class = gtk_type_class(gtk_object_get_type());
-     klass->destroy = datasource_destroy;
-}
-
-GtkType datasource_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-		GtkTypeInfo info = {
-		     "Datasource",
-		     sizeof(Datasource),
-		     sizeof(DatasourceClass),
-		     (GtkClassInitFunc) datasource_class_init,
-		     (GtkObjectInitFunc) datasource_init 
-		};
-		id=gtk_type_unique(gtk_object_get_type(),&info);	  
-     }
-     return id;
+     G_OBJECT_CLASS(klass)->dispose = datasource_dispose;
 }
 
 static char *datasource_get_temparea(struct temparea *ta, int size)
@@ -175,7 +159,7 @@ static Datasource *datasource_copy(Datasource *orig)
 {
      Datasource *ds;
 
-     ds = gtk_type_new(datasource_get_type());
+     ds = g_object_new(datasource_get_type(),NULL);
      ds->type = orig->type;
      memcpy(&(ds->format),&(orig->format),sizeof(Dataformat));
      ds->length = orig->length;
@@ -188,8 +172,7 @@ static Datasource *datasource_copy(Datasource *orig)
      case DATASOURCE_SNDFILE_TEMPORARY:
 	  ds->type = DATASOURCE_REF;	  
 	  ds->data.clone = orig;
-	  gtk_object_ref(GTK_OBJECT(orig));
-	  gtk_object_sink(GTK_OBJECT(orig));
+	  g_object_ref_sink(orig);
 	  break;
      case DATASOURCE_REAL:
 	  ds->data.real = g_malloc(orig->bytes);
@@ -200,13 +183,11 @@ static Datasource *datasource_copy(Datasource *orig)
      case DATASOURCE_REF:
      case DATASOURCE_CONVERT:
 	  ds->data.clone = orig->data.clone;
-	  gtk_object_ref(GTK_OBJECT(ds->data.clone));
-	  gtk_object_sink(GTK_OBJECT(ds->data.clone));
+	  g_object_ref_sink(ds->data.clone);
 	  break;
      case DATASOURCE_CHANMAP:
 	  ds->data.chanmap.clone = orig->data.chanmap.clone;
-	  gtk_object_ref(GTK_OBJECT(ds->data.chanmap.clone));
-	  gtk_object_sink(GTK_OBJECT(ds->data.chanmap.clone));
+	  g_object_ref_sink(ds->data.chanmap.clone);
 	  ds->data.chanmap.map = g_malloc(ds->format.channels * sizeof(int));
 	  memcpy(ds->data.chanmap.map, orig->data.chanmap.map, 
 		 ds->format.channels*sizeof(int));
@@ -229,13 +210,13 @@ Datasource *datasource_clone_df(Datasource *source, Dataformat *format)
 	  return df;
      }
  
-     df = gtk_type_new(datasource_get_type());
+     df = g_object_new(datasource_get_type(),NULL);
      df->type = DATASOURCE_CLONE;
      memcpy(&(df->format),format,sizeof(Dataformat));
      df->bytes = source->bytes;
      df->length = source->bytes / format->samplebytes;
      df->data.clone = source;
-     gtk_object_ref(GTK_OBJECT(source));
+     g_object_ref(source);
      return df;
 }
 
@@ -243,15 +224,14 @@ Datasource *datasource_byteswap(Datasource *source)
 {
      Datasource *ds;
      if (source == NULL) return NULL;
-     ds = gtk_type_new(datasource_get_type());
+     ds = g_object_new(datasource_get_type(),NULL);
      ds->type = DATASOURCE_BYTESWAP;
      memcpy(&(ds->format),&(source->format),sizeof(Dataformat));
      ds->format.bigendian = !source->format.bigendian;
      ds->length = source->length;
      ds->bytes = source->bytes;
      ds->data.clone = source;
-     gtk_object_ref(GTK_OBJECT(source));
-     gtk_object_sink(GTK_OBJECT(source));
+     g_object_ref_sink(source);
      return ds;
 }
 
@@ -262,7 +242,7 @@ Datasource *datasource_channel_map(Datasource *source, int n_channels,
 
      if (source == NULL) return NULL;
 
-     ds = gtk_type_new(datasource_get_type());
+     ds = g_object_new(datasource_get_type(),NULL);
      ds->type = DATASOURCE_CHANMAP;
      memcpy(&(ds->format),&(source->format),sizeof(Dataformat));
      ds->format.channels = n_channels;
@@ -270,8 +250,7 @@ Datasource *datasource_channel_map(Datasource *source, int n_channels,
      ds->length = source->length;
      ds->bytes = ds->length * ds->format.samplebytes;
      ds->data.chanmap.clone = source;
-     gtk_object_ref(GTK_OBJECT(source));
-     gtk_object_sink(GTK_OBJECT(source));
+     g_object_ref_sink(source);
      ds->data.chanmap.map = g_malloc(n_channels * sizeof(int));
      memcpy(ds->data.chanmap.map, map, n_channels*sizeof(int));
 
@@ -281,7 +260,7 @@ Datasource *datasource_channel_map(Datasource *source, int n_channels,
 Datasource *datasource_new_silent(Dataformat *format, off_t samples)
 {
      Datasource *ds;
-     ds = gtk_type_new(datasource_get_type());
+     ds = g_object_new(datasource_get_type(),NULL);
      memcpy(&(ds->format), format, sizeof(Dataformat));
      ds->type = DATASOURCE_SILENCE;
      ds->length = samples;
@@ -293,7 +272,7 @@ Datasource *datasource_new_from_data(void *data, Dataformat *format,
 				     guint32 size)
 {
      Datasource *ds;
-     ds = (Datasource *)gtk_type_new(datasource_get_type());
+     ds = (Datasource *)g_object_new(datasource_get_type(),NULL);
      ds->type = DATASOURCE_REAL;
      memcpy(&(ds->format),format,sizeof(Dataformat));
      ds->length = size / format->samplebytes;
@@ -849,15 +828,14 @@ Datasource *datasource_convert(Datasource *source, Dataformat *new_format)
 	  return datasource_byteswap(source);
      }
 
-     ds = gtk_type_new(datasource_get_type());
+     ds = g_object_new(datasource_get_type(),NULL);
      ds->type = DATASOURCE_CONVERT;
      memcpy(&(ds->format),new_format,sizeof(Dataformat));
      ds->format.samplebytes = ds->format.samplesize * ds->format.channels;
      ds->length = source->length;
      ds->bytes = ds->length * new_format->samplebytes;
      ds->data.clone = source;
-     gtk_object_ref(GTK_OBJECT(source));
-     gtk_object_sink(GTK_OBJECT(source));
+     g_object_ref_sink(source);
      return ds;     
 }
 

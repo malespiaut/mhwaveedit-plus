@@ -91,18 +91,12 @@ static void document_list_init(GtkObject *obj)
      /* Most initialization is done in document_list_setup */
      combo_set_max_request_width(COMBO(obj),350);
      mwl->selected = NULL;
-     gtk_signal_connect_while_alive(GTK_OBJECT(document_objects), 
-				    "item_added",
-				    GTK_SIGNAL_FUNC(document_list_addnotify),
-				    obj,obj);
-     gtk_signal_connect_while_alive(GTK_OBJECT(document_objects), 
-				    "item_removed",
-				    GTK_SIGNAL_FUNC(document_list_remove),
-				    obj,obj);
-     gtk_signal_connect_while_alive(GTK_OBJECT(document_objects), 
-				    "item_notify",
-				    GTK_SIGNAL_FUNC(document_list_addnotify),
-				    obj,obj);
+     g_signal_connect_object(document_objects,"item_added",
+			     G_CALLBACK(document_list_addnotify),obj,0);
+     g_signal_connect_object(document_objects,"item_removed",
+			     G_CALLBACK(document_list_remove),obj,0);
+     g_signal_connect_object(document_objects,"item_notify",
+			     G_CALLBACK(document_list_addnotify),obj,0);
 }
 
 static void document_list_class_init(GtkObjectClass *klass)

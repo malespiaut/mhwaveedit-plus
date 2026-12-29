@@ -520,7 +520,7 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
      fmt.bigendian = rifx;
      fmt.packing = 0;
 
-     ds = gtk_type_new(datasource_get_type());
+     ds = g_object_new(datasource_get_type(),NULL);
 
      memcpy(&(ds->format),&fmt,sizeof(fmt));
      ds->type = DATASOURCE_VIRTUAL;
@@ -569,7 +569,7 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	       }
 	       c = chunk_convert(chunk,&cfmt,DITHER_UNSPEC,bar);
 	       b = wav_save(c,filename,settings,type,dither_mode,bar,fatal);
-	       gtk_object_sink(GTK_OBJECT(c));
+	       object_sink(c);
 	       return b;
 	  }
      } else if (ieee_le_compatible || ieee_be_compatible) {
@@ -578,7 +578,7 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	       cfmt.bigendian = FALSE;
 	       c = chunk_convert(chunk,&cfmt,DITHER_UNSPEC,bar);
 	       b = wav_save(c,filename,settings,type,dither_mode,bar,fatal);
-	       gtk_object_sink(GTK_OBJECT(c));
+	       object_sink(c);
 	       return b;
 	  }
      }
@@ -674,7 +674,7 @@ static Chunk *raw_load(gchar *filename, int dither_mode, StatusBar *bar)
      if (i==-1) return NULL;
      fmt = rawdialog_execute(filename,i,&offs);
      if (!fmt) return NULL;
-     ds = (Datasource *)gtk_type_new(datasource_get_type());
+     ds = (Datasource *)g_object_new(datasource_get_type(),NULL);
      memcpy(&(ds->format),fmt,sizeof(Dataformat));
      ds->bytes = i-offs;
      ds->length = (i-offs)/fmt->samplebytes;
@@ -757,7 +757,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      f.samplerate = info.samplerate;
      f.channels = info.channels;
      f.samplebytes = f.channels * f.samplesize;
-     ds = gtk_type_new(datasource_get_type());
+     ds = g_object_new(datasource_get_type(),NULL);
      ds->type = DATASOURCE_SNDFILE;
      memcpy(&(ds->format),&f,sizeof(f));
      ds->length = (off_t) info.frames;
@@ -787,7 +787,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
 	  if (st == 0 || tempfile_write(tmp,rawbuf,st) || 
 	      status_bar_progress(bar, st/f.samplebytes)) {
 	       datasource_close(ds);
-	       gtk_object_sink(GTK_OBJECT(ds));
+	       object_sink(ds);
 	       tempfile_abort(tmp);
 	       g_free(rawbuf);
 	       status_bar_end_progress(bar);
@@ -796,7 +796,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      }
      g_free(rawbuf);
      datasource_close(ds);
-     gtk_object_sink(GTK_OBJECT(ds));
+     object_sink(ds);
      status_bar_end_progress(bar);
      return tempfile_finished(tmp);
 }
@@ -895,16 +895,15 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      }
      if (dataformat_samples_equal(&fmt,&(chunk->format))) {
 	  convchunk = chunk;
-	  gtk_object_ref(GTK_OBJECT(convchunk));
+	  g_object_ref(convchunk);
      } else {
 	  convchunk = chunk_convert_sampletype(chunk, &fmt);
-	  gtk_object_ref(GTK_OBJECT(convchunk));
-	  gtk_object_sink(GTK_OBJECT(convchunk));
+	  g_object_ref_sink(convchunk);
      }
 
      ch = chunk_open(convchunk);
      if (ch == NULL) {
-	  gtk_object_unref(GTK_OBJECT(convchunk));
+	  g_object_unref(convchunk);
 	  sf_close(s);
 	  return -1;
      }
@@ -917,7 +916,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       chunk_close(ch);
 	       sf_close(s);
 	       g_free(samplebuf);
-	       gtk_object_unref(GTK_OBJECT(convchunk));
+	       g_object_unref(convchunk);
 	       *fatal = TRUE;
 	       return -1;
 	  }
@@ -946,7 +945,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       chunk_close(ch);
 	       sf_close(s);
 	       g_free(samplebuf);
-	       gtk_object_unref(GTK_OBJECT(convchunk));
+	       g_object_unref(convchunk);
 	       *fatal = TRUE;
 	       return -1;  
 	  }
@@ -955,14 +954,14 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       sf_close(s);
 	       g_free(samplebuf);
 	       xunlink(filename);
-	       gtk_object_unref(GTK_OBJECT(convchunk));
+	       g_object_unref(convchunk);
 	       return -1;
 	  }
      }
      chunk_close(ch);
      sf_close(s);
      g_free(samplebuf);
-     gtk_object_unref(GTK_OBJECT(convchunk));
+     g_object_unref(convchunk);
      return clipwarn(clipcount,TRUE);
 
 }
@@ -1104,7 +1103,7 @@ static gboolean ogg_save(Chunk *chunk, gchar *filename, gpointer settings,
 			 y->format.bigendian?1:0);
      b = pipe_dialog_send_chunk(y,c,FALSE,dither_mode,bar,&clipcount);
      g_free(c);     
-     if (x != NULL) gtk_object_sink(GTK_OBJECT(x));
+     if (x != NULL) object_sink(x);
      if (!xunsetenv("OUTFILE")) g_free(d);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;
@@ -1375,7 +1374,7 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 					  "lame --silent --preset standard - "
 					  "\"$OUTFILE\"",TRUE,dither_mode,bar,
 					  &clipcount);
-	       gtk_object_sink(GTK_OBJECT(x));
+	       object_sink(x);
 	  }
      }
      if (!xunsetenv("OUTFILE")) g_free(c);
