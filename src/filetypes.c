@@ -891,8 +891,10 @@ static gboolean find_nearest_sndfile_format(Dataformat *fmt, int format,
      /* Libsndfile 1.2.2 accepts these in sf_format_check(), but it crashes
       * when it writes Vorbis with more than 200000 Hz or 255 channels. It
       * can't write MPEG layer I and II, and a full disk goes unnoticed with
-      * layer III. */
+      * layer III. XI files always get 44100 Hz and WVE files 8000 Hz. */
      unsafe = (format == SF_FORMAT_MPEG ||
+	       (format == SF_FORMAT_XI && fmt->samplerate != 44100) ||
+	       (format == SF_FORMAT_WVE && fmt->samplerate != 8000) ||
 	       (format == SF_FORMAT_OGG && 
 		(fmt->samplerate > 200000 || fmt->channels > 255)));
      /* Finally try the formats that were not in the suggestion array... */

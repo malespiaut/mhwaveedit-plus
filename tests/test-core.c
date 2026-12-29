@@ -881,7 +881,9 @@ static void test_sndfile_choice(void)
 	  { "c.ogg",DATAFORMAT_PCM,2,256,44100,0 },
 	  { "c.m1a",DATAFORMAT_PCM,2,2,44100,0 },
 	  { "c.xi",DATAFORMAT_PCM,2,1,44100,SF_FORMAT_DPCM_16 },
+	  { "c.xi",DATAFORMAT_PCM,2,1,48000,0 },
 	  { "c.wve",DATAFORMAT_PCM,2,1,8000,SF_FORMAT_ALAW },
+	  { "c.wve",DATAFORMAT_PCM,2,1,44100,0 },
 	  { "c.voc",DATAFORMAT_PCM,2,2,44100,SF_FORMAT_PCM_16 },
 	  { "c.voc",DATAFORMAT_PCM,3,2,44100,SF_FORMAT_PCM_16 },
 	  { "c.voc",DATAFORMAT_PCM,4,2,44100,SF_FORMAT_PCM_16 },
@@ -927,6 +929,7 @@ static void test_sndfile_choice(void)
 	       g_assert_cmphex(info.format & SF_FORMAT_SUBMASK,==,
 			       files[i].format);
 	       g_assert_cmpint(info.frames,==,length);
+	       g_assert_cmpint(info.samplerate,==,files[i].rate);
 	       sf_close(s);
 	       g_unlink(filename);
 	  }
