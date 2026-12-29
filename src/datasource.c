@@ -469,10 +469,11 @@ static guint datasource_clone_read_array(Datasource *source, off_t sampleno,
 }
 
 #if defined(HAVE_LIBSNDFILE)
-static void sndfile_read_error(sf_count_t x, Datasource *source)
+static void sndfile_read_error(Datasource *source)
 {
      gchar c[256],*d;
-     if (x<0) sf_error_str(source->data.sndfile.handle,c,sizeof(c));
+     if (sf_error(source->data.sndfile.handle))
+	  sf_error_str(source->data.sndfile.handle,c,sizeof(c));
      else strcpy(c,_("Unexpected end of file"));
      d = g_strdup_printf(_("Error reading %s: %s"),
 			 source->data.sndfile.filename, c);
@@ -524,10 +525,15 @@ static guint datasource_sndfile_read_array(Datasource *source,
 	  g_assert_not_reached();
 	  return 0;
      } 
-     if (x>0) source->data.sndfile.pos += x;
+     if (x<0) x = 0;
+     source->data.sndfile.pos += x;
      if (x<samples) {
-	  sndfile_read_error(x,source);
-	  return 0;		    
+	  if (!source->data.sndfile.estimated || source->data.sndfile.pos == 0
+	      || sf_error(source->data.sndfile.handle))
+	       sndfile_read_error(source);
+	  if (!source->data.sndfile.loading) return 0;
+	  source->length = source->data.sndfile.pos;
+	  source->bytes = source->length * source->format.samplebytes;
      }
      return x * source->format.samplebytes;
 #else
