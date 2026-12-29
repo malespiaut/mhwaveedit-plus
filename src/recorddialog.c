@@ -164,6 +164,7 @@ static void set_preset(gchar *name, Dataformat *fmt)
      }
 	  
      c = g_strdup_printf("recordFormat%d",rf->num);
+     inifile_set(c,NULL); /* An old style format would be read instead */
      d = g_strdup_printf("%s_Name",c);
      inifile_set(d,rf->name);
      dataformat_save_to_inifile(c,fmt,TRUE);
