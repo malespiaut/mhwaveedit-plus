@@ -79,6 +79,13 @@ gchar *sound_driver_id(void);
 int sound_driver_index(void);
 
 
+/* Returns the index of a driver ID from the settings, or -1 if it is "auto" or
+ * not a valid driver ID.
+ */
+
+int sound_driver_index_from_id(gchar *id);
+
+
 /* Returns a list of valid soundDriver names */
 
 GList *sound_driver_valid_names(void);

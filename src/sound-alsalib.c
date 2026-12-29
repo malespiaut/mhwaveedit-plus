@@ -86,7 +86,7 @@ static void alsa_show_preferences(void)
      attach_label(_("Recording device: "),b,1,0);
      gtk_object_set_data(GTK_OBJECT(a),"playentry",c);
      c = gtk_entry_new();
-     gtk_entry_set_text(GTK_ENTRY(c),inifile_get("ALSARecDevice","hw"));
+     gtk_entry_set_text(GTK_ENTRY(c),inifile_get("ALSARecDevice","default"));
      gtk_table_attach(GTK_TABLE(b),c,1,2,1,2,GTK_EXPAND|GTK_FILL,0,5,5);
      gtk_object_set_data(GTK_OBJECT(a),"recentry",c);
      c = gtk_check_button_new_with_label(_("Event driven I/O"));

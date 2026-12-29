@@ -58,6 +58,8 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     gboolean b = FALSE;
     GList *la,*lb;
     GtkWidget *w;
+    guint i;
+    gint driver;
     ConfigDialog *cd = CONFIG_DIALOG(user_data);
     if (intbox_check(cd->sound_buffer_size) || 
         intbox_check(cd->disk_threshold) ||
@@ -72,17 +74,27 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     c = sound_driver_id_from_index(combo_selected_index(cd->sound_driver));
     g_assert(c != NULL);
 
-    if (gtk_toggle_button_get_active(cd->driver_autodetect))
+    driver = sound_driver_index_from_id(inifile_get(INI_SETTING_SOUNDDRIVER,
+						    DEFAULT_DRIVER));
+    if (gtk_toggle_button_get_active(cd->driver_autodetect)) {
 	 inifile_set(INI_SETTING_SOUNDDRIVER,"auto");
-    else
-	 b = inifile_set(INI_SETTING_SOUNDDRIVER,c) || b;
+	 /* An unknown driver was already shown as auto detect */
+	 b = driver >= 0;
+    } else if (combo_selected_index(cd->sound_driver) != driver)
+	 b = inifile_set(INI_SETTING_SOUNDDRIVER,c);
 
-    b = inifile_set_guint32(INI_SETTING_SOUNDBUFSIZE,
-			    cd->sound_buffer_size->val) || b;
+    b = cd->sound_buffer_size->val !=
+	 inifile_get_guint32(INI_SETTING_SOUNDBUFSIZE,
+			     INI_SETTING_SOUNDBUFSIZE_DEFAULT) || b;
+    inifile_set_guint32(INI_SETTING_SOUNDBUFSIZE,cd->sound_buffer_size->val);
     if (b) user_info(_("Some of the settings you have changed will not be "
 		     "activated until you restart the program"));
 
-    inifile_set_guint32(INI_SETTING_REALMAX,cd->disk_threshold->val*1024);
+    /* The dialog shows whole kilobytes, so don't round an unchanged value */
+    if (cd->disk_threshold->val !=
+	inifile_get_guint32(INI_SETTING_REALMAX,
+			    INI_SETTING_REALMAX_DEFAULT)/1024)
+	 inifile_set_guint32(INI_SETTING_REALMAX,cd->disk_threshold->val*1024);
     inifile_set_guint32(INI_SETTING_VIEW_QUALITY,
 			cd->view_quality->val);
     inifile_set_gboolean(INI_SETTING_TIMESCALE,
@@ -136,13 +148,18 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
 
     la = gtk_container_children(GTK_CONTAINER(cd->tempdirs));
     lb = NULL;
-    for (; la != NULL; la = la->next) {
+    b = FALSE;
+    for (i=0; la != NULL; la = la->next, i++) {
 	 w = GTK_WIDGET(la->data);
 	 w = GTK_BIN(w)->child;
 	 gtk_label_get(GTK_LABEL(w),&c);
 	 lb = g_list_append(lb,c);
+	 b = b || get_temp_directory(i) == NULL ||
+	      strcmp(c,get_temp_directory(i)) != 0;
     }
-    set_temp_directories(lb);
+    /* The list only has the directories that can be used right now, so saving
+     * it unchanged could remove directories from the settings */
+    if (b || get_temp_directory(i) != NULL) set_temp_directories(lb);
     g_list_free(lb);
 
     inifile_set_guint32("recentFiles",cd->recent_files->val);
@@ -458,7 +475,6 @@ static void driver_autodetect_toggled(GtkToggleButton *button,
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
      gboolean b;
      b = gtk_toggle_button_get_active(button);
-     if (b) combo_set_selection(cd->sound_driver,sound_driver_index());
      gtk_widget_set_sensitive(GTK_WIDGET(cd->sound_driver), !b);
 }
 
@@ -468,6 +484,7 @@ static void config_dialog_init(ConfigDialog *cd)
     GList *l;
     GtkAccelGroup *ag;
     guint key,i,j;
+    gint driver;
     gchar *ch;
 
     ag = gtk_accel_group_new();
@@ -491,7 +508,11 @@ static void config_dialog_init(ConfigDialog *cd)
     w = combo_new();
     cd->sound_driver = COMBO(w);
     l = sound_driver_valid_names();
-    combo_set_items(cd->sound_driver,l,sound_driver_index());
+    /* The running driver may be another one, from the --driver option */
+    driver = sound_driver_index_from_id(inifile_get(INI_SETTING_SOUNDDRIVER,
+						    DEFAULT_DRIVER));
+    combo_set_items(cd->sound_driver,l,
+		    driver < 0 ? sound_driver_index() : driver);
     gtk_signal_connect(GTK_OBJECT(cd->sound_driver),"selection_changed",
 		       GTK_SIGNAL_FUNC(sound_driver_changed),cd);    
 
@@ -595,7 +616,9 @@ static void config_dialog_init(ConfigDialog *cd)
 			       (GtkAccelFlags) 0);
     gtk_signal_connect(GTK_OBJECT(w),"clicked",
 		       GTK_SIGNAL_FUNC(sound_settings_click),cd);
-    gtk_widget_set_sensitive(w,sound_driver_has_preferences(NULL));
+    gtk_widget_set_sensitive(w,sound_driver_has_preferences(
+				  sound_driver_id_from_index(
+				       combo_selected_index(cd->sound_driver))));
     cd->sound_driver_prefs = GTK_BUTTON(w);
 
     w = gtk_check_button_new_with_label("");
@@ -683,13 +706,11 @@ static void config_dialog_init(ConfigDialog *cd)
     l = g_list_append(l,_("Time Code 25fps (PAL)"));
     l = g_list_append(l,_("Time Code 29.97fps (NTSC)"));
     l = g_list_append(l,_("Time Code 30fps"));
-    i = inifile_get_guint32(INI_SETTING_TIME_DISPLAY,0);
-    combo_set_items(cd->time_display,l,i);
+    combo_set_items(cd->time_display,l,default_time_mode);
 
     w = combo_new();
     cd->time_display_timescale = COMBO(w);
-    i = inifile_get_guint32(INI_SETTING_TIME_DISPLAY_SCALE,i);
-    combo_set_items(cd->time_display_timescale,l,i);
+    combo_set_items(cd->time_display_timescale,l,default_timescale_mode);
 
     g_list_free(l);
 
@@ -825,7 +846,7 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_widget_add_accelerator(w,"clicked",ag,key,GDK_MOD1_MASK,
 			       (GtkAccelFlags)0);
     cd->driver_autodetect = GTK_TOGGLE_BUTTON(w);
-    if (!strcmp(inifile_get(INI_SETTING_SOUNDDRIVER,DEFAULT_DRIVER),"auto")) {
+    if (driver < 0) {
 	 gtk_widget_set_sensitive(GTK_WIDGET(cd->sound_driver),FALSE);
 	 gtk_toggle_button_set_active(cd->driver_autodetect,TRUE);
     }
@@ -837,7 +858,8 @@ static void config_dialog_init(ConfigDialog *cd)
     l = g_list_append(l,_("Direct access"));
     l = g_list_append(l,_("Decompress"));
     l = g_list_append(l,_("Bypass"));
-    combo_set_items(COMBO(w),l,inifile_get_guint32("sndfileOggMode",1));
+    i = inifile_get_guint32("sndfileOggMode",1);
+    combo_set_items(COMBO(w),l,(i>2)?1:i);
     g_list_free(l);
     if (!sndfile_ogg_supported()) {
 	 combo_set_selection(COMBO(w),2);
