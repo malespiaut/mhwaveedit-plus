@@ -495,6 +495,7 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
      ds = tempfile_finished(tmp);
      status_bar_end_progress(bar);
      if (cbp != NULL) g_free(cbp);
+     if (!ds) return NULL;
 
      if (clipwarn(clipcount,TRUE)) {
 	  object_sink(ds);
@@ -503,7 +504,7 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
 
      /* Check if the datasources format is the same as the user expects. If 
       * not, convert. */
-     if (ds != NULL && convert && !convert_back && 
+     if (convert && !convert_back && 
 	 !dataformat_samples_equal(&(ds->format),tofmt)) {
 
 	  r = chunk_convert_sampletype(ds,tofmt);
@@ -1445,25 +1446,28 @@ Chunk *chunk_clone_df(Chunk *chunk, Dataformat *format)
 }
 
 
-static sample_t chunk_peak_level_max;
+static sample_t chunk_peak_level_max,chunk_peak_level_limit;
 
 static gboolean chunk_peak_level_proc(void *sample, gint sample_size, 
 				      Chunk *chunk)
 {
      sample_t s;
      s = (sample_t)fabs((double)(*((sample_t *)sample)));
-     if (s > chunk_peak_level_max) {
-	  chunk_peak_level_max = s;
-	  if (s == 1.0 && chunk->format.type == DATAFORMAT_PCM) return TRUE;
-     }
-     return FALSE;
+     if (s > chunk_peak_level_max) chunk_peak_level_max = s;
+     return (s >= chunk_peak_level_limit);
 }
 
 sample_t chunk_peak_level(Chunk *c, StatusBar *bar)
 {
      chunk_peak_level_max = 0.0;
+     /* Real PCM data can't get any higher than this. The lowest value can be
+      * one step louder, but that counts as full level too. */
+     chunk_peak_level_limit = 
+	  (c->format.type == DATAFORMAT_PCM && !has_fake_pcm(c)) ? 
+	  maximum_float_value(&(c->format)) : HUGE_VAL;
      if (chunk_parse(c,chunk_peak_level_proc,FALSE,TRUE,DITHER_NONE,bar,
-		     _("Calculating peak level"),0,FALSE)) return -1.0;
+		     _("Calculating peak level"),0,FALSE) &&
+	 chunk_peak_level_max < chunk_peak_level_limit) return -1.0;
      return chunk_peak_level_max;
 }
 
