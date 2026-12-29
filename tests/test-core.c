@@ -767,6 +767,7 @@ static void check_wav(Chunk *c, Dataformat *format, gconstpointer data,
 		      guint size)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"test.wav",NULL);
+     guint pad = size & 1;
      gboolean is_float = (format->type == DATAFORMAT_FLOAT);
      guint headsize = is_float ? 58 : 44;
      guint8 head[58];
@@ -775,7 +776,7 @@ static void check_wav(Chunk *c, Dataformat *format, gconstpointer data,
      gboolean lossy = TRUE;
 
      memcpy(head,wav_header,sizeof(wav_header));
-     put_le(head+4,headsize-8+size,4);
+     put_le(head+4,headsize-8+size+pad,4);
      put_le(head+22,format->channels,2);
      put_le(head+28,44100*format->samplebytes,4);
      put_le(head+32,format->samplebytes,2);
@@ -791,9 +792,10 @@ static void check_wav(Chunk *c, Dataformat *format, gconstpointer data,
 
      g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_MINIMAL,NULL));
      g_assert_true(g_file_get_contents(filename,&contents,&length,NULL));
-     g_assert_cmpint(length,==,headsize+size);
+     g_assert_cmpint(length,==,headsize+size+pad);
      g_assert_cmpmem(contents,headsize,head,headsize);
      g_assert_cmpmem(contents+headsize,size,data,size);
+     if (pad) g_assert_cmpint(contents[length-1],==,0);
      g_free(contents);
 
      assert_chunk(chunk_load_x(filename,DITHER_MINIMAL,NULL,&lossy),format,
@@ -846,6 +848,42 @@ static void test_wav(void)
 	       }
 	       g_object_unref(c);
 	  }
+     }
+     g_free(data);
+     assert_clean();
+}
+
+/* Audio data with an odd size needs a padding byte in the file */
+static void test_wav_save_odd(void)
+{
+     const guint size = 3*21845;
+     guint8 *data = g_malloc(2*size);
+     Dataformat f = s16_mono;
+     Chunk *c;
+     TempFile t;
+     guint i,n;
+
+     memset(data,0xAA,2*size);
+     for (i=1; i<=3; i+=2) {
+	  f.samplesize = f.samplebytes = i;
+	  f.sign = (i > 1);
+	  f.bigendian = FALSE;
+	  c = new_chunk(&f,data,i);
+	  check_wav(c,&f,data,i);
+	  g_object_unref(c);
+	  c = new_chunk(&f,data,size);
+	  check_wav(c,&f,data,size);
+	  g_object_unref(c);
+
+	  /* A temporary file, which has no padding byte */
+	  n = 2*size - i;
+	  t = tempfile_init(&f,TRUE);
+	  g_assert_false(tempfile_write(t,data,n));
+	  c = g_object_ref_sink(tempfile_finished(t));
+	  g_assert_cmpint(((DataPart *)c->parts->data)->ds->type,==,
+			  DATASOURCE_TEMPFILE);
+	  check_wav(c,&f,data,n);
+	  g_object_unref(c);
      }
      g_free(data);
      assert_clean();
@@ -1976,6 +2014,70 @@ static void check_wav_header(const guint8 *contents, gsize size, int frames,
      assert_clean();
 }
 
+/* Chunks of an odd size, with and without the padding byte, before the format
+ * and between the format and the audio */
+static void test_wav_odd_chunks(void)
+{
+     static const struct {
+	  const gchar *fmt,*data;	/* What to insert before each chunk */
+	  guint fmtlen,datalen;
+	  int pad;			/* Is there padding after data? */
+	  int frames;
+     } tests[] = {
+	  { "JUNK\4\0\0\0abcd","JUNK\4\0\0\0abcd",12,12,-1,60 },
+	  { "JUNK\3\0\0\0abc\0","",12,0,-1,60 },
+	  { "","JUNK\3\0\0\0abc\0",0,12,1,60 },
+	  { "JUNK\3\0\0\0abc\0JUNK\1\0\0\0a\0","JUNK\1\0\0\0a\0",22,10,1,60 },
+	  { "JUNK\3\0\0\0abcx","JUNK\3\0\0\0abcx",12,12,1,60 },
+	  { "JUNK\3\0\0\0abc","",11,0,-1,60 },
+	  { "","JUNK\3\0\0\0abc",0,11,0,60 },
+	  { "JUNK\3\0\0\0abcJUNK\1\0\0\0a","JUNK\1\0\0\0a",20,9,0,60 },
+	  { "JUNK\3\0\0\0abc\0","JUNK\3\0\0\0abc",12,11,0,60 },
+	  { "JUNK\3\0\0\0abc","JUNK\3\0\0\0abc\0",11,12,1,60 },
+	  /* A name that isn't ASCII */
+	  { "JUNK\3\0\0\0abc\0\0\0\0\0\0\0\0","",19,0,-1,60 },
+	  /* No chunk where either rule looks for it */
+	  { "JUNK\3\0\0\0abc\0\0","",13,0,-1,-1 }
+     };
+     guint8 fmt[8+17+1],data[8+240+1],file[400],*p;
+     guint i,j,l;
+
+     memcpy(fmt,wav_header+12,24);
+     put_le(fmt+10,2,2);
+     put_le(fmt+16,44100*4,4);
+     put_le(fmt+20,4,2);
+     put_le(fmt+22,16,2);
+     fmt[24] = fmt[25] = 0;
+     memset(data,0,sizeof(data));
+     memcpy(data,"data\xF0",5);
+
+     for (i=0; i<G_N_ELEMENTS(tests); i++) {
+	  /* The format chunk has an even size, an odd size with a padding byte
+	   * or an odd size without it */
+	  for (j=0; j<3; j++) {
+	       /* Padding after only one of two chunks in a row */
+	       if (j > 0 && tests[i].pad >= 0 && tests[i].pad != (j == 1))
+		    continue;
+	       g_test_message("test %d, format chunk %d",i,j);
+	       l = (j == 0) ? 16 : 17;
+	       put_le(fmt+4,l,4);
+	       memcpy(file,"RIFF____WAVE",12);
+	       p = file+12;
+	       memcpy(p,tests[i].fmt,tests[i].fmtlen);
+	       p += tests[i].fmtlen;
+	       memcpy(p,fmt,8+l+(j == 1));
+	       p += 8+l+(j == 1);
+	       memcpy(p,tests[i].data,tests[i].datalen);
+	       p += tests[i].datalen;
+	       memcpy(p,data,8+240);
+	       p += 8+240;
+	       put_le(file+4,p-file-8,4);
+	       check_wav_header(file,p-file,tests[i].frames,
+				tests[i].frames < 0);
+	  }
+     }
+}
+
 static void test_wav_bad_header(void)
 {
      /* 240 bytes of audio, 60 frames in the unchanged file */
@@ -2721,6 +2823,7 @@ int main(int argc, char **argv)
      g_test_add_func("/view-cache/empty",test_view_cache_empty);
      g_test_add_func("/view-cache/quality",test_view_cache_quality);
      g_test_add_func("/wav/formats",test_wav);
+     g_test_add_func("/wav/save-odd",test_wav_save_odd);
      g_test_add_func("/wav/overwrite",test_wav_overwrite);
      g_test_add_func("/wav/empty",test_wav_empty);
 #ifdef HAVE_LIBSNDFILE
@@ -2742,6 +2845,7 @@ int main(int argc, char **argv)
 #ifdef __linux__
      g_test_add_func("/save/acl",test_save_acl);
 #endif
+     g_test_add_func("/wav/odd-chunks",test_wav_odd_chunks);
      g_test_add_func("/wav/bad-header",test_wav_bad_header);
      g_test_add_func("/tempfile/private",test_tempfile_private);
      g_test_add_func("/tempfile/replaced",test_tempfile_replaced);
