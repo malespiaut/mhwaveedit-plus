@@ -498,6 +498,19 @@ void document_update(Document *d, Chunk *new_chunk,
      gtk_signal_emit(GTK_OBJECT(d),document_signals[STATE_CHANGED_SIGNAL]);
 }
 
+void document_update_select(Document *d, Chunk *new_chunk, 
+			    off_t movestart, off_t movedist,
+			    off_t selstart, off_t selend)
+{
+     if (new_chunk == NULL) return;
+     document_update(d,new_chunk,movestart,movedist);
+     document_set_selection(d,selstart,selend);
+     /* Keep the selection in the same history entry as the update, so 
+      * fix_history doesn't add another undo step for it. */
+     d->history_pos->selstart = d->selstart;
+     d->history_pos->selend = d->selend;
+}
+
 gboolean document_apply(Document *d, chunk_filter_proc proc, 
 			chunk_filter_proc eof_proc, gint amount,
 			gboolean convert, gchar *title)
@@ -858,6 +871,7 @@ static void get_state_from_history(Document *d)
      gtk_object_unref(GTK_OBJECT(d->chunk));
      d->chunk = d->history_pos->chunk;
      gtk_object_ref(GTK_OBJECT(d->chunk));
+     if (d->cursorpos > d->chunk->length) d->cursorpos = d->chunk->length;
      copy_marklist(&(d->marks),&(d->history_pos->marks));
      gtk_signal_emit(GTK_OBJECT(d),document_signals[STATE_CHANGED_SIGNAL]);
 }

@@ -88,7 +88,7 @@ The other messages in the app use the same dialogs from `um.c`.
 |------|--------|
 | Open a WAV file, a FLAC file, and a file dropped on the window | Works |
 | Select, zoom, scroll | Works: mouse, keys, wheel and scroll bar |
-| Cut, copy, paste, mix paste, undo, redo | Cut, copy, paste, paste over and redo compared: exact. Mix paste is the sum, within 1 step of 16 bit (dithering). **Broken:** undo after a paste needs two steps (#56). |
+| Cut, copy, paste, mix paste, undo, redo | Cut, copy, paste, paste over and redo compared: exact. Mix paste is the sum, within 1 step of 16 bit (dithering). The extra undo step after a paste (#56) has been fixed since. |
 | Set marks and jump to them | Works |
 | Play, loop, follow, change speed, stop | Works on screen. **Not tested:** the sound itself, because the dummy driver is silent |
 | Apply one built-in, one LADSPA and one SoX effect | Normalize works (peak 0.708 to 1.000). LADSPA works (gain 0.5 halved the left channel only, as set in the panel). SoX effects work with SoX_ng since #49, except Reverb. **Broken:** Reverb fails with SoX_ng (#65) and Compress/Expand ignores the levels (#64). The crash with SoX effects on 24-bit and float files (#59) has been fixed since. |

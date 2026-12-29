@@ -943,8 +943,7 @@ static void edit_paste(GtkMenuItem *menu_item, gpointer user_data)
      gtk_object_sink(GTK_OBJECT(c));
 
      cp = w->doc->cursorpos;
-     document_update(w->doc, nc, cp, cl);
-     document_set_selection( w->doc, cp, cp + cl );
+     document_update_select(w->doc, nc, cp, cl, cp, cp + cl);
 }
 
 static void edit_pasteover(GtkMenuItem *menuitem, gpointer user_data)
@@ -969,9 +968,8 @@ static void edit_pasteover(GtkMenuItem *menuitem, gpointer user_data)
 			    orig_len, d);
      gtk_object_sink(GTK_OBJECT(d));
 
-     document_update(w->doc, c, 0, 0);
-     document_set_selection( w->doc, w->doc->cursorpos,
-			     w->doc->cursorpos + dl );
+     document_update_select(w->doc, c, 0, 0, w->doc->cursorpos,
+			    w->doc->cursorpos + dl);
 }
 
 static void edit_mixpaste(GtkMenuItem *menuitem, gpointer user_data)
@@ -997,9 +995,8 @@ static void edit_mixpaste(GtkMenuItem *menuitem, gpointer user_data)
      if (!y) return;
      c = chunk_replace_part(w->doc->chunk,w->doc->cursorpos,partlen,y);
      gtk_object_sink(GTK_OBJECT(y));
-     document_update(w->doc, c, 0, 0);
-     document_set_selection( w->doc, w->doc->cursorpos,
-			     w->doc->cursorpos + d->length );
+     document_update_select(w->doc, c, 0, 0, w->doc->cursorpos,
+			    w->doc->cursorpos + d->length);
      gtk_object_sink(GTK_OBJECT(d));
 }
 
@@ -1651,8 +1648,7 @@ static void edit_insertsilence(GtkMenuItem *menuitem, gpointer user_data)
      c = chunk_new_silent(&(w->doc->chunk->format),f);
      nc = chunk_insert(w->doc->chunk, c, w->doc->cursorpos);
      cp = w->doc->cursorpos;
-     document_update(w->doc,nc,cp,c->length);
-     document_set_selection( w->doc, cp, cp + c->length );
+     document_update_select(w->doc, nc, cp, c->length, cp, cp + c->length);
      gtk_object_sink(GTK_OBJECT(c));
 }
 

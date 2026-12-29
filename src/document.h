@@ -159,6 +159,11 @@ void document_stop(Document *d, gboolean do_return);
 void document_update(Document *d, Chunk *new_chunk, off_t movestart, 
 		     off_t movedist);
 
+/* Same as document_update, but also sets the selection (as in 
+ * document_set_selection). Both changes are undone in one step. */
+void document_update_select(Document *d, Chunk *new_chunk, off_t movestart, 
+			    off_t movedist, off_t selstart, off_t selend);
+
 
 /* Apply a certain filter function on the selection (or on the whole file
  * if nothing selected). */
