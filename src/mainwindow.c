@@ -388,14 +388,16 @@ static gboolean change_check ( Mainwindow *w )
 {
      gint i;
      gchar *c;
-     gboolean b;
+     gboolean b,had_grab;
      if (w->doc == NULL || 
 	 (w->doc->filename != NULL && !document_can_undo(w->doc))) 
 	  return FALSE;
      c = g_strdup_printf( _("Save changes to %s?"),
 			  w->doc->titlename );
      /* Another window may have the focus. With the grab, this one becomes the 
-      * parent of the dialogs. */
+      * parent of the dialogs. A busy window has the grab already and must 
+      * keep it. */
+     had_grab = gtk_widget_has_grab(GTK_WIDGET(w));
      gtk_grab_add(GTK_WIDGET(w));
      i = user_message ( c, UM_YESNOCANCEL );
      g_free(c);
@@ -403,7 +405,7 @@ static gboolean change_check ( Mainwindow *w )
 	  b = mainwindow_save ( w, w->doc->filename );
      else 
 	  b = (i != MR_NO);
-     gtk_grab_remove(GTK_WIDGET(w));
+     if (!had_grab) gtk_grab_remove(GTK_WIDGET(w));
      return b;
 }
 
