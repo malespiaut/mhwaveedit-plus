@@ -140,6 +140,7 @@ static void document_dispose(GObject *object)
 	  g_object_unref(d->chunk);
 	  d->chunk = NULL;
      }
+     clear_marklist(&(d->marks));
      clear_history(d->history_pos);
      d->history_pos = NULL;
      list_object_remove(document_objects,object);
