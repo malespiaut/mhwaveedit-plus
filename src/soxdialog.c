@@ -30,7 +30,7 @@
 
 #include "main.h"
 #include "soxdialog.h"
-#include "pipedialog.h"
+#include "pipe.h"
 #include "effectbrowser.h"
 #include "inifile.h"
 #include "um.h"

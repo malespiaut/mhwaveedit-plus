@@ -27,6 +27,7 @@ src/main.c
 src/mainwindow.c
 src/mp3dialog.c
 src/documentlist.c
+src/pipe.c
 src/pipedialog.c
 src/player.c
 src/rateconv.c

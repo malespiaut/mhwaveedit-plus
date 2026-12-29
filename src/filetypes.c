@@ -31,7 +31,7 @@
 #include "inifile.h"
 #include "rawdialog.h"
 #include "mp3dialog.h"
-#include "pipedialog.h"
+#include "pipe.h"
 #include "mainloop.h"
 #include "filetypes.h"
 #include "tempfile.h"

@@ -32,7 +32,7 @@
 
 #include "rateconv.h"
 #include "soxdialog.h"
-#include "pipedialog.h"
+#include "pipe.h"
 #include "ringbuf.h"
 #include "um.h"
 #include "gettext.h"
