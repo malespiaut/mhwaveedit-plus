@@ -90,7 +90,8 @@ ListObject *mainwindow_objects = NULL;
 static gboolean window_geometry_stack_inited = FALSE;
 static GSList *window_geometry_stack = NULL;
 static GList *recent_filenames = NULL;
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(Mainwindow,mainwindow,GTK_TYPE_WINDOW)
+
 static Chunk *clipboard = NULL;
 gboolean autoplay_mark_flag = FALSE;
 gboolean varispeed_reset_flag = FALSE;
@@ -432,13 +433,13 @@ static void mainwindow_destroy(GtkObject *obj)
 					 window_geometry_stack);
      }
 
-     parent_class->destroy(obj);
+     GTK_OBJECT_CLASS(mainwindow_parent_class)->destroy(obj);
 }
 
 static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
 {
      Mainwindow *w = MAINWINDOW ( widget );
-     GtkWidgetClass *pcw = GTK_WIDGET_CLASS(parent_class);
+     GtkWidgetClass *pcw = GTK_WIDGET_CLASS(mainwindow_parent_class);
      if (change_check(w)) return TRUE;
      if (playing_document == w->doc) player_stop();
      geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
@@ -448,8 +449,8 @@ static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
 
 static void mainwindow_realize(GtkWidget *widget)
 {
-     if (GTK_WIDGET_CLASS(parent_class)->realize) 
-	  GTK_WIDGET_CLASS(parent_class)->realize(widget);
+     if (GTK_WIDGET_CLASS(mainwindow_parent_class)->realize) 
+	  GTK_WIDGET_CLASS(mainwindow_parent_class)->realize(widget);
      if (!icon) icon = gdk_pixmap_create_from_xpm_d(widget->window,NULL,NULL,
 						    icon_xpm);
      gdk_window_set_icon(widget->window,NULL,icon,NULL);     
@@ -510,7 +511,7 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 	  return TRUE;
      }
      if (w->doc == NULL) 
-          return GTK_WIDGET_CLASS(parent_class)->key_press_event(widget,event);
+          return GTK_WIDGET_CLASS(mainwindow_parent_class)->key_press_event(widget,event);
      if ((event->state & GDK_CONTROL_MASK))
 	  switch (event->keyval) {
 	  case GDK_0: mainwindow_toggle_mark(w,"0"); return TRUE;
@@ -645,7 +646,7 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 			       (w->doc->viewend+w->doc->viewstart)/2);
 	       return TRUE;
 	  }
-     return GTK_WIDGET_CLASS(parent_class)->key_press_event(widget,event);
+     return GTK_WIDGET_CLASS(mainwindow_parent_class)->key_press_event(widget,event);
 }
 
 static void urldecode(char *str)
@@ -721,10 +722,9 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 	  gtk_drag_finish(dc, FALSE, FALSE, t);
 }
 
-static void mainwindow_class_init(GtkObjectClass *klass)
+static void mainwindow_class_init(MainwindowClass *klass)
 {
-     parent_class = gtk_type_class(gtk_window_get_type());
-     klass->destroy = mainwindow_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = mainwindow_destroy;
      GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
      GTK_WIDGET_CLASS(klass)->realize = mainwindow_realize;
      GTK_WIDGET_CLASS(klass)->key_press_event = mainwindow_keypress;     
@@ -2744,25 +2744,9 @@ static void mainwindow_init(Mainwindow *obj)
 		       GDK_ACTION_COPY | GDK_ACTION_MOVE);
 }
 
-GtkType mainwindow_get_type(void)
-{
-static GtkType id=0;
-if (!id) {
-	GtkTypeInfo info = {
-	     "Mainwindow",
-	     sizeof(Mainwindow),
-	     sizeof(MainwindowClass),
-	     (GtkClassInitFunc) mainwindow_class_init,
-	     (GtkObjectInitFunc) mainwindow_init 
-	};
-	id=gtk_type_unique(gtk_window_get_type(),&info);
-	}
-return id;
-}
-
 GtkWidget *mainwindow_new(void)
 {
-     return GTK_WIDGET( gtk_type_new(mainwindow_get_type()) );
+     return GTK_WIDGET( g_object_new(mainwindow_get_type(),NULL) );
 }
 
 GtkWidget *mainwindow_new_with_file(char *filename, gboolean log)

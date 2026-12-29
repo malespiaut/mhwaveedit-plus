@@ -37,19 +37,18 @@
 #include "filetypes.h"
 #include "gtkfiles.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(ConfigDialog,config_dialog,GTK_TYPE_WINDOW)
 
 static void config_dialog_destroy(GtkObject *obj)
 {
      ConfigDialog *cd = CONFIG_DIALOG(obj);
      cd->selected_tempdir = NULL;
-     parent_class->destroy(obj);
+     GTK_OBJECT_CLASS(config_dialog_parent_class)->destroy(obj);
 }
 
-static void config_dialog_class_init(GtkObjectClass *klass)
+static void config_dialog_class_init(ConfigDialogClass *klass)
 {
-     parent_class = gtk_type_class(gtk_window_get_type());
-     klass->destroy = config_dialog_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = config_dialog_destroy;
 }
 
 static void config_dialog_ok(GtkButton *button, gpointer user_data)
@@ -1236,23 +1235,7 @@ static void config_dialog_init(ConfigDialog *cd)
 
 }
 
-GtkType config_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "ConfigDialog",
-	       sizeof(ConfigDialog),
-	       sizeof(ConfigDialogClass),
-	       (GtkClassInitFunc) config_dialog_class_init,
-	       (GtkObjectInitFunc) config_dialog_init
-	  };
-	  id = gtk_type_unique(gtk_window_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *config_dialog_new(void)
 {
-     return gtk_type_new(config_dialog_get_type());
+     return g_object_new(config_dialog_get_type(),NULL);
 }

@@ -25,6 +25,8 @@
 #include "historybox.h"
 #include "inifile.h"
 
+G_DEFINE_TYPE(HistoryBox,history_box,GTK_TYPE_COMBO)
+
 #define HISTORY_BOX_MAXENTRIES 20
 
 typedef struct {
@@ -38,7 +40,7 @@ static void history_box_init(HistoryBox *box)
 {
 }
 
-static void history_box_class_init(GtkObjectClass *klass)
+static void history_box_class_init(HistoryBoxClass *klass)
 {
 }
 
@@ -68,25 +70,9 @@ static void save_history(HistoryBoxHistory *hist)
      g_assert(i<=HISTORY_BOX_MAXENTRIES+1);
 }
 
-GtkType history_box_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "HistoryBox",
-	       sizeof(HistoryBox),
-	       sizeof(HistoryBoxClass),
-	       (GtkClassInitFunc) history_box_class_init,
-	       (GtkObjectInitFunc) history_box_init
-	  };
-	  id = gtk_type_unique(gtk_combo_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *history_box_new(gchar *historyname, gchar *value)
 {
-     HistoryBox *hb = gtk_type_new(history_box_get_type());
+     HistoryBox *hb = g_object_new(history_box_get_type(),NULL);
      history_box_set_history(hb, historyname);
      history_box_set_value(hb, value);
      return GTK_WIDGET(hb);

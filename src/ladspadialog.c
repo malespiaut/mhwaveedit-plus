@@ -40,7 +40,7 @@ gchar *ladspa_dialog_first_effect(void)
 
 #if defined(HAVE_LADSPA)
 
-GtkObjectClass *parent_class;
+G_DEFINE_TYPE(LadspaDialog,ladspa_dialog,effect_dialog_get_type())
 
 gboolean ladspa_dialog_apply(EffectDialog *ed)
 {
@@ -368,37 +368,20 @@ static void ladspa_dialog_destroy(GtkObject *obj)
 	  g_free(ld->settings[i]);
 	  ld->settings[i] = NULL;
      }
-     parent_class->destroy(obj);
+     GTK_OBJECT_CLASS(ladspa_dialog_parent_class)->destroy(obj);
 }
 
-void ladspa_dialog_class_init(GtkObjectClass *klass)
+static void ladspa_dialog_class_init(LadspaDialogClass *klass)
 {
-     parent_class = gtk_type_class(effect_dialog_get_type());
      EFFECT_DIALOG_CLASS(klass)->apply = ladspa_dialog_apply;
      EFFECT_DIALOG_CLASS(klass)->setup = ladspa_dialog_setup;
      EFFECT_DIALOG_CLASS(klass)->target_changed = ladspa_dialog_target_changed;
-     klass->destroy = ladspa_dialog_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = ladspa_dialog_destroy;
 }
 
-void ladspa_dialog_init(GtkObject *obj)
+static void ladspa_dialog_init(LadspaDialog *obj)
 {
      /* Wait with initialisation until the setup signal */
-}
-
-GtkType ladspa_dialog_get_type(void)
-{
-     static GtkType id=0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "LadspaDialog",
-	       sizeof(LadspaDialog),
-	       sizeof(LadspaDialogClass),
-	       (GtkClassInitFunc)ladspa_dialog_class_init,
-	       (GtkObjectInitFunc)ladspa_dialog_init
-	  };
-	  id = gtk_type_unique(effect_dialog_get_type(),&info);
-     }
-     return id;
 }
 
 static void register_func(LadspaEffect *eff)
@@ -418,7 +401,7 @@ static EffectDialog *ladspa_dialog_get(gchar *name, gchar source_tag,
 				       gpointer user_data)
 {
      if (ladspa_find_effect(name) == NULL) return NULL;
-     return EFFECT_DIALOG(gtk_type_new(ladspa_dialog_get_type()));
+     return EFFECT_DIALOG(g_object_new(ladspa_dialog_get_type(),NULL));
 }
 
 void ladspa_dialog_register(void)

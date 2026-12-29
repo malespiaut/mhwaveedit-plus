@@ -28,7 +28,7 @@
 #include "main.h"
 #include "gettext.h"
 
-static GtkEntryClass *parent_class;
+G_DEFINE_TYPE(Floatbox,floatbox,GTK_TYPE_ENTRY)
 
 enum {
      NUMCHANGED_SIGNAL,
@@ -57,7 +57,8 @@ static void floatbox_activate(GtkEntry *editable)
 	  floatbox_set(FLOATBOX(editable),f);
      else
 	  floatbox_update_text(FLOATBOX(editable));
-     if (parent_class->activate) parent_class->activate(editable);
+     if (GTK_ENTRY_CLASS(floatbox_parent_class)->activate)
+	  GTK_ENTRY_CLASS(floatbox_parent_class)->activate(editable);
 }
 
 static gint floatbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
@@ -71,13 +72,11 @@ static gint floatbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
 	 f<=gtk_adjustment_get_upper(b->adj)) {
 	  floatbox_set(b,f);
      }
-     return GTK_WIDGET_CLASS(parent_class)->focus_out_event(widget,event);
+     return GTK_WIDGET_CLASS(floatbox_parent_class)->focus_out_event(widget,event);
 }
 
 static void floatbox_class_init(FloatboxClass *klass)
 {
-     parent_class = gtk_type_class(gtk_entry_get_type());
-
      GTK_ENTRY_CLASS(klass)->activate = floatbox_activate;
      GTK_WIDGET_CLASS(klass)->focus_out_event = floatbox_focus_out;
      klass->numchange=NULL;
@@ -94,21 +93,6 @@ static void floatbox_init(Floatbox *fbox)
 {
      gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
      fbox->adj = NULL;
-}
-
-GtkType floatbox_get_type(void)
-{
-     static GtkType id=0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "Floatbox",
-	       sizeof(Floatbox),
-	       sizeof(FloatboxClass),
-	       (GtkClassInitFunc) floatbox_class_init,
-	       (GtkObjectInitFunc) floatbox_init };
-	  id=gtk_type_unique(gtk_entry_get_type(),&info);
-     }
-     return id;
 }
 
 void floatbox_set(Floatbox *box, float val)
@@ -135,7 +119,7 @@ void floatbox_set(Floatbox *box, float val)
 GtkWidget *floatbox_new(float val)
 {
      Floatbox *box;
-     box=gtk_type_new(floatbox_get_type());
+     box=g_object_new(floatbox_get_type(),NULL);
      box->val = val-1.0; /* To force update */
      floatbox_set(box,val);
      return GTK_WIDGET(box);

@@ -57,7 +57,7 @@ static GSList *sources = NULL;
 static GSList *geometry_stack = NULL;
 static gboolean geometry_stack_inited = FALSE;
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(EffectBrowser,effect_browser,GTK_TYPE_WINDOW)
 
 static void list_widget_rebuild(gpointer dummy, gpointer dummy2, 
 				EffectBrowser *eb);
@@ -119,7 +119,7 @@ static void builtin_rebuild_func(gchar source_tag, gpointer user_data)
 static EffectDialog *builtin_get_func(gchar *name, gchar source_tag,
 				      gpointer user_data)
 {
-     GtkType type = -1;
+     GType type = -1;
      if (!strcmp(name,"volume")) type = volume_dialog_get_type();
      else if (!strcmp(name,"srate")) type = samplerate_dialog_get_type();
      else if (!strcmp(name,"ssize")) type = samplesize_dialog_get_type();
@@ -131,7 +131,7 @@ static EffectDialog *builtin_get_func(gchar *name, gchar source_tag,
      else if (!strcmp(name,"pipe")) type = pipe_dialog_get_type();
      else if (!strcmp(name,"sandwich")) type = sandwich_dialog_get_type();
      if (type >= 0) 
-	  return EFFECT_DIALOG(gtk_type_new(type));
+	  return EFFECT_DIALOG(g_object_new(type,NULL));
      else
 	  return NULL;
 }
@@ -207,7 +207,8 @@ static void effect_browser_destroy(GtkObject *obj)
 	       eb->dialogs[i] = NULL;
 	  }
      }
-     if (parent_class->destroy) parent_class->destroy(obj);
+     if (GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy)
+	  GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy(obj);
 }
 
 static void geom_push(EffectBrowser *eb)
@@ -224,16 +225,15 @@ static void geom_push(EffectBrowser *eb)
 static gint effect_browser_delete_event(GtkWidget *widget, GdkEventAny *event)
 {
      geom_push(EFFECT_BROWSER(widget));
-     if (GTK_WIDGET_CLASS(parent_class)->delete_event)
-	  return GTK_WIDGET_CLASS(parent_class)->delete_event(widget,event);
+     if (GTK_WIDGET_CLASS(effect_browser_parent_class)->delete_event)
+	  return GTK_WIDGET_CLASS(effect_browser_parent_class)->delete_event(widget,event);
      else
 	  return FALSE;
 }
 
-static void effect_browser_class_init(GtkObjectClass *klass)
+static void effect_browser_class_init(EffectBrowserClass *klass)
 {
-     parent_class = gtk_type_class(gtk_window_get_type());
-     klass->destroy = effect_browser_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = effect_browser_destroy;
      GTK_WIDGET_CLASS(klass)->delete_event = effect_browser_delete_event;
 }
 
@@ -271,7 +271,7 @@ static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
 {
      EffectDialog *ed;
      GtkWidget *w;
-     ed = gtk_type_new(effect_dialog_get_type());
+     ed = g_object_new(effect_dialog_get_type(),NULL);
      w = gtk_label_new(_("This effect could not be loaded."));
      gtk_container_add(ed->input_area,w);
      gtk_widget_show(w);
@@ -830,22 +830,6 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_widget_show_all(b);
 }
 
-GtkType effect_browser_get_type(void)
-{
-     static GtkType id=0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "EffectBrowser",
-	       sizeof(EffectBrowser),
-	       sizeof(EffectBrowserClass),
-	       (GtkClassInitFunc)effect_browser_class_init,
-	       (GtkObjectInitFunc)effect_browser_init
-	  };
-	  id = gtk_type_unique(gtk_window_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *effect_browser_new(Document *doc)
 {
      return effect_browser_new_with_effect(doc,"volume",'B',FALSE);
@@ -857,7 +841,7 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
 {
      GtkWidget *w;
      EffectBrowser *eb = 
-	  EFFECT_BROWSER(gtk_type_new(effect_browser_get_type()));
+	  EFFECT_BROWSER(g_object_new(effect_browser_get_type(),NULL));
      gtk_signal_connect(GTK_OBJECT(eb->list_widget),"select_child",
 			(GtkSignalFunc)effect_browser_select_child,eb);
 

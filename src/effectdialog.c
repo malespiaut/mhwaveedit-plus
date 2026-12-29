@@ -29,14 +29,16 @@
 #include "main.h"
 #include "um.h"
 
+G_DEFINE_TYPE(EffectDialog,effect_dialog,GTK_TYPE_VBOX)
+
 enum { APPLY_SIGNAL, SETUP_SIGNAL, TARGET_CHANGED_SIGNAL, LAST_SIGNAL };
 static guint effect_dialog_signals[LAST_SIGNAL] = { 0 };
 
-static void effect_dialog_class_init(GtkObjectClass *klass)
+static void effect_dialog_class_init(EffectDialogClass *klass)
 {
-     EFFECT_DIALOG_CLASS(klass)->apply = NULL;
-     EFFECT_DIALOG_CLASS(klass)->setup = NULL;
-     EFFECT_DIALOG_CLASS(klass)->target_changed = NULL;
+     klass->apply = NULL;
+     klass->setup = NULL;
+     klass->target_changed = NULL;
 
      effect_dialog_signals[APPLY_SIGNAL] =
 	  gtk_signal_new("apply",GTK_RUN_LAST,GTK_CLASS_TYPE(klass),
@@ -71,22 +73,6 @@ static void effect_dialog_init(EffectDialog *v)
      gtk_widget_show ( b );
 
      gtk_container_set_border_width(GTK_CONTAINER(v),5);
-}
-
-GtkType effect_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "EffectDialog",
-	       sizeof(EffectDialog),
-	       sizeof(EffectDialogClass),
-	       (GtkClassInitFunc) effect_dialog_class_init,
-	       (GtkObjectInitFunc) effect_dialog_init
-	  };
-	  id = gtk_type_unique(gtk_vbox_get_type(),&info);
-     }
-     return id;
 }
 
 static void effect_dialog_eb_target_changed(DocumentList *dl, 

@@ -30,6 +30,8 @@
 #include "um.h"
 #include "gettext.h"
 
+G_DEFINE_TYPE(GotoDialog,goto_dialog,GTK_TYPE_WINDOW)
+
 static gboolean goto_dialog_apply(GotoDialog *gd)
 {
      off_t p=0,q;
@@ -196,30 +198,14 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_window_set_position (GTK_WINDOW (gd), GTK_WIN_POS_CENTER);
 }
 
-static void goto_dialog_class_init(GtkObjectClass *klass)
+static void goto_dialog_class_init(GotoDialogClass *klass)
 {
-}
-
-GtkType goto_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "GotoDialog",
-	       sizeof(GotoDialog),
-	       sizeof(GotoDialogClass),
-	       (GtkClassInitFunc) goto_dialog_class_init,
-	       (GtkObjectInitFunc) goto_dialog_init
-	  };
-	  id = gtk_type_unique(gtk_window_get_type(),&info);
-     }
-     return id;
 }
 
 GtkWidget *goto_dialog_new(Mainwindow *mw)
 {     
      GtkWidget *w;
-     w = gtk_type_new(goto_dialog_get_type());
+     w = g_object_new(goto_dialog_get_type(),NULL);
      GOTO_DIALOG(w)->mw = mw;
      return w;
 }

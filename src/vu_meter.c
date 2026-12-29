@@ -26,6 +26,8 @@
 #include "main.h"
 #include "vu_meter.h"
 
+G_DEFINE_TYPE(VuMeter,vu_meter,GTK_TYPE_DRAWING_AREA)
+
 static void vu_meter_size_request(GtkWidget *widget, GtkRequisition *req)
 {
      req->width = 80;
@@ -71,10 +73,10 @@ static gint vu_meter_expose(GtkWidget *widget, GdkEventExpose *event)
      return TRUE;
 }
 
-static void vu_meter_class_init(GtkWidgetClass *klass)
+static void vu_meter_class_init(VuMeterClass *klass)
 {
-     klass->size_request = vu_meter_size_request;
-     klass->expose_event = vu_meter_expose;
+     GTK_WIDGET_CLASS(klass)->size_request = vu_meter_size_request;
+     GTK_WIDGET_CLASS(klass)->expose_event = vu_meter_expose;
 }
 
 static void vu_meter_init(VuMeter *v)
@@ -83,26 +85,10 @@ static void vu_meter_init(VuMeter *v)
      v->goal = 0.0;
 }
 
-GtkType vu_meter_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "VuMeter",
-	       sizeof(VuMeter),
-	       sizeof(VuMeterClass),
-	       (GtkClassInitFunc) vu_meter_class_init,
-	       (GtkObjectInitFunc) vu_meter_init
-	  };
-	  id = gtk_type_unique(gtk_drawing_area_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *vu_meter_new(gfloat value)
 {
      VuMeter *v;
-     v = gtk_type_new(vu_meter_get_type());
+     v = g_object_new(vu_meter_get_type(),NULL);
      v->value = value;
      v->goal = value;
      g_get_current_time(&(v->valuetime));

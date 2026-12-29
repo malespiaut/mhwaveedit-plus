@@ -28,7 +28,7 @@
 #include "main.h"
 #include "gettext.h"
 
-static GtkEntryClass *parent_class;
+G_DEFINE_TYPE(Intbox,intbox,GTK_TYPE_ENTRY)
 
 enum {
      NUMCHANGED_SIGNAL,
@@ -57,7 +57,8 @@ static void intbox_activate(GtkEntry *editable)
 	  intbox_set(INTBOX(editable),l);
      else
 	  intbox_update_text(INTBOX(editable));
-     if (parent_class->activate) parent_class->activate(editable);
+     if (GTK_ENTRY_CLASS(intbox_parent_class)->activate)
+	  GTK_ENTRY_CLASS(intbox_parent_class)->activate(editable);
 }
 
 static gint intbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
@@ -70,12 +71,11 @@ static gint intbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
      if (*d==0 && b->adj!=NULL && l>=(long)gtk_adjustment_get_lower(b->adj) &&
 	 l<=(long)gtk_adjustment_get_upper(b->adj))
 	  intbox_set(b,l);
-     return GTK_WIDGET_CLASS(parent_class)->focus_out_event(widget,event);
+     return GTK_WIDGET_CLASS(intbox_parent_class)->focus_out_event(widget,event);
 }
 
 static void intbox_class_init(IntboxClass *klass)
 {
-     parent_class = gtk_type_class(gtk_entry_get_type());
      GTK_ENTRY_CLASS(klass)->activate = intbox_activate;
      GTK_WIDGET_CLASS(klass)->focus_out_event = intbox_focus_out;
      klass->numchange=NULL;
@@ -91,23 +91,6 @@ static void intbox_init(Intbox *fbox)
 {
      gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
      fbox->adj = NULL;
-}
-
-GtkType intbox_get_type(void)
-{
-static GtkType id=0;
-if (!id) {
-	GtkTypeInfo info = {
-		"Intbox",
-		sizeof(Intbox),
-		sizeof(IntboxClass),
-		(GtkClassInitFunc) intbox_class_init,
-		(GtkObjectInitFunc) intbox_init,
-		NULL,
-		NULL};
-	id=gtk_type_unique(gtk_entry_get_type(),&info);
-	}
-return id;
 }
 
 void intbox_set(Intbox *box, long val)
@@ -133,7 +116,7 @@ gtk_signal_emit(GTK_OBJECT(box),intbox_signals[NUMCHANGED_SIGNAL],box->val);
 GtkWidget *intbox_new(long val)
 {
 Intbox *box;
-box=gtk_type_new(intbox_get_type());
+box=g_object_new(intbox_get_type(),NULL);
 box->val=val-1;
 intbox_set(box,val);
 return GTK_WIDGET(box);

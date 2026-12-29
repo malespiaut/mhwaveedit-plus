@@ -31,7 +31,8 @@
 #include "player.h"
 #include "mainloop.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(ChunkView,chunk_view,GTK_TYPE_DRAWING_AREA)
+
 static guint font_height=0,font_width=0;
 
 enum { VIEW_CHANGED_SIGNAL, SELECTION_CHANGED_SIGNAL, CURSOR_CHANGED_SIGNAL, 
@@ -129,7 +130,7 @@ static void chunk_view_destroy (GtkObject *object)
 	  g_object_unref(cv->doc);
      }
      cv->doc = NULL;
-     parent_class->destroy(object);
+     GTK_OBJECT_CLASS(chunk_view_parent_class)->destroy(object);
      if (cv->cache) view_cache_free(cv->cache);
      cv->cache = NULL;
 }
@@ -437,7 +438,7 @@ static void chunk_view_size_allocate(GtkWidget *widget, GtkAllocation *all)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
-     GTK_WIDGET_CLASS(parent_class)->size_allocate(widget,all);
+     GTK_WIDGET_CLASS(chunk_view_parent_class)->size_allocate(widget,all);
      cv->image_width = all->width;
      cv->image_height = all->height;
      if (cv->timescale) cv->image_height -= font_height;
@@ -696,13 +697,10 @@ static gint chunk_view_button_release(GtkWidget *widget, GdkEventButton *event)
      return FALSE;
 }
 
-static void chunk_view_class_init(GtkObjectClass *klass)
+static void chunk_view_class_init(ChunkViewClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     ChunkViewClass *cvc = CHUNKVIEW_CLASS(klass);
-     parent_class = gtk_type_class( gtk_drawing_area_get_type() );
-
-     klass->destroy = chunk_view_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = chunk_view_destroy;
      wc->expose_event = chunk_view_expose;
      wc->size_request = chunk_view_size_request;
      wc->size_allocate = chunk_view_size_allocate;
@@ -710,7 +708,7 @@ static void chunk_view_class_init(GtkObjectClass *klass)
      wc->motion_notify_event = chunk_view_motion_notify;
      wc->button_release_event = chunk_view_button_release;
      wc->scroll_event = chunk_view_scrollwheel;
-     cvc->double_click = NULL;
+     klass->double_click = NULL;
 
      chunk_view_signals[DOUBLE_CLICK_SIGNAL] = 
          gtk_signal_new("double-click", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
@@ -719,45 +717,27 @@ static void chunk_view_class_init(GtkObjectClass *klass)
 			GTK_TYPE_POINTER );
 }
 
-static void chunk_view_init(GtkObject *obj)
+static void chunk_view_init(ChunkView *cv)
 {
-     ChunkView *cv;
-     cv = CHUNKVIEW(obj);
      cv->doc = NULL;
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
-     gtk_widget_add_events( GTK_WIDGET(obj), GDK_BUTTON_MOTION_MASK | 
+     gtk_widget_add_events( GTK_WIDGET(cv), GDK_BUTTON_MOTION_MASK | 
 			    GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
 			    GDK_POINTER_MOTION_MASK );
      if (!font_height) {
 	  PangoLayout *pl;
-	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(obj), "0123456789" );
+	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );
 	  pango_layout_get_pixel_size(pl, (gint *)&font_width, 
 				      (gint *)&font_height);
 	  g_object_unref(pl);
      }
 }
 
-GtkType chunk_view_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "ChunkView",
-	       sizeof(ChunkView),
-	       sizeof(ChunkViewClass),
-	       (GtkClassInitFunc) chunk_view_class_init,
-	       (GtkObjectInitFunc) chunk_view_init 
-	  };
-	  id = gtk_type_unique( gtk_drawing_area_get_type(), &info );
-     }
-     return id;
-}
-
 GtkWidget *chunk_view_new(void)
 {
-     return GTK_WIDGET(gtk_type_new(chunk_view_get_type()));
+     return GTK_WIDGET(g_object_new(chunk_view_get_type(),NULL));
 }
 
 void chunk_view_set_document(ChunkView *cv, Document *doc)

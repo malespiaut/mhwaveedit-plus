@@ -26,9 +26,9 @@
 #include "combo.h"
 #include "formatselector.h"
 
-#define CONFIG_DIALOG(obj) GTK_CHECK_CAST(obj,config_dialog_get_type(),ConfigDialog)
-#define CONFIG_DIALOG_CLASS(klass) GTK_CHECK_CLASS_CAST(klass,config_dialog_get_type(),ConfigDialogClass)
-#define IS_CONFIG_DIALOG(obj) GTK_CHECK_TYPE(obj,config_dialog_get_type())
+#define CONFIG_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,config_dialog_get_type(),ConfigDialog)
+#define CONFIG_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,config_dialog_get_type(),ConfigDialogClass)
+#define IS_CONFIG_DIALOG(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,config_dialog_get_type())
 
 typedef struct {
      GtkWindow window;
@@ -64,7 +64,7 @@ typedef struct {
      GtkWindowClass wc;
 } ConfigDialogClass;
 
-GtkType config_dialog_get_type(void);
+GType config_dialog_get_type(void);
 GtkWidget *config_dialog_new(void);
 
 #endif

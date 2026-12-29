@@ -26,13 +26,13 @@
 
 #include <string.h>
 
-static GtkWidgetClass *parent_class;
+G_DEFINE_TYPE(Bitmap,bitmap,GTK_TYPE_WIDGET)
 
 static void bitmap_style_set(GtkWidget *widget, GtkStyle *previous_style)
 {
      BITMAP(widget)->update_gc = TRUE;
-     if (parent_class->style_set != NULL)
-	  parent_class->style_set(widget,previous_style);
+     if (GTK_WIDGET_CLASS(bitmap_parent_class)->style_set != NULL)
+	  GTK_WIDGET_CLASS(bitmap_parent_class)->style_set(widget,previous_style);
 }
 
 static gboolean bitmap_expose(GtkWidget *widget, GdkEventExpose *event)
@@ -77,8 +77,8 @@ static gboolean bitmap_expose(GtkWidget *widget, GdkEventExpose *event)
      
      gdk_draw_rectangle(widget->window, b->gc, TRUE, ox, oy, b->bmpw, b->bmph);
 
-     if (parent_class->expose_event != NULL)
-	  return parent_class->expose_event(widget,event);
+     if (GTK_WIDGET_CLASS(bitmap_parent_class)->expose_event != NULL)
+	  return GTK_WIDGET_CLASS(bitmap_parent_class)->expose_event(widget,event);
      return FALSE;
 }
 
@@ -93,25 +93,22 @@ static void bitmap_destroy(GtkObject *object)
 	  gdk_bitmap_unref(b->bmp);
 	  b->bmp = NULL;
      }
-     if (GTK_OBJECT_CLASS(parent_class)->destroy != NULL)
-	  GTK_OBJECT_CLASS(parent_class)->destroy(object);
+     if (GTK_OBJECT_CLASS(bitmap_parent_class)->destroy != NULL)
+	  GTK_OBJECT_CLASS(bitmap_parent_class)->destroy(object);
 }
 
-static void bitmap_class_init(GtkObjectClass *klass)
+static void bitmap_class_init(BitmapClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
      GtkObjectClass *oc = GTK_OBJECT_CLASS(klass);
-     parent_class = gtk_type_class(gtk_widget_get_type());
      wc->style_set = bitmap_style_set;
      wc->expose_event = bitmap_expose;
      oc->destroy = bitmap_destroy;
 }
 
-static void bitmap_init(GtkObject *obj)
+static void bitmap_init(Bitmap *b)
 {
-     Bitmap *b = BITMAP(obj);
-
-     gtk_widget_set_has_window(GTK_WIDGET(obj),FALSE);
+     gtk_widget_set_has_window(GTK_WIDGET(b),FALSE);
 
      b->gc = NULL;
      b->bmp = NULL;
@@ -120,28 +117,12 @@ static void bitmap_init(GtkObject *obj)
      b->alpha = 1.0;
 }
 
-GtkType bitmap_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "Bitmap",
-	       sizeof(Bitmap),
-	       sizeof(BitmapClass),
-	       (GtkClassInitFunc)bitmap_class_init,
-	       (GtkObjectInitFunc)bitmap_init
-	  };
-	  id = gtk_type_unique(gtk_widget_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height)
 {
      Bitmap *b;
      GtkWidget *w;
      gpointer p;
-     p = gtk_type_new(bitmap_get_type());
+     p = g_object_new(bitmap_get_type(),NULL);
      w = p;
      b = p;
      b->bmp = gdk_bitmap_create_from_data(NULL,(const gchar *)data,width,height);    

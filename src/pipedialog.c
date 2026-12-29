@@ -32,6 +32,8 @@
 #include "effectbrowser.h"
 #include "gettext.h"
 
+G_DEFINE_TYPE(PipeDialog,pipe_dialog,effect_dialog_get_type())
+
 static Chunk *pipe_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 				     gpointer user_data)
 {
@@ -89,25 +91,9 @@ static void pipe_dialog_init(PipeDialog *pd)
 
 }
 
-static void pipe_dialog_class_init(EffectDialogClass *edc)
+static void pipe_dialog_class_init(PipeDialogClass *edc)
 {
-     edc->apply = pipe_dialog_apply;
-}
-
-GtkType pipe_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "PipeDialog",
-	       sizeof(PipeDialog),
-	       sizeof(PipeDialogClass),
-	       (GtkClassInitFunc) pipe_dialog_class_init,
-	       (GtkObjectInitFunc) pipe_dialog_init
-	  };
-	  id = gtk_type_unique(effect_dialog_get_type(),&info);
-     }
-     return id;
+     EFFECT_DIALOG_CLASS(edc)->apply = pipe_dialog_apply;
 }
 
 void add_error_text(gpointer window, gchar *text)

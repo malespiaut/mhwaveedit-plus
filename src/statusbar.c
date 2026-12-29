@@ -32,7 +32,8 @@
 
 gboolean status_bar_roll_cursor;
 
-static GtkWidgetClass *parent_class;
+G_DEFINE_TYPE(StatusBar,status_bar,GTK_TYPE_FIXED)
+
 static int progress_count = 0;
 
 enum { PROGRESS_BEGIN_SIGNAL, PROGRESS_END_SIGNAL, LAST_SIGNAL };
@@ -55,17 +56,16 @@ static void status_bar_expose(GtkWidget *widget, GdkEventExpose *event,
      }
 }
 
-static void status_bar_init(GtkObject *obj)
+static void status_bar_init(StatusBar *sb)
 {
-     StatusBar *sb = STATUSBAR(obj);
-     GtkContainer *cont = GTK_CONTAINER(obj);
-     GtkFixed *fix = GTK_FIXED(obj);
+     GtkContainer *cont = GTK_CONTAINER(sb);
+     GtkFixed *fix = GTK_FIXED(sb);
      GtkWidget *da;
 
      da = gtk_label_new("");
      sb->da = da;
      gtk_signal_connect(GTK_OBJECT(da),"expose_event",
-			GTK_SIGNAL_FUNC(status_bar_expose),obj);
+			GTK_SIGNAL_FUNC(status_bar_expose),sb);
      gtk_fixed_put(fix,da,0,0);
 
      sb->mode = 2;
@@ -92,23 +92,22 @@ static void status_bar_size_allocate(GtkWidget *widget,
 	 daw->allocation.width != allocation->width) {
 	  gtk_widget_set_usize(daw,allocation->width,allocation->height);
      }
-     parent_class->size_allocate(widget,allocation);
+     GTK_WIDGET_CLASS(status_bar_parent_class)->size_allocate(widget,allocation);
 }
 
 static void status_bar_size_request(GtkWidget *widget, 
 				    GtkRequisition *requisition)
 {
-     parent_class->size_request(widget,requisition);
+     GTK_WIDGET_CLASS(status_bar_parent_class)->size_request(widget,requisition);
      requisition->width = 10;
 }
 
-static void status_bar_class_init(GtkObjectClass *klass)
+static void status_bar_class_init(StatusBarClass *klass)
 {
-     parent_class = GTK_WIDGET_CLASS(gtk_type_class(gtk_fixed_get_type()));
      GTK_WIDGET_CLASS(klass)->size_allocate = status_bar_size_allocate;
      GTK_WIDGET_CLASS(klass)->size_request = status_bar_size_request;
-     STATUSBAR_CLASS(klass)->progress_begin = NULL;
-     STATUSBAR_CLASS(klass)->progress_end = NULL;
+     klass->progress_begin = NULL;
+     klass->progress_end = NULL;
      status_bar_signals[PROGRESS_BEGIN_SIGNAL] = 
 	  gtk_signal_new("progress-begin", GTK_RUN_FIRST,GTK_CLASS_TYPE(klass),
 			 GTK_SIGNAL_OFFSET(StatusBarClass,progress_begin),
@@ -119,25 +118,9 @@ static void status_bar_class_init(GtkObjectClass *klass)
 			 gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
 }
 
-GtkType status_bar_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "StatusBar",
-	       sizeof(StatusBar),
-	       sizeof(StatusBarClass),
-	       (GtkClassInitFunc)status_bar_class_init,
-	       (GtkObjectInitFunc)status_bar_init
-	  };
-	  id = gtk_type_unique(gtk_fixed_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *status_bar_new(void)
 {
-     return GTK_WIDGET(gtk_type_new(status_bar_get_type()));
+     return GTK_WIDGET(g_object_new(status_bar_get_type(),NULL));
 }
 
 static void status_bar_set_mode(StatusBar *sb, gint mode)

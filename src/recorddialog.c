@@ -46,7 +46,8 @@ static struct {
 
 static gboolean record_dialog_set_format(RecordDialog *rd);
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(RecordDialog,record_dialog,GTK_TYPE_WINDOW)
+
 static gboolean record_dialog_stopflag = FALSE;
 static RecordDialog *current_dialog;
 
@@ -842,7 +843,7 @@ static gboolean record_dialog_delete_event(GtkWidget *widget, GdkEvent *event,
      return TRUE;
 }
 
-void record_dialog_init(RecordDialog *obj)
+static void record_dialog_init(RecordDialog *obj)
 {
      GtkWidget *a,*b,*c,*d,*e;
      GtkAccelGroup* ag;
@@ -1024,7 +1025,7 @@ static void record_dialog_destroy(GtkObject *obj)
      rd->analysis_sbuf = NULL;
      g_free(rd->maxpeak_values);
      rd->maxpeak_values = NULL;
-     parent_class->destroy(obj);
+     GTK_OBJECT_CLASS(record_dialog_parent_class)->destroy(obj);
      if (rd->driver_presets != NULL) {
 	  list_object_foreach(rd->driver_presets, (GFunc)g_free, NULL);
 	  list_object_clear(rd->driver_presets, FALSE);
@@ -1033,26 +1034,9 @@ static void record_dialog_destroy(GtkObject *obj)
      }
 }
 
-static void record_dialog_class_init(GtkObjectClass *klass)
+static void record_dialog_class_init(RecordDialogClass *klass)
 {
-     parent_class = gtk_type_class(gtk_window_get_type());
-     klass->destroy = record_dialog_destroy;
-}
-
-GtkType record_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "RecordDialog",
-	       sizeof(RecordDialog),
-	       sizeof(RecordDialogClass),
-	       (GtkClassInitFunc) record_dialog_class_init,
-	       (GtkObjectInitFunc) record_dialog_init
-	  };
-	  id = gtk_type_unique(gtk_window_get_type(),&info);
-     }
-     return id;
+     GTK_OBJECT_CLASS(klass)->destroy = record_dialog_destroy;
 }
 
 Chunk *record_dialog_execute(int *noverruns, off_t overrun_locs[10])
@@ -1061,7 +1045,7 @@ Chunk *record_dialog_execute(int *noverruns, off_t overrun_locs[10])
      Chunk *ds;
      int i;
 
-     rd = RECORD_DIALOG(gtk_type_new(record_dialog_get_type()));
+     rd = RECORD_DIALOG(g_object_new(record_dialog_get_type(),NULL));
      record_dialog_stopflag = FALSE;
      current_dialog = rd;
      gtk_widget_show(GTK_WIDGET(rd));
