@@ -25,6 +25,8 @@
 #include <config.h>
 
 #include <locale.h>
+#include <signal.h>
+#include <sys/resource.h>
 #include <unistd.h>
 #include <glib/gstdio.h>
 #include "chunk.h"
@@ -702,24 +704,190 @@ static void test_wav_overwrite(void)
      g_free(filename);
 }
 
+/* A chunk without parts, like the document after cutting everything */
+static Chunk *empty_chunk(Dataformat *format)
+{
+     static const guint8 frame[16];
+     Chunk *c = new_chunk(format,frame,format->samplebytes);
+     Chunk *empty = g_object_ref_sink(chunk_remove_part(c,0,1));
+     g_assert_null(empty->parts);
+     g_object_unref(c);
+     return empty;
+}
+
 static void test_wav_empty(void)
 {
-     Dataformat f = s16_mono;
-     Chunk *c,*empty;
+     Dataformat f = s16_mono, to;
+     Chunk *c;
 
-     /* The bug is a crash, so this runs in its own process */
-     if (g_test_subprocess()) {
-	  f.bigendian = FALSE;
-	  c = new_chunk(&f,"\1\2",2);
-	  empty = g_object_ref_sink(chunk_remove_part(c,0,1));
-	  check_wav(empty,&f,NULL,0);
-	  g_object_unref(empty);
-	  g_object_unref(c);
-	  assert_clean();
-	  return;
+     f.bigendian = FALSE;
+     c = empty_chunk(&f);
+     check_wav(c,&f,NULL,0);
+     g_object_unref(c);
+
+     /* A format that wav files can't have must be converted */
+     to = f;
+     to.bigendian = TRUE;
+     c = empty_chunk(&to);
+     check_wav(c,&f,NULL,0);
+     g_object_unref(c);
+     assert_clean();
+}
+
+#ifdef HAVE_LIBSNDFILE
+static void test_sndfile_empty(void)
+{
+     gchar *aiff = g_build_filename(g_getenv("HOME"),"empty.aiff",NULL);
+     gchar *flac = g_build_filename(g_getenv("HOME"),"empty.flac",NULL);
+     Dataformat big = s16_mono;
+     Chunk *c = empty_chunk(&s16_mono), *old = split_chunk(), *e;
+
+     g_assert_false(chunk_save(c,aiff,-1,TRUE,DITHER_NONE,NULL));
+     assert_chunk(chunk_load(aiff,DITHER_NONE,NULL),&s16_mono,NULL,0);
+     /* This format is converted before saving */
+     big.bigendian = !IS_BIGENDIAN;
+     e = empty_chunk(&big);
+     g_assert_false(chunk_save(e,aiff,-1,TRUE,DITHER_NONE,NULL));
+     assert_chunk(chunk_load(aiff,DITHER_NONE,NULL),&s16_mono,NULL,0);
+
+     /* Libsndfile would write a file that can't be opened */
+     g_assert_false(chunk_save(old,flac,-1,TRUE,DITHER_NONE,NULL));
+     g_assert_cmpint(stub_message_count,==,0);
+     g_assert_true(chunk_save(c,flac,-1,TRUE,DITHER_NONE,NULL));
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+     assert_s16(chunk_load(flac,DITHER_NONE,NULL),0,1,2,3,4,5,6,7,8,9);
+
+     g_object_unref(c);
+     g_object_unref(e);
+     g_object_unref(old);
+     g_unlink(aiff);
+     g_unlink(flac);
+     g_free(aiff);
+     g_free(flac);
+     assert_clean();
+}
+#endif
+
+static void test_convert_empty(void)
+{
+     Dataformat to = s16_mono;
+     Chunk *c = empty_chunk(&s16_mono), *d, *e;
+     off_t align;
+
+     to.samplesize = 4;
+     to.samplebytes = 8;
+     to.channels = 2;
+     to.samplerate = 22050;
+     assert_chunk(chunk_convert(c,&to,DITHER_NONE,NULL),&to,NULL,0);
+     assert_chunk(chunk_convert_channels(c,2),&s16_stereo,NULL,0);
+     assert_chunk(chunk_convert_speed(c,2.0,DITHER_NONE,NULL),&s16_mono,
+		  NULL,0);
+     assert_chunk(chunk_amplify(c,2.0,DITHER_NONE,NULL),&s16_mono,NULL,0);
+
+     d = split_chunk();
+     object_sink(chunk_sandwich(d,c,0,0,&align,DITHER_NONE,NULL));
+     /* Samples can be added to the converted chunk */
+     g_object_unref(c);
+     c = empty_chunk(&s16_stereo);
+     e = g_object_ref_sink(chunk_convert_channels(c,1));
+     assert_s16(chunk_insert(e,d,0),0,1,2,3,4,5,6,7,8,9);
+     g_object_unref(c);
+     g_object_unref(e);
+     g_object_unref(d);
+     assert_clean();
+}
+
+static void assert_file(gchar *filename, gconstpointer data, gsize size)
+{
+     gchar *contents;
+     gsize length;
+     g_assert_true(g_file_get_contents(filename,&contents,&length,NULL));
+     g_assert_cmpmem(contents,length,data,size);
+     g_free(contents);
+}
+
+/* If the saving fails, the old file must still be there. main() checks that no
+ * other files are left. */
+static void test_save_failed(void)
+{
+     static const gchar *names[] = { "fail.wav","fail.raw",
+#ifdef HAVE_LIBSNDFILE
+				     "fail.aiff","fail.flac"
+#endif
+     };
+     const guint n = 100000;
+     gint16 *data = g_new(gint16,n);
+     Chunk *c;
+     Document *d,*d2;
+     gchar *filename,*old;
+     gsize oldsize;
+     struct rlimit limit,small;
+     guint i;
+
+     for (i=0; i<n; i++) data[i] = (i*2654435761u) >> 16;
+     c = new_chunk(&s16_mono,data,n*sizeof(gint16));
+     g_assert_no_errno(getrlimit(RLIMIT_FSIZE,&limit));
+     small = limit;
+     signal(SIGXFSZ,SIG_IGN);
+
+     for (i=0; i<G_N_ELEMENTS(names); i++) {
+	  g_test_message("%s",names[i]);
+	  filename = g_build_filename(g_getenv("HOME"),names[i],NULL);
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_true(g_file_get_contents(filename,&old,&oldsize,NULL));
+	  /* Libsndfile doesn't report an error at the very end of a FLAC file */
+	  small.rlim_cur = oldsize - 100;
+	  g_assert_cmpint(stub_message_count,==,0);
+
+	  /* The file isn't used by the chunk */
+	  stub_cancel = TRUE;
+	  g_assert_true(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  stub_cancel = FALSE;
+	  assert_file(filename,old,oldsize);
+
+	  /* The disk gets full */
+	  g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
+	  g_assert_true(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
+	  g_assert_cmpint(stub_message_count,>,0);
+	  stub_message_count = 0;
+	  assert_file(filename,old,oldsize);
+
+	  if (!g_str_has_suffix(filename,".raw")) {
+	       /* The file is used by two documents */
+	       d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       d2 = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       document_update(d,chunk_remove_part(d->chunk,0,10),0,-10);
+	       stub_cancel = TRUE;
+	       g_assert_true(document_save(d,filename,-1,TRUE));
+	       stub_cancel = FALSE;
+	       assert_file(filename,old,oldsize);
+	       g_assert_true(document_can_undo(d));
+
+	       /* The copy for the second document doesn't fit */
+	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
+	       g_assert_true(datasource_backup_unlink(filename));
+	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
+	       assert_file(filename,old,oldsize);
+	       stub_message_count = 0;
+
+	       g_assert_false(document_save(d,filename,-1,TRUE));
+	       g_assert_cmpint(stub_message_count,==,0);
+	       g_object_unref(d2);
+	       d2 = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       g_assert_cmpint(d2->chunk->length,==,n-10);
+	       g_object_unref(d);
+	       g_object_unref(d2);
+	  }
+	  g_free(old);
+	  g_unlink(filename);
+	  g_free(filename);
      }
-     g_test_trap_subprocess(NULL,0,G_TEST_SUBPROCESS_DEFAULT);
-     if (!g_test_trap_has_passed()) g_test_incomplete("issue #84");
+     signal(SIGXFSZ,SIG_DFL);
+     g_object_unref(c);
+     g_free(data);
+     assert_clean();
 }
 
 static void test_wav_small_in_memory(void)
@@ -932,22 +1100,19 @@ static void test_inifile_plain_file(void)
 
 int main(int argc, char **argv)
 {
-     gchar *home=NULL,*dir,*config;
+     gchar *home,*dir,*config;
      int r;
 
      g_test_init(&argc,&argv,NULL);
 
      /* Never touch the real settings. get_home_directory() keeps the first
-      * value it finds, so this must come before all calls to the core.
-      * A subprocess already has the temporary directory of its parent. */
-     if (!g_test_subprocess()) {
-	  home = g_dir_make_tmp("mhwaveedit-test-XXXXXX",NULL);
-	  g_assert_nonnull(home);
-	  g_setenv("HOME",home,TRUE);
-	  /* These would be used for temporary files */
-	  g_unsetenv("TEMP");
-	  g_unsetenv("TMP");
-     }
+      * value it finds, so this must come before all calls to the core. */
+     home = g_dir_make_tmp("mhwaveedit-test-XXXXXX",NULL);
+     g_assert_nonnull(home);
+     g_setenv("HOME",home,TRUE);
+     /* These would be used for temporary files */
+     g_unsetenv("TEMP");
+     g_unsetenv("TMP");
 
      /* The same settings as in the real program */
      setlocale(LC_NUMERIC,"POSIX");
@@ -974,6 +1139,11 @@ int main(int argc, char **argv)
      g_test_add_func("/wav/formats",test_wav);
      g_test_add_func("/wav/overwrite",test_wav_overwrite);
      g_test_add_func("/wav/empty",test_wav_empty);
+#ifdef HAVE_LIBSNDFILE
+     g_test_add_func("/sndfile/empty",test_sndfile_empty);
+#endif
+     g_test_add_func("/convert/empty",test_convert_empty);
+     g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
@@ -985,7 +1155,6 @@ int main(int argc, char **argv)
      r = g_test_run();
 
      inifile_quit();
-     if (g_test_subprocess()) return r;
 
      dir = g_build_filename(home,".mhwaveedit",NULL);
      config = g_build_filename(dir,"config",NULL);

@@ -22,4 +22,7 @@
 /* Number of messages, warnings and errors the core has tried to show. */
 extern int stub_message_count;
 
+/* Set to TRUE to act as if the user cancels everything with a progress bar */
+extern gboolean stub_cancel;
+
 #endif
