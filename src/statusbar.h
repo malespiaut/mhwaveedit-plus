@@ -55,7 +55,7 @@ struct _StatusBar {
 
      /* These are used in regular mode: */
      GtkLabel *cursor,*view,*sel;
-     off_t cur,vs,ve,ss,se,rate,max;
+     off_t cur,vs,ve,ss,se,max;
      gboolean rolling;
 };
 
