@@ -184,7 +184,7 @@ gboolean write_wav_header(EFILE *f, Dataformat *format,
      return e_fwrite(c,i,f);
 }
 
-static gchar *try_tempdir(gchar *dir)
+gchar *try_tempdir(gchar *dir)
 {
      gchar *c;
      FILE *f;
@@ -214,7 +214,6 @@ void set_temp_directories(GList *l)
 	  d = g_strdup_printf("tempDir%d",i);
 	  inifile_set(d,c);
 	  g_free(d);
-	  tempdirs = g_list_append(tempdirs,g_strdup(l->data));
 	  l = l->next;
 	  i++;
      }
@@ -257,6 +256,16 @@ gchar *get_temp_directory(guint num)
 	  }
      }
      return (gchar *)g_list_nth_data(tempdirs,num);
+}
+
+gchar *get_configured_temp_directory(guint num)
+{
+     gchar *c,*d;
+     if (inifile_get("tempDir1",NULL) == NULL) return get_temp_directory(num);
+     d = g_strdup_printf("tempDir%u",num+1);
+     c = inifile_get(d,NULL);
+     g_free(d);
+     return c;
 }
 
 G_LOCK_DEFINE_STATIC(tempfile);

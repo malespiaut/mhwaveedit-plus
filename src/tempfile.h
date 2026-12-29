@@ -75,9 +75,18 @@ void tempfile_abort(TempFile temp);
 
 Chunk *tempfile_finished(TempFile temp);
 
+/* Returns dir if files can be created in it, otherwise NULL */
+gchar *try_tempdir(gchar *dir);
+
+/* Saves the list in the settings. Only the directories that can be used are
+ * returned by get_temp_directory. */
 void set_temp_directories(GList *dirs);
 
 gchar *get_temp_directory(guint num);
+
+/* Same as get_temp_directory but includes the directories in the settings that
+ * can not be used right now. */
+gchar *get_configured_temp_directory(guint num);
 
 gchar *get_temp_filename(guint dirnum);
 gchar *get_temp_filename_d(gchar *dir);
