@@ -35,6 +35,9 @@ typedef void rateconv;
 /* Returns TRUE if the converter prefers in/out data in floating-point format,
  * for quality reasons. */
 gboolean rateconv_prefers_float(const char *driver_id);
+/* Returns TRUE if the converter can convert between these rates */
+gboolean rateconv_rate_supported(const char *driver_id, guint32 inrate,
+				 gdouble outrate);
 rateconv *rateconv_new(gboolean realtime, const char *driver_id, 
 		       Dataformat *format, guint32 outrate, int dither_mode,
 		       gboolean passthru);

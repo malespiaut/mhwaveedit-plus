@@ -44,7 +44,8 @@ static void set_method(Combo *cbo, gpointer user_data)
 static Chunk *apply_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
 {
      SamplerateDialog *s = SAMPLERATE_DIALOG(user_data);
-     return chunk_convert_samplerate(chunk,s->rate->val,
+     return chunk_convert_samplerate(chunk,
+				     CLAMP(s->rate->val,G_MININT,G_MAXINT),
 				     rateconv_driver_id(FALSE,s->method),
 				     dither_editing, bar);
 }
@@ -54,7 +55,7 @@ static gboolean apply(EffectDialog *ed)
      gboolean b;
      Document *d = EFFECT_BROWSER(ed->eb)->dl->selected;
      SamplerateDialog *s = SAMPLERATE_DIALOG(ed);
-     if (intbox_check(s->rate) || s->rate->val==0) return TRUE;
+     if (intbox_check(s->rate)) return TRUE;
 
      inifile_set_guint32("srate_method",s->method);
      b = document_apply_cb(d,apply_proc,FALSE,ed);

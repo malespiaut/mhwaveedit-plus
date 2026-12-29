@@ -17,8 +17,7 @@
  */
 
 /* Replacements for the functions outside the core library that the core calls.
- * See coreui.h and sound.h. There is no sound here, so code that needs it can't
- * be tested with these stubs. */
+ * See coreui.h and sound.h. */
 
 #include <config.h>
 
@@ -30,6 +29,7 @@ int stub_message_count = 0;
 char stub_message[1024];
 int stub_answer = MR_OK;
 gboolean stub_cancel = FALSE;
+guint stub_output_space = 0;
 
 /* ---- coreui.h ---- */
 
@@ -86,7 +86,7 @@ void add_error_text(gpointer window, gchar *text) { g_assert_not_reached(); }
 gint output_select_format(Dataformat *format, gboolean silent,
 			  GVoidFunc ready_func)
 {
-     g_assert_not_reached();
+     return 0;
 }
 
 gboolean output_suggest_format(Dataformat *format, Dataformat *result)
@@ -94,8 +94,13 @@ gboolean output_suggest_format(Dataformat *format, Dataformat *result)
      g_assert_not_reached();
 }
 
-gboolean output_stop(gboolean must_flush) { g_assert_not_reached(); }
-gboolean output_want_data(void) { g_assert_not_reached(); }
-guint output_play(gchar *buffer, guint bufsize) { g_assert_not_reached(); }
-void output_clear_buffers(void) { g_assert_not_reached(); }
+gboolean output_stop(gboolean must_flush) { return TRUE; }
+gboolean output_want_data(void) { return stub_output_space > 0; }
+guint output_play(gchar *buffer, guint bufsize)
+{
+     bufsize = MIN(bufsize,stub_output_space);
+     stub_output_space -= bufsize;
+     return bufsize;
+}
+void output_clear_buffers(void) { }
 

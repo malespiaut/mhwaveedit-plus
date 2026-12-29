@@ -198,6 +198,12 @@ void pipe_dialog_close_input(gpointer handle)
 
 #define BZ 65536
 
+void pipe_dialog_kill(gpointer handle)
+{
+     struct pipe_data *pd = (struct pipe_data *)handle;
+     kill(pd->pid,SIGKILL);
+}
+
 static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command, 
 					  gboolean sendwav, gboolean do_read, 
 					  StatusBar *bar, gboolean *sent_all, 

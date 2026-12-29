@@ -46,6 +46,8 @@
 #include "filetypes.h"
 #include "inifile.h"
 #include "pipe.h"
+#include "player.h"
+#include "rateconv.h"
 #include "session.h"
 #include "sox.h"
 #include "tempfile.h"
@@ -1411,6 +1413,36 @@ static void test_sndfile_short_paf(void)
      assert_clean();
 }
 
+/* The last block of a 24-bit PAF file must be filled with silence. The length
+ * is above 1024 to have more than one write. */
+static void test_sndfile_paf_end(void)
+{
+     gchar *filename = g_build_filename(g_getenv("HOME"),"end.paf",NULL);
+     Dataformat f = s16_stereo;
+     Chunk *c;
+     gint32 *data;
+     guint channels,n,i;
+
+     f.samplesize = 4;
+     f.packing = 1;
+     for (channels=1; channels<=9; channels+=4)
+	  for (n=1031; n<=1040; n++) {
+	       f.channels = channels;
+	       f.samplebytes = 4*channels;
+	       data = g_new0(gint32,1040*channels);
+	       for (i=0; i<n*channels; i++) data[i] = (i+1)<<8;
+	       c = new_chunk(&f,data,n*f.samplebytes);
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       g_object_unref(c);
+	       assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&f,data,
+			    1040*f.samplebytes);
+	       g_free(data);
+	  }
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
+
 /* Samples that don't fit in the file must be clipped, with a warning */
 static void test_sndfile_clip(void)
 {
@@ -2093,6 +2125,54 @@ static void test_read_again(void)
      g_free(filename);
      g_free(buf);
      g_free(data);
+     assert_clean();
+}
+
+static void assert_refused(Chunk *c)
+{
+     g_assert_null(c);
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+}
+
+/* Rates that the converter can't use must be refused */
+static void test_convert_bad_rate(void)
+{
+     static const gfloat bad_speeds[] = {
+	  45000.0, INFINITY, NAN, 0.0, -1.0, -INFINITY, 1e-20
+     };
+     static const gint bad_rates[] = { 0, -1, G_MININT };
+     static const gchar *methods[] = { "src1", "src5", "repeat" };
+     Chunk *c = split_chunk();
+     guint i,j;
+
+     /* rateconv_driver_index() only finds methods after this */
+     g_assert_cmpint(rateconv_driver_count(FALSE),>,0);
+     for (i=0; i<G_N_ELEMENTS(methods); i++) {
+	  if (rateconv_driver_index(FALSE,methods[i]) == -1) continue;
+	  inifile_set_guint32("speedConv",
+			      rateconv_driver_index(FALSE,methods[i]));
+	  for (j=0; j<G_N_ELEMENTS(bad_speeds); j++)
+	       assert_refused(chunk_convert_speed(c,bad_speeds[j],DITHER_NONE,
+						  NULL));
+	  for (j=0; j<G_N_ELEMENTS(bad_rates); j++)
+	       assert_refused(chunk_convert_samplerate(c,bad_rates[j],
+						       methods[i],DITHER_NONE,
+						       NULL));
+	  if (strcmp(methods[i],"repeat")) {
+	       assert_refused(chunk_convert_speed(c,300.0,DITHER_NONE,NULL));
+	       assert_refused(chunk_convert_speed(c,0.003,DITHER_NONE,NULL));
+	  }
+	  /* The largest change for libsamplerate */
+	  object_sink(chunk_convert_speed(c,1.0/256.0,DITHER_NONE,NULL));
+	  object_sink(chunk_convert_speed(c,254.0,DITHER_NONE,NULL));
+	  g_assert_cmpint(stub_message_count,==,0);
+	  stub_cancel = TRUE;
+	  g_assert_null(chunk_convert_speed(c,0.5,DITHER_NONE,NULL));
+	  stub_cancel = FALSE;
+     }
+     inifile_set("speedConv",NULL);
+     g_object_unref(c);
      assert_clean();
 }
 
@@ -3856,6 +3936,84 @@ static void test_inifile_read_error(void)
      assert_clean();
 }
 
+/* ---- Player ---- */
+
+static void test_player_position(void)
+{
+     static const gint16 data[10000];
+     const off_t len = G_N_ELEMENTS(data);
+     Chunk *c = new_chunk(&s16_mono,data,sizeof(data));
+     Chunk *shorter = new_chunk(&s16_mono,data,sizeof(data)-200);
+     int loop;
+
+     for (loop=0; loop<2; loop++) {
+	  g_test_message("loop: %d",loop);
+	  g_assert_false(player_play(c,0,len,loop,NULL));
+	  player_nudge(1000.0);
+	  g_assert_cmpint(player_get_real_pos(),==,len);
+	  player_nudge(-1000.0);
+	  g_assert_cmpint(player_get_real_pos(),==,0);
+	  /* Playback ends when the driver wants more */
+	  stub_output_space = 100;
+	  player_nudge(1000.0);
+	  g_assert_false(player_playing());
+
+	  /* Play from the end while the last samples are played */
+	  stub_output_space = 0;
+	  g_assert_false(player_play(c,0,len,loop,NULL));
+	  player_set_buffer_pos(len);
+	  player_change_range(len,len);
+	  stub_output_space = 100;
+	  player_set_buffer_pos(len-1);
+	  player_stop();
+
+	  /* Remove samples between the listener and the buffer position */
+	  stub_output_space = 1000;
+	  g_assert_false(player_play(c,0,len,loop,NULL));
+	  g_assert_cmpint(player_get_buffer_pos(),>,101);
+	  player_switch(shorter,1,-100);
+	  g_assert_cmpint(player_get_real_pos(),>=,0);
+	  player_stop();
+	  stub_output_space = 0;
+     }
+     g_object_unref(shorter);
+     g_object_unref(c);
+     assert_clean();
+}
+
+/* A speed that the converter can't use must pause playback, like speed 0 */
+static void test_player_speed(void)
+{
+     static const gint16 data[10000];
+     static const gfloat speeds[] = { 0.001, 1.0, 0.0, 1.0, 1e-20, 0.5 };
+     Chunk *c = new_chunk(&s16_mono,data,sizeof(data));
+     off_t pos;
+     guint i,j;
+
+     inifile_set_guint32("varispeedConv",0);
+     for (i=0; i<2; i++) {
+	  varispeed_smooth_flag = i;
+	  g_assert_false(player_play(c,0,G_N_ELEMENTS(data),TRUE,NULL));
+	  for (j=0; j<G_N_ELEMENTS(speeds); j++) {
+	       player_set_speed(speeds[j]);
+	       g_assert_cmpfloat(player_get_speed(),==,speeds[j]);
+	       stub_output_space = 1000;
+	       pos = player_get_buffer_pos();
+	       player_set_buffer_pos(pos ? 0 : 1);
+	       g_assert_true(player_playing());
+	       /* Everything that was asked for is delivered */
+	       g_assert_cmpint(stub_output_space,==,0);
+	       stub_output_space = 0;
+	  }
+	  player_stop();
+	  player_set_speed(1.0);
+     }
+     varispeed_smooth_flag = FALSE;
+     inifile_set("varispeedConv",NULL);
+     g_object_unref(c);
+     assert_clean();
+}
+
 /* ---- SoX ---- */
 
 /* sox_detect() is not called here, so no effect is marked as supported.
@@ -3928,6 +4086,7 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/choice",test_sndfile_choice);
      g_test_add_func("/sndfile/rate",test_sndfile_rate);
      g_test_add_func("/sndfile/short-paf",test_sndfile_short_paf);
+     g_test_add_func("/sndfile/paf-end",test_sndfile_paf_end);
      g_test_add_func("/sndfile/clip",test_sndfile_clip);
      g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
      g_test_add_func("/sndfile/short",test_sndfile_short);
@@ -3940,6 +4099,7 @@ int main(int argc, char **argv)
      g_test_add_func("/efile/write-error",test_efile_write_error);
      g_test_add_func("/pipe/read-error",test_pipe_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);
+     g_test_add_func("/convert/bad-rate",test_convert_bad_rate);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
 #ifdef HAVE_LIBSNDFILE
@@ -3977,6 +4137,8 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/owner",test_inifile_owner);
      g_test_add_func("/inifile/failed",test_inifile_failed);
      g_test_add_func("/inifile/read-error",test_inifile_read_error);
+     g_test_add_func("/player/position",test_player_position);
+     g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 

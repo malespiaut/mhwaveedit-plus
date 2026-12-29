@@ -1560,6 +1560,13 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
       * samples. */
      if (format == SF_FORMAT_SDS && i%120 != 0)
 	  sf_write_int(s,silence,120-i%120);
+     /* It repeats old samples to fill the last block of a 24-bit PAF file, which
+      * has 10 samples for each channel. */
+     if (format == SF_FORMAT_PAF && i%10 != 0 &&
+	 (info.format & SF_FORMAT_SUBMASK) == SF_FORMAT_PCM_24) {
+	  memset(shortbuf,0,10*fmt.channels*sizeof(short));
+	  sf_writef_short(s,shortbuf,10-i%10);
+     }
      failed = (sf_error(s) != 0);
      chunk_close(ch);
      sf_close(s);

@@ -40,7 +40,7 @@ static Chunk *apply_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
 static gboolean apply(EffectDialog *ed)
 {
      SpeedDialog *s = SPEED_DIALOG(ed);
-     if (floatbox_check(s->speed) || s->speed->val<=0.0) return TRUE; 
+     if (floatbox_check(s->speed)) return TRUE; 
      if (s->speed->val==100.0) return FALSE;
      return document_apply_cb(EFFECT_BROWSER(EFFECT_DIALOG(s)->eb)->
 			      dl->selected, apply_proc,TRUE,s);
