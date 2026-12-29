@@ -28,6 +28,7 @@
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #ifdef __linux__
 #include <errno.h>
 #include <sys/xattr.h>
@@ -42,6 +43,7 @@
 #include "document.h"
 #include "filetypes.h"
 #include "inifile.h"
+#include "session.h"
 #include "sox.h"
 #include "tempfile.h"
 #include "util.h"
@@ -1620,6 +1622,140 @@ static void test_save_acl(void)
 }
 #endif
 
+static void assert_private(const gchar *filename)
+{
+     gchar *dir = g_path_get_dirname(filename);
+     g_assert_true(g_file_test(filename,G_FILE_TEST_IS_REGULAR));
+     g_assert_cmphex(file_mode(dir),==,0700);
+     g_free(dir);
+}
+
+/* Other users can't read temporary files, whatever their permissions are, and
+ * other names of the same file keep theirs. */
+static void test_tempfile_private(void)
+{
+     static const gint16 data[] = { 1,2,3,4 };
+     gchar *a = g_build_filename(g_getenv("HOME"),"a.wav",NULL);
+     gchar *b = g_build_filename(g_getenv("HOME"),"b.wav",NULL);
+     mode_t mask = umask(022);
+     TempFile tmp = tempfile_init(&s16_mono,TRUE);
+     Chunk *c,*d;
+
+     g_assert_false(tempfile_write(tmp,(gpointer)data,sizeof(data)));
+     c = g_object_ref_sink(tempfile_finished(tmp));
+     assert_private(((DataPart *)c->parts->data)->ds->data.virtual.filename);
+     g_assert_false(chunk_save(c,a,-1,TRUE,DITHER_NONE,NULL));
+     g_assert_cmphex(file_mode(a),==,0644);
+
+     /* An opened file with two names, used by two chunks. The first gets a
+      * copy and the second the file itself. */
+     g_assert_no_errno(link(a,b));
+     inifile_set_guint32(INI_SETTING_REALMAX,1);
+     g_object_unref(c);
+     c = g_object_ref_sink(chunk_load(a,DITHER_NONE,NULL));
+     d = g_object_ref_sink(chunk_load(a,DITHER_NONE,NULL));
+     inifile_set_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT);
+     g_assert_false(datasource_backup_unlink(a));
+     g_assert_false(g_file_test(a,G_FILE_TEST_EXISTS));
+     assert_private(((DataPart *)c->parts->data)->ds->data.virtual.filename);
+     assert_private(((DataPart *)d->parts->data)->ds->data.virtual.filename);
+     g_assert_cmphex(file_mode(b),==,0644);
+     g_object_unref(c);
+     g_object_unref(d);
+
+     umask(mask);
+     g_unlink(b);
+     g_free(a);
+     g_free(b);
+     assert_clean();
+}
+
+static gchar *temp_file_dir(void)
+{
+     gchar *c = get_temp_filename(0);
+     gchar *dir = g_path_get_dirname(c);
+     g_free(c);
+     return dir;
+}
+
+/* The private directory is only used again if nobody has replaced it. */
+static void test_tempfile_replaced(void)
+{
+     gchar *dir = temp_file_dir();
+     gchar *moved = g_strconcat(dir,"-moved",NULL);
+     gchar *c;
+     int i;
+
+     c = temp_file_dir();
+     g_assert_cmpstr(c,==,dir);
+     g_free(c);
+
+     g_assert_no_errno(g_rename(dir,moved));
+     for (i=0; i<2; i++) {
+	  if (i == 0) {
+	       g_assert_no_errno(g_mkdir(dir,0700));
+	       g_assert_no_errno(g_chmod(dir,0777));
+	  } else
+	       g_assert_no_errno(symlink(moved,dir));
+	  c = temp_file_dir();
+	  g_assert_cmpstr(c,!=,dir);
+	  g_assert_cmphex(file_mode(c),==,0700);
+	  g_assert_no_errno(g_remove(dir));
+	  g_free(dir);
+	  dir = c;
+	  if (i == 0) g_assert_no_errno(g_rmdir(dir));
+     }
+
+     g_assert_no_errno(g_rmdir(moved));
+     g_free(moved);
+     g_free(dir);
+     assert_clean();
+}
+
+/* Files of a crashed session are found in its private directory, and directly
+ * in the temporary directory where older versions put them. */
+static void test_tempfile_recover(void)
+{
+     gchar *dir = get_temp_directory(0);
+     gchar *priv,*empty,*files[2];
+     struct session *s;
+     pid_t p = fork();
+
+     if (p == 0) _exit(0);
+     g_assert_cmpint(waitpid(p,NULL,0),==,p);
+     priv = g_strdup_printf("%s/mhwaveedit-dir-%d-123abc",dir,(int)p);
+     empty = g_strdup_printf("%s/mhwaveedit-dir-%d-abcdef",dir,(int)p);
+     files[0] = g_strdup_printf("%s/mhwaveedit-temp-%d-0001-7",dir,(int)p);
+     files[1] = g_strdup_printf("%s/mhwaveedit-temp-%d-0002-7",priv,(int)p);
+     g_assert_no_errno(g_mkdir(priv,0700));
+     g_assert_no_errno(g_mkdir(empty,0700));
+     g_assert_true(g_file_set_contents(files[0],"x",1,NULL));
+     g_assert_true(g_file_set_contents(files[1],"xy",2,NULL));
+
+     session_init(NULL,NULL);
+     g_assert_false(g_file_test(empty,G_FILE_TEST_EXISTS));
+     g_assert_cmpint(g_list_length(session_list),==,1);
+     s = session_list->data;
+     g_assert_cmpint(s->id,==,7);
+     g_assert_cmpint(s->size,==,3);
+     g_assert_cmpint(g_list_length(s->datafiles),==,2);
+     g_assert_cmpstr(s->datafiles->data,==,files[0]);
+     g_assert_cmpstr(s->datafiles->next->data,==,files[1]);
+     g_assert_false(session_delete(s));
+     session_quit();
+
+     session_init(NULL,NULL);
+     g_assert_null(session_list);
+     g_assert_false(g_file_test(priv,G_FILE_TEST_EXISTS));
+     session_quit();
+
+     g_free(files[0]);
+     g_free(files[1]);
+     g_free(priv);
+     g_free(empty);
+     assert_clean();
+}
+
 static void test_wav_small_in_memory(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"small.wav",NULL);
@@ -2115,6 +2251,9 @@ int main(int argc, char **argv)
 #ifdef __linux__
      g_test_add_func("/save/acl",test_save_acl);
 #endif
+     g_test_add_func("/tempfile/private",test_tempfile_private);
+     g_test_add_func("/tempfile/replaced",test_tempfile_replaced);
+     g_test_add_func("/tempfile/recover",test_tempfile_recover);
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
@@ -2132,6 +2271,7 @@ int main(int argc, char **argv)
      r = g_test_run();
 
      inifile_quit();
+     remove_private_directories();
 
      dir = g_build_filename(home,".mhwaveedit",NULL);
      config = g_build_filename(dir,"config",NULL);

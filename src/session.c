@@ -58,7 +58,7 @@ void session_init(int *argc, char **argv)
      char r;
      struct session *s;
      struct stat st;
-     GList *list,*list2;
+     GList *list,*list2,*dirs=NULL;
      gboolean b;
      /* Check for session files on the system */
      session_dir = g_strjoin(NULL,get_home_directory(),"/.mhwaveedit",NULL);
@@ -119,9 +119,12 @@ void session_init(int *argc, char **argv)
      closedir(d);
 
      /* Search for leftover tempfiles */
-     for (i=0; ; i++) {
-	  c = get_temp_directory(i);
-	  if (c == NULL) break;
+     for (i=0; (c=get_temp_directory(i))!=NULL; i++)
+	  dirs = g_list_append(dirs,g_strdup(c));
+     /* Private directories are added to the end of the list when found. Older
+      * versions put the files directly into the temporary directory. */
+     for (list2=dirs; list2!=NULL; list2=list2->next) {
+	  c = (gchar *)list2->data;
 	  d = opendir(c);
 	  if (d == NULL) {
 	       console_perror(c);
@@ -130,6 +133,17 @@ void session_init(int *argc, char **argv)
 	  while (1) {
 	       de = readdir(d);
 	       if (de == NULL) break;
+	       if (sscanf(de->d_name,PRIVATE_DIR_PREFIX "%d-%c",&k,&r) == 2) {
+		    p = g_strdup_printf("%s/%s",c,de->d_name);
+		    /* Skip other users and remove what a crash left empty */
+		    if (lstat(p,&st) == 0 && S_ISDIR(st.st_mode) && 
+			st.st_uid == geteuid() &&
+			!(kill(k,0) != 0 && errno == ESRCH && rmdir(p) == 0))
+			 dirs = g_list_append(dirs,p);
+		    else
+			 g_free(p);
+		    continue;
+	       }
 	       j = sscanf(de->d_name,"mhwaveedit-temp-%d-%d-%d",&k,&l,&m);
 	       if (j < 2)
 		    continue;
@@ -175,6 +189,7 @@ void session_init(int *argc, char **argv)
 	  }
 	  closedir(d);
      }
+     g_list_free_full(dirs,g_free);
 
      current_id = highest_id+1;
 
@@ -250,5 +265,5 @@ void session_quit(void)
 {
      if (current_file != NULL)
 	  e_fclose_remove(current_file);
-	  
+     remove_private_directories();
 }
