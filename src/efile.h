@@ -69,10 +69,12 @@ gboolean e_fseek(EFILE *stream, off_t offset, int whence);
 gboolean e_fread(void *data, size_t size, EFILE *stream);
 /* Returns the number of bytes read, which is lower at the end of the file, or
  * -1 on error. */
-gint e_fread_upto(void *data, size_t size, EFILE *stream);
+gssize e_fread_upto(void *data, size_t size, EFILE *stream);
 gboolean e_fwrite(void *data, size_t size, EFILE *stream);
 gboolean e_fwrite0(size_t size, EFILE *stream);
 off_t e_ftell(EFILE *stream);
+/* Returns the length of the next line that isn't empty, 0 at the end of the file,
+ * or -1 on error. */
 long int e_readline(gchar **line, size_t *size, EFILE *stream);
 gboolean e_copydata(EFILE *from, EFILE *to, off_t bytes);
 gboolean errdlg_copyfile(gchar *from, gchar *to);
