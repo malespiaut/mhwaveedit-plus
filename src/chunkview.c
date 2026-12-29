@@ -366,6 +366,7 @@ static void draw_timescale(ChunkView *view, GdkEventExpose *event, gboolean text
 		    text ? minortext : -1);
 
      g_free(points);
+     g_free(midpoints);
      g_free(minorpoints);
 }
 
