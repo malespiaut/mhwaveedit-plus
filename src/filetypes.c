@@ -816,6 +816,9 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      ds->data.sndfile.filename = g_strdup(filename);
      ds->data.sndfile.handle = s;
      ds->data.sndfile.pos = 0;
+     /* Libsndfile 1.2.2 can't read from a position inside the last block of an
+      * SDS file */
+     if ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_SDS) info.seekable = 0;
      /* Handle seekable chunks */
      if (info.seekable) {
 	  datasource_close(ds);
@@ -825,7 +828,8 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      /* puts("Non-native format!!"); */
      tmp = tempfile_init(&f,FALSE);
      status_bar_begin_progress(bar,info.frames,NULL);
-     rawbuf_size = f.samplesize * f.channels * 1024;
+     /* Read whole SDS blocks (30, 40 or 60 samples), see above */
+     rawbuf_size = f.samplesize * f.channels * 960;
      rawbuf = g_malloc(rawbuf_size);
 
      while (ds->data.sndfile.pos < ds->length) {

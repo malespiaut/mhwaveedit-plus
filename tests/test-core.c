@@ -830,6 +830,9 @@ static void test_sndfile_8bit(void)
 static void test_sndfile_sds(void)
 {
      static const gint16 expected[120] = { 0,1,2,3,4,5,6,7,8,9 };
+     /* Reading this in steps of 1024 samples stops inside the last block */
+     guint8 data[7200*2];
+     guint i,size;
      gchar *filename = g_build_filename(g_getenv("HOME"),"test.sds",NULL);
      Dataformat f = s16_mono;
      Chunk *c = split_chunk();
@@ -839,6 +842,20 @@ static void test_sndfile_sds(void)
      assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&f,expected,
 		  sizeof(expected));
      g_object_unref(c);
+
+     for (i=0; i<sizeof(data); i++) data[i] = i*7;
+     for (size=1; size<=2; size++) {
+	  f.samplesize = f.samplebytes = size;
+	  c = new_chunk(&f,data,7200*size);
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_object_unref(c);
+	  c = chunk_load(filename,DITHER_NONE,NULL);
+	  g_assert_nonnull(c);
+	  g_object_ref_sink(c);
+	  assert_chunk(chunk_get_part(c,0,7200),&f,data,7200*size);
+	  assert_chunk(chunk_get_part(c,7195,5),&f,data+7195*size,5*size);
+	  g_object_unref(c);
+     }
      g_unlink(filename);
      g_free(filename);
      assert_clean();
@@ -947,12 +964,15 @@ static void test_save_failed(void)
 	       assert_file(filename,old,oldsize);
 	       g_assert_true(document_can_undo(d));
 
-	       /* The copy for the second document doesn't fit */
-	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
-	       g_assert_true(datasource_backup_unlink(filename));
-	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
-	       assert_file(filename,old,oldsize);
-	       stub_message_count = 0;
+	       /* The copy for the second document doesn't fit. SDS files are
+		* copied to a temporary file when they are opened. */
+	       if (!g_str_has_suffix(filename,".sds")) {
+		    g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
+		    g_assert_true(datasource_backup_unlink(filename));
+		    g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
+		    assert_file(filename,old,oldsize);
+		    stub_message_count = 0;
+	       }
 
 	       g_assert_false(document_save(d,filename,-1,TRUE));
 	       g_assert_cmpint(stub_message_count,==,0);
