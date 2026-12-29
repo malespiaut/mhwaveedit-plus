@@ -144,10 +144,10 @@ gboolean e_fseek(EFILE *stream, off_t offset, int whence)
      return FALSE;
 }
 
-gint e_fread_upto(void *data, size_t size, EFILE *stream)
+gssize e_fread_upto(void *data, size_t size, EFILE *stream)
 {
      char *c;
-     gint r = 0;
+     gssize r = 0;
      ssize_t i;
      while (size > 0) {
 	  i = read(stream->fd, (void *)(((char *)data)+r), size);
@@ -168,10 +168,10 @@ gint e_fread_upto(void *data, size_t size, EFILE *stream)
 
 gboolean e_fread(void *data, size_t size, EFILE *stream)
 {
-     gint i;
+     gssize i;
      gchar *c;
      i = e_fread_upto(data,size,stream);
-     if (i < size) {
+     if (i < 0 || (size_t)i < size) {
 	  if (i >= 0) {
 	       c = g_strdup_printf(_("Unexpected end of file reading from %s"),
 				   stream->filename);
@@ -186,7 +186,7 @@ gboolean e_fread(void *data, size_t size, EFILE *stream)
 gboolean e_fwrite(void *data, size_t size, EFILE *stream)
 {
      char *c;
-     gint w = 0;
+     size_t w = 0;
      ssize_t i;
      while (size > 0) {
 	  i = write(stream->fd, (void *)(((char *)data)+w), size);
@@ -386,6 +386,7 @@ gboolean file_is_directory(char *filename)
      return (i==0 && S_ISDIR(s.st_mode));
 }
 
+/* Returns -1 at the end of the file, or -2 on error. */
 static int e_fgetc(EFILE *stream)
 {
      unsigned char c;
@@ -400,7 +401,7 @@ static int e_fgetc(EFILE *stream)
 				   stream->filename,strerror(errno));
 	       user_error(m);
 	       g_free(m);
-	       return -1;
+	       return -2;
 	  }
 	  return (int)c;
      }
@@ -416,6 +417,7 @@ long int e_readline(gchar **line, size_t *size, EFILE *stream)
 	       *line = g_realloc(*line, *size);
 	  }
 	  c = e_fgetc(stream);
+	  if (c == -2) return -1;
 	  if (c==EOF || (c=='\n' && s>0)) { (*line)[s]=0; return s; }
 	  if (c=='\n') return e_readline(line,size,stream);
 	  (*line)[s] = (gchar)c;

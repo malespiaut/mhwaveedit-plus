@@ -316,7 +316,9 @@ gboolean datasource_realize(Datasource *ds, int dither_mode)
      if (datasource_open(ds)) return TRUE;
 
      c = g_malloc(sz);
-     if (datasource_read_array(ds,0,sz,c, dither_mode,NULL)) {
+     /* The first test is reversed (issue #87). Until that is fixed, the second one
+      * makes sure that we don't use uninitialised memory after a read error. */
+     if (datasource_read_array(ds,0,sz,c, dither_mode,NULL) || ds->length > 0) {
 	  g_free(c);
 	  datasource_close(ds);
 	  return TRUE;
@@ -585,9 +587,10 @@ static guint datasource_read_array_main(Datasource *source,
 	  if (x != source->data.virtual.pos && 
 	      e_fseek(source->data.virtual.handle, x, SEEK_SET))
 	       return 0;
-	  source->data.virtual.pos = x;
+	  /* After an error the position is unknown, so seek the next time */
+	  source->data.virtual.pos = -1;
 	  if (e_fread(buffer,size,source->data.virtual.handle)) return 0;
-	  source->data.virtual.pos += size;
+	  source->data.virtual.pos = x + size;
 	  return size;
      case DATASOURCE_SILENCE:
 	  memset(buffer,0,size);

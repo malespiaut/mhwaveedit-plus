@@ -83,10 +83,27 @@ static gint notify_wd_cb(gpointer timesource, gint64 current_time,
      return 50;
 }
 
+/* TRUE while reading. A message about a read error runs the main loop, which
+ * calls player_work again. */
+static gboolean reading = FALSE;
+/* Set after a read error, so that playback ends after one message */
+static gboolean read_failed = FALSE;
+
+static guint read_audio(off_t pos, guint size, gpointer buffer)
+{
+     guint i;
+     reading = TRUE;
+     i = chunk_read_array(ch,pos,size,buffer,dither_playback,NULL);
+     reading = FALSE;
+     if (i == 0) read_failed = TRUE;
+     return i;
+}
+
 static int get_frames(void *buffer, int maxsize)
 {
      off_t frames,sz;
      int read;
+     if (read_failed) return 0;
      if (curpos < loopstart) 
 	  frames=loopstart-curpos;
      else if (curpos == loopstart && small_loop) {
@@ -103,7 +120,7 @@ static int get_frames(void *buffer, int maxsize)
 
      sz = frames * ch->format.samplebytes;
      if (sz > maxsize) sz = maxsize;
-     read = chunk_read_array(ch,curpos,sz,buffer,dither_playback,NULL);
+     read = read_audio(curpos,sz,buffer);
      g_assert(read <= sz);
      curpos += read / ch->format.samplebytes;
      if (loop && curpos == loopend) curpos = loopstart;
@@ -149,7 +166,7 @@ static gboolean player_work(void)
      guint32 i;
      off_t o;
      gint64 t;
-     if (!ch || !output_want_data()) return FALSE;
+     if (!ch || reading || !output_want_data()) return FALSE;
      if (player_bufpos == player_bufsize) {
 	  /* puts("Hey 1"); */
 	  get_new_data();
@@ -204,9 +221,8 @@ static void check_small_loop(void)
 	  o = (loopend-loopstart)*ch->format.samplebytes;
 	  if (o <= sizeof(small_loop_buf)) {
 	       u = (guint32) o;
+	       if (read_audio(loopstart,u,small_loop_buf) != u) return;
 	       small_loop = TRUE;
-	       chunk_read_array(ch,loopstart,u,small_loop_buf,dither_playback,
-				NULL);
 	       for (v=1; v < sizeof(player_buf)/u; v++) 
 		    memcpy(small_loop_buf+u*v,small_loop_buf,u); 
 	       /* printf("check_small_loop: u=%d, v=%d\n",u,v); */
@@ -308,6 +324,10 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
      }
 
      ch = chunk_open(chk);
+     if (ch == NULL) {
+	  output_stop(FALSE);
+	  return TRUE;
+     }
      g_object_ref(chk);
      rateest_init(fmt.samplerate);
 
@@ -320,6 +340,7 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
      player_bufpos = player_bufsize;
      varispeed_bufsize = 1024;
      varispeed_bufpos = varispeed_bufsize;
+     read_failed = FALSE;
      check_small_loop();
      curpos = spos;
      realpos_offset = spos;

@@ -272,8 +272,9 @@ Chunk *chunk_load_x(gchar *filename, int dither_mode, StatusBar *bar,
 		    gboolean *lossy)
 {
      Chunk *chunk;
-     gchar *c;
+     gchar *c,byte;
      EFILE *f;
+     gssize i;
      struct file_type *ft = NULL;
 
      /* First, see if the file exists */
@@ -291,11 +292,13 @@ Chunk *chunk_load_x(gchar *filename, int dither_mode, StatusBar *bar,
 	  return NULL;	  
      }
 
-     /* Try to open it here so we don't get a lot of 'permission
+     /* Try to open and read it here so we don't get a lot of 'permission
       * denied' and similar errors later */
      f = e_fopen(filename,EFILE_READ);
      if (f == NULL) return NULL;
+     i = e_fread_upto(&byte,1,f);
      e_fclose(f);
+     if (i < 0) return NULL;
 
      status_bar_begin_progress(bar,1,_("Loading"));
      chunk = chunk_load_main(filename,dither_mode,bar,&ft);

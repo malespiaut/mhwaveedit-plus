@@ -152,8 +152,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	       /* Failure here is handled a bit later */
 	       cache->handle = chunk_open(chunk);
 
-	  /* Create new buffers */
-	  new_values = g_malloc(xres * channels * 2 * sizeof(*new_values));
+	  /* Create new buffers. Values that can't be read are drawn as 0. */
+	  new_values = g_malloc0(xres * channels * 2 * sizeof(*new_values));
 	  /* Make one extra entry in offsets with end point. (used below) */
 	  new_offsets = g_malloc((xres+1) * sizeof(*new_offsets));
 	  new_calced = g_malloc0(xres);
@@ -331,7 +331,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 				  DITHER_NONE, NULL);
 	  readflag = FALSE;
 
-	  for (n=0; n<xres; n++) {
+	  /* Nothing to draw after a read error */
+	  for (n=0; m>0 && n<xres; n++) {
 	       for (l=0; l<channels; l++) {
 		    cache->values[(n*channels+l)*2] = cache->values[(n*channels+l)*2+1] = 
 			 sbuf[(cache->offsets[n] - cache->offsets[0])*channels + l];
