@@ -46,6 +46,7 @@
 #include "filetypes.h"
 #include "inifile.h"
 #include "pipe.h"
+#include "player.h"
 #include "session.h"
 #include "sox.h"
 #include "tempfile.h"
@@ -3856,6 +3857,51 @@ static void test_inifile_read_error(void)
      assert_clean();
 }
 
+/* ---- Player ---- */
+
+static void test_player_position(void)
+{
+     static const gint16 data[10000];
+     const off_t len = G_N_ELEMENTS(data);
+     Chunk *c = new_chunk(&s16_mono,data,sizeof(data));
+     Chunk *shorter = new_chunk(&s16_mono,data,sizeof(data)-200);
+     int loop;
+
+     for (loop=0; loop<2; loop++) {
+	  g_test_message("loop: %d",loop);
+	  g_assert_false(player_play(c,0,len,loop,NULL));
+	  player_nudge(1000.0);
+	  g_assert_cmpint(player_get_real_pos(),==,len);
+	  player_nudge(-1000.0);
+	  g_assert_cmpint(player_get_real_pos(),==,0);
+	  /* Playback ends when the driver wants more */
+	  stub_output_space = 100;
+	  player_nudge(1000.0);
+	  g_assert_false(player_playing());
+
+	  /* Play from the end while the last samples are played */
+	  stub_output_space = 0;
+	  g_assert_false(player_play(c,0,len,loop,NULL));
+	  player_set_buffer_pos(len);
+	  player_change_range(len,len);
+	  stub_output_space = 100;
+	  player_set_buffer_pos(len-1);
+	  player_stop();
+
+	  /* Remove samples between the listener and the buffer position */
+	  stub_output_space = 1000;
+	  g_assert_false(player_play(c,0,len,loop,NULL));
+	  g_assert_cmpint(player_get_buffer_pos(),>,101);
+	  player_switch(shorter,1,-100);
+	  g_assert_cmpint(player_get_real_pos(),>=,0);
+	  player_stop();
+	  stub_output_space = 0;
+     }
+     g_object_unref(shorter);
+     g_object_unref(c);
+     assert_clean();
+}
+
 /* ---- SoX ---- */
 
 /* sox_detect() is not called here, so no effect is marked as supported.
@@ -3977,6 +4023,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/owner",test_inifile_owner);
      g_test_add_func("/inifile/failed",test_inifile_failed);
      g_test_add_func("/inifile/read-error",test_inifile_read_error);
+     g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 

@@ -384,6 +384,8 @@ static off_t get_realpos_main(off_t frames_played)
 	  /* printf(", efter: %Ld\n",o); */
      }
      if (o >= ch->length) o = ch->length;
+     /* The part between the listener and the buffer position was removed */
+     if (o < 0) o = 0;
      return o;     
 }
 
@@ -428,6 +430,7 @@ void player_change_range(off_t start, off_t end)
      
      loopstart = start;
      loopend = end;
+     if (start == end) loop = FALSE;
      check_small_loop();
      
 }
@@ -550,6 +553,7 @@ void player_nudge(gfloat seconds)
      samps = seconds * ch->format.samplerate;
      newpos = player_get_real_pos() + samps;
      if (newpos < 0) newpos = 0;
+     if (newpos > ch->length) newpos = ch->length;
      player_set_buffer_pos(newpos);
 }
 

@@ -31,4 +31,7 @@ extern int stub_answer;
 /* Set to TRUE to act as if the user cancels everything with a progress bar */
 extern gboolean stub_cancel;
 
+/* A sound driver that takes this number of bytes. The rest isn't played. */
+extern guint stub_output_space;
+
 #endif
