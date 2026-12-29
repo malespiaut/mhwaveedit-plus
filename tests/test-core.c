@@ -825,6 +825,24 @@ static void test_sndfile_8bit(void)
      }
      assert_clean();
 }
+
+/* The last samples must not be lost when they don't fill a block */
+static void test_sndfile_sds(void)
+{
+     static const gint16 expected[120] = { 0,1,2,3,4,5,6,7,8,9 };
+     gchar *filename = g_build_filename(g_getenv("HOME"),"test.sds",NULL);
+     Dataformat f = s16_mono;
+     Chunk *c = split_chunk();
+
+     f.samplerate = 1000000000/(1000000000/44100); /* The file has the period */
+     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+     assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&f,expected,
+		  sizeof(expected));
+     g_object_unref(c);
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
 #endif
 
 static void test_convert_empty(void)
@@ -1218,6 +1236,7 @@ int main(int argc, char **argv)
 #ifdef HAVE_LIBSNDFILE
      g_test_add_func("/sndfile/empty",test_sndfile_empty);
      g_test_add_func("/sndfile/8-bit",test_sndfile_8bit);
+     g_test_add_func("/sndfile/sds",test_sndfile_sds);
 #endif
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);

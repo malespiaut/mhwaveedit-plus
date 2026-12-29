@@ -913,6 +913,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      SF_INFO info = {};
      void *samplebuf;
      short *shortbuf;
+     static const int silence[120];
      ChunkHandle *ch;
      off_t clipcount = 0;
      Dataformat fmt;
@@ -1017,6 +1018,11 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       return -1;
 	  }
      }
+     /* Libsndfile 1.2.2 loses samples in the last block of an SDS file if the
+      * block isn't full, so fill it with silence. Blocks have 30, 40 or 60
+      * samples. */
+     if (format == SF_FORMAT_SDS && i%120 != 0)
+	  sf_write_int(s,silence,120-i%120);
      chunk_close(ch);
      sf_close(s);
      g_free(samplebuf);
