@@ -28,7 +28,7 @@ static guint combo_signals[LAST_SIGNAL] = { 0 };
 
 static gboolean updating_flag = FALSE;
 
-G_DEFINE_TYPE(Combo,combo,GTK_TYPE_COMBO_BOX)
+G_DEFINE_TYPE(Combo,combo,GTK_TYPE_COMBO_BOX_TEXT)
 
 static void combo_size_request(GtkWidget *widget, GtkRequisition *req)
 {
@@ -36,17 +36,6 @@ static void combo_size_request(GtkWidget *widget, GtkRequisition *req)
      GTK_WIDGET_CLASS(combo_parent_class)->size_request(widget,req);
      if (obj->max_request_width >= 0 && req->width > obj->max_request_width)
 	  req->width = obj->max_request_width;
-}
-
-static void combo_destroy(GtkObject *obj)
-{
-     Combo *combo = COMBO(obj);
-     if (combo->strings) {
-	  g_list_foreach(combo->strings, (GFunc)g_free, NULL);
-	  g_list_free(combo->strings);
-	  combo->strings = NULL;
-     }
-     GTK_OBJECT_CLASS(combo_parent_class)->destroy(obj);
 }
 
 static void combo_changed(GtkComboBox *combo)
@@ -59,7 +48,6 @@ static void combo_changed(GtkComboBox *combo)
 
 static void combo_class_init(ComboClass *klass)
 {
-     GTK_OBJECT_CLASS(klass)->destroy = combo_destroy;
      GTK_COMBO_BOX_CLASS(klass)->changed = combo_changed;
      klass->selection_changed = NULL;
      GTK_WIDGET_CLASS(klass)->size_request = combo_size_request;
@@ -73,43 +61,19 @@ static void combo_class_init(ComboClass *klass)
 
 static void combo_init(Combo *obj)
 {
-     /* Most of this was taken from the code for gtk_combo_box_new_text in 
-      * GTK+ 2.4.13 */
-  GtkWidget *combo_box = GTK_WIDGET(obj);
-  GtkCellRenderer *cell;
-  GtkListStore *store;
-    
-  store = gtk_list_store_new (1, G_TYPE_STRING);
-  gtk_combo_box_set_model (GTK_COMBO_BOX(combo_box),GTK_TREE_MODEL (store));
-  g_object_unref (store);
-
-  cell = gtk_cell_renderer_text_new ();
-  gtk_cell_layout_pack_start (GTK_CELL_LAYOUT (combo_box), cell, TRUE);
-  gtk_cell_layout_set_attributes (GTK_CELL_LAYOUT (combo_box), cell,
-                                  "text", 0,
-                                  NULL);
-
-  obj->strings = NULL;     
-  obj->max_request_width = -1;
+     /* gtk_combo_box_text_get_active_text needs this, even without an entry */
+     gtk_combo_box_set_entry_text_column(GTK_COMBO_BOX(obj),0);
+     obj->max_request_width = -1;
 }
 
 void combo_set_items(Combo *combo, GList *item_strings, int default_index)
 {
      GList *l;
-     gchar *c;
      int len;
      updating_flag = TRUE;
-     for (l=combo->strings; l!=NULL; l=l->next) {
-	  g_free(l->data);
-	  gtk_combo_box_remove_text(GTK_COMBO_BOX(combo),0);
-     }
-     g_list_free(combo->strings);
-     combo->strings = NULL;
-     for (l=item_strings,len=0; l!=NULL; l=l->next,len++) {
-	  c = (gchar *)l->data;
-	  gtk_combo_box_append_text(GTK_COMBO_BOX(combo),c);
-	  combo->strings = g_list_append(combo->strings,g_strdup(c));
-     }
+     gtk_list_store_clear(GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo))));
+     for (l=item_strings,len=0; l!=NULL; l=l->next,len++)
+	  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo),l->data);
      if (default_index >= len || default_index < 0) default_index = 0;
      gtk_combo_box_set_active(GTK_COMBO_BOX(combo),default_index);
      updating_flag = FALSE;
@@ -128,27 +92,13 @@ int combo_selected_index(Combo *combo)
 
 char *combo_selected_string(Combo *combo)
 {
-     int i; 
-     char *c;
-     i = combo_selected_index(combo);
-     /* j = g_list_length(combo->strings);
-	printf("combo_selected_string: i=%d, len=%d\n",i,j); */
-     c = g_strdup(g_list_nth_data(combo->strings,i));
-     /* printf("                       c=%s\n",c); */
-     return c;
+     return gtk_combo_box_text_get_active_text(GTK_COMBO_BOX_TEXT(combo));
 }
 
 void combo_remove_item(Combo *combo, int item_index)
 {
-     int i;
-     gchar *c;
-     i = combo_selected_index(combo);
-     g_assert(i != item_index);
-     gtk_combo_box_remove_text(GTK_COMBO_BOX(combo),item_index);
-     c = (gchar *)g_list_nth_data(combo->strings,item_index);
-     /* printf("Removing:  selected_index %d, string %s\n",i,c); */
-     combo->strings = g_list_remove(combo->strings,c);
-     g_free(c);
+     g_assert(combo_selected_index(combo) != item_index);
+     gtk_combo_box_text_remove(GTK_COMBO_BOX_TEXT(combo),item_index);
 }
 
 GtkWidget *combo_new(void)

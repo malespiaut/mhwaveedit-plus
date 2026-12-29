@@ -27,6 +27,7 @@
 
 #include "sessiondialog.h"
 #include "session.h"
+#include "textlist.h"
 #include "inifile.h"
 #include "um.h"
 #include "gettext.h"
@@ -74,11 +75,10 @@ static void session_resume(struct session *s)
 }
 
 struct session_dialog_data {
-     GtkList *listwid;
-     struct session **listmap;
+     TextList *listwid;
+     struct session *selected;
      GtkWidget *resume_button,*delete_button;
      gboolean destroy_flag, resume_click_flag;
-     gint resume_index;
 };
 
 static void session_dialog_destroy(GtkWidget *widget, gpointer user_data)
@@ -88,14 +88,14 @@ static void session_dialog_destroy(GtkWidget *widget, gpointer user_data)
      ddata->destroy_flag = TRUE;
 }
 
-static void session_dialog_select_child(GtkList *list, GtkWidget *widget, 
-					gpointer user_data)
+static void session_dialog_select(TextList *list, gpointer user_data)
 {
      struct session_dialog_data *ddata = 
 	  (struct session_dialog_data *)user_data;
-     ddata->resume_index = gtk_list_child_position(list,widget);
-     gtk_widget_set_sensitive(ddata->resume_button,TRUE);
-     gtk_widget_set_sensitive(ddata->delete_button,TRUE);     
+     int i = text_list_selected_index(list);
+     ddata->selected = text_list_get_data(list,i);
+     gtk_widget_set_sensitive(ddata->resume_button,i>=0);
+     gtk_widget_set_sensitive(ddata->delete_button,i>=0);
 }
 
 
@@ -119,22 +119,17 @@ static void session_dialog_delete_click(GtkWidget *widget, gpointer user_data)
      gboolean b;
      i = user_message("Delete session?",UM_OKCANCEL);
      if (i != MR_OK) return;
-     b = session_delete(ddata->listmap[ddata->resume_index]);
+     b = session_delete(ddata->selected);
      if (b) return;
-     gtk_list_clear_items(ddata->listwid,ddata->resume_index,
-			  ddata->resume_index+1);
-     for (i=ddata->resume_index; ddata->listmap[i]!=NULL; i++)
-	  ddata->listmap[i] = ddata->listmap[i+1]; 
-     gtk_widget_set_sensitive(ddata->resume_button,FALSE);
-     gtk_widget_set_sensitive(ddata->delete_button,FALSE);     
+     text_list_remove(ddata->listwid,
+		      text_list_selected_index(ddata->listwid));
 }
 
 gboolean session_dialog(void)
 {
      struct session_dialog_data ddata;
      GtkWidget *a,*b,*c,*d;
-     GList *l = NULL,*m;
-     int i;
+     GList *m;
      struct session *s;
      gchar *ch,*p;
      /* Running and unknown are never shown. Old is also called crash */
@@ -143,9 +138,8 @@ gboolean session_dialog(void)
 
      if (session_list == NULL) return FALSE;
 
-     ddata.listmap = g_malloc((g_list_length(session_list)+1) * 
-			      sizeof(struct session *));
-     for (m=session_list,i=0; m!=NULL; m=m->next) {
+     ddata.listwid = TEXT_LIST(text_list_new());
+     for (m=session_list; m!=NULL; m=m->next) {
 	  s = (struct session *) m->data;
 	  if (s->state == SESSION_RUNNING || s->state == SESSION_UNKNOWN)
 	       continue;
@@ -155,14 +149,13 @@ gboolean session_dialog(void)
 	  /* Replace the newline returned by ctime */
 	  p = strchr(ch,'\n');
 	  if (p) *p=' ';
-	  l = g_list_append(l,gtk_list_item_new_with_label(ch));
+	  text_list_append(ddata.listwid,ch,s);
 	  g_free(ch);
-	  ddata.listmap[i++] = s;
      }
-     ddata.listmap[i] = NULL;
 
-     if (l == NULL) {
-	  g_free(ddata.listmap);
+     if (text_list_get_data(ddata.listwid,0) == NULL) {
+	  g_object_ref_sink(ddata.listwid);
+	  g_object_unref(ddata.listwid);
 	  return FALSE;
      }
 
@@ -186,12 +179,11 @@ gboolean session_dialog(void)
 				    GTK_POLICY_ALWAYS);
      gtk_box_pack_start(GTK_BOX(b),c,TRUE,TRUE,0);
 
-     d = gtk_list_new();
-     ddata.listwid = GTK_LIST(d);
-     gtk_list_insert_items(GTK_LIST(d),l,0);
-     g_signal_connect(d,"select_child",
-		      G_CALLBACK(session_dialog_select_child),&ddata);
-     gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(c),d);
+     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(c),GTK_SHADOW_IN);
+     d = GTK_WIDGET(ddata.listwid);
+     g_signal_connect(d,"selection_changed",
+		      G_CALLBACK(session_dialog_select),&ddata);
+     gtk_container_add(GTK_CONTAINER(c),d);
 
      c = gtk_hbutton_box_new();
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,TRUE,0);
@@ -228,9 +220,7 @@ gboolean session_dialog(void)
      while (!ddata.destroy_flag) mainloop();
 
      if (ddata.resume_click_flag)
-	  session_resume(ddata.listmap[ddata.resume_index]);
-
-     g_free(ddata.listmap);
+	  session_resume(ddata.selected);
 
      return ddata.resume_click_flag;
 }

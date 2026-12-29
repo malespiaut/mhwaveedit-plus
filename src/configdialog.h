@@ -25,6 +25,7 @@
 #include "int_box.h"
 #include "combo.h"
 #include "formatselector.h"
+#include "textlist.h"
 
 #define CONFIG_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,config_dialog_get_type(),ConfigDialog)
 #define CONFIG_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,config_dialog_get_type(),ConfigDialogClass)
@@ -49,8 +50,7 @@ typedef struct {
      Combo *time_display,*time_display_timescale,*varispeed_method,
 	  *speed_method;
      GtkToggleButton *remember_geometry;
-     GtkList *tempdirs;
-     GtkWidget *selected_tempdir;
+     TextList *tempdirs;
      GtkButton *tempdir_remove,*tempdir_up,*tempdir_down,*tempdir_add;
      GtkButton *tempdir_browse;
      GtkEntry *tempdir_add_entry;
