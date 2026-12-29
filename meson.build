@@ -29,7 +29,7 @@ sndfile_dep = dependency('sndfile', version: '>= 1.1.0',
 samplerate_dep = dependency('samplerate', required: get_option('libsamplerate'))
 dl_dep = dependency('dl', required: get_option('ladspa'))
 core_deps = [
-  dependency('gobject-2.0'),
+  dependency('gobject-2.0', version: '>= 2.66'),
   m_dep, sndfile_dep, samplerate_dep, dl_dep,
 ]
 if get_option('nls')
