@@ -32,8 +32,11 @@
 #include "gettext.h"
 #include "mainloop.h"
 
-Dataformat player_fallback_format = { DATAFORMAT_PCM, 44100, 2, 2, 4, TRUE, 
-				      IS_BIGENDIAN };
+Dataformat player_fallback_format = {
+     .type = DATAFORMAT_PCM, .samplerate = 44100, .samplesize = 2,
+     .packing = 0, .channels = 2, .samplebytes = 4,
+     .sign = TRUE, .bigendian = IS_BIGENDIAN
+};
 
 gboolean varispeed_smooth_flag = FALSE;
 
