@@ -26,7 +26,6 @@
 static struct {
      snd_pcm_t *whand,*rhand;
      Dataformat wfmt,rfmt;
-     gboolean draining,draining_done;     
      int overrun_count;
      gpointer iogroup;
      gpointer csource;
@@ -384,7 +383,6 @@ static gint alsa_input_select_format(Dataformat *format, gboolean silent,
 	  alsa_data.rhand = NULL;
 	  return -1;
      }
-     alsa_data.draining = alsa_data.draining_done = FALSE;
      return 0;
 }
 
@@ -416,14 +414,6 @@ static void alsa_input_stop(void)
      if (alsa_data.rhand != NULL) {
 	  snd_pcm_close(alsa_data.rhand);
 	  alsa_data.rhand = NULL;
-     }
-}
-
-static void alsa_input_stop_hint(void)
-{
-     if (!alsa_data.draining) {
-	  snd_pcm_drain(alsa_data.rhand);
-	  alsa_data.draining = TRUE;
      }
 }
 
@@ -519,7 +509,6 @@ static void alsa_input_store(Ringbuf *buffer)
 {
      gchar buf[4096];
      snd_pcm_sframes_t x;
-     if (alsa_data.draining_done) return;
      alsa_data.rw_call_count ++;
      while (1) {
 	  x = snd_pcm_readi(alsa_data.rhand,buf,
@@ -527,10 +516,7 @@ static void alsa_input_store(Ringbuf *buffer)
 			    alsa_data.rfmt.samplebytes);
 	  if (x > 0)
 	       ringbuf_enqueue(buffer,buf,x*alsa_data.rfmt.samplebytes);
-	  else if (alsa_data.draining) {
-	       alsa_data.draining_done = TRUE;
-	       return;
-	  } else if (x == 0 || x == -EAGAIN)
+	  else if (x == 0 || x == -EAGAIN)
 	       return;
 	  else if (x == -EPIPE) {
 	       puts(_("<ALSA recording buffer overrun>"));
