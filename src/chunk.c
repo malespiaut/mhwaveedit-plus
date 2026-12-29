@@ -104,13 +104,6 @@ Chunk *chunk_new_silent(Dataformat *format, gfloat seconds)
 	  datasource_new_silent(format, seconds * format->samplerate));
 }
 
-/* shortcut: tempfile.c can't split frames above 64 bytes, so write those
- * straight to disk, remove when issue #134 is fixed */
-static TempFile chunk_tempfile_init(Dataformat *format)
-{
-     return tempfile_init(format,format->samplebytes > 64);
-}
-
 static void chunk_calc_length(Chunk *c)
 {
      GList *l;
@@ -439,7 +432,7 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
 
      ch = chunk_open(chunk);
      if (ch == NULL) return NULL;
-     tmp = chunk_tempfile_init(convert_back ? tofmt : &outformat);
+     tmp = tempfile_init(convert_back ? tofmt : &outformat,FALSE);
      if (convert_back) {
 	  cbp = g_malloc(sizeof(*cbp));
 	  cbp->tmp = tmp;
@@ -703,7 +696,7 @@ Chunk *chunk_mix(Chunk *c1, Chunk *c2, int dither_mode, StatusBar *bar)
      if ( ch1 == NULL ) return NULL;
      ch2 = chunk_open(c2);
      if ( ch2 == NULL ) { chunk_close(ch1); return NULL; }
-     tmp = chunk_tempfile_init(&format);
+     tmp = tempfile_init(&format,FALSE);
      status_bar_begin_progress(bar, mixlen, _("Mixing"));
 
      for (u=0; u<mixlen; u+=x) {
@@ -821,7 +814,7 @@ static Chunk *chunk_sandwich_main(Chunk *c1, Chunk *c2, int dither_mode, StatusB
      if ( ch1 == NULL ) return NULL;
      ch2 = chunk_open(c2);
      if ( ch2 == NULL ) { chunk_close(ch1); return NULL; }
-     tmp = chunk_tempfile_init(&format);
+     tmp = tempfile_init(&format,FALSE);
      status_bar_begin_progress(bar, mixlen, _("Combining channels"));
 
      buf1 = g_malloc(BUFLEN*c1->format.samplebytes);
@@ -1694,7 +1687,7 @@ Chunk *chunk_new_with_ramp(Dataformat *format, off_t length,
      fmt.channels = channels;
      fmt.samplerate = format->samplerate;
      fmt.samplebytes = fmt.channels * fmt.samplesize;
-     tf = chunk_tempfile_init(&fmt);
+     tf = tempfile_init(&fmt,FALSE);
      if (tf == NULL) return NULL;
 
      status_bar_begin_progress(bar,length,NULL);

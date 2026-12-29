@@ -341,7 +341,7 @@ struct temp {
      Ringbuf *start_buf;
      Dataformat format;
      /* These two are only used when we're writing out partial frames. */
-     gchar sample_buf[64];
+     gchar *sample_buf;		/* Room for one frame */
      guint sample_buf_pos;
 };
 
@@ -387,6 +387,7 @@ TempFile tempfile_init(Dataformat *format, gboolean realtime)
      } else
 	  t->start_buf = NULL;
 
+     t->sample_buf = g_malloc(format->samplebytes);
      t->sample_buf_pos = 0;
 
      return t;
@@ -487,6 +488,7 @@ void tempfile_abort(TempFile handle)
      g_free(t->written_bytes);
      if (t->start_buf != NULL)
 	  ringbuf_free(t->start_buf);
+     g_free(t->sample_buf);
      g_free(t);
 }
 
