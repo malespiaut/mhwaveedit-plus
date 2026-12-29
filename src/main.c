@@ -46,7 +46,6 @@
 #include "session.h"
 #include "sessiondialog.h"
 
-GdkPixmap *icon = NULL;
 gboolean quitflag;
 gboolean quality_mode = TRUE;
 

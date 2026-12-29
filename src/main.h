@@ -28,7 +28,6 @@
 #include "util.h"
 
 extern gboolean quitflag;
-extern GdkPixmap *icon;
 
 extern gboolean quality_mode;
 
