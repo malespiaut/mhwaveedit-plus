@@ -1626,6 +1626,14 @@ static void test_efile_read_error(void)
      stub_message_count = 0;
      g_object_unref(ds);
 
+#ifdef __linux__
+     /* A regular file, where nothing can be read at the start. No other file
+      * type must be tried. */
+     g_assert_null(chunk_load("/proc/self/mem",DITHER_NONE,NULL));
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+#endif
+
      g_free(line);
      g_assert_no_errno(g_rmdir(dirname));
      g_free(filename);
