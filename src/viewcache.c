@@ -90,7 +90,7 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 
      gdouble d;
      gdouble real_spp;
-     gint lowq_spp,highq_spp;
+     guint lowq_spp,highq_spp;
      gint dirty_code = CALC_DIRTY;
      sample_t f,g,h;
      guint i,j,k,l,m,n,new_spp;
@@ -126,6 +126,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
      highq_spp = inifile_get_guint32(INI_SETTING_VIEW_QUALITY_HIGH,
 				     INI_SETTING_VIEW_QUALITY_HIGH_DEFAULT);
      if (highq_spp >= real_spp) highq_spp = 0;
+     /* 0 means that all samples are read */
+     if (highq_spp > 0 && highq_spp < lowq_spp) highq_spp = lowq_spp;
      if (!inifile_get_gboolean("drawImprove",TRUE)) {
 	  highq_spp=lowq_spp;
 	  dirty_code = CALC_DONE;
