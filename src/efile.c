@@ -335,7 +335,10 @@ gboolean errdlg_copyfile(gchar *from, gchar *to)
      b = e_copydata(in,out,l);
      e_fclose(in);
      if (b) e_fclose_remove(out);
-     else e_fclose(out);
+     else if (e_fclose(out)) {
+	  xunlink(to);
+	  b = TRUE;
+     }
      return b;
 }
 

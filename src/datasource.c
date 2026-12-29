@@ -727,8 +727,7 @@ gboolean datasource_backup_unlink(gchar *filename)
 {
      GList *l,*q=NULL;
      Datasource *ds;
-     Datasource *backup=NULL;
-     gchar *lastname=filename,*t;
+     gchar *t;
      guint dirnum=0;
      gint i;
 
@@ -742,17 +741,17 @@ gboolean datasource_backup_unlink(gchar *filename)
      /* Now iterate through those files. */
      for (l=q; l!=NULL; l=l->next) {
 	  ds = (Datasource *)l->data;
-	  if (!datasource_uses_file(ds,filename)) continue;
 
-	  /* For the first affected datasource (backup == NULL), the file is
-	   * moved to a temporary directory and the filename in the datasource 
-	   * is updated. For each remaining sources, the file is copied.
+	  /* For the last affected datasource, the file is moved to a
+	   * temporary directory and the filename in the datasource is updated.
+	   * For the other sources, the file is copied. The move comes last so
+	   * that the file is still in its place if a copy fails.
 	   *
 	   * This is not optimal, but the case with more than one reference to
 	   * a file can only happen when the user has opened the same file
 	   * multiple times.
 	   */
-	  if (backup == NULL) {
+	  if (l->next == NULL) {
 	       /* This loop first tries to move the file to each temporary 
 		* directory. If all directories fail, we copy the file. */
 	       dirnum = 0;
@@ -761,23 +760,25 @@ gboolean datasource_backup_unlink(gchar *filename)
 		    if (t == NULL) {
 			 dirnum = 0;
 			 t = get_temp_filename(0);
-			 i = xrename(lastname,t,TRUE);
+			 i = xrename(filename,t,TRUE);
 			 break;
 		    }
-		    i = xrename(lastname,t,FALSE);
+		    i = xrename(filename,t,FALSE);
 		    if (i!=2) break;
 		    dirnum ++;
 		    g_free(t);
 	       } 
 	       if (i) {
 		    g_free(t);
+		    g_list_free(q);
 		    return TRUE;
 	       }		     
 	  } else {
 	       /* Special case: the same file has been opened many times. */
 	       t = get_temp_filename(0);
-	       if (errdlg_copyfile(lastname,t)) {
+	       if (errdlg_copyfile(filename,t)) {
 		    g_free(t);
+		    g_list_free(q);
 		    return TRUE;
 	       }
 	  }
@@ -797,8 +798,6 @@ gboolean datasource_backup_unlink(gchar *filename)
 	       g_assert_not_reached(); 
 	       break;
 	  }	  
-	  backup = ds;
-	  lastname = t;
      }
 
      g_list_free(q);

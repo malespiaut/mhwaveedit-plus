@@ -342,12 +342,36 @@ static struct file_type *choose_format(gchar *filename)
      return ft;
 }
 
+/* Libsndfile writes the resource fork of SD2 files to a file of its own */
+static gchar *resource_fork_name(gchar *filename)
+{
+     gchar *dir = g_path_get_dirname(filename);
+     gchar *name = g_strdup_printf("%s/._%s",dir,namepart(filename));
+     g_free(dir);
+     return name;
+}
+
+/* Gives a newly saved file its right name. The old file must be gone. If this
+ * fails, the new file is kept. */
+static gboolean move_saved_file(gchar *newfile, gchar *filename)
+{
+     gchar *from,*to;
+     gboolean b = FALSE;
+     if (xrename(newfile,filename,FALSE)) return TRUE;
+     from = resource_fork_name(newfile);
+     to = resource_fork_name(filename);
+     if (file_exists(from)) b = (xrename(from,to,FALSE) != 0);
+     g_free(from);
+     g_free(to);
+     return b;
+}
+
 gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype, 
 		    gboolean use_default_settings, int dither_mode, 
 		    StatusBar *bar)
 {
-     gchar *d;
-     gboolean b=FALSE,res;
+     gchar *d,*savename;
+     gboolean b=FALSE,res,replace;
      EFILE *f;
      gpointer settings = NULL;
      struct file_type *ft;
@@ -373,30 +397,49 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
 	  }
      }
      
-     if (file_exists(filename)) {
+     replace = file_exists(filename);
+     if (replace) {
 
           /* Check that the file is writeable by us. */
           f = e_fopen(filename,EFILE_APPEND);
           if (f == NULL) return TRUE;
           e_fclose(f);
 
-          /* we may need to move or copy the file into a tempfile... */
-          if (datasource_backup_unlink(filename)) return TRUE;
-     }
+          /* Save to another name in the same directory first, so that the old
+           * file is left alone until we know that the saving worked. */
+          d = g_path_get_dirname(filename);
+          savename = get_temp_filename_d(d);
+          g_free(d);
+     } else
+          savename = g_strdup(filename);
 
      status_bar_begin_progress(bar,chunk->size,_("Saving"));
-     res = ft->save(chunk,filename,settings,ft,dither_mode,bar,&b);
+     res = ft->save(chunk,savename,settings,ft,dither_mode,bar,&b);
 
      if (res && b && !status_bar_progress(bar,0)) {
-	  d = g_strdup_printf(_("The file %s may be destroyed since the"
-			      " saving failed. Try to free up some disk space "
-			      "and save again. If you exit now the "
-			      "file's contents could be in a bad state. "),
-			      filename);
+	  d = g_strdup_printf(_("The file %s was not saved since the saving "
+				"failed. If the file existed before, it has not "
+				"been changed. Try to free up some disk space "
+				"and save again."),filename);
 	  user_warning(d);
 	  g_free(d);
      }
      status_bar_end_progress(bar);
+
+     /* The old file may still be in use, so we may need to move or copy it
+      * into a tempfile... */
+     if (!res && replace) res = datasource_backup_unlink(filename);
+
+     if (res) {
+	  xunlink(savename);
+	  if (replace) {
+	       d = resource_fork_name(savename);
+	       xunlink(d);
+	       g_free(d);
+	  }
+     } else if (replace)
+	  res = move_saved_file(savename,filename);
+     g_free(savename);
 
      if (settings != NULL) ft->free_settings(settings);
 
@@ -543,7 +586,7 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
      Chunk *c;
      EFILE *f;
      Datasource *ds;
-     DataPart *dp;
+     DataPart *dp = NULL;
      Dataformat *fmt,cfmt;
      gboolean b,q;
 
@@ -619,22 +662,19 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
      }
 
      /* If we're saving an entire TEMPFILE and it's in WAV format, we can just 
-      * move it (this speeds up things like saving directly after 
-      * recording. */
-     dp = (DataPart *)chunk->parts->data;
-     ds = dp->ds;
-     if (chunk->parts->next == NULL &&
+      * link to it (this speeds up things like saving directly after
+      * recording). If linking fails, we do a regular save. */
+     if (chunk->parts != NULL) {
+	  dp = (DataPart *)chunk->parts->data;
+	  ds = dp->ds;
+     }
+     if (dp != NULL && chunk->parts->next == NULL &&
 	 dp->position == 0 && dp->length == ds->length && 
 	 (ds->type == DATASOURCE_TEMPFILE) &&
 	 (ds->data.virtual.offset == 44 || 
 	  (ieee_le_compatible && ds->data.virtual.offset == 58)) && 
-	 wav_check(ds->data.virtual.filename)) {
-	  if (xunlink(filename)) return TRUE;
-	  *fatal = TRUE;
-	  if (xrename(ds->data.virtual.filename,filename,TRUE)) return TRUE;
-	  ds->type = DATASOURCE_VIRTUAL;
-	  g_free(ds->data.virtual.filename);
-	  ds->data.virtual.filename = g_strdup(filename);
+	 wav_check(ds->data.virtual.filename) &&
+	 link(ds->data.virtual.filename,filename) == 0) {
 	  return FALSE;
      } else {
           /* Regular saving */
@@ -654,8 +694,7 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	       e_fclose_remove(f);
 	       return TRUE;
 	  }
-	  e_fclose ( f );
-	  return FALSE;
+	  return e_fclose ( f );
      }    
      return 0;
 }
@@ -694,7 +733,7 @@ static gint raw_save(Chunk *chunk, gchar *filename, gpointer settings,
     
      i = chunk_dump(chunk,f,IS_BIGENDIAN,dither_mode,bar);
      if (i < 0) *fatal = TRUE;
-     e_fclose(f);
+     if (e_fclose(f)) return TRUE;
      return i;
 }
 
@@ -859,7 +898,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      off_t i;
      guint n;
      SNDFILE *s;
-     SF_INFO info;
+     SF_INFO info = {};
      void *samplebuf;
      ChunkHandle *ch;
      off_t clipcount = 0;
@@ -960,6 +999,25 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      sf_close(s);
      g_free(samplebuf);
      g_object_unref(convchunk);
+
+     /* Libsndfile doesn't report all errors when writing (a full disk with FLAC
+      * for example), and it can't store 0 samples in all formats. A broken FLAC
+      * file has an unknown length, which is reported as SF_COUNT_MAX. */
+     memset(&info,0,sizeof(info));
+     s = sf_open(filename, SFM_READ, &info);
+     if (s) sf_close(s);
+     if (!s || info.frames < chunk->length || info.frames == SF_COUNT_MAX) {
+	  if (chunk->length == 0) {
+	       user_error(_("This file format can't store a file without any "
+			    "samples."));
+	       return -1;
+	  }
+	  c = g_strdup_printf(_("Failed to write to '%s'!"),filename);
+	  user_error(c);
+	  g_free(c);
+	  *fatal = TRUE;
+	  return -1;
+     }
      return clipwarn(clipcount,TRUE);
 
 }
