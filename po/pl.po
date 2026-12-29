@@ -922,6 +922,11 @@ msgstr "Niespodziewany koniec pliku czytanego z %s"
 msgid "Unable to write data to %s"
 msgstr "Nie można zapisać danych do %s"
 
+#: src/efile.c:202
+#, c-format
+msgid "Could not write to %s: %s"
+msgstr "Nie można zapisać do %s: %s"
+
 #: src/gtkfiles.c:262
 #, c-format
 msgid "Could not get file position in %s: %s"

@@ -1006,6 +1006,11 @@ msgstr "Fine file inaspettata mentre si legge da %s"
 msgid "Unable to write data to %s"
 msgstr "Impossibile scrivere dati su %s"
 
+#: src/efile.c:202
+#, c-format
+msgid "Could not write to %s: %s"
+msgstr "Impossibile scrivere su %s: %s"
+
 #: src/gtkfiles.c:262
 #, c-format
 msgid "Could not get file position in %s: %s"

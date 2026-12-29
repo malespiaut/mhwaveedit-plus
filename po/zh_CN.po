@@ -928,6 +928,11 @@ msgstr "读取 %s 时意外终止"
 msgid "Unable to write data to %s"
 msgstr "无法写入数据到 %s"
 
+#: src/efile.c:202
+#, c-format
+msgid "Could not write to %s: %s"
+msgstr "无法写入 %s: %s"
+
 #: src/gtkfiles.c:262
 #, c-format
 msgid "Could not get file position in %s: %s"

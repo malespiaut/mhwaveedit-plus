@@ -199,7 +199,7 @@ gboolean e_fwrite(void *data, size_t size, EFILE *stream)
 	  }
 	  if (i < 0) {
 	       if (errno == EINTR) continue;
-	       c = g_strdup_printf(_("Could not read from %s: %s"),
+	       c = g_strdup_printf(_("Could not write to %s: %s"),
 				   stream->filename,strerror(errno));
 	       user_error(c);
 	       g_free(c);

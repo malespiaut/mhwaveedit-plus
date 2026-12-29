@@ -1018,6 +1018,11 @@ msgstr "Fin du fichier inattendue en lisant depuis %s"
 msgid "Unable to write data to %s"
 msgstr "Impossible d'écrire des données dans %s"
 
+#: src/efile.c:202
+#, c-format
+msgid "Could not write to %s: %s"
+msgstr "Impossible d'écrire dans %s : %s"
+
 #: src/gtkfiles.c:262
 #, c-format
 msgid "Could not get file position in %s: %s"
