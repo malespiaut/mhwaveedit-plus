@@ -434,7 +434,7 @@ static gboolean tempfile_write_main(struct temp *t, gchar *data, guint length)
 
      while (1) {
 	  /* Make sure we have an opened file in the currently used directory*/
-	  while (t->handles[t->current] == NULL && t->current < t->dirs) {
+	  while (t->current < t->dirs && t->handles[t->current] == NULL) {
 	       if (!t->realtime) tempfile_open_dir(t,t->current,FALSE);
 	       if (t->handles[t->current] == NULL) t->current ++;
 	  }
