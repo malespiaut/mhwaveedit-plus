@@ -408,12 +408,14 @@ static void moveup_main(EffectBrowser *eb, int i)
 
 static void movedown_main(EffectBrowser *eb, int i)
 {
+     if (i < 0) return;
      text_list_move(eb->list_widget,i,i+1);
      save_effect_order(eb);    
 }
 
 static void movetop_main(EffectBrowser *eb, int i)
 {
+     if (i < 0) return;
      text_list_move(eb->list_widget,i,0);
      save_effect_order(eb);    
 }
@@ -421,6 +423,7 @@ static void movetop_main(EffectBrowser *eb, int i)
 static void movebot_main(EffectBrowser *eb, int i)
 {
      int last = 0;
+     if (i < 0) return;
      while (text_list_get_data(eb->list_widget,last+1) != NULL) last++;
      text_list_move(eb->list_widget,i,last);
      save_effect_order(eb);    
