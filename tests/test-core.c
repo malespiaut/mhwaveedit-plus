@@ -25,6 +25,7 @@
 #include <config.h>
 
 #include <locale.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -41,6 +42,7 @@
 #endif
 #include "chunk.h"
 #include "document.h"
+#include "efile.h"
 #include "filetypes.h"
 #include "inifile.h"
 #include "session.h"
@@ -707,6 +709,41 @@ static void test_view_cache_empty(void)
      view_cache_free(vc);
      g_object_unref(empty);
      g_object_unref(c);
+     assert_clean();
+}
+
+/* Audio that can't be read must not be drawn as the audio before it */
+static void test_view_cache_read_error(void)
+{
+     gchar *filename = g_build_filename(g_getenv("HOME"),"view.wav",NULL);
+     gint16 data[1000];
+     Chunk *good,*bad;
+     ViewCache *vc = view_cache_new();
+     guint i,j;
+
+     for (i=0; i<G_N_ELEMENTS(data); i++) data[i] = 1000+i;
+     good = new_chunk(&s16_mono,data,sizeof(data));
+     g_assert_false(chunk_save(good,filename,-1,TRUE,DITHER_NONE,NULL));
+     inifile_set_guint32(INI_SETTING_REALMAX,1);
+     bad = g_object_ref_sink(chunk_load(filename,DITHER_NONE,NULL));
+     inifile_set_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT);
+     g_assert_no_errno(truncate(filename,0));
+
+     /* Zoomed in and zoomed out */
+     for (i=10; i<=1000; i+=990) {
+	  while (view_cache_update(vc,good,0,i,100,NULL,NULL)) { }
+	  while (view_cache_update(vc,bad,0,i,100,NULL,NULL)) { }
+	  g_assert_true(view_cache_uptodate(vc));
+	  g_assert_cmpint(stub_message_count,==,1);
+	  stub_message_count = 0;
+	  for (j=0; j<200; j++) g_assert_cmpfloat(vc->values[j],==,0.0);
+     }
+
+     view_cache_free(vc);
+     g_object_unref(good);
+     g_object_unref(bad);
+     g_unlink(filename);
+     g_free(filename);
      assert_clean();
 }
 
@@ -1476,7 +1513,7 @@ static Chunk *sandwich_proc(Chunk *c, StatusBar *bar, gpointer user_data)
  * unchanged */
 static void test_read_error(void)
 {
-     static const gchar *names[] = { "error.wav",
+     static const gchar *names[] = { "error.wav","error.wav",
 #ifdef HAVE_LIBSNDFILE
 				     "error.aiff"
 #endif
@@ -1504,7 +1541,12 @@ static void test_read_error(void)
 	  g_assert_cmpint(bad->length,==,n);
 	  g_assert_cmpint(chunk_zero_crossing_any_forward(bad,NULL,0),==,n);
 	  g_assert_cmpint(chunk_zero_crossing_any_reverse(bad,NULL,n),==,0);
-	  g_assert_no_errno(truncate(filename,2*n));
+	  if (i == 1) {
+	       /* This can be opened, but read() fails with EISDIR */
+	       g_unlink(filename);
+	       g_assert_no_errno(g_mkdir(filename,0700));
+	  } else
+	       g_assert_no_errno(truncate(filename,2*n));
 
 	  for (j=0; j<G_N_ELEMENTS(procs); j++) {
 	       g_test_message("%s, command %u",names[i],j);
@@ -1529,11 +1571,109 @@ static void test_read_error(void)
 	  stub_message_count = 0;
 
 	  g_object_unref(d);
-	  g_unlink(filename);
+	  g_remove(filename);
 	  g_free(filename);
      }
      g_object_unref(good);
      g_free(out);
+     g_free(data);
+     assert_clean();
+}
+
+/* Reads from a directory, where read() fails with EISDIR */
+static void test_efile_read_error(void)
+{
+     static const gint16 data[] = { 1,2,3,4 };
+     gchar *dirname = g_build_filename(g_getenv("HOME"),"read-error",NULL);
+     gchar *filename = g_build_filename(dirname,"a",NULL);
+     gchar buf[8],*line = NULL;
+     size_t linesize = 0;
+     guint16 u16;
+     guint32 u32;
+     EFILE *in,*out;
+     Datasource *ds;
+
+     g_assert_no_errno(g_mkdir(dirname,0700));
+     in = e_fopen(dirname,EFILE_READ);
+     g_assert_nonnull(in);
+     g_assert_cmpint(e_fread_upto(buf,sizeof(buf),in),==,-1);
+     g_assert_true(e_fread(buf,sizeof(buf),in));
+     g_assert_true(e_fread_bswap(buf,sizeof(buf),in));
+     g_assert_true(e_fread_u16_xe(&u16,in,FALSE));
+     g_assert_true(e_fread_u32_xe(&u32,in,TRUE));
+     g_assert_cmpint(e_readline(&line,&linesize,in),==,-1);
+     out = e_fopen(filename,EFILE_WRITE);
+     g_assert_true(e_copydata(in,out,1));
+     g_assert_true(e_copydata(in,out,10000));
+     g_assert_false(e_fclose_remove(out));
+     g_assert_false(e_fclose(in));
+     /* One message each */
+     g_assert_cmpint(stub_message_count,==,8);
+     stub_message_count = 0;
+
+     /* The audio must not be replaced with uninitialised memory */
+     ds = g_object_ref_sink(datasource_new_from_data(
+				 g_memdup2(data,sizeof(data)),&s16_mono,
+				 sizeof(data)));
+     g_free(ds->data.real);
+     ds->type = DATASOURCE_VIRTUAL;
+     ds->data.virtual.filename = g_strdup(dirname);
+     ds->data.virtual.offset = 0;
+     g_assert_true(datasource_realize(ds,DITHER_NONE));
+     g_assert_cmpint(ds->type,==,DATASOURCE_VIRTUAL);
+     g_assert_cmpint(ds->opencount,==,0);
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+     g_object_unref(ds);
+
+     g_free(line);
+     g_assert_no_errno(g_rmdir(dirname));
+     g_free(filename);
+     g_free(dirname);
+     assert_clean();
+}
+
+/* Reading again after an error must not continue where the error was */
+static void test_read_again(void)
+{
+     const guint n = 100000;
+     gint16 *data = g_new(gint16,n),*buf = g_new(gint16,n);
+     gchar *filename = g_build_filename(g_getenv("HOME"),"again.wav",NULL);
+     gchar *contents;
+     gsize size;
+     Chunk *c;
+     ChunkHandle *ch;
+     FILE *f;
+     guint i;
+
+     for (i=0; i<n; i++) data[i] = i%1000;
+     c = new_chunk(&s16_mono,data,n*sizeof(gint16));
+     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+     g_object_unref(c);
+     g_assert_true(g_file_get_contents(filename,&contents,&size,NULL));
+     c = g_object_ref_sink(chunk_load(filename,DITHER_NONE,NULL));
+     ch = chunk_open(c);
+     g_assert_nonnull(ch);
+
+     g_assert_no_errno(truncate(filename,n));
+     g_assert_cmpint(chunk_read_array(ch,0,n*sizeof(gint16),buf,DITHER_NONE,
+				      NULL),==,0);
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+
+     f = g_fopen(filename,"r+");
+     g_assert_cmpint(fwrite(contents,1,size,f),==,size);
+     fclose(f);
+     g_assert_cmpint(chunk_read_array(ch,0,2000,buf,DITHER_NONE,NULL),==,2000);
+     for (i=0; i<1000; i++)
+	  g_assert_cmpint(GINT16_FROM_LE(buf[i]),==,data[i]);
+
+     chunk_close(ch);
+     g_object_unref(c);
+     g_unlink(filename);
+     g_free(contents);
+     g_free(filename);
+     g_free(buf);
      g_free(data);
      assert_clean();
 }
@@ -2345,6 +2485,46 @@ static void test_tempfile_many_channels(void)
      assert_clean();
 }
 
+/* If one of the files of a temporary chunk can't be finished, the rest of the
+ * audio is only kept for recordings. */
+static void test_tempfile_finish_error(void)
+{
+     static const gint16 a[] = { 1,2 }, b[] = { 3,4 };
+     TempFile tmp;
+     GList *dirs;
+     gint fd,null;
+     guint i;
+     Chunk *c;
+
+     dirs = g_list_append(NULL,(gpointer)g_getenv("HOME"));
+     dirs = g_list_append(dirs,(gpointer)g_getenv("HOME"));
+     set_temp_directories(dirs);
+     g_list_free(dirs);
+     inifile_set_guint32(INI_SETTING_REALMAX,1);
+     for (i=0; i<2; i++) {
+	  /* The first temporary file gets the lowest free number */
+	  fd = g_open("/dev/null",O_RDONLY,0);
+	  g_assert_no_errno(fd);
+	  close(fd);
+	  tmp = tempfile_init(&s16_mono,i==1);
+	  g_assert_false(tempfile_write(tmp,(gpointer)a,sizeof(a)));
+	  /* Now the first file can't be written any more, so the second one is
+	   * used */
+	  null = g_open("/dev/null",O_RDONLY,0);
+	  g_assert_no_errno(dup2(null,fd));
+	  close(null);
+	  g_assert_false(tempfile_write(tmp,(gpointer)b,sizeof(b)));
+	  c = tempfile_finished(tmp);
+	  g_assert_cmpint(stub_message_count,>,0);
+	  stub_message_count = 0;
+	  if (i == 0) g_assert_null(c);
+	  else assert_chunk(c,&s16_mono,b,sizeof(b));
+     }
+     inifile_set_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT);
+     set_temp_directories(NULL);
+     assert_clean();
+}
+
 static void test_wav_small_in_memory(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"small.wav",NULL);
@@ -2822,6 +3002,7 @@ int main(int argc, char **argv)
      g_test_add_func("/document/selection",test_document_selection);
      g_test_add_func("/view-cache/empty",test_view_cache_empty);
      g_test_add_func("/view-cache/quality",test_view_cache_quality);
+     g_test_add_func("/view-cache/read-error",test_view_cache_read_error);
      g_test_add_func("/wav/formats",test_wav);
      g_test_add_func("/wav/save-odd",test_wav_save_odd);
      g_test_add_func("/wav/overwrite",test_wav_overwrite);
@@ -2837,6 +3018,8 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/no-length",test_sndfile_no_length);
 #endif
      g_test_add_func("/chunk/read-error",test_read_error);
+     g_test_add_func("/chunk/read-again",test_read_again);
+     g_test_add_func("/efile/read-error",test_efile_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
@@ -2851,6 +3034,7 @@ int main(int argc, char **argv)
      g_test_add_func("/tempfile/replaced",test_tempfile_replaced);
      g_test_add_func("/tempfile/recover",test_tempfile_recover);
      g_test_add_func("/tempfile/many-channels",test_tempfile_many_channels);
+     g_test_add_func("/tempfile/finish-error",test_tempfile_finish_error);
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
