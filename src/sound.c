@@ -161,6 +161,16 @@ int sound_driver_index(void)
      return current_driver;
 }
 
+int sound_driver_index_from_id(gchar *id)
+{
+    int i;
+    if (!strcmp(id,"default")) return 0;
+    for (i=0; i<ARRAY_LENGTH(drivers); i++)
+        if (!strcmp(drivers[i].id,id))
+            return i;
+    return -1;
+}
+
 GList *sound_driver_valid_names(void)
 {
     GList *l = NULL;
