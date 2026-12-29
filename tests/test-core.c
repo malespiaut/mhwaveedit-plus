@@ -286,7 +286,7 @@ static void test_chunk_many_channels(void)
      static const struct { guint channels,frames; } sizes[] = {
 	  { 9,10 }, { 9,8000 }, { 40,8000 }, { 2100,10 }, { 2100,40 }
      };
-     Dataformat fmt = s16_stereo;
+     Dataformat fmt = s16_stereo,half;
      gint16 *data,*expected;
      guint i,j,n,size;
      Chunk *c;
@@ -300,6 +300,12 @@ static void test_chunk_many_channels(void)
 	  expected = g_new(gint16,n);
 	  for (j=0; j<n; j++) data[j] = 100 + j%fmt.channels;
 	  c = new_chunk(&fmt,data,size);
+
+	  /* Drops every other frame, and all frames are the same */
+	  half = fmt;
+	  half.samplerate = 22050;
+	  assert_chunk(chunk_convert_samplerate(c,22050,"repeat",DITHER_NONE,
+						NULL),&half,data,size/2);
 
 	  /* The first and last frame are the same, so the ramp is constant */
 	  assert_chunk(chunk_interpolate_endpoints(c,TRUE,DITHER_NONE,NULL),

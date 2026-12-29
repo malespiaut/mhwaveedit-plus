@@ -476,7 +476,7 @@ struct convdata_repeat {
      struct convdata_base b;
      Ringbuf *databuf;
      Dataformat format;
-     gchar cursamp[32];
+     gchar *cursamp; /* One frame */
      gfloat fracpos, ratio;
 };
 
@@ -486,6 +486,7 @@ static gpointer repeat_new(struct driver_data *driver, gboolean realtime,
 {
      struct convdata_repeat *data;
      data = g_malloc(sizeof(*data));
+     data->cursamp = g_malloc(format->samplebytes);
      data->databuf = ringbuf_new(realtime ? 1024*format->samplebytes : 
 				 format->samplerate * format->samplebytes);
      data->fracpos = 1.0;
@@ -498,6 +499,7 @@ static void repeat_destroy(gpointer convdata)
 {
      struct convdata_repeat *data = (struct convdata_repeat *)convdata;
      ringbuf_free(data->databuf);
+     g_free(data->cursamp);
      g_free(data);
 }
 
