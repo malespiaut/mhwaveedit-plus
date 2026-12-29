@@ -1,0 +1,920 @@
+/*
+ * This file is part of mhWaveEdit.
+ *
+ * mhWaveEdit is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * mhWaveEdit is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with mhWaveEdit; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+ */
+
+/* Tests for the core library. They need no display, no sound and no files
+ * outside a temporary directory.
+ *
+ * A test for a known bug calls g_test_incomplete() with the issue number while
+ * the bug is there. Meson counts that as an expected failure. */
+
+#include <config.h>
+
+#include <locale.h>
+#include <unistd.h>
+#include <glib/gstdio.h>
+#include "chunk.h"
+#include "document.h"
+#include "filetypes.h"
+#include "inifile.h"
+#include "util.h"
+#include "stubs.h"
+
+/* ---- Helpers ---- */
+
+/* The host's 16-bit format, so samples can be handled as gint16 */
+static Dataformat s16_mono = {
+     .type = DATAFORMAT_PCM, .samplerate = 44100, .samplesize = 2,
+     .channels = 1, .samplebytes = 2, .sign = TRUE, .bigendian = IS_BIGENDIAN
+};
+static Dataformat s16_stereo = {
+     .type = DATAFORMAT_PCM, .samplerate = 44100, .samplesize = 2,
+     .channels = 2, .samplebytes = 4, .sign = TRUE, .bigendian = IS_BIGENDIAN
+};
+
+static Chunk *new_chunk(Dataformat *format, gconstpointer data, guint size)
+{
+     return g_object_ref_sink(
+	  chunk_new_from_datasource(
+	       datasource_new_from_data(g_memdup2(data,size),format,size)));
+}
+
+/* Takes over the floating reference of c */
+static void assert_chunk(Chunk *c, Dataformat *format, gconstpointer data,
+			 guint size)
+{
+     gchar *buf;
+     guint i=0;
+     off_t clipcount = 0;
+
+     g_assert_nonnull(c);
+     g_object_ref_sink(c);
+     g_assert_true(dataformat_equal(&(c->format),format));
+     g_assert_cmpint(c->format.samplebytes,==,
+		     c->format.samplesize * c->format.channels);
+     g_assert_cmpint(c->size,==,size);
+     g_assert_cmpint(c->length,==,size/format->samplebytes);
+
+     /* Ask for more than there is, to detect extra data */
+     buf = g_malloc(size+100);
+     g_assert_nonnull(chunk_open(c));
+     if (c->length > 0)
+	  i = chunk_read_array(c,0,size+100,buf,DITHER_NONE,&clipcount);
+     chunk_close(c);
+     g_assert_cmpmem(buf,i,data,size);
+     g_assert_cmpint(clipcount,==,0);
+     g_free(buf);
+     g_object_unref(c);
+}
+
+#define assert_s16(c,...) do { \
+     static const gint16 expected[] = { __VA_ARGS__ }; \
+     assert_chunk(c,&s16_mono,expected,sizeof(expected)); } while (0)
+
+/* Everything must be freed and no unexpected message shown. */
+static void assert_clean(void)
+{
+     g_assert_cmpint(chunk_alive_count(),==,0);
+     g_assert_cmpint(datasource_count(),==,0);
+     g_assert_cmpint(stub_message_count,==,0);
+}
+
+/* ---- Chunk ---- */
+
+/* A chunk with samples 0..9 in three parts, where the middle one starts
+ * inside its datasource. */
+static Chunk *split_chunk(void)
+{
+     static const gint16 a[] = { 0,1,2 }, b[] = { 99,3,4,5,6,99 },
+	  c[] = { 7,8,9 };
+     Chunk *ca = new_chunk(&s16_mono,a,sizeof(a));
+     Chunk *cb = new_chunk(&s16_mono,b,sizeof(b));
+     Chunk *cc = new_chunk(&s16_mono,c,sizeof(c));
+     Chunk *part = g_object_ref_sink(chunk_get_part(cb,1,4));
+     Chunk *ab = g_object_ref_sink(chunk_append(ca,part));
+     Chunk *r = g_object_ref_sink(chunk_append(ab,cc));
+     g_object_unref(ca);
+     g_object_unref(cb);
+     g_object_unref(cc);
+     g_object_unref(part);
+     g_object_unref(ab);
+     return r;
+}
+
+/* Try every position and length, to cover all ways to cut the parts. */
+static void test_chunk_edit(void)
+{
+     static const gint16 orig[] = { 0,1,2,3,4,5,6,7,8,9 },
+	  ins[] = { 100,101,102 };
+     const guint n = G_N_ELEMENTS(orig), sz = sizeof(gint16);
+     gint16 expected[G_N_ELEMENTS(orig)+G_N_ELEMENTS(ins)];
+     Chunk *c = split_chunk(), *part = new_chunk(&s16_mono,ins,sizeof(ins));
+     guint start,len;
+
+     g_assert_cmpint(g_list_length(c->parts),==,3);
+
+     for (start=0; start<=n; start++) {
+	  memcpy(expected,orig,start*sz);
+	  memcpy(expected+start,ins,sizeof(ins));
+	  memcpy(expected+start+G_N_ELEMENTS(ins),orig+start,(n-start)*sz);
+	  assert_chunk(chunk_insert(c,part,start),&s16_mono,expected,
+		       sizeof(orig)+sizeof(ins));
+
+	  for (len=0; len<=n-start; len++) {
+	       assert_chunk(chunk_get_part(c,start,len),&s16_mono,orig+start,
+			    len*sz);
+
+	       memcpy(expected,orig,start*sz);
+	       memcpy(expected+start,orig+start+len,(n-start-len)*sz);
+	       assert_chunk(chunk_remove_part(c,start,len),&s16_mono,expected,
+			    (n-len)*sz);
+
+	       memcpy(expected+start,ins,sizeof(ins));
+	       memcpy(expected+start+G_N_ELEMENTS(ins),orig+start+len,
+		      (n-start-len)*sz);
+	       assert_chunk(chunk_replace_part(c,start,len,part),&s16_mono,
+			    expected,(n-len)*sz+sizeof(ins));
+	  }
+     }
+
+     /* The original must not change, and the length is limited to the end */
+     assert_chunk(chunk_get_part(c,0,n+5),&s16_mono,orig,sizeof(orig));
+     assert_chunk(chunk_get_part(c,n,5),&s16_mono,NULL,0);
+     g_object_unref(c);
+     g_object_unref(part);
+     assert_clean();
+}
+
+static void test_chunk_mix(void)
+{
+     static const gint16 a[] = { 1000,-1000,32767,0,5 }, b[] = { 500,-500,-1 },
+	  loud[] = { 30000,-30000 };
+     Chunk *ca = new_chunk(&s16_mono,a,sizeof(a));
+     Chunk *cb = new_chunk(&s16_mono,b,sizeof(b));
+     Chunk *cl = new_chunk(&s16_mono,loud,sizeof(loud));
+
+     /* The rest of the longest one is appended unchanged */
+     assert_s16(chunk_mix(ca,cb,DITHER_NONE,NULL),1500,-1500,32766,0,5);
+     assert_s16(chunk_mix(cb,ca,DITHER_NONE,NULL),1500,-1500,32766,0,5);
+     g_assert_cmpint(stub_message_count,==,0);
+
+     /* Clipping gives a warning */
+     object_sink(chunk_mix(cl,cl,DITHER_NONE,NULL));
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+
+     g_object_unref(ca);
+     g_object_unref(cb);
+     g_object_unref(cl);
+     assert_clean();
+}
+
+/* The same steps as a mix paste with the cursor at the end of the file */
+static void test_chunk_mix_at_end(void)
+{
+     static const gint16 clip[] = { 7,8,9 };
+     Chunk *c = split_chunk(), *cclip = new_chunk(&s16_mono,clip,sizeof(clip));
+     Chunk *part = g_object_ref_sink(chunk_get_part(c,c->length,3));
+     Chunk *mix;
+
+     g_assert_cmpint(part->length,==,0);
+     mix = g_object_ref_sink(chunk_mix(part,cclip,DITHER_NONE,NULL));
+     assert_s16(chunk_replace_part(c,c->length,part->length,mix),
+		0,1,2,3,4,5,6,7,8,9,7,8,9);
+     g_object_unref(mix);
+     g_object_unref(part);
+     g_object_unref(cclip);
+     g_object_unref(c);
+     assert_clean();
+}
+
+/* Processed data that is too long for the memory buffer goes to a file */
+static void test_chunk_mix_tempfile(void)
+{
+     const guint n = INI_SETTING_REALMAX_DEFAULT, size = n*sizeof(gint16);
+     gint16 *a = g_malloc(size), *b = g_malloc(size), *sum = g_malloc(size);
+     Chunk *ca,*cb;
+     guint i;
+
+     for (i=0; i<n; i++) {
+	  a[i] = i%20001 - 10000;
+	  b[i] = i%30011 - 15000;
+	  sum[i] = a[i] + b[i];
+     }
+     ca = new_chunk(&s16_mono,a,size);
+     cb = new_chunk(&s16_mono,b,size);
+     assert_chunk(chunk_mix(ca,cb,DITHER_NONE,NULL),&s16_mono,sum,size);
+     g_object_unref(ca);
+     g_object_unref(cb);
+     g_free(a);
+     g_free(b);
+     g_free(sum);
+     assert_clean();
+}
+
+static void test_chunk_channels(void)
+{
+     static const gint16 stereo[] = { 1,-10, 2,-20, 3,-30 };
+     static const gint16 swapped[] = { -10,1, -20,2, -30,3 };
+     static const gint16 copied[] = { 1,1,-10, 2,2,-20, 3,3,-30 };
+     static const gint16 silent_first[] = { 0,1, 0,2, 0,3 };
+     static const gint16 mono_to_stereo[] = { 0,0, 1,1, 2,2, 3,3, 4,4,
+					      5,5, 6,6, 7,7, 8,8, 9,9 };
+     /* Rows are the inputs, columns the outputs */
+     gboolean swap_map[] = { FALSE,TRUE, TRUE,FALSE };
+     gboolean silence_map[] = { FALSE,TRUE, FALSE,FALSE };
+     Dataformat three = s16_stereo;
+     Chunk *c = new_chunk(&s16_stereo,stereo,sizeof(stereo));
+     Chunk *mono = split_chunk();
+
+     three.channels = 3;
+     three.samplebytes = 6;
+
+     assert_s16(chunk_remove_channel(c,0,NULL),-10,-20,-30);
+     assert_s16(chunk_remove_channel(c,1,NULL),1,2,3);
+     assert_chunk(chunk_copy_channel(c,0,DITHER_NONE,NULL),&three,copied,
+		  sizeof(copied));
+     assert_s16(chunk_convert_channels(c,1),1,2,3);
+     assert_chunk(chunk_convert_channels(mono,2),&s16_stereo,mono_to_stereo,
+		  sizeof(mono_to_stereo));
+
+     assert_chunk(chunk_remap_channels(c,2,swap_map,DITHER_NONE,NULL),
+		  &s16_stereo,swapped,sizeof(swapped));
+     assert_chunk(chunk_remap_channels(c,2,silence_map,DITHER_NONE,NULL),
+		  &s16_stereo,silent_first,sizeof(silent_first));
+     /* Two inputs in one output are added */
+     assert_s16(chunk_onechannel(c,DITHER_NONE,NULL),-9,-18,-27);
+
+     g_object_unref(c);
+     g_object_unref(mono);
+     assert_clean();
+}
+
+static void test_chunk_sandwich(void)
+{
+     static const gint16 a[] = { 1,2,3 }, b[] = { 10,20,30,40 };
+     static const gint16 expected[] = { 0,10, 1,20, 2,30, 3,40 };
+     static const gint16 expected2[] = { 1,0, 2,0, 3,10, 0,20, 0,30, 0,40 };
+     Chunk *ca = new_chunk(&s16_mono,a,sizeof(a));
+     Chunk *cb = new_chunk(&s16_mono,b,sizeof(b));
+     off_t align;
+
+     assert_chunk(chunk_sandwich(ca,cb,0,1,&align,DITHER_NONE,NULL),
+		  &s16_stereo,expected,sizeof(expected));
+     g_assert_cmpint(align,==,1);
+     assert_chunk(chunk_sandwich(ca,cb,2,0,&align,DITHER_NONE,NULL),
+		  &s16_stereo,expected2,sizeof(expected2));
+     g_assert_cmpint(align,==,2);
+
+     g_object_unref(ca);
+     g_object_unref(cb);
+     assert_clean();
+}
+
+/* ---- Format conversion ---- */
+
+/* The same five samples in every PCM format, as bytes */
+static const struct {
+     guint samplesize;
+     int packing;
+     gboolean sign,bigendian;
+     guint8 data[20];
+} pcm_formats[] = {
+     { 1,0,TRUE, FALSE,{ 0x80,0xC0,0x00,0x40,0x7F } },
+     { 1,0,FALSE,FALSE,{ 0x00,0x40,0x80,0xC0,0xFF } },
+     { 2,0,TRUE, FALSE,{ 0,0x80, 0,0xC0, 0,0, 0,0x40, 0,0x7F } },
+     { 2,0,TRUE, TRUE, { 0x80,0, 0xC0,0, 0,0, 0x40,0, 0x7F,0 } },
+     { 2,0,FALSE,FALSE,{ 0,0, 0,0x40, 0,0x80, 0,0xC0, 0,0xFF } },
+     { 2,0,FALSE,TRUE, { 0,0, 0x40,0, 0x80,0, 0xC0,0, 0xFF,0 } },
+     { 3,0,TRUE, FALSE,{ 0,0,0x80, 0,0,0xC0, 0,0,0, 0,0,0x40, 0,0,0x7F } },
+     { 3,0,TRUE, TRUE, { 0x80,0,0, 0xC0,0,0, 0,0,0, 0x40,0,0, 0x7F,0,0 } },
+     { 3,0,FALSE,FALSE,{ 0,0,0, 0,0,0x40, 0,0,0x80, 0,0,0xC0, 0,0,0xFF } },
+     { 3,0,FALSE,TRUE, { 0,0,0, 0x40,0,0, 0x80,0,0, 0xC0,0,0, 0xFF,0,0 } },
+     { 4,0,TRUE, FALSE,{ 0,0,0,0x80, 0,0,0,0xC0, 0,0,0,0, 0,0,0,0x40,
+			 0,0,0,0x7F } },
+     { 4,0,TRUE, TRUE, { 0x80,0,0,0, 0xC0,0,0,0, 0,0,0,0, 0x40,0,0,0,
+			 0x7F,0,0,0 } },
+     { 4,0,FALSE,FALSE,{ 0,0,0,0, 0,0,0,0x40, 0,0,0,0x80, 0,0,0,0xC0,
+			 0,0,0,0xFF } },
+     { 4,1,TRUE, FALSE,{ 0,0,0,0x80, 0,0,0,0xC0, 0,0,0,0, 0,0,0,0x40,
+			 0,0,0,0x7F } },
+     { 4,2,FALSE,FALSE,{ 0,0,0,0, 0,0,0x40,0, 0,0,0x80,0, 0,0,0xC0,0,
+			 0,0,0xFF,0 } },
+};
+
+static void test_convert_pcm(void)
+{
+     Dataformat f[G_N_ELEMENTS(pcm_formats)];
+     Chunk *c;
+     guint i,j;
+
+     for (i=0; i<G_N_ELEMENTS(f); i++) {
+	  f[i] = s16_mono;
+	  f[i].samplesize = f[i].samplebytes = pcm_formats[i].samplesize;
+	  f[i].packing = pcm_formats[i].packing;
+	  f[i].sign = pcm_formats[i].sign;
+	  f[i].bigendian = pcm_formats[i].bigendian;
+     }
+
+     for (i=0; i<G_N_ELEMENTS(f); i++) {
+	  c = new_chunk(f+i,pcm_formats[i].data,5*f[i].samplesize);
+	  for (j=0; j<G_N_ELEMENTS(f); j++) {
+	       if (i == j) continue;
+	       g_test_message("format %d to %d",i,j);
+	       assert_chunk(chunk_convert_sampletype(c,f+j),f+j,
+			    pcm_formats[j].data,5*f[j].samplesize);
+	  }
+	  g_object_unref(c);
+     }
+     assert_clean();
+}
+
+/* All 16-bit values must survive a conversion to a larger format and back */
+static void test_convert_roundtrip(void)
+{
+     static const struct { int type; guint samplesize; } larger[] = {
+	  { DATAFORMAT_PCM,3 }, { DATAFORMAT_PCM,4 },
+	  { DATAFORMAT_FLOAT,sizeof(float) },
+	  { DATAFORMAT_FLOAT,sizeof(double) }
+     };
+     gint16 *all = g_new(gint16,65536);
+     Chunk *c,*d;
+     Dataformat f;
+     guint i;
+
+     for (i=0; i<65536; i++) all[i] = (gint)i - 32768;
+     c = new_chunk(&s16_mono,all,65536*sizeof(gint16));
+     for (i=0; i<G_N_ELEMENTS(larger); i++) {
+	  f = s16_mono;
+	  f.type = larger[i].type;
+	  f.samplesize = f.samplebytes = larger[i].samplesize;
+	  d = g_object_ref_sink(chunk_convert_sampletype(c,&f));
+	  assert_chunk(chunk_convert_sampletype(d,&s16_mono),&s16_mono,all,
+		       65536*sizeof(gint16));
+	  g_object_unref(d);
+     }
+     g_object_unref(c);
+     g_free(all);
+     assert_clean();
+}
+
+static void test_convert_float(void)
+{
+     static const struct { int mode; gint16 out[5]; } expected[] = {
+	  { CONVERT_MODE_NOOFFS, { 32767,-32767,0,32767,-32768 } },
+	  { CONVERT_MODE_BIASED, { 32767,-32768,0,32767,-32768 } }
+     };
+     sample_t in[] = { 1.0,-1.0,0.0,1.5,-1.5 };
+     gint16 out[5];
+     off_t clipcount;
+     guint i;
+
+     for (i=0; i<G_N_ELEMENTS(expected); i++) {
+	  sample_convert_mode = expected[i].mode;
+	  clipcount = 0;
+	  convert_array(in,&dataformat_sample_t,out,&s16_mono,5,DITHER_NONE,
+			&clipcount);
+	  g_assert_cmpmem(out,sizeof(out),expected[i].out,sizeof(out));
+	  g_assert_cmpint(clipcount,==,2);
+     }
+     sample_convert_mode = CONVERT_MODE_NOOFFS;
+}
+
+/* ---- Document ---- */
+
+static void count_signal(Document *d, gpointer counter)
+{
+     (*(int *)counter)++;
+}
+
+static Document *new_document(void)
+{
+     Chunk *c = split_chunk();
+     Document *d = g_object_ref_sink(document_new_with_chunk(c,NULL,NULL));
+     g_object_unref(c);
+     return d;
+}
+
+static void free_document(Document *d)
+{
+     document_clear_marks(d);
+     g_object_unref(d);
+     g_assert_cmpint(list_object_get_size(document_objects),==,0);
+     assert_clean();
+}
+
+#define assert_selection(d,s,e) do { \
+     g_assert_cmpint((d)->selstart,==,s); \
+     g_assert_cmpint((d)->selend,==,e); } while (0)
+
+static void test_document_update(void)
+{
+     static const gint16 ins[] = { 100,101,102 };
+     Document *d = new_document();
+     Chunk *part = new_chunk(&s16_mono,ins,sizeof(ins));
+     int changes = 0;
+
+     g_signal_connect(d,"state-changed",G_CALLBACK(count_signal),&changes);
+     g_assert_cmpint(d->viewend,==,10);
+     g_assert_false(document_can_undo(d));
+     document_set_selection(d,5,7);
+     document_set_mark(d,"before",2);
+     document_set_mark(d,"after",8);
+     document_set_cursor(d,6);
+
+     /* An insert moves what is after it */
+     changes = 0;
+     document_update(d,chunk_insert(d->chunk,part,4),4,3);
+     g_assert_cmpint(changes,==,1);
+     assert_s16(d->chunk,0,1,2,3,100,101,102,4,5,6,7,8,9);
+     assert_selection(d,8,10);
+     g_assert_cmpint(d->cursorpos,==,9);
+     g_assert_cmpint(document_get_mark(d,"before"),==,2);
+     g_assert_cmpint(document_get_mark(d,"after"),==,11);
+
+     /* Removing 7-11 moves the selection and cursor there and drops the mark */
+     document_set_mark(d,"end",13);
+     document_update(d,chunk_remove_part(d->chunk,7,5),7,-5);
+     assert_s16(d->chunk,0,1,2,3,100,101,102,9);
+     assert_selection(d,7,7);
+     g_assert_cmpint(d->cursorpos,==,7);
+     g_assert_cmpint(document_get_mark(d,"before"),==,2);
+     g_assert_cmpint(document_get_mark(d,"after"),==,DOCUMENT_BAD_MARK);
+     g_assert_cmpint(document_get_mark(d,"end"),==,8);
+     g_assert_cmpint(d->viewend,==,8);
+
+     /* A failed operation passes NULL, which must do nothing */
+     changes = 0;
+     document_update(d,NULL,0,0);
+     g_assert_cmpint(changes,==,0);
+     g_assert_cmpint(d->chunk->length,==,8);
+
+     g_object_unref(part);
+     free_document(d);
+}
+
+static void test_document_undo(void)
+{
+     Document *d = new_document();
+
+     document_set_selection(d,1,4);
+     document_set_mark(d,"mark",8);
+     document_update(d,chunk_remove_part(d->chunk,1,3),1,-3);
+     assert_s16(d->chunk,0,4,5,6,7,8,9);
+     document_update(d,chunk_remove_part(d->chunk,0,2),0,-2);
+     assert_s16(d->chunk,5,6,7,8,9);
+     g_assert_cmpint(document_get_mark(d,"mark"),==,3);
+     g_assert_false(document_can_redo(d));
+
+     document_undo(d);
+     assert_s16(d->chunk,0,4,5,6,7,8,9);
+     g_assert_cmpint(document_get_mark(d,"mark"),==,5);
+     document_undo(d);
+     assert_s16(d->chunk,0,1,2,3,4,5,6,7,8,9);
+     assert_selection(d,1,4);
+     g_assert_cmpint(document_get_mark(d,"mark"),==,8);
+     g_assert_false(document_can_undo(d));
+
+     document_redo(d);
+     assert_s16(d->chunk,0,4,5,6,7,8,9);
+     g_assert_cmpint(document_get_mark(d,"mark"),==,5);
+     document_redo(d);
+     assert_s16(d->chunk,5,6,7,8,9);
+     g_assert_cmpint(document_get_mark(d,"mark"),==,3);
+     g_assert_false(document_can_redo(d));
+
+     /* A new edit after undo drops the redo steps */
+     document_undo(d);
+     g_assert_true(document_can_redo(d));
+     document_update(d,chunk_remove_part(d->chunk,6,1),6,-1);
+     g_assert_false(document_can_redo(d));
+     assert_s16(d->chunk,0,4,5,6,7,8);
+     document_undo(d);
+     assert_s16(d->chunk,0,4,5,6,7,8,9);
+
+     free_document(d);
+}
+
+/* An edit that also changes the selection is undone in one step */
+static void test_document_update_select(void)
+{
+     static const gint16 ins[] = { 100,101 };
+     Document *d = new_document();
+     Chunk *part = new_chunk(&s16_mono,ins,sizeof(ins));
+
+     document_update_select(d,chunk_insert(d->chunk,part,3),3,2,3,5);
+     assert_s16(d->chunk,0,1,2,100,101,3,4,5,6,7,8,9);
+     assert_selection(d,3,5);
+
+     document_undo(d);
+     assert_s16(d->chunk,0,1,2,3,4,5,6,7,8,9);
+     assert_selection(d,0,0);
+     g_assert_false(document_can_undo(d));
+
+     document_redo(d);
+     assert_s16(d->chunk,0,1,2,100,101,3,4,5,6,7,8,9);
+     assert_selection(d,3,5);
+     g_assert_false(document_can_redo(d));
+
+     g_object_unref(part);
+     free_document(d);
+}
+
+static void sum_marks(gchar *label, off_t position, gpointer sum)
+{
+     (*(int *)sum) += position;
+}
+
+static void test_document_marks(void)
+{
+     Document *d = new_document();
+     gchar label[2] = "a";
+     int i,sum=0;
+
+     /* More than the 16 that are allocated at first */
+     for (i=0; i<20; i++) {
+	  label[0] = 'a'+i;
+	  document_set_mark(d,label,i%10);
+     }
+     document_set_mark(d,"c",7);
+     g_assert_cmpint(document_get_mark(d,"c"),==,7);
+     document_set_mark(d,"b",DOCUMENT_BAD_MARK);
+     g_assert_cmpint(document_get_mark(d,"b"),==,DOCUMENT_BAD_MARK);
+     g_assert_cmpint(document_get_mark(d,"a"),==,0);
+     g_assert_cmpint(document_get_mark(d,"t"),==,9);
+     document_foreach_mark(d,sum_marks,&sum);
+     g_assert_cmpint(sum,==,2*45 - 1 + (7-2));
+     document_clear_marks(d);
+     g_assert_cmpint(document_get_mark(d,"a"),==,DOCUMENT_BAD_MARK);
+     free_document(d);
+}
+
+static void test_document_selection(void)
+{
+     Document *d = new_document();
+     int changes = 0;
+
+     g_signal_connect(d,"selection-changed",G_CALLBACK(count_signal),&changes);
+     document_set_selection(d,8,3);
+     assert_selection(d,3,8);
+     document_set_selection(d,3,8);
+     g_assert_cmpint(changes,==,1);
+     document_set_selection(d,5,5);
+     assert_selection(d,0,0);
+     g_assert_cmpint(changes,==,2);
+     free_document(d);
+}
+
+/* ---- WAV files ---- */
+
+static const guint8 wav_header[44] =
+     "RIFF____WAVEfmt \20\0\0\0\1\0__\x44\xAC\0\0________data____";
+
+static void put_le(guint8 *p, guint32 value, int bytes)
+{
+     for (; bytes>0; bytes--, value>>=8) *(p++) = value;
+}
+
+/* Saves the chunk, checks the bytes in the file, loads the file and checks
+ * the audio. data is what should be in the file. */
+static void check_wav(Chunk *c, Dataformat *format, gconstpointer data,
+		      guint size)
+{
+     gchar *filename = g_build_filename(g_getenv("HOME"),"test.wav",NULL);
+     gboolean is_float = (format->type == DATAFORMAT_FLOAT);
+     guint headsize = is_float ? 58 : 44;
+     guint8 head[58];
+     gchar *contents;
+     gsize length;
+     gboolean lossy = TRUE;
+
+     memcpy(head,wav_header,sizeof(wav_header));
+     put_le(head+4,headsize-8+size,4);
+     put_le(head+22,format->channels,2);
+     put_le(head+28,44100*format->samplebytes,4);
+     put_le(head+32,format->samplebytes,2);
+     put_le(head+34,format->samplesize*8,2);
+     if (is_float) {
+	  head[16] = 18;
+	  head[20] = 3;
+	  memcpy(head+36,"\0\0fact\4\0\0",10);
+	  put_le(head+46,size/format->samplebytes,4);
+	  memcpy(head+50,"data",4);
+     }
+     put_le(head+headsize-4,size,4);
+
+     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_MINIMAL,NULL));
+     g_assert_true(g_file_get_contents(filename,&contents,&length,NULL));
+     g_assert_cmpint(length,==,headsize+size);
+     g_assert_cmpmem(contents,headsize,head,headsize);
+     g_assert_cmpmem(contents+headsize,size,data,size);
+     g_free(contents);
+
+     assert_chunk(chunk_load_x(filename,DITHER_MINIMAL,NULL,&lossy),format,
+		  data,size);
+     g_assert_false(lossy);
+     g_unlink(filename);
+     g_free(filename);
+}
+
+static void test_wav(void)
+{
+     static const struct { int type; guint samplesize; } formats[] = {
+	  { DATAFORMAT_PCM,1 }, { DATAFORMAT_PCM,2 }, { DATAFORMAT_PCM,3 },
+	  { DATAFORMAT_PCM,4 }, { DATAFORMAT_FLOAT,4 }
+     };
+     /* An even number of samples in every format, and larger than the 65536
+      * bytes that are written at a time */
+     const guint size = 24*3001;
+     guint8 *data = g_malloc(size);
+     Dataformat f,be;
+     Chunk *c,*d;
+     guint i,j,channels;
+
+     for (i=0; i<G_N_ELEMENTS(formats); i++) {
+	  for (j=0; j<size; j++) data[j] = (j*2654435761u) >> 24;
+	  if (formats[i].type == DATAFORMAT_FLOAT)
+	       for (j=0; j<size/4; j++)
+		    ((gfloat *)data)[j] = GUINT32_TO_LE(j) / 20000.0f - 0.5f;
+
+	  for (channels=1; channels<=2; channels++) {
+	       f = s16_mono;
+	       f.type = formats[i].type;
+	       f.samplesize = formats[i].samplesize;
+	       f.channels = channels;
+	       f.samplebytes = f.samplesize * channels;
+	       f.sign = (f.samplesize > 1);
+	       f.bigendian = FALSE;
+	       g_test_message("samplesize %d, %d channels",f.samplesize,
+			      channels);
+	       c = new_chunk(&f,data,size);
+	       check_wav(c,&f,data,size);
+	      
+	       /* A format that wav files can't have must be converted */
+	       be = f;
+	       be.bigendian = TRUE;
+	       if (f.samplesize > 1) {
+		    d = g_object_ref_sink(chunk_convert_sampletype(c,&be));
+		    check_wav(d,&f,data,size);
+		    g_object_unref(d);
+	       }
+	       g_object_unref(c);
+	  }
+     }
+     g_free(data);
+     assert_clean();
+}
+
+/* Save an edited file over itself, while its audio is still used */
+static void test_wav_overwrite(void)
+{
+     gchar *filename = g_build_filename(g_getenv("HOME"),"over.wav",NULL);
+     Chunk *c = split_chunk();
+     Document *d;
+
+     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+     g_object_unref(c);
+     d = g_object_ref_sink(document_new_with_file(filename,NULL));
+     g_assert_cmpstr(d->titlename,==,"over.wav");
+     document_update(d,chunk_remove_part(d->chunk,2,3),2,-3);
+     document_update(d,chunk_append(d->chunk,d->chunk),d->chunk->length,0);
+     g_assert_false(document_save(d,filename,-1,TRUE));
+     g_assert_false(document_can_undo(d));
+     assert_s16(d->chunk,0,1,5,6,7,8,9,0,1,5,6,7,8,9);
+     assert_s16(chunk_load(filename,DITHER_NONE,NULL),
+		0,1,5,6,7,8,9,0,1,5,6,7,8,9);
+     free_document(d);
+     g_unlink(filename);
+     g_free(filename);
+}
+
+static void test_wav_empty(void)
+{
+     Dataformat f = s16_mono;
+     Chunk *c,*empty;
+
+     /* The bug is a crash, so this runs in its own process */
+     if (g_test_subprocess()) {
+	  f.bigendian = FALSE;
+	  c = new_chunk(&f,"\1\2",2);
+	  empty = g_object_ref_sink(chunk_remove_part(c,0,1));
+	  check_wav(empty,&f,NULL,0);
+	  g_object_unref(empty);
+	  g_object_unref(c);
+	  assert_clean();
+	  return;
+     }
+     g_test_trap_subprocess(NULL,0,G_TEST_SUBPROCESS_DEFAULT);
+     if (!g_test_trap_has_passed()) g_test_incomplete("issue #84");
+}
+
+static void test_wav_small_in_memory(void)
+{
+     gchar *filename = g_build_filename(g_getenv("HOME"),"small.wav",NULL);
+     Chunk *c = split_chunk();
+
+     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+     g_object_unref(c);
+     c = g_object_ref_sink(chunk_load(filename,DITHER_NONE,NULL));
+     if (((DataPart *)c->parts->data)->ds->type != DATASOURCE_REAL)
+	  g_test_incomplete("issue #87");
+     g_object_unref(c);
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
+
+/* ---- Time strings ---- */
+
+static void test_get_time(void)
+{
+     const guint32 rate = 44100;
+     gchar buf[64];
+
+     g_assert_cmpstr(get_time(rate,0,0,buf,TIMEMODE_REAL),==,"00:00.0");
+     g_assert_cmpstr(get_time(rate,rate*61+rate/2,0,buf,TIMEMODE_REAL),==,
+		     "01:01.5");
+     g_assert_cmpstr(get_time(rate,rate*61+rate/4,0,buf,TIMEMODE_REALLONG),==,
+		     "01:01.250");
+     /* The hours are shown when the longest time needs them */
+     g_assert_cmpstr(get_time(rate,rate,rate*3600,buf,TIMEMODE_REAL),==,
+		     "0'00:01.0");
+     g_assert_cmpstr(get_time_l(rate,rate*3723,0,buf),==,"1'02:03.000");
+     g_assert_cmpstr(get_time_s(rate,rate*3723,0,buf),==,"1'02:03");
+     g_assert_cmpstr(get_time(rate,123,0,buf,TIMEMODE_SAMPLES),==,"00123");
+     g_assert_cmpstr(get_time(rate,rate*61+rate/2,0,buf,TIMEMODE_24FPS),==,
+		     "00:01:01[12]");
+     g_assert_cmpstr(get_time(rate,rate+rate/5+1,0,buf,TIMEMODE_25FPS),==,
+		     "00:00:01[05]");
+     g_assert_cmpstr(get_time(rate,rate*2+rate/2,0,buf,TIMEMODE_30FPS),==,
+		     "00:00:02[15]");
+     /* NTSC skips the frame numbers 0 and 1 in most minutes. Frame 1800
+      * starts at 60.06 s and frame 17982 at 599.9994 s. */
+     g_assert_cmpstr(get_time(rate,60.05*rate,0,buf,TIMEMODE_NTSC),==,
+		     "00:00:59[29]");
+     g_assert_cmpstr(get_time(rate,60.07*rate,0,buf,TIMEMODE_NTSC),==,
+		     "00:01:00[02]");
+     g_assert_cmpstr(get_time(rate,600.01*rate,0,buf,TIMEMODE_NTSC),==,
+		     "00:10:00[00]");
+}
+
+/* Sample 30870 is at exactly 0.7 s */
+static void test_get_time_exact(void)
+{
+     gchar buf[64];
+     if (strcmp(get_time_l(44100,30870,0,buf),"00:00.700"))
+	  g_test_incomplete("issue #86");
+}
+
+static void test_parse_time(void)
+{
+     g_assert_cmpfloat(parse_time("0"),==,0.0);
+     g_assert_cmpfloat(parse_time("12"),==,12.0);
+     g_assert_cmpfloat(parse_time("01:30"),==,90.0);
+     g_assert_cmpfloat(parse_time("2'01:30"),==,7290.0);
+     g_assert_cmpfloat_with_epsilon(parse_time("1:02.5"),62.5,1e-4);
+     g_assert_cmpfloat_with_epsilon(parse_time(".05"),0.05,1e-6);
+     g_assert_cmpfloat_with_epsilon(parse_time("00:01.250"),1.25,1e-6);
+     g_assert_cmpfloat(parse_time("x"),<,0.0);
+     g_assert_cmpfloat(parse_time("1:x"),<,0.0);
+     g_assert_cmpfloat(parse_time("1.5x"),<,0.0);
+     g_assert_cmpfloat(parse_time("-1"),<,0.0);
+     g_assert_cmpfloat(parse_time("1,5"),<,0.0);
+}
+
+/* ---- Settings ---- */
+
+static void reload_inifile(void)
+{
+     inifile_quit();
+     inifile_init();
+}
+
+static void test_inifile(void)
+{
+     Dataformat f;
+
+     g_assert_null(inifile_get("testString",NULL));
+     g_assert_true(inifile_set("testString","two words = 2"));
+     g_assert_false(inifile_set("testString","two words = 2"));
+     inifile_set("testRemoved","x");
+     inifile_set("testRemoved",NULL);
+     inifile_set_guint32("testUnsigned",G_MAXUINT32);
+     inifile_set_gint32("testSigned",G_MININT32);
+     inifile_set_gboolean("testTrue",TRUE);
+     inifile_set_gboolean("testFalse",FALSE);
+     inifile_set_gfloat("testFloat",-0.5);
+     dataformat_save_to_inifile("testFormat",&s16_stereo,TRUE);
+     reload_inifile();
+
+     g_assert_cmpstr(inifile_get("testString",NULL),==,"two words = 2");
+     g_assert_cmpstr(inifile_get("testRemoved","default"),==,"default");
+     g_assert_cmpuint(inifile_get_guint32("testUnsigned",1),==,G_MAXUINT32);
+     g_assert_cmpint(inifile_get_gint32("testSigned",1),==,G_MININT32);
+     g_assert_true(inifile_get_gboolean("testTrue",FALSE));
+     g_assert_false(inifile_get_gboolean("testFalse",TRUE));
+     g_assert_cmpfloat(inifile_get_gfloat("testFloat",1.0),==,-0.5);
+     g_assert_true(dataformat_get_from_inifile("testFormat",TRUE,&f));
+     g_assert_true(dataformat_equal(&f,&s16_stereo));
+
+     /* A value of the wrong type gives the default */
+     g_assert_cmpuint(inifile_get_guint32("testString",5),==,5);
+}
+
+static void test_inifile_special_values(void)
+{
+     inifile_set("testHash","song #1.wav");
+     reload_inifile();
+     if (g_strcmp0(inifile_get("testHash",NULL),"song #1.wav"))
+	  g_test_incomplete("issue #85");
+     inifile_set("testHash",NULL);
+
+     inifile_set("testEmpty","");
+     reload_inifile();
+     if (g_strcmp0(inifile_get("testEmpty",NULL),""))
+	  g_test_incomplete("issue #85");
+     inifile_set("testEmpty",NULL);
+}
+
+/* ---- Main program ---- */
+
+int main(int argc, char **argv)
+{
+     gchar *home=NULL,*dir,*config;
+     int r;
+
+     g_test_init(&argc,&argv,NULL);
+
+     /* Never touch the real settings. get_home_directory() keeps the first
+      * value it finds, so this must come before all calls to the core.
+      * A subprocess already has the temporary directory of its parent. */
+     if (!g_test_subprocess()) {
+	  home = g_dir_make_tmp("mhwaveedit-test-XXXXXX",NULL);
+	  g_assert_nonnull(home);
+	  g_setenv("HOME",home,TRUE);
+	  /* These would be used for temporary files */
+	  g_unsetenv("TEMP");
+	  g_unsetenv("TMP");
+     }
+
+     /* The same settings as in the real program */
+     setlocale(LC_NUMERIC,"POSIX");
+     floating_point_check();
+     inifile_init();
+     chunk_filter_use_floating_tempfiles = TRUE;
+     sample_convert_mode = CONVERT_MODE_NOOFFS;
+     document_objects = list_object_new(FALSE);
+
+     g_test_add_func("/chunk/edit",test_chunk_edit);
+     g_test_add_func("/chunk/mix",test_chunk_mix);
+     g_test_add_func("/chunk/mix-at-end",test_chunk_mix_at_end);
+     g_test_add_func("/chunk/mix-tempfile",test_chunk_mix_tempfile);
+     g_test_add_func("/chunk/channels",test_chunk_channels);
+     g_test_add_func("/chunk/sandwich",test_chunk_sandwich);
+     g_test_add_func("/convert/pcm",test_convert_pcm);
+     g_test_add_func("/convert/roundtrip",test_convert_roundtrip);
+     g_test_add_func("/convert/float",test_convert_float);
+     g_test_add_func("/document/update",test_document_update);
+     g_test_add_func("/document/undo",test_document_undo);
+     g_test_add_func("/document/update-select",test_document_update_select);
+     g_test_add_func("/document/marks",test_document_marks);
+     g_test_add_func("/document/selection",test_document_selection);
+     g_test_add_func("/wav/formats",test_wav);
+     g_test_add_func("/wav/overwrite",test_wav_overwrite);
+     g_test_add_func("/wav/empty",test_wav_empty);
+     g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
+     g_test_add_func("/time/get",test_get_time);
+     g_test_add_func("/time/exact",test_get_time_exact);
+     g_test_add_func("/time/parse",test_parse_time);
+     g_test_add_func("/inifile/roundtrip",test_inifile);
+     g_test_add_func("/inifile/special-values",test_inifile_special_values);
+     r = g_test_run();
+
+     inifile_quit();
+     if (g_test_subprocess()) return r;
+
+     dir = g_build_filename(home,".mhwaveedit",NULL);
+     config = g_build_filename(dir,"config",NULL);
+     g_unlink(config);
+     /* This fails if the tests have left temporary files */
+     g_assert_no_errno(g_rmdir(dir));
+     g_assert_no_errno(g_rmdir(home));
+     g_free(config);
+     g_free(dir);
+     g_free(home);
+     return r;
+}

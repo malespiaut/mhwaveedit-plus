@@ -22,7 +22,9 @@
  * header shared from the user interface to the core, and it must not need GTK. 
  * 
  * The functions are plain functions resolved by the linker, so a program that 
- * uses the core without the user interface must supply its own versions. */
+ * uses the core without the user interface must supply its own versions. See 
+ * tests/stubs.c for an example, and HACKING for the other functions that the 
+ * core library needs. */
 
 #ifndef COREUI_H_INCLUDED
 #define COREUI_H_INCLUDED

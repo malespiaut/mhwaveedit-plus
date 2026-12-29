@@ -107,11 +107,24 @@ rest of the application while recording.
 
 -- Utility modules --
 
-coreui.h declares all functions that the audio core calls to reach the user 
-interface: progress display, messages and questions, file format dialogs and 
-the process output window. The core files must not include GTK or any other 
-header of the user interface. Their only exceptions are the main loop in 
-mainloop.c and the preference dialogs in the sound drivers.
+The core files are built as a static library, mhwcore, without the GTK 
+include paths. The list is in src/meson.build. They must not include GTK or 
+any other header of the user interface.
+
+The library calls functions that it does not contain, so every program that 
+links it must supply them:
+- coreui.h: everything that reaches the user interface, that is progress 
+  display, messages and questions, file format dialogs and the process output 
+  window.
+- mainloop.h: running the main loop, and adding time and constant sources. 
+  mainloop.c is outside the library because it runs GTK's event loop.
+- sound.h: the output_* functions, called by player.c. sound.c is outside the 
+  library because the ALSA, JACK and PulseAudio drivers that it includes have 
+  preference dialogs.
+
+tests/test-core.c tests the library, with replacements for those functions in 
+tests/stubs.c. Run it with "meson test". The tests need no display and no 
+sound, and they use a temporary home directory.
 
 um.h adds functions for getting simple input to the messages in coreui.h.
 
