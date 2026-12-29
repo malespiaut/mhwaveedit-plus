@@ -29,8 +29,6 @@
 #include "inifile.h"
 #include "gettext.h"
 
-/* Use the GtkFileChooserDialog */
-
 static GtkFileChooser *get_filename_fc;
 
 struct response {
@@ -43,34 +41,28 @@ static void response(GtkDialog *dialog, gint arg1, gpointer user_data)
 {
      struct response *sr = (struct response *)user_data;
      gchar *c;
+     gboolean b;
      if (sr->savemode && arg1 == GTK_RESPONSE_ACCEPT) {
 	  c = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
-	  if (c != NULL && file_exists(c)) {
-	       if (user_message(_("File already exists. Overwrite?"),
-				UM_YESNOCANCEL) != MR_YES)
-		    return;
-	  }
+	  b = c != NULL && file_exists(c) &&
+	       user_message(_("File already exists. Overwrite?"),
+			    UM_YESNOCANCEL) != MR_YES;
+	  g_free(c);
+	  if (b) return;
      }
      sr->responded = TRUE;
      sr->r = arg1;
 }
 
-static gchar *get_filename_internal_get_name(void)
+/* The name of a file that doesn't exist yet must be set separately. The 
+ * functions for whole paths use the encoding of the file system, but the name 
+ * is always UTF-8. */
+static void set_save_filename(GtkFileChooser *fc, gchar *filename)
 {
      gchar *c;
-     c = gtk_file_chooser_get_filename(get_filename_fc);
-     if (c == NULL) return g_strdup("");
-     return c;
-}
-
-static void get_filename_internal_set_name(gchar *new_name)
-{
-     gchar *c,*d;
-     c = g_filename_to_utf8(new_name,-1,NULL,NULL,NULL);
-     gtk_file_chooser_set_filename(get_filename_fc,c);
-     d = strrchr(c,'/');
-     if (d != NULL && d[1] != 0)
-	  gtk_file_chooser_set_current_name(get_filename_fc,d+1);
+     gtk_file_chooser_set_filename(fc,filename);
+     c = g_filename_display_basename(filename);
+     gtk_file_chooser_set_current_name(fc,c);
      g_free(c);
 }
 
@@ -84,10 +76,6 @@ static gchar *get_filename_main(gchar *current_name, gchar *title_text,
      gchar *c,*d;
      GtkAllocation all;
      struct response sr = { savemode, FALSE, 0 };
-     if (current_name != NULL)
-         c = g_filename_to_utf8(current_name,-1,NULL,NULL,NULL);
-     else
-         c = NULL;
      w = gtk_file_chooser_dialog_new(title_text,NULL,
 				     action,
 				     savemode?GTK_STOCK_SAVE_AS:GTK_STOCK_OPEN,
@@ -98,29 +86,24 @@ static gchar *get_filename_main(gchar *current_name, gchar *title_text,
      if (custom_widget != NULL)
 	  gtk_file_chooser_set_extra_widget(fc, custom_widget);
      
+     set_dialog_parent(GTK_WINDOW(w));
      d = inifile_get(geom_setting,NULL);
      if (d!=NULL && !savemode && inifile_get_gboolean("useGeometry",FALSE) &&
 	 !parse_geom(d,&all)) {
 	  gtk_window_set_default_size(GTK_WINDOW(w),all.width,all.height);
-	  gtk_widget_set_uposition(GTK_WIDGET(w),all.x,all.y);
-     } else
-	  gtk_window_set_position(GTK_WINDOW(w),GTK_WIN_POS_CENTER);
+	  gtk_window_move(GTK_WINDOW(w),all.x,all.y);
+     }
      gtk_window_set_modal(GTK_WINDOW(w),TRUE);
 
-     if (c != NULL) {
-	  if (c[0] == '/' &&
+     if (current_name != NULL) {
+	  if (current_name[0] == '/' &&
 	      (action == GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER || 
-	       file_is_directory(c))) {
-	       gtk_file_chooser_set_current_folder(fc,c); 
-	  } else {
-	       gtk_file_chooser_set_filename(fc,c);
-	       if (savemode) {
-		    d = strrchr(c,'/');
-		    if (d != NULL && d[1] != 0)
-			 gtk_file_chooser_set_current_name(fc,d+1);
-	       }
-	       g_free(c);
-	  }
+	       file_is_directory(current_name)))
+	       gtk_file_chooser_set_current_folder(fc,current_name); 
+	  else if (savemode && !g_str_has_suffix(current_name,"/"))
+	       set_save_filename(fc,current_name);
+	  else
+	       gtk_file_chooser_set_filename(fc,current_name);
      }
      g_signal_connect(fc,"response",G_CALLBACK(response),&sr);
      gtk_widget_show(w);
@@ -159,15 +142,15 @@ gchar *get_directory(gchar *current_name, gchar *title_text)
 void get_filename_modify_extension(gchar *new_extension)
 {
      gchar *c,*d,*e,*f;
-     c = get_filename_internal_get_name();
+     c = gtk_file_chooser_get_filename(get_filename_fc);
+     if (c == NULL) return;
      d = strrchr(c,'.');
      e = strrchr(c,'/');
      if (d != NULL && (e == NULL || e < d))
 	  *d = 0;
      if (c[0] != 0 && (e == NULL || e[1] != 0)) {
-	  /* printf("%s\n",c); */
 	  f = g_strdup_printf("%s%s",c,new_extension);
-	  get_filename_internal_set_name(f);
+	  set_save_filename(get_filename_fc,f);
 	  g_free(f);
      }
      g_free(c);
