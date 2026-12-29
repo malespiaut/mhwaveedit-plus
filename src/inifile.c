@@ -37,6 +37,11 @@ struct inifile_setting {
      gchar *value;
 };
 
+/* A value that can't be written as it is gets written as \"value", with some
+ * characters as octal escapes. The backslash is there because older versions
+ * wrote values such as "/opt/my mixer" with their quotes and no escaping. */
+#define ESCAPED_PREFIX "\\\""
+
 static gboolean xisspace(gchar c)
 {
      return (c==' ' || c=='\t');
@@ -82,24 +87,25 @@ void inifile_init(void)
 	  while (*d!=0 && *d!=' ' && *d!='\t' && *d!='=') d++;
 	  if (*d == 0) {
 	       g_printerr(_("%s: Expected '=': %s\n"),ininame,c);
-	       break;
+	       continue;
 	  }
 	  *d = 0;
 	  d++;
 	  d = skipspace(d);
 	  if (*d!='=') {
 	       g_printerr(_("%s: Expected '=': %s\n"),ininame,c);
-	       break;
+	       continue;
 	  }
 	  d++;
-	  d = skipspace(d);
-	  if (*d==0) {
-	       g_printerr(_("%s: Expected value: %s\n"),ininame,c);
-	       break;
-	  }
-	  valuestart = d;
-	  g_hash_table_insert(settings,g_strdup(namestart),
-			      g_strdup(valuestart));
+	  valuestart = skipspace(d);
+	  if (g_str_has_prefix(valuestart,ESCAPED_PREFIX) &&
+	      g_str_has_suffix(valuestart+strlen(ESCAPED_PREFIX),"\"")) {
+	       valuestart += strlen(ESCAPED_PREFIX);
+	       valuestart[strlen(valuestart)-1] = 0;
+	       d = g_strcompress(valuestart);
+	  } else
+	       d = g_strdup(valuestart);
+	  g_hash_table_insert(settings,g_strdup(namestart),d);
      }
      e_fclose(f);
      g_free(c);
@@ -120,7 +126,7 @@ guint32 inifile_get_guint32(gchar *setting, guint32 defaultValue)
      c = inifile_get(setting, NULL);
      if (c) {
 	  ui = strtoul(c,&d,10);
-	  if (*d==0) return ui;
+	  if (d!=c && *d==0) return ui;
 	  inifile_set_guint32(setting,defaultValue);
      }
      return defaultValue;
@@ -133,7 +139,7 @@ gint32 inifile_get_gint32(gchar *setting, gint32 defaultValue)
      c = inifile_get(setting, NULL);
      if (c) {
 	  ui = strtol(c,&d,10);
-	  if (*d==0) return ui;
+	  if (d!=c && *d==0) return ui;
 	  inifile_set_gint32(setting,defaultValue);
      }
      return defaultValue;
@@ -146,7 +152,7 @@ gfloat inifile_get_gfloat(gchar *setting, gfloat defaultValue)
      c = inifile_get(setting,NULL);
      if (c) {
 	  x = strtod(c,&d);
-	  if (*d==0) return (gfloat)x;
+	  if (d!=c && *d==0) return (gfloat)x;
 	  inifile_set_gfloat(setting,defaultValue);
      }
      return defaultValue;
@@ -221,11 +227,30 @@ gboolean inifile_set_gfloat(gchar *setting, gfloat value)
      return inifile_set(setting,c);
 }
 
+static gboolean needs_escape(gchar *value)
+{
+     return (*value == 0 || strpbrk(value,"#\n") != NULL ||
+	     xisspace(*value) || xisspace(value[strlen(value)-1]) ||
+	     g_str_has_prefix(value,ESCAPED_PREFIX));
+}
+
 static void do_save_setting(gchar *setting, gchar *value, EFILE *f)
 {
+     GString *s;
+     gchar *c;
      e_fwrite(setting,strlen(setting),f);
      e_fwrite(" = ",3,f);
-     e_fwrite(value,strlen(value),f);
+     if (needs_escape(value)) {
+	  s = g_string_new(ESCAPED_PREFIX);
+	  for (c=value; *c!=0; c++) {
+	       if (strchr("#\n\\",*c)) g_string_append_printf(s,"\\%03o",*c);
+	       else g_string_append_c(s,*c);
+	  }
+	  g_string_append_c(s,'"');
+	  e_fwrite(s->str,s->len,f);
+	  g_string_free(s,TRUE);
+     } else
+	  e_fwrite(value,strlen(value),f);
      e_fwrite("\n",1,f);
 }
 
