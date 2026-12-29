@@ -688,7 +688,7 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 					  GtkSelectionData *selection_data, 
 					  guint info, guint t)
 {
-     gchar *c,*d,*e,*f;
+     gchar *c,*d,*e,*f,*pos;
      gint len = gtk_selection_data_get_length(selection_data);
      if (len > 0) {
 	  
@@ -700,7 +700,8 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 	  gtk_drag_finish(dc, TRUE, FALSE, t);
 	  
 	  /* Split into files */
-	  for (d=strtok(c,"\n\r"); d!=NULL; d=strtok(NULL,"\n\r")) {
+	  for (d=strtok_r(c,"\n\r",&pos); d!=NULL; 
+	       d=strtok_r(NULL,"\n\r",&pos)) {
 	       e = strchr(d,':');
 	       if (e == NULL) continue;
 	       *e = 0;
