@@ -95,7 +95,9 @@ static struct sound_driver drivers[] = {
        alsa_output_clear_buffers,NULL,alsa_needs_polling,
        input_supported_true,  
        alsa_input_select_format, alsa_input_store, alsa_input_stop,
-       alsa_input_stop_hint,alsa_input_overrun_count },     
+       /* No stop hint: snd_pcm_drain() never returns with the pulse plugin,
+	* and the kernel refuses to give the last captured data after it. */
+       NULL,alsa_input_overrun_count },     
 #endif
 
 #ifdef HAVE_JACK
