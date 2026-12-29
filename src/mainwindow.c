@@ -973,11 +973,13 @@ static void edit_mixpaste(GtkMenuItem *menuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      Chunk *c,*p,*y,*d=clipboard;
-     off_t partlen;
+     off_t partlen,cp;
      if (w->doc == NULL) {
 	  mainwindow_set_chunk(w,clipboard,NULL);
 	  return;
      }
+     /* Playback moves the cursor during the conversion and the mix */
+     cp = w->doc->cursorpos;
 
      if (!dataformat_equal(&(w->doc->chunk->format),&(d->format))) {
 	  d = chunk_convert(d,&(w->doc->chunk->format),dither_editing,
@@ -985,15 +987,17 @@ static void edit_mixpaste(GtkMenuItem *menuitem, gpointer user_data)
 	  if (d == NULL) return;
      }
 
-     p = chunk_get_part(w->doc->chunk,w->doc->cursorpos,d->length);
+     p = chunk_get_part(w->doc->chunk,cp,d->length);
      partlen = p->length;
      y = chunk_mix(p,d,dither_editing,w->statusbar);
      object_sink(p);
-     if (!y) return;
-     c = chunk_replace_part(w->doc->chunk,w->doc->cursorpos,partlen,y);
+     if (!y) {
+	  object_sink(d);
+	  return;
+     }
+     c = chunk_replace_part(w->doc->chunk,cp,partlen,y);
      object_sink(y);
-     document_update_select(w->doc, c, 0, 0, w->doc->cursorpos,
-			    w->doc->cursorpos + d->length);
+     document_update_select(w->doc, c, 0, 0, cp, cp + d->length);
      object_sink(d);
 }
 
