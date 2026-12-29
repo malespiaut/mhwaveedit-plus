@@ -27,6 +27,7 @@
 #include <errno.h>
 #include <gtk/gtk.h>
 #include "um.h"
+#include "textlist.h"
 #include "main.h"
 #include "mainloop.h"
 #include "gettext.h"
@@ -249,23 +250,22 @@ gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue,
      return FALSE;     
 }
 
-static gpointer user_choice_choice;
+static int user_choice_choice;
 
 static gboolean echo_func(GtkWidget *widget, GdkEvent *event, gpointer user_data)
 {
      return *((int *)user_data) == MR_OK;
 }
 
-static void user_choice_select_child(GtkList *list, GtkWidget *widget,
-				     gpointer user_data)
+static void user_choice_select(TextList *list, gpointer user_data)
 {
-     user_choice_choice = g_object_get_data(G_OBJECT(widget),"choice");
+     user_choice_choice = text_list_selected_index(list);
 }
 
 gint user_choice(gchar **choices, guint def, gchar *windowtitle, 
 		 gchar *windowtext, gboolean allow_cancel)
 {
-     GtkWidget *a,*b,*c,*d,*list=NULL,*w;
+     GtkWidget *a,*b,*c,*d,*list;
      guint i;
      a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
@@ -293,17 +293,14 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
 				    GTK_POLICY_AUTOMATIC);
      gtk_widget_set_usize(GTK_WIDGET(c),-1,300);
      gtk_box_pack_start(GTK_BOX(b),c,TRUE,TRUE,0);
-     d = list = gtk_list_new();
-     gtk_list_set_selection_mode(GTK_LIST(list),GTK_SELECTION_SINGLE);
-     for (i=0; choices[i]!=NULL; i++) {
-	  w = gtk_list_item_new_with_label(choices[i]);
-	  g_object_set_data(G_OBJECT(w),"choice",choices+i);
-	  gtk_container_add(GTK_CONTAINER(list),w);
-	  if (i == def) gtk_list_select_child(GTK_LIST(list),w);
-     }
-     g_signal_connect(list,"select_child",
-		      G_CALLBACK(user_choice_select_child),NULL);
-     gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(c),d);
+     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(c),GTK_SHADOW_IN);
+     list = text_list_new();
+     for (i=0; choices[i]!=NULL; i++)
+	  text_list_append(TEXT_LIST(list),choices[i],NULL);
+     text_list_set_selection(TEXT_LIST(list),def);
+     g_signal_connect(list,"selection_changed",G_CALLBACK(user_choice_select),
+		      NULL);
+     gtk_container_add(GTK_CONTAINER(c),list);
      c = gtk_hseparator_new();
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      
@@ -325,7 +322,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
 	  gtk_container_add(GTK_CONTAINER(c),d);
      }
 
-     user_choice_choice = choices+def;
+     user_choice_choice = def;
      modal_result = MR_CANCEL;
      gtk_widget_show_all(a);
 
@@ -336,6 +333,6 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      g_assert(modal_result==MR_OK || allow_cancel);
 
      if (modal_result==MR_CANCEL) return -1;
-     else return (guint) (((gchar **)user_choice_choice)-choices);
+     else return user_choice_choice;
 }
 
