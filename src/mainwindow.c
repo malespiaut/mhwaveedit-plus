@@ -1060,6 +1060,8 @@ static void view_zoomtoselection(GtkMenuItem *menuitem, gpointer user_data)
 {
      Document *d;
      d = MAINWINDOW(user_data)->doc;
+     /* The > key gets here even when nothing is selected */
+     if (d->selstart == d->selend) return;
      document_set_view(d,d->selstart,d->selend);
 }
 
