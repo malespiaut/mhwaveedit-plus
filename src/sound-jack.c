@@ -637,6 +637,11 @@ static guint mhjack_output_play(gchar *buffer, guint bufsize)
 	  /* The caller wants to drain the buffers, therefore set the 
 	   * is_stopping flag so underrun messages aren't displayed. */
 	  pctrl |= (MHJACK_PLAY | MHJACK_STOP);
+	  if (mhjack.refill) {
+	       /* No more data comes to complete the refill */
+	       pctrl = MHJACK_NEWSKIP(pctrl,mhjack.refillpos);
+	       mhjack.refill = FALSE;
+	  }
 	  mhjack.procctrl = pctrl;
 	  return mhjack_ringbuffer_space(FALSE,TRUE);
      }

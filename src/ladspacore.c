@@ -200,7 +200,7 @@ static void ladspa_path_foreach(void (*function)(gchar *dirname,
 						 gpointer user_data),
 				gpointer user_data)
 {
-     gchar *p,*c;    
+     gchar *p,*c,*pos;
 
      p = getenv("LADSPA_PATH");
      if (p == NULL) {
@@ -210,10 +210,10 @@ static void ladspa_path_foreach(void (*function)(gchar *dirname,
 	     return; */
      }
      p = g_strdup(p);
-     c = strtok(p,":");
+     c = strtok_r(p,":",&pos);
      while (c != NULL) {
 	  function(c,user_data);
-	  c = strtok(NULL,":");
+	  c = strtok_r(NULL,":",&pos);
      }
      free(p);
 

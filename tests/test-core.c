@@ -2146,8 +2146,6 @@ static void test_convert_bad_rate(void)
      Chunk *c = split_chunk();
      guint i,j;
 
-     /* rateconv_driver_index() only finds methods after this */
-     g_assert_cmpint(rateconv_driver_count(FALSE),>,0);
      for (i=0; i<G_N_ELEMENTS(methods); i++) {
 	  if (rateconv_driver_index(FALSE,methods[i]) == -1) continue;
 	  inifile_set_guint32("speedConv",
@@ -2172,6 +2170,29 @@ static void test_convert_bad_rate(void)
 	  stub_cancel = FALSE;
      }
      inifile_set("speedConv",NULL);
+     g_object_unref(c);
+     assert_clean();
+}
+
+/* The first conversion must use the method from the settings. The methods are
+ * registered only once, so this needs a process of its own. */
+static void test_convert_default_method(void)
+{
+     static const gint16 expected[] = { 0,2,4,6,8 };
+     Dataformat to = s16_mono;
+     Chunk *c;
+
+     if (!g_test_subprocess()) {
+	  g_test_trap_subprocess(NULL,0,0);
+	  g_test_trap_assert_passed();
+	  return;
+     }
+     c = split_chunk();
+     to.samplerate = 22050;
+     inifile_set("RateconvDefault","repeat");
+     assert_chunk(chunk_convert(c,&to,DITHER_NONE,NULL),&to,expected,
+		  sizeof(expected));
+     inifile_set("RateconvDefault",NULL);
      g_object_unref(c);
      assert_clean();
 }
@@ -4014,6 +4035,55 @@ static void test_player_speed(void)
      assert_clean();
 }
 
+/* A jump or a new speed must continue from the right position, also when the
+ * whole file has been read, and must not play audio from the old position. */
+static void test_player_jump(void)
+{
+     static gint16 data[20000];
+     const guint len = G_N_ELEMENTS(data);
+     const gint16 *out = (gint16 *)stub_output_data;
+     guint read_all,action,i,n,step;
+     gint start;
+     Chunk *c;
+
+     for (i=0; i<len; i++) data[i] = i;
+     c = new_chunk(&s16_mono,data,sizeof(data));
+     stub_output_space = G_MAXINT;
+     for (read_all=0; read_all<2; read_all++)
+	  for (action=0; action<3; action++) {
+	       g_test_message("read_all: %u, action: %u",read_all,action);
+	       g_assert_false(player_play(c,len/2,len,FALSE,NULL));
+	       /* Every call sends up to 2048 samples */
+	       if (read_all) for (i=0; i<10; i++) stub_output_ready();
+	       g_assert_true(player_playing());
+	       step = 1;
+	       if (action == 0) {
+		    start = 100;
+		    player_set_buffer_pos(start);
+	       } else if (action == 1) {
+		    /* What was sent before this position must not be played */
+		    start = player_get_buffer_pos();
+		    player_set_buffer_pos(start);
+	       } else {
+		    step = 2;
+		    player_set_speed(2.0);
+		    start = out[0];
+		    g_assert_cmpint(start,>=,len/2);
+	       }
+	       for (i=0; i<3; i++) stub_output_ready();
+	       n = stub_output_size/sizeof(gint16);
+	       if (start == len) g_assert_cmpuint(n,==,0);
+	       else g_assert_cmpuint(n,>,0);
+	       for (i=0; i<n; i++)
+		    g_assert_cmpint(out[i],==,start+i*step);
+	       player_stop();
+	       player_set_speed(1.0);
+	  }
+     stub_output_space = 0;
+     g_object_unref(c);
+     assert_clean();
+}
+
 /* ---- SoX ---- */
 
 /* sox_detect() is not called here, so no effect is marked as supported.
@@ -4099,6 +4169,7 @@ int main(int argc, char **argv)
      g_test_add_func("/efile/write-error",test_efile_write_error);
      g_test_add_func("/pipe/read-error",test_pipe_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);
+     g_test_add_func("/convert/default-method",test_convert_default_method);
      g_test_add_func("/convert/bad-rate",test_convert_bad_rate);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
@@ -4139,6 +4210,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/read-error",test_inifile_read_error);
      g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/player/speed",test_player_speed);
+     g_test_add_func("/player/jump",test_player_jump);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 

@@ -59,7 +59,8 @@ static gboolean map_channels_dialog_apply(EffectDialog *ed)
 	  return TRUE;
      }
 
-     if (intbox_check(mcd->outchannels)) return TRUE;
+     if (intbox_check_limit(mcd->outchannels,1,8,_("output channels")))
+	  return TRUE;
 
      map_matrix = g_malloc(mcd->channels_in*mcd->channels_out*
 				   sizeof(gboolean));
