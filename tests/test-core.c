@@ -2146,6 +2146,8 @@ static void test_convert_bad_rate(void)
      Chunk *c = split_chunk();
      guint i,j;
 
+     /* rateconv_driver_index() only finds methods after this */
+     g_assert_cmpint(rateconv_driver_count(FALSE),>,0);
      for (i=0; i<G_N_ELEMENTS(methods); i++) {
 	  if (rateconv_driver_index(FALSE,methods[i]) == -1) continue;
 	  inifile_set_guint32("speedConv",
