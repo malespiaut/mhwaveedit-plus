@@ -39,6 +39,7 @@
 
 struct pipe_data {
      int fds[3];
+     pid_t pid;
      gchar *command;
      gpointer error_log;
 };
@@ -149,20 +150,24 @@ gpointer pipe_dialog_open_pipe(gchar *command, int *fds, gboolean open_out)
      pd->fds[0] = fds[0] = cmd_in[1];
      pd->fds[1] = fds[1] = cmd_out[0];
      pd->fds[2] = fds[2] = cmd_err[0];
+     pd->pid = p;
      pd->error_log = NULL;
      pd->command = g_strdup(command);
      return (gpointer)pd;
 }
 
-void pipe_dialog_close(gpointer handle)
+gboolean pipe_dialog_close(gpointer handle)
 {
+     int status;
+     pid_t p;
      struct pipe_data *pd = (struct pipe_data *)handle;
      if (pd->fds[0] != 0) close(pd->fds[0]);
      if (pd->fds[1] != 0) close(pd->fds[1]);
      close(pd->fds[2]);
+     do p = waitpid(pd->pid,&status,0); while (p == -1 && errno == EINTR);
      g_free(pd->command);
      g_free(pd);
-     wait(NULL);
+     return (p == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0);
 }
 
 gboolean pipe_dialog_error_check(gpointer handle)
@@ -199,7 +204,7 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
 					  int dither_mode, off_t *clipcount)
 {
      int fds[3],bs,bp,i;
-     gboolean writing=TRUE;
+     gboolean writing=TRUE,failed=FALSE;
      gboolean send_header = sendwav;
      off_t ui,read_bytes=0;
      gchar *inbuf=NULL,*outbuf,*c;
@@ -317,6 +322,7 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
 		    if (errno == EPIPE) { 
 			 /* printf("Writing: Broken pipe.\n"); */
 			 writing = FALSE; 
+			 failed = TRUE;
 			 continue; 
 		    }
 		    if (errno == EINTR) continue;
@@ -328,6 +334,16 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
 	  }
      }
      
+     /* Without this, the program could lose its standard error and fail while
+      * it is finishing the output file. */
+     while (!do_read) {
+	  FD_ZERO(&rset);
+	  FD_SET(fds[2],&rset);
+	  i = select(fds[2]+1,&rset,NULL,NULL,NULL);
+	  if (i == -1 && errno == EINTR) continue;
+	  if (!pipe_dialog_error_check(pipehandle)) break;
+     }
+
      /* Check for any remaining data sent to standard error */
      while (pipe_dialog_error_check(pipehandle)) { }
      
@@ -335,7 +351,7 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
      g_free(inbuf);
      g_free(outbuf);
      chunk_close(ch);
-     pipe_dialog_close(pipehandle);
+     if (pipe_dialog_close(pipehandle)) failed = TRUE;
      status_bar_end_progress(bar);
 
      if (do_read && !read_bytes) {
@@ -344,7 +360,7 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
 	  return NULL;
      }
 
-     if (sent_all) *sent_all = !writing;
+     if (sent_all) *sent_all = !failed;
      
      return do_read ? tempfile_finished(ct) : NULL;
 

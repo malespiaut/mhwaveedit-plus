@@ -27,6 +27,7 @@
 #include "stubs.h"
 
 int stub_message_count = 0;
+gboolean stub_cancel = FALSE;
 
 /* ---- coreui.h ---- */
 
@@ -53,7 +54,11 @@ int user_message(char *msg, int type)
 void status_bar_begin_progress(StatusBar *sb, off_t progress_length,
 			       gchar *description) { }
 void status_bar_end_progress(StatusBar *sb) { }
-gboolean status_bar_progress(StatusBar *sb, off_t progress) { return FALSE; }
+gboolean status_bar_progress(StatusBar *sb, off_t progress)
+{
+     return stub_cancel;
+}
+
 off_t status_bar_get_progress(StatusBar *sb) { return 0; }
 
 /* The tests must not get to the functions below. */

@@ -29,7 +29,8 @@
 
 gpointer pipe_dialog_open_pipe(gchar *command, int *fds, gboolean open_out);
 gboolean pipe_dialog_error_check(gpointer handle);
-void pipe_dialog_close(gpointer handle);
+/* Returns TRUE if the command failed */
+gboolean pipe_dialog_close(gpointer handle);
 void pipe_dialog_close_input(gpointer handle);
 
 Chunk *pipe_dialog_pipe_chunk(Chunk *chunk, gchar *command, gboolean sendwav, 

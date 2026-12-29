@@ -221,6 +221,9 @@ Chunk *chunk_convert_sampletype(Chunk *chunk, Dataformat *newtype)
      memcpy(&newformat,newtype,sizeof(Dataformat));
      newformat.samplerate = chunk->format.samplerate;
      newformat.channels = chunk->format.channels;
+     newformat.samplebytes = newformat.samplesize * newformat.channels;
+
+     if (chunk->parts == NULL) return chunk_new_empty(&newformat,0);
 
      for (l=chunk->parts; l!=NULL; l=l->next) {
 	  dp = (DataPart *)(l->data);
@@ -248,6 +251,14 @@ static Chunk *chunk_ds_remap(Chunk *chunk, int new_channels, int *map)
      Datasource *new_ds;
      Chunk *new_chunk,*new_chunk_part;
      Chunk *res = NULL, *c;
+     Dataformat fmt;
+     if (chunk->parts == NULL) {
+	  g_free(map);
+	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
+	  fmt.channels = new_channels;
+	  fmt.samplebytes = fmt.samplesize * new_channels;
+	  return chunk_new_empty(&fmt,0);
+     }
      for (l=chunk->parts; l!=NULL; l=l->next) {
 	  dp = (DataPart *)l->data;
 	  new_ds = datasource_channel_map(dp->ds,new_channels,map);
