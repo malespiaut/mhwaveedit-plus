@@ -73,7 +73,7 @@ contents without the frame.
 | File | Shows |
 |------|-------|
 | `position-cursor.png` | "Position cursor" (`gotodialog.c`) |
-| `insert-silence.png`, `normalize-to.png` | "Insert Silence" and "Normalize to..." (`user_input()` in `um.c`) |
+| `insert-silence.png`, `normalize-to.png` | "Insert Silence" and "Normalize to..." (`user_input_float()` in `um.c`) |
 | `message-error-*.png` | Error messages: missing file, failed command, bad time limit, unknown sound driver |
 | `message-warning-*.png` | Warnings: clipping, file not changed, delete session |
 | `message-question-*.png` | Yes/No/Cancel: save changes, overwrite |

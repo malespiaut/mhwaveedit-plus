@@ -22,7 +22,7 @@
 #include <config.h>
 
 #include <gtk/gtk.h>
-#include "coreui.h"
+#include "um.h"
 #include "inifile.h"
 #include "formatselector.h"
 #include "int_box.h"
@@ -72,6 +72,7 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      w = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
      gtk_window_set_title(w,_("Unknown file format"));
      gtk_window_set_modal(w,TRUE);
+     set_dialog_parent(w);
      gtk_container_set_border_width(GTK_CONTAINER(w),5);
      g_signal_connect(w,"destroy",G_CALLBACK(rawdialog_destroy),NULL);
      a = gtk_vbox_new(FALSE,3);

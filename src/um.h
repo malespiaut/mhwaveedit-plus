@@ -25,8 +25,11 @@
 #include <gtk/gtk.h>
 #include "coreui.h"
 
-gchar *user_input(gchar *label, gchar *title, gchar *defvalue, 
-		  gboolean (*validator)(gchar *c), GtkWindow *below);
+/* Attaches a new dialog to the window that the user works in, and centers it 
+ * there. Call this before the dialog is shown. */
+void set_dialog_parent(GtkWindow *dialog);
+
+/* Asks for a number. Returns TRUE if the user cancelled. */
 gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue, 
 			  GtkWindow *below, gfloat *result);
 

@@ -70,7 +70,7 @@ off_t status_bar_get_progress(StatusBar *sb) { return 0; }
 /* The tests must not get to the functions below. */
 
 gint user_choice(gchar **choices, guint def, gchar *windowtitle,
-		 gchar *windowtext, gboolean allow_cancel)
+		 gchar *windowtext)
 {
      g_assert_not_reached();
 }
