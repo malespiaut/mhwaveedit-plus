@@ -75,7 +75,8 @@ static void findtop(VolumeDialog *v)
      /* Read error or Esc */
      if (stopped && peak < 1.0) return;
      f = 100.0 * maximum_float_value(&(d->chunk->format)) / peak;
-     if (f < 100.0) f = 100.0;
+     /* Silence gives an infinite value */
+     if (f < 100.0 || isinf(f)) f = 100.0;
      floatbox_set(v->start_percent,f);
      floatbox_set(v->end_percent,f);
 }
