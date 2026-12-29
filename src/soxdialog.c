@@ -521,6 +521,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 	  attach_label(_("Input level (dB)"),b,0,0);
 	  attach_label(_("Output level (dB)"),b,1,0);
+	  sd->i1 = COMPAND_LINES;
 	  sd->fba[0] = g_malloc(COMPAND_LINES*sizeof(Floatbox *));
 	  sd->fba[1] = g_malloc(COMPAND_LINES*sizeof(Floatbox *));
 	  for (i=0; i<COMPAND_LINES; i++) {
