@@ -80,6 +80,7 @@ configure_file(output: 'config.h', configuration: conf)
 
 subdir('docgen')
 subdir('src')
+subdir('tests')
 if get_option('nls')
   subdir('po')
 endif
