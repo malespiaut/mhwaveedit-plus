@@ -2843,6 +2843,48 @@ static void test_inifile_private(void)
      assert_clean();
 }
 
+/* When root saves the file of a user, it must still belong to the user */
+static void test_inifile_owner(void)
+{
+     const gchar *home = g_getenv("HOME");
+     gchar *filename = config_filename();
+     gchar *dir = g_path_get_dirname(filename);
+     struct stat st;
+
+     inifile_set("testOwner","1");
+     inifile_save();
+     if (geteuid() != 0 || chown(filename,1,1) != 0)
+	  g_test_skip("Must be root");
+     else {
+	  g_assert_no_errno(chown(home,1,1));
+	  g_assert_no_errno(chown(dir,1,1));
+	  inifile_set("testOwner","2");
+	  inifile_save();
+	  g_assert_cmpuint(geteuid(),==,0);
+	  g_assert_no_errno(stat(filename,&st));
+	  g_assert_cmpuint(st.st_uid,==,1);
+	  g_assert_cmpuint(st.st_gid,==,1);
+	  g_assert_cmpuint(st.st_mode&07777,==,0600);
+	  assert_config(filename,"\ntestOwner = 2\n");
+
+	  /* The save must not use the rights of root in the user's folder */
+	  g_assert_no_errno(chown(dir,0,0));
+	  inifile_set("testOwner","3");
+	  inifile_save();
+	  g_assert_cmpint(stub_message_count,==,1);
+	  stub_message_count = 0;
+	  g_assert_cmpuint(geteuid(),==,0);
+	  assert_config(filename,"\ntestOwner = 2\n");
+
+	  g_assert_no_errno(chown(home,0,0));
+	  g_unlink(filename);
+     }
+     inifile_set("testOwner",NULL);
+     g_free(dir);
+     g_free(filename);
+     assert_clean();
+}
+
 /* A failed save must keep the old file, and leave no other file */
 static void test_inifile_failed(void)
 {
@@ -2991,6 +3033,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/old-file",test_inifile_old_file);
      g_test_add_func("/inifile/plain-file",test_inifile_plain_file);
      g_test_add_func("/inifile/private",test_inifile_private);
+     g_test_add_func("/inifile/owner",test_inifile_owner);
      g_test_add_func("/inifile/failed",test_inifile_failed);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();

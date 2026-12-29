@@ -275,7 +275,8 @@ static gchar *follow_links(gchar *filename)
 static gboolean save_file(gchar *filename, GString *s)
 {
      struct stat st;
-     gboolean exists,b;
+     gboolean exists,as_owner,b;
+     gid_t gid = getegid();
      GError *err = NULL;
      EFILE *f;
      gchar *c;
@@ -298,21 +299,30 @@ static gboolean save_file(gchar *filename, GString *s)
 	  return e_fclose(f) || b;
      }
 
+     /* When root saves the file of a user, the user must be able to read the new
+      * file. It is saved as that user, who could otherwise swap in links while
+      * root changes files in the user's folder. */
+     as_owner = (exists && geteuid() == 0 && st.st_uid != 0);
+     if (as_owner &&
+	 (setegid(st.st_gid) != 0 || seteuid(st.st_uid) != 0)) {
+	  user_perror(filename);
+	  if (setegid(gid) != 0) console_perror(filename);
+	  return TRUE;
+     }
+
      /* The file has names of recent files, so only the user may read it. The
       * new file gets the mode of the old one. This may fail, since some file
       * systems don't have modes. */
      if (exists) chmod(filename,0600);
-     if (!g_file_set_contents_full(filename,s->str,s->len,
-				   G_FILE_SET_CONTENTS_CONSISTENT,0600,&err)) {
+     b = !g_file_set_contents_full(filename,s->str,s->len,
+				   G_FILE_SET_CONTENTS_CONSISTENT,0600,&err);
+     if (as_owner && (seteuid(0) != 0 || setegid(gid) != 0))
+	  console_perror(filename);
+     if (b) {
 	  user_error(err->message);
 	  g_error_free(err);
-	  return TRUE;
      }
-     /* When root saves the file of a user, the user must be able to read it */
-     if (exists && st.st_uid != geteuid() &&
-	 chown(filename,st.st_uid,st.st_gid) != 0)
-	  console_perror(filename);
-     return FALSE;
+     return b;
 }
 
 void inifile_save(void)
