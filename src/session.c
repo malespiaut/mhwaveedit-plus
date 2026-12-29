@@ -36,7 +36,6 @@
 #include "util.h"
 
 static int current_id = 0;
-static gchar *session_dir;
 static EFILE *current_file;
 GList *session_list = NULL;
 /* static EFILE *current_session = NULL; */
@@ -51,6 +50,7 @@ void session_init(int *argc, char **argv)
 {
      int highest_id = 0;
      gchar *c,*p,*q;
+     g_autofree gchar *session_dir = NULL;
      DIR *d;     
      struct dirent *de;
      int i,j,k,l,m,n;
@@ -256,6 +256,7 @@ gboolean session_delete(struct session *s)
      g_list_free(s->datafiles);
      g_free(s->logfile);
      session_list = g_list_remove(session_list, s);
+     g_free(s);
      
      return FALSE;
 }
