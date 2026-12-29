@@ -861,7 +861,6 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_window_set_title(GTK_WINDOW(obj),_("Record"));
      gtk_window_set_modal(GTK_WINDOW(obj),TRUE);
      gtk_window_set_default_size(GTK_WINDOW(obj),320,400);
-     set_dialog_parent(GTK_WINDOW(obj));
      gtk_container_set_border_width(GTK_CONTAINER(obj),10);
 
      g_signal_connect(obj,"delete_event",
@@ -1027,6 +1026,8 @@ Chunk *record_dialog_execute(int *noverruns, off_t overrun_locs[10])
      int i;
 
      rd = RECORD_DIALOG(g_object_new(record_dialog_get_type(),NULL));
+     /* Not in init: g_object_new() resets the parent after it */
+     set_dialog_parent(GTK_WINDOW(rd));
      record_dialog_stopflag = FALSE;
      current_dialog = rd;
      gtk_widget_show(GTK_WIDGET(rd));
