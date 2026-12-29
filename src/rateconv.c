@@ -706,8 +706,9 @@ gboolean rateconv_rate_supported(const gchar *driver_id, guint32 inrate,
      if (g_str_has_prefix(driver_id,"src"))
 	  return src_is_valid_ratio((gdouble)(guint32)outrate / inrate);
 #endif
-     /* SoX (measured with SoX_ng 14.8) uses about 10 bytes of memory for each
-      * Hz of the output rate, so set a limit */
+     /* The memory SoX needs grows quickly with the ratio, so use the same limit
+      * as libsamplerate. At the limit, SoX_ng 14.8 used over 1 GB for 20 seconds
+      * of 44100 Hz mono, and more for higher rates or more channels. */
      if (g_str_has_prefix(driver_id,"sox")) return outrate / inrate <= 256.0;
      return TRUE;
 }
