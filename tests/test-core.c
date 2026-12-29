@@ -1315,6 +1315,69 @@ static void test_sndfile_short(void)
      g_free(buf);
      assert_clean();
 }
+
+/* FLAC files written to a pipe have no length in the header */
+static void test_sndfile_no_length(void)
+{
+     static const struct { int subtype,channels; } formats[] = {
+	  { SF_FORMAT_PCM_S8,1 }, { SF_FORMAT_PCM_16,1 }, { SF_FORMAT_PCM_16,2 }
+     };
+     const guint n = 3000;
+     gchar *filename = g_build_filename(g_getenv("HOME"),"nolength",NULL);
+     gint16 *data = g_new(gint16,2*n), *buf = g_new(gint16,2*n);
+     gchar *file;
+     gsize size;
+     SF_INFO info;
+     SNDFILE *s;
+     Chunk *c;
+     ChunkHandle *ch;
+     guint i,j;
+
+     for (i=0; i<2*n; i++) data[i] = (i*2654435761u) >> 18;
+     for (j=0; j<G_N_ELEMENTS(formats); j++) {
+	  memset(&info,0,sizeof(info));
+	  info.samplerate = 44100;
+	  info.channels = formats[j].channels;
+	  info.format = SF_FORMAT_FLAC|formats[j].subtype;
+	  s = sf_open(filename,SFM_WRITE,&info);
+	  if (s == NULL) {
+	       g_test_skip("FLAC is not supported");
+	       break;
+	  }
+	  g_assert_cmpint(sf_writef_short(s,data,n),==,n);
+	  sf_close(s);
+	  /* Clear the 36-bit sample count, which ends at byte 26 */
+	  g_assert_true(g_file_get_contents(filename,&file,&size,NULL));
+	  g_assert_cmpint(size,>,26);
+	  file[21] &= 0xF0;
+	  memset(file+22,0,4);
+	  g_assert_true(g_file_set_contents(filename,file,size,NULL));
+	  g_free(file);
+	  s = sf_open(filename,SFM_READ,&info);
+	  g_assert_cmpint(info.frames,==,SF_COUNT_MAX);
+	  sf_close(s);
+
+	  c = chunk_load(filename,DITHER_NONE,NULL);
+	  g_assert_nonnull(c);
+	  g_object_ref_sink(c);
+	  g_assert_cmpint(c->length,==,n);
+	  size = n*c->format.samplebytes;
+	  ch = chunk_open(c);
+	  g_assert_cmpint(chunk_read_array(ch,0,size,(gchar *)buf,DITHER_NONE,
+					   NULL),==,size);
+	  chunk_close(ch);
+	  if (c->format.samplesize == 1)
+	       for (i=0; i<n; i++)
+		    g_assert_cmpint(((gint8 *)buf)[i],==,data[i]>>8);
+	  else g_assert_cmpmem(buf,size,data,size);
+	  g_object_unref(c);
+     }
+     g_unlink(filename);
+     g_free(filename);
+     g_free(data);
+     g_free(buf);
+     assert_clean();
+}
 #endif
 
 /* The commands that read through a whole chunk */
@@ -2628,6 +2691,7 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/clip",test_sndfile_clip);
      g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
      g_test_add_func("/sndfile/short",test_sndfile_short);
+     g_test_add_func("/sndfile/no-length",test_sndfile_no_length);
 #endif
      g_test_add_func("/chunk/read-error",test_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);

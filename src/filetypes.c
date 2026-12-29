@@ -955,6 +955,13 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      f.samplerate = info.samplerate;
      f.channels = info.channels;
      f.samplebytes = f.channels * f.samplesize;
+     /* Libsndfile 1.2.2 reports SF_COUNT_MAX frames for FLAC files without a
+      * stored length. Limit it so that sizes in bytes don't overflow. */
+     if (info.frames >= SF_COUNT_MAX / f.samplebytes) {
+	  info.frames = SF_COUNT_MAX / f.samplebytes;
+	  info.seekable = 0;
+	  estimated = TRUE;
+     }
      ds = g_object_new(datasource_get_type(),NULL);
      ds->type = DATASOURCE_SNDFILE;
      memcpy(&(ds->format),&f,sizeof(f));
