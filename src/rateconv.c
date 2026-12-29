@@ -165,6 +165,9 @@ static int rateconv_src_read(gpointer convdata, gpointer buf, guint bufsize)
 	  return -1;
      }
      rf = cd->data.output_frames_gen;
+     /* Nothing more will come, so rateconv_src_hasdata must return FALSE */
+     if (rf == 0 && cd->data.end_of_input)
+	  cd->data.input_frames_used = cd->data.input_frames;
      if (rf > 0)
 	  convert_array(cd->data.data_out, &dataformat_single, buf,
 			&(cd->format), rf * cd->format.channels, 
@@ -270,7 +273,11 @@ static gpointer sox_new(struct driver_data *driver, gboolean realtime,
 static void sox_destroy(gpointer convdata)
 {
      struct convdata_sox *cd = (struct convdata_sox *)convdata;
-     if (cd->pipehandle != NULL) pipe_dialog_close(cd->pipehandle);
+     if (cd->pipehandle != NULL) {
+	  /* SoX may not notice that the pipes were closed */
+	  pipe_dialog_kill(cd->pipehandle);
+	  pipe_dialog_close(cd->pipehandle);
+     }
      g_free(cd->tmpbuf);
      g_free(cd->tmpbuf_in);
      g_free(convdata);
@@ -384,7 +391,7 @@ static gint sox_read_main(struct convdata_sox *cd, gpointer buf, guint bufsize)
     
 
      if (cd->tmpbuf_in_size > 0) {
-	  if (!fd_canread(cd->fds[1]) && cd->close_status < 2) return 0;
+	  if (!fd_canread(cd->fds[1])) return 0;
 	  i = read(cd->fds[1],cd->tmpbuf_in+cd->tmpbuf_in_size,
 		   cd->format.samplebytes - cd->tmpbuf_in_size);
 	  if (i == -1) {
@@ -399,7 +406,6 @@ static gint sox_read_main(struct convdata_sox *cd, gpointer buf, guint bufsize)
 	       return 0;
 	  }
 	  cd->tmpbuf_in_size += i;
-	  /* Returning 0 here would be taken as end of data, read the rest */
 	  if (cd->tmpbuf_in_size < cd->format.samplebytes)
 	       return sox_read_main(cd,buf,bufsize);
 	  memcpy(buf,cd->tmpbuf_in,cd->format.samplebytes);
@@ -409,7 +415,7 @@ static gint sox_read_main(struct convdata_sox *cd, gpointer buf, guint bufsize)
 	  if (i == -1) return -1;
 	  return cd->format.samplebytes + i;
      }
-     if (!fd_canread(cd->fds[1]) && cd->close_status < 2) return 0;
+     if (!fd_canread(cd->fds[1])) return 0;
      i = read(cd->fds[1],buf,bufsize);
      if (i == -1) {
 	  c = g_strdup_printf(_("Error reading from sub process: %s"),
@@ -689,6 +695,21 @@ gboolean rateconv_prefers_float(const gchar *driver_id)
 	       return d->prefers_float;	  
      }
      return FALSE;
+}
+
+gboolean rateconv_rate_supported(const gchar *driver_id, guint32 inrate,
+				 gdouble outrate)
+{
+     /* This is FALSE for NaN as well */
+     if (!(outrate >= 1.0 && outrate <= G_MAXINT)) return FALSE;
+#ifdef HAVE_LIBSAMPLERATE
+     if (g_str_has_prefix(driver_id,"src"))
+	  return src_is_valid_ratio((gdouble)(guint32)outrate / inrate);
+#endif
+     /* SoX (measured with SoX_ng 14.8) uses about 10 bytes of memory for each
+      * Hz of the output rate, so set a limit */
+     if (g_str_has_prefix(driver_id,"sox")) return outrate / inrate <= 256.0;
+     return TRUE;
 }
 
 rateconv *rateconv_new(gboolean realtime, const char *driver_id, 

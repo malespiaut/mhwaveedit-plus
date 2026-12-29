@@ -121,6 +121,7 @@ static rateconv *conv;
 static const gchar *conv_driver;
 static guint32 conv_outrate;
 static int conv_dither_mode;
+static StatusBar *conv_bar;
 
 static gboolean chunk_convert_samplerate_proc(void *in, guint sample_size,
 					      chunk_writeout_func out_func,
@@ -152,8 +153,13 @@ static gboolean chunk_convert_samplerate_proc(void *in, guint sample_size,
 	  k = rateconv_read(conv,buf,bufsize);
 	  /* printf("rateconv_read: tried=%d, got=%d\n",(int)bufsize,k); */
 	  if (k == -1) return TRUE;
-	  if (k == 0 && sample_size == 0) return FALSE;
+	  if (k == 0 && sample_size == 0 && !rateconv_hasdata(conv))
+	       return FALSE;
 	  if (k>0 && out_func(id,buf,k)) return TRUE;
+	  /* There can be a lot of output for each block of input, and SoX can
+	   * need a long time after the last one */
+	  if ((k>0 || sample_size == 0) && status_bar_progress(conv_bar,0))
+	       return TRUE;
      }
 }
 
@@ -164,8 +170,20 @@ Chunk *chunk_convert_samplerate(Chunk *chunk, gint samplerate,
 {
      Chunk *c;
      Dataformat fmt;
+     gchar *msg;
+     if (!rateconv_rate_supported(rateconv_driver,chunk->format.samplerate,
+				  samplerate)) {
+	  msg = g_strdup_printf(_("The sample rate can't be converted from "
+				  "%d Hz to %d Hz with this conversion "
+				  "method."),chunk->format.samplerate,
+				samplerate);
+	  user_error(msg);
+	  g_free(msg);
+	  return NULL;
+     }
      /*puts("chunk_convert_samplerate: calling rateconv_new");*/
      conv = NULL;
+     conv_bar = bar;
      conv_driver = rateconv_driver;
      conv_outrate = samplerate;
      conv_dither_mode = dither_mode;
@@ -190,18 +208,24 @@ Chunk *chunk_convert_samplerate(Chunk *chunk, gint samplerate,
 Chunk *chunk_convert_speed(Chunk *chunk, gfloat speed_factor, 
 			   int dither_mode, StatusBar *bar)
 {
-     guint32 target_samplerate;
+     gfloat target_samplerate;
      Chunk *c;
      int i;
-     target_samplerate = (guint32)(((float)chunk->format.samplerate) / 
-				   speed_factor);
-     conv_outrate = target_samplerate;
+     target_samplerate = ((float)chunk->format.samplerate) / speed_factor;
 
      i = inifile_get_guint32("speedConv",0);
      if (i >= rateconv_driver_count(FALSE)) i=0;
      conv_driver = rateconv_driver_id(FALSE,i);
+     if (!rateconv_rate_supported(conv_driver,chunk->format.samplerate,
+				  target_samplerate)) {
+	  user_error(_("This speed isn't possible with the conversion method "
+		       "that is selected in Preferences."));
+	  return NULL;
+     }
+     conv_outrate = (guint32)target_samplerate;
      
      conv = NULL;
+     conv_bar = bar;
      c = chunk_filter_tofmt(chunk,chunk_convert_samplerate_proc,
 			    chunk_convert_samplerate_proc,CHUNK_FILTER_MANY,
 			    FALSE,&(chunk->format),dither_mode,

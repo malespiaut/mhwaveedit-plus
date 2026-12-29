@@ -32,6 +32,8 @@ gboolean pipe_dialog_error_check(gpointer handle);
 /* Returns TRUE if the command failed */
 gboolean pipe_dialog_close(gpointer handle);
 void pipe_dialog_close_input(gpointer handle);
+/* Stops the command. The handle must still be closed. */
+void pipe_dialog_kill(gpointer handle);
 
 Chunk *pipe_dialog_pipe_chunk(Chunk *chunk, gchar *command, gboolean sendwav, 
 			      int dither_mode, StatusBar *bar, 

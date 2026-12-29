@@ -47,6 +47,7 @@
 #include "inifile.h"
 #include "pipe.h"
 #include "player.h"
+#include "rateconv.h"
 #include "session.h"
 #include "sox.h"
 #include "tempfile.h"
@@ -2097,6 +2098,52 @@ static void test_read_again(void)
      assert_clean();
 }
 
+static void assert_refused(Chunk *c)
+{
+     g_assert_null(c);
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+}
+
+/* Rates that the converter can't use must be refused */
+static void test_convert_bad_rate(void)
+{
+     static const gfloat bad_speeds[] = {
+	  45000.0, INFINITY, NAN, 0.0, -1.0, -INFINITY, 1e-20
+     };
+     static const gint bad_rates[] = { 0, -1, G_MININT };
+     static const gchar *methods[] = { "src1", "src5", "repeat" };
+     Chunk *c = split_chunk();
+     guint i,j;
+
+     for (i=0; i<G_N_ELEMENTS(methods); i++) {
+	  if (rateconv_driver_index(FALSE,methods[i]) == -1) continue;
+	  inifile_set_guint32("speedConv",
+			      rateconv_driver_index(FALSE,methods[i]));
+	  for (j=0; j<G_N_ELEMENTS(bad_speeds); j++)
+	       assert_refused(chunk_convert_speed(c,bad_speeds[j],DITHER_NONE,
+						  NULL));
+	  for (j=0; j<G_N_ELEMENTS(bad_rates); j++)
+	       assert_refused(chunk_convert_samplerate(c,bad_rates[j],
+						       methods[i],DITHER_NONE,
+						       NULL));
+	  if (strcmp(methods[i],"repeat")) {
+	       assert_refused(chunk_convert_speed(c,300.0,DITHER_NONE,NULL));
+	       assert_refused(chunk_convert_speed(c,0.003,DITHER_NONE,NULL));
+	  }
+	  /* The largest change for libsamplerate */
+	  object_sink(chunk_convert_speed(c,1.0/256.0,DITHER_NONE,NULL));
+	  object_sink(chunk_convert_speed(c,254.0,DITHER_NONE,NULL));
+	  g_assert_cmpint(stub_message_count,==,0);
+	  stub_cancel = TRUE;
+	  g_assert_null(chunk_convert_speed(c,0.5,DITHER_NONE,NULL));
+	  stub_cancel = FALSE;
+     }
+     inifile_set("speedConv",NULL);
+     g_object_unref(c);
+     assert_clean();
+}
+
 static void test_convert_empty(void)
 {
      Dataformat to = s16_mono;
@@ -3902,6 +3949,39 @@ static void test_player_position(void)
      assert_clean();
 }
 
+/* A speed that the converter can't use must pause playback, like speed 0 */
+static void test_player_speed(void)
+{
+     static const gint16 data[10000];
+     static const gfloat speeds[] = { 0.001, 1.0, 0.0, 1.0, 1e-20, 0.5 };
+     Chunk *c = new_chunk(&s16_mono,data,sizeof(data));
+     off_t pos;
+     guint i,j;
+
+     inifile_set_guint32("varispeedConv",0);
+     for (i=0; i<2; i++) {
+	  varispeed_smooth_flag = i;
+	  g_assert_false(player_play(c,0,G_N_ELEMENTS(data),TRUE,NULL));
+	  for (j=0; j<G_N_ELEMENTS(speeds); j++) {
+	       player_set_speed(speeds[j]);
+	       g_assert_cmpfloat(player_get_speed(),==,speeds[j]);
+	       stub_output_space = 1000;
+	       pos = player_get_buffer_pos();
+	       player_set_buffer_pos(pos ? 0 : 1);
+	       g_assert_true(player_playing());
+	       /* Everything that was asked for is delivered */
+	       g_assert_cmpint(stub_output_space,==,0);
+	       stub_output_space = 0;
+	  }
+	  player_stop();
+	  player_set_speed(1.0);
+     }
+     varispeed_smooth_flag = FALSE;
+     inifile_set("varispeedConv",NULL);
+     g_object_unref(c);
+     assert_clean();
+}
+
 /* ---- SoX ---- */
 
 /* sox_detect() is not called here, so no effect is marked as supported.
@@ -3986,6 +4066,7 @@ int main(int argc, char **argv)
      g_test_add_func("/efile/write-error",test_efile_write_error);
      g_test_add_func("/pipe/read-error",test_pipe_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);
+     g_test_add_func("/convert/bad-rate",test_convert_bad_rate);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
 #ifdef HAVE_LIBSNDFILE
@@ -4024,6 +4105,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/failed",test_inifile_failed);
      g_test_add_func("/inifile/read-error",test_inifile_read_error);
      g_test_add_func("/player/position",test_player_position);
+     g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 

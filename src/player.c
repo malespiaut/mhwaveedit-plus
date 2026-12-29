@@ -43,6 +43,7 @@ gboolean varispeed_smooth_flag = FALSE;
 /* Info about currently playing sound. */
 static ChunkHandle *ch=NULL; /* NULL == stopped */
 static rateconv *varispeed_conv = NULL;
+static const gchar *varispeed_driver;
 /* Note speed is inverse relative to output sample rate */
 /* file_speed is the speed which the user "hears" */
 static gfloat file_speed = 1.0; /* Speed relative to file's sample rate (1.0=Normal speed)*/
@@ -152,6 +153,8 @@ static void get_new_data(void)
 			varispeed_bufsize > 0);
 	  player_bufsize = rateconv_read(varispeed_conv,player_buf,
 					 sizeof(player_buf));	  
+	  /* Stop on errors, such as a file rate that is out of range */
+	  if (player_bufsize < 0) player_bufsize = 0;
      } else {
 	  player_bufsize = get_frames(player_buf,sizeof(player_buf));
      }
@@ -231,6 +234,12 @@ static void check_small_loop(void)
      }
 }
 
+/* Rate 0 makes the converter return silence */
+static guint32 converter_outrate(void)
+{
+     return (true_speed > 0.0) ? ch->format.samplerate / true_speed : 0;
+}
+
 static void restart_converter(void)
 {
      guint c,i;
@@ -241,10 +250,10 @@ static void restart_converter(void)
 	  c = rateconv_driver_count(TRUE);
 	  i = inifile_get_guint32("varispeedConv",c-1);
 	  if (i >= c) i = c-1;
-	  varispeed_conv = rateconv_new(TRUE,rateconv_driver_id(TRUE,i),
-					&(ch->format),
-					(gfloat)ch->format.samplerate / 
-					true_speed, dither_playback, TRUE);
+	  varispeed_driver = rateconv_driver_id(TRUE,i);
+	  varispeed_conv = rateconv_new(TRUE,varispeed_driver,&(ch->format),
+					converter_outrate(), dither_playback,
+					TRUE);
      } else
 	  varispeed_conv = NULL;
 }
@@ -576,13 +585,16 @@ void player_set_speed(gfloat s)
 
      os = true_speed;
      true_speed = s * file_output_ratio;
+     /* Pause if the speed is too low for the converter */
+     if (!rateconv_rate_supported(varispeed_driver,ch->format.samplerate,
+				  ch->format.samplerate / true_speed))
+	  true_speed = 0.0;
      file_speed = s;
 
      if (varispeed_smooth_flag) {
 	  /* Low latency version - just change the converter */
 	  
-	  rateconv_set_outrate(varispeed_conv,
-			       (gfloat)ch->format.samplerate / true_speed);
+	  rateconv_set_outrate(varispeed_conv,converter_outrate());
 
 	  /* Update oldspeed_speed and oldspeed_samples. */	  
 	  if (pl < oldspeed_samples) {
