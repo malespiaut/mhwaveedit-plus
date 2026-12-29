@@ -60,8 +60,7 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     guint i;
     gint driver;
     ConfigDialog *cd = CONFIG_DIALOG(user_data);
-    if (intbox_check(cd->sound_buffer_size) || 
-        intbox_check(cd->disk_threshold) ||
+    if (intbox_check(cd->disk_threshold) ||
 	intbox_check(cd->view_quality) ||
 	intbox_check_limit(cd->recent_files,0,MAINWINDOW_RECENT_MAX,
 			   _("number of recent files")) ||
@@ -82,10 +81,6 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     } else if (combo_selected_index(cd->sound_driver) != driver)
 	 b = inifile_set(INI_SETTING_SOUNDDRIVER,c);
 
-    b = cd->sound_buffer_size->val !=
-	 inifile_get_guint32(INI_SETTING_SOUNDBUFSIZE,
-			     INI_SETTING_SOUNDBUFSIZE_DEFAULT) || b;
-    inifile_set_guint32(INI_SETTING_SOUNDBUFSIZE,cd->sound_buffer_size->val);
     if (b) user_info(_("Some of the settings you have changed will not be "
 		     "activated until you restart the program"));
 
@@ -508,10 +503,6 @@ static void config_dialog_init(ConfigDialog *cd)
     w = intbox_new( inifile_get_guint32( INI_SETTING_REALMAX, 
 					 INI_SETTING_REALMAX_DEFAULT )/1024);
     cd->disk_threshold = INTBOX(w);
-
-    w = intbox_new(inifile_get_guint32(INI_SETTING_SOUNDBUFSIZE,
-                                       INI_SETTING_SOUNDBUFSIZE_DEFAULT));
-    cd->sound_buffer_size = INTBOX(w);
 
     w = combo_new();
     cd->sound_driver = COMBO(w);
@@ -1206,21 +1197,6 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_box_pack_start(GTK_BOX(f),g,TRUE,TRUE,8);
     g = gtk_label_new(_("samples/pixel"));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);    
-
-    f = gtk_hbox_new(FALSE,3);
-    gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);    
-    g = gtk_label_new("");
-    key = gtk_label_parse_uline(GTK_LABEL (g), _("Output _buffer size:"));
-    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
-    g = GTK_WIDGET(cd->sound_buffer_size);
-    gtk_widget_add_accelerator(g, "grab_focus", ag, key, GDK_MOD1_MASK, 
-			       (GtkAccelFlags) 0);
-    gtk_box_pack_start(GTK_BOX(f),g,TRUE,TRUE,8);
-    g = gtk_label_new(_("bytes"));
-    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
-    
-    
-    
 
     b = gtk_hbutton_box_new();
     gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
