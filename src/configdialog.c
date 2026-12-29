@@ -242,7 +242,6 @@ static void color_set(GtkColorSelection *selection, gpointer user_data)
      c->red = (guint)(color[0]*65535.0);
      c->green = (guint)(color[1]*65535.0);
      c->blue = (guint)(color[2]*65535.0);
-     gdk_colormap_alloc_color(gdk_colormap_get_system(),c,FALSE,TRUE);     
      text_list_set_color(list,i,c);
 }
 

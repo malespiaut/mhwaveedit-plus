@@ -450,18 +450,6 @@ static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
      else return FALSE;
 }
 
-static void mainwindow_realize(GtkWidget *widget)
-{
-     GdkWindow *win;
-     if (GTK_WIDGET_CLASS(mainwindow_parent_class)->realize) 
-	  GTK_WIDGET_CLASS(mainwindow_parent_class)->realize(widget);
-     win = gtk_widget_get_window(widget);
-     if (!icon) icon = gdk_pixmap_create_from_xpm_d(win,NULL,NULL,
-						    icon_xpm);
-     gdk_window_set_icon(win,NULL,icon,NULL);     
-
-}
-
 static void mainwindow_toggle_mark(Mainwindow *w, gchar *label)
 {
      off_t u;
@@ -734,7 +722,6 @@ static void mainwindow_class_init(MainwindowClass *klass)
 {
      GTK_OBJECT_CLASS(klass)->destroy = mainwindow_destroy;
      GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
-     GTK_WIDGET_CLASS(klass)->realize = mainwindow_realize;
      GTK_WIDGET_CLASS(klass)->key_press_event = mainwindow_keypress;     
      GTK_WIDGET_CLASS(klass)->drag_data_received = 
 	  mainwindow_drag_data_received;
@@ -2198,189 +2185,123 @@ static void bouncemode_toggle(GtkToggleButton *button, gboolean *user_data)
      inifile_set_gboolean("bounceMode", gtk_toggle_button_get_active(button));
 }
 
+static GdkPixbuf *load_xpm(char **xpm)
+{
+     /* GTK 2 also uses this deprecated function for its own XPM loading. The
+      * replacement depends on an image loader that may not be installed. */
+     G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+     return gdk_pixbuf_new_from_xpm_data((const char **)xpm);
+     G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
+static GtkWidget *append_button(GtkWidget *toolbar, gboolean toggle, 
+				char **xpm, const gchar *tooltip, 
+				GCallback func, gpointer user_data)
+{
+     GdkPixbuf *p = load_xpm(xpm);
+     GtkWidget *w = gtk_image_new_from_pixbuf(p);
+     g_object_unref(p);
+     return gtk_toolbar_append_element(
+	  GTK_TOOLBAR(toolbar),
+	  toggle ? GTK_TOOLBAR_CHILD_TOGGLEBUTTON : GTK_TOOLBAR_CHILD_BUTTON,
+	  NULL,NULL,tooltip,"X",w,func,user_data);
+}
+
 static GtkWidget *create_toolbar(Mainwindow *w)
 {
-     GtkWidget *t,*b,*r;
-     GdkPixmap *p;
-     GdkBitmap *bmp;
+     GtkWidget *t,*r;
      t = gtk_toolbar_new();
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_open_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Load a file from disk"),"X",b,G_CALLBACK(file_open),w);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_save_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Save the current file to disk"),"X",b,G_CALLBACK(file_save),w);
+     append_button(t,FALSE,button_open_xpm,
+		   _("Load a file from disk"),
+		   G_CALLBACK(file_open),w);
+     r = append_button(t,FALSE,button_save_xpm,
+		       _("Save the current file to disk"),
+		       G_CALLBACK(file_save),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items,r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_undo_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Undo the last change"),"X",b,G_CALLBACK(edit_undo),w);
+     r = append_button(t,FALSE,button_undo_xpm,
+		       _("Undo the last change"),
+		       G_CALLBACK(edit_undo),w);
      w->need_undo_items = g_list_append(w->need_undo_items, r);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_redo_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Redo the last undo operation"),"X",b,G_CALLBACK(edit_redo),
-	  w);
+     r = append_button(t,FALSE,button_redo_xpm,
+		       _("Redo the last undo operation"),
+		       G_CALLBACK(edit_redo),w);
      w->need_redo_items = g_list_append(w->need_redo_items, r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_cut_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Cut out the current selection"),"X",b,G_CALLBACK(edit_cut),w);
+     r = append_button(t,FALSE,button_cut_xpm,
+		       _("Cut out the current selection"),
+		       G_CALLBACK(edit_cut),w);
      w->need_selection_items = g_list_append(w->need_selection_items, r);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_copy_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Copy the current selection"),"X",b,G_CALLBACK(edit_copy),w);
+     r = append_button(t,FALSE,button_copy_xpm,
+		       _("Copy the current selection"),
+		       G_CALLBACK(edit_copy),w);
      w->need_selection_items = g_list_append(w->need_selection_items, r);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_paste_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Paste at cursor position"),"X",b,G_CALLBACK(edit_paste),w);
+     r = append_button(t,FALSE,button_paste_xpm,
+		       _("Paste at cursor position"),
+		       G_CALLBACK(edit_paste),w);
      w->need_clipboard_items = g_list_append(w->need_clipboard_items, r);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_pasteover_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Paste, overwriting the data after the cursor position"),"X",b,
-	  G_CALLBACK(edit_pasteover),w);
+     r = append_button(t,FALSE,button_pasteover_xpm,
+		       _("Paste, overwriting the data after the cursor position"),
+		       G_CALLBACK(edit_pasteover),w);
      w->need_clipboard_items = g_list_append(w->need_clipboard_items, r);
      gtk_widget_set_sensitive(r,FALSE);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_delete_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Delete the selection"),"X",b,G_CALLBACK(edit_delete),w);
+     r = append_button(t,FALSE,button_delete_xpm,
+		       _("Delete the selection"),
+		       G_CALLBACK(edit_delete),w);
      w->need_selection_items = g_list_append(w->need_selection_items, r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_cursorstart_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Set selection start to cursor position"),"X",b,
-	  G_CALLBACK(edit_selstartcursor),w);
+     r = append_button(t,FALSE,button_cursorstart_xpm,
+		       _("Set selection start to cursor position"),
+		       G_CALLBACK(edit_selstartcursor),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items, r);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_cursorend_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Set selection end to cursor position"),"X",b,
-	  G_CALLBACK(edit_selendcursor),w);
+     r = append_button(t,FALSE,button_cursorend_xpm,
+		       _("Set selection end to cursor position"),
+		       G_CALLBACK(edit_selendcursor),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items, r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_play_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Play from cursor position"),"X",b,
-	  G_CALLBACK(edit_play),w);
+     r = append_button(t,FALSE,button_play_xpm,
+		       _("Play from cursor position"),
+		       G_CALLBACK(edit_play),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items, r);
-     p = gdk_pixmap_colormap_create_from_xpm_d
-       (NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	button_playselection_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Play selected area"),"X",b,
-	  G_CALLBACK(edit_playselection),w);
+     r = append_button(t,FALSE,button_playselection_xpm,
+		       _("Play selected area"),
+		       G_CALLBACK(edit_playselection),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items,r);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_stop_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Stop playing"),"X",b,
-	  G_CALLBACK(edit_stop),w);
+     r = append_button(t,FALSE,button_stop_xpm,
+		       _("Stop playing"),
+		       G_CALLBACK(edit_stop),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items, r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_loop_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_TOGGLEBUTTON,NULL,NULL,
-	  _("Loop mode (play over and over)"),"X",b,
-	  G_CALLBACK(loopmode_toggle),&(w->loopmode));
+     r = append_button(t,TRUE,button_loop_xpm,
+		       _("Loop mode (play over and over)"),
+		       G_CALLBACK(loopmode_toggle),&(w->loopmode));
      if ( inifile_get_gboolean("loopMode",FALSE) ) 
 	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_follow_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_TOGGLEBUTTON,NULL,NULL,
-	  _("Keep view and playback together"),"X",b,
-	  G_CALLBACK(followmode_toggle),w);
+     r = append_button(t,TRUE,button_follow_xpm,
+		       _("Keep view and playback together"),
+		       G_CALLBACK(followmode_toggle),w);
      if ( inifile_get_gboolean("followMode",FALSE) ) {
 	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
 	  w->followmode = TRUE;
      } else
 	  w->followmode = FALSE;
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_bounce_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_TOGGLEBUTTON,NULL,NULL,
-	  _("Auto return to playback start"),"X",b,
-	  G_CALLBACK(bouncemode_toggle),w);
+     r = append_button(t,TRUE,button_bounce_xpm,
+		       _("Auto return to playback start"),
+		       G_CALLBACK(bouncemode_toggle),w);
      if ( inifile_get_gboolean("bounceMode",FALSE) ) {
 	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
 	  w->bouncemode = TRUE;
      }
      
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_record_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Record"),"X",b,G_CALLBACK(edit_record),w);
+     r = append_button(t,FALSE,button_record_xpm,
+		       _("Record"),
+		       G_CALLBACK(edit_record),w);
      gtk_widget_set_sensitive(r,input_supported());
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     p = gdk_pixmap_colormap_create_from_xpm_d(
-	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
-	  button_mixer_xpm);
-     b = gtk_pixmap_new(p, bmp);
-     r = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Launch mixer"),"X",b,G_CALLBACK(launch_mixer),w);     
+     append_button(t,FALSE,button_mixer_xpm,
+		   _("Launch mixer"),
+		   G_CALLBACK(launch_mixer),w);
      return t;
 }
 
@@ -2564,6 +2485,7 @@ static void mainwindow_init(Mainwindow *obj)
      GtkWidget *a,*b,*c;
      GtkRequisition req;
      GtkTargetEntry gte;
+     GdkPixbuf *icon;
      guint32 vzoom_max;
 
      if (!window_geometry_stack_inited) {
@@ -2628,6 +2550,9 @@ static void mainwindow_init(Mainwindow *obj)
      obj->zoom_items = NULL;
      
      fix_title ( obj );
+     icon = load_xpm(icon_xpm);
+     gtk_window_set_icon(GTK_WINDOW(obj),icon);
+     g_object_unref(icon);
      
      /* Bygg upp komponenterna */
      a = gtk_vbox_new( FALSE, 0 );

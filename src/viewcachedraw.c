@@ -25,36 +25,15 @@
 #include "viewcachedraw.h"
 #include "main.h"
 
-void view_cache_draw(ViewCache *cache, GdkDrawable *d, gint yres, 
-		     GtkWidget *wid, gfloat scale)
+void view_cache_draw_part(ViewCache *cache, cairo_t *cr, gint xs, gint xe, 
+			  gint yres, gfloat scale)
 {
-     view_cache_draw_part(cache,d,0,cache->xres-1,yres,wid,scale);
-}
-
-/* One request with all segments of a file with very many channels can be larger
- * than the X server allows, which would end the program. */
-static void draw_segments(GdkDrawable *d, GdkGC *gc, GdkSegment *seg, 
-			  gint count)
-{
-     gint n;
-     for (; count>0; count-=n, seg+=n) {
-	  n = MIN(count,10000);
-	  gdk_draw_segments(d,gc,seg,n);
-     }
-}
-
-void view_cache_draw_part(ViewCache *cache, GdkDrawable *d, gint xs, gint xe, 
-			  gint yres, GtkWidget *wid, gfloat scale)
-{
-     gint i,j,min,max,lmin=0,lmax=0,segc1=0,segc2=0,segc;
-     gint *segcp;
+     gint i,j,min,max,lmin=0,lmax=0;
      gboolean haslast;
      float mid,size,f,g;
      sample_t q,w;
-     /* GdkGC *gc; */
      gchar *c,*b;
      guint channels = (cache->chunk)?cache->chunk->format.channels:0;
-     GdkSegment *seg1,*seg2,*seg;
 
      if (cache->calced == NULL) return;
 
@@ -65,23 +44,13 @@ void view_cache_draw_part(ViewCache *cache, GdkDrawable *d, gint xs, gint xe,
      /* if (xs >= cache->chunk->length) return;
 	if (xe >= cache->chunk->length) xe = cache->chunk->length-1; */
 
-     size = yres/(2*channels) - 5;
-
-     seg1 = g_malloc(((channels+1)/2) * (1+xe-xs) * sizeof(GdkSegment));
-     if (channels > 1)
-	  seg2 = g_malloc((channels/2) * (1+xe-xs) * sizeof(GdkSegment));
-     else
-	  seg2 = NULL;
+     /* Flat lines if there is no room for the waveforms */
+     size = MAX(yres/(gint)(2*channels) - 5, 0);
 
      for (j=0; j<channels; j++) {
 
-	  if ((j&1) == 0) { seg = seg1; segcp = &segc1;
-	  } else { seg = seg2; segcp = &segc2; }
-	  
-	  segc = *segcp;
-
 	  mid = ((yres*j)/channels) + (yres/(2*channels));
-	  /* gc = (j&1)?get_gc(WAVE2,wid):get_gc(WAVE1,wid); */
+	  set_source_color(cr,(j&1)?WAVE2:WAVE1);
 
 	  haslast = FALSE;
 	  
@@ -108,21 +77,13 @@ void view_cache_draw_part(ViewCache *cache, GdkDrawable *d, gint xs, gint xe,
 		    if (min > lmax) min = lmax+1;
 		    else if (max < lmin) max = lmin-1;
 	       }	       
-	       /* gdk_draw_line(d,gc,i,max,i,min); */
-	       seg[segc].x1 = seg[segc].x2 = i;
-	       seg[segc].y1 = max;
-	       seg[segc].y2 = min;
-	       segc++;
+	       /* One path for all columns is slower, because Cairo then looks
+		* for overlap between them. */
+	       cairo_rectangle(cr,i,MIN(min,max),1,ABS(max-min)+1);
+	       cairo_fill(cr);
 	       lmin = min;
 	       lmax = max;
 	       haslast = TRUE;
 	  }
-	  *segcp = segc;
      }
-     
-     draw_segments(d,get_gc(WAVE1,wid),seg1,segc1);
-     if (seg2 != NULL) draw_segments(d,get_gc(WAVE2,wid),seg2,segc2);
-     
-     g_free(seg1);
-     g_free(seg2);
 }

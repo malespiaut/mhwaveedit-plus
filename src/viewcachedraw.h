@@ -25,9 +25,7 @@
 #include <gtk/gtk.h>
 #include "viewcache.h"
 
-void view_cache_draw(ViewCache *cache, GdkDrawable *d, gint yres, 
-		     GtkWidget *wid, gfloat scale);
-void view_cache_draw_part(ViewCache *cache, GdkDrawable *d, gint xs, gint xe,
-			  gint yres, GtkWidget *wid, gfloat scale);
+void view_cache_draw_part(ViewCache *cache, cairo_t *cr, gint xs, gint xe,
+			  gint yres, gfloat scale);
 
 #endif

@@ -165,7 +165,15 @@ static gint calc_x_noclamp(ChunkView *cv, off_t sample, off_t width)
 }
 
 
-static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
+static void fill_rect(cairo_t *cr, enum Color c, gint x, gint y, gint w, 
+		      gint h)
+{
+     set_source_color(cr,c);
+     cairo_rectangle(cr,x,y,w,h);
+     cairo_fill(cr);
+}
+
+static void chunk_view_update_image_main(ChunkView *cv, cairo_t *cr,
 					 guint xs, guint xe)
 {
      int i,j,y;
@@ -179,8 +187,7 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
      if (cv->timescale) h-=font_height;
      if (xe < xs) return;
      /* Svart bakgrund */
-     gdk_draw_rectangle( image, get_gc(BACKGROUND,wid), TRUE, xs, 0, 
-			 1+xe-xs,h);
+     fill_rect(cr,BACKGROUND,xs,0,1+xe-xs,h);
      /* Om det inte finns någon sampling laddad, stanna här. */
      if (d == NULL || d->chunk->length == 0) return;
      /* Rita ut markeringen med speciell färg */
@@ -197,10 +204,7 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
 	       else
 		    j = xe;
 	       if (j > xe) j = xe;
-	       if (j >= xs) {
-		    gdk_draw_rectangle( image, get_gc(SELECTION,wid),TRUE, 
-					i, 0, 1+j-i, h );
-	       }
+	       if (j >= xs) fill_rect(cr,SELECTION,i,0,1+j-i,h);
 	  }
 	  
 	  // printf("i = %d, j = %d\n",i,j);
@@ -209,18 +213,19 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
      j = h/d->chunk->format.channels;
      for (i=0; i<d->chunk->format.channels; i++) {
 	  y = j/2 + i*j;	  
-	  gdk_draw_line(image,get_gc(BARS,wid),xs,y,xe,y);
+	  fill_rect(cr,BARS,xs,y,1+xe-xs,1);
      }
      /* Drawing one pixel to the left of xs is a workaround. Some part of the
       * code seems to draw one pixel wrong to the left. */
-     view_cache_draw_part(cv->cache, image, (xs==0)?0:xs-1, xe, h, 
-			  GTK_WIDGET(cv),
+     view_cache_draw_part(cv->cache, cr, (xs==0)?0:xs-1, xe, h, 
 			  cv->scale_factor);
 }
 
 struct draw_mark_data {
      ChunkView *view;
      GdkEventExpose *event;
+     cairo_t *cr;
+     gint height;
 };
 
 static void draw_mark(gchar *label, off_t position, gpointer user_data)
@@ -229,8 +234,7 @@ static void draw_mark(gchar *label, off_t position, gpointer user_data)
      ChunkView *cv = dd->view;
      GdkEventExpose *event = dd->event;
      GtkWidget *widget = GTK_WIDGET(cv);
-     GdkWindow *win = gtk_widget_get_window(widget);
-     GtkStyle *style = gtk_widget_get_style(widget);
+     PangoLayout *pl;
      GtkAllocation al;
      Document *d = cv->doc;
      guint i;
@@ -238,23 +242,21 @@ static void draw_mark(gchar *label, off_t position, gpointer user_data)
      gtk_widget_get_allocation(widget,&al);
      if ( position >= d->viewstart && position <= d->viewend ) {
 	  i = calc_x( cv, position, al.width );
-	  if (event->area.x <= i+10 && event->area.x+event->area.width > i) {
-	       gdk_draw_line( win, get_gc(MARK,widget), i, 
-			      event->area.y, i, 
-			      event->area.y+event->area.height-1);
+	  /* The label is one digit, font_width is the width of ten */
+	  if (event->area.x <= i+2+font_width/10 && 
+	      event->area.x+event->area.width > i) {
+	       fill_rect(dd->cr,MARK,i,0,1,dd->height);
 	       /* Render the text */
-	       gdk_gc_set_foreground(style->fg_gc[0],get_color(MARK));
-	       gtk_draw_string( style, win, 
-				GTK_STATE_NORMAL, i+2, font_height+2, label );
-	       gdk_gc_set_foreground(style->fg_gc[0],get_color(BLACK));
-/*	       gdk_draw_text( win, style->font, 
-			      gc_mark(widget), i+2, 12, (gchar *)key, 
-			      strlen(key) ); */
+	       pl = gtk_widget_create_pango_layout( widget, label );
+	       cairo_move_to(dd->cr,i+2,font_height+2);
+	       pango_cairo_show_layout_line(
+		    dd->cr,pango_layout_get_line_readonly(pl,0));
+	       g_object_unref(pl);
 	  }
      }
 }
 
-static void draw_time_bars(ChunkView *view, GdkEventExpose *event, 
+static void draw_time_bars(ChunkView *view, cairo_t *cr, 
 			   off_t *points, int npoints, 
 			   off_t *ignpoints, int nignpoints,
 			   gboolean small, gint text)
@@ -263,7 +265,6 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
      gint c,i,j;
      PangoLayout *pl;
      GtkWidget *widget = GTK_WIDGET(view);
-     GdkWindow *win = gtk_widget_get_window(widget);
      GtkStyle *style = gtk_widget_get_style(widget);
      GtkAllocation al;
      Document *d = view->doc;
@@ -281,9 +282,8 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
 	  j = calc_x_noclamp(view, points[c], al.width);
 
 	  /* printf("draw_time_bars: f=%f, h=%f\n",f,h); */
-	  gdk_draw_line( win, style->white_gc, j, 
-			 al.height-font_height-(small?3:7), 
-			 j, al.height-font_height);
+	  i = small?3:7;
+	  fill_rect(cr,WHITE,j,al.height-font_height-i,1,i+1);
 
 	  if (text >= 0) {
 
@@ -302,21 +302,20 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
 	       /* puts(buf); */
 	       pl = gtk_widget_create_pango_layout( widget, buf );
 	       pango_layout_get_pixel_size(pl, &i, NULL);
-	       gdk_draw_layout( win, style->fg_gc[GTK_STATE_NORMAL],
-				j-i/2, al.height-font_height,
-				pl);
+	       gdk_cairo_set_source_color(cr,&style->fg[GTK_STATE_NORMAL]);
+	       cairo_move_to(cr,j-i/2,al.height-font_height);
+	       pango_cairo_show_layout(cr,pl);
 	       g_object_unref(G_OBJECT(pl));
 	  }
      } 
 }
 
-static void draw_timescale(ChunkView *view, GdkEventExpose *event, gboolean text)
+static void draw_timescale(ChunkView *view, GdkEventExpose *event, cairo_t *cr,
+			   gboolean text)
 {
      GtkWidget *widget = GTK_WIDGET(view);
-     GdkWindow *win = gtk_widget_get_window(widget);
      GtkAllocation al;
      Document *d = view->doc;
-     guint i;
 
      off_t *points,*midpoints,*minorpoints;
      int npoints,nmidpoints,nminorpoints;
@@ -324,15 +323,10 @@ static void draw_timescale(ChunkView *view, GdkEventExpose *event, gboolean text
      guint midtext,minortext;
 
      gtk_widget_get_allocation(widget,&al);
-     if (text) gdk_window_clear_area(win, event->area.x, 
-				     view->image_height,event->area.width,
-				     font_height);
-
 
      /* Draw the horizontal line */
-     i = al.height-font_height;
-     gdk_draw_line( win, gtk_widget_get_style(widget)->white_gc, event->area.x, 
-		    i, event->area.x+event->area.width-1, i);
+     fill_rect(cr,WHITE,event->area.x,al.height-font_height,
+	       event->area.width,1);
      if (d->viewstart == d->viewend) return;
      /* pixels/sec */
 
@@ -372,14 +366,14 @@ static void draw_timescale(ChunkView *view, GdkEventExpose *event, gboolean text
      else
 	  midtext = -1;
 
-     draw_time_bars(view,event,points,npoints,NULL,0,FALSE,text ? 0 : -1);
+     draw_time_bars(view,cr,points,npoints,NULL,0,FALSE,text ? 0 : -1);
 
      if (midtext >= 0) {
-	  draw_time_bars(view,event,midpoints,nmidpoints,points,npoints,FALSE,
+	  draw_time_bars(view,cr,midpoints,nmidpoints,points,npoints,FALSE,
 			 text ? midtext : -1);
      }
 
-     draw_time_bars(view,event,minorpoints,nminorpoints,points,npoints,TRUE,
+     draw_time_bars(view,cr,minorpoints,nminorpoints,points,npoints,TRUE,
 		    text ? minortext : -1);
 
      g_free(points);
@@ -391,58 +385,62 @@ static gint chunk_view_expose(GtkWidget *widget, GdkEventExpose *event)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
-     GdkWindow *win = gtk_widget_get_window(widget);
+     cairo_t *cr;
      GtkAllocation al;
      guint i;
+     gint h;
      struct draw_mark_data dd;
      gboolean expose_timescale=FALSE, expose_text=FALSE;
 
      gtk_widget_get_allocation(widget,&al);
      /* printf("Expose: (%d,%d)+(%d,%d)\n",event->area.x,event->area.y,
 	event->area.width,event->area.height); */
-     chunk_view_update_image_main( cv, win, event->area.x, 
+     cr = gdk_cairo_create(gtk_widget_get_window(widget));
+     chunk_view_update_image_main( cv, cr, event->area.x, 
 				   event->area.x + event->area.width - 1 );
 
-     if (d == NULL) return FALSE;
+     if (d == NULL) {
+	  cairo_destroy(cr);
+	  return FALSE;
+     }
 
      /* Determine if the time scale or text/bars at the bottom needs
       * redrawing */
      if (cv->timescale) 
 	  if (event->area.y+event->area.height > cv->image_height-7) {
 	       expose_timescale=TRUE;
-	       if (event->area.y+event->area.height > cv->image_height) {
+	       if (event->area.y+event->area.height > cv->image_height)
 		    expose_text = TRUE;
-		    event->area.height = cv->image_height-event->area.y;
-	       }
 	  }
+
+     /* The lines end above the time scale */
+     h = al.height;
+     if (cv->timescale) h -= font_height;
 
      /* Draw playback indicator */
      if ( (cv->show_bufpos) &&
 	  d->playbufpos >= d->viewstart && d->playbufpos <= d->viewend ) {
 	  i = calc_x( cv, d->playbufpos, al.width );
-	  if (event->area.x <= i && event->area.x+event->area.width > i) {
-	       gdk_draw_line( win, get_gc(BUFPOS,widget), i,
-			      event->area.y, i,
-			      event->area.y+event->area.height-1 );
-	  }
+	  if (event->area.x <= i && event->area.x+event->area.width > i)
+	       fill_rect(cr,BUFPOS,i,0,1,h);
      }
      /* Draw the marks */
      dd.view = cv;
      dd.event = event;
+     dd.cr = cr;
+     dd.height = h;
      document_foreach_mark( d, draw_mark, &dd );
      /* Draw the cursor */
      if ( d->cursorpos >= d->viewstart && 
 	  d->cursorpos <= d->viewend ) {
 	  i = calc_x( cv, d->cursorpos, al.width );
-	  if (event->area.x <= i && event->area.x+event->area.width > i) {
-	       gdk_draw_line( win, get_gc(CURSOR,widget), i, 
-			      event->area.y, i, 
-			      event->area.y+event->area.height-1 );
-	  }
+	  if (event->area.x <= i && event->area.x+event->area.width > i)
+	       fill_rect(cr,CURSOR,i,0,1,h);
      }
      /* Draw the time scale */
      if (d->chunk && cv->timescale && expose_timescale) 
-	  draw_timescale( cv, event, expose_text );
+	  draw_timescale( cv, event, cr, expose_text );
+     cairo_destroy(cr);
      return FALSE;
 }
 
