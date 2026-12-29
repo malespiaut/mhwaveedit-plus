@@ -735,6 +735,8 @@ static gboolean pulse_output_want_data(void)
 static void pulse_flush_success_cb(pa_stream *s, int success, void *userdata)
 {
      gchar *c;
+     /* The drain fails if pulse_output_clear_buffers replaced the stream */
+     if (s != pulse_data.stream) return;
      if (!success) {
 	  c = g_strdup_printf(_("Failed to drain stream: %s"),
 			      pa_strerror(pa_context_errno(pulse_data.ctx)));
@@ -795,6 +797,7 @@ static void pulse_output_clear_buffers(void)
      pa_operation *p;
      int i;
      if (pulse_data.stream == NULL) return;
+     pulse_data.flush_state = 0;
      if (inifile_get_gboolean("pulseReconnect",TRUE)) {
 	  pa_stream_set_write_callback(pulse_data.stream, NULL, NULL);
 	  pa_stream_set_state_callback(pulse_data.stream, NULL, NULL);
