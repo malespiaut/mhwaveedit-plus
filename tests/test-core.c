@@ -536,6 +536,36 @@ static void test_convert_clip_low(void)
      sample_convert_mode = CONVERT_MODE_NOOFFS;
 }
 
+/* The third sample in pcm_formats is silence. One step above it must be louder
+ * than silent_float_value(). */
+static void test_convert_silence(void)
+{
+     sample_t s;
+     Dataformat f = s16_mono;
+     guint i,size,bits;
+
+     for (i=0; i<G_N_ELEMENTS(pcm_formats); i++) {
+	  g_test_message("format %d",i);
+	  size = pcm_formats[i].samplesize;
+	  bits = pcm_formats[i].packing ? 24 : 8*size;
+	  f.samplesize = f.samplebytes = size;
+	  f.packing = pcm_formats[i].packing;
+	  f.sign = pcm_formats[i].sign;
+	  f.bigendian = pcm_formats[i].bigendian;
+	  for (sample_convert_mode=0; sample_convert_mode<=CONVERT_MODE_MAX;
+	       sample_convert_mode++) {
+	       convert_array((void *)(pcm_formats[i].data+2*size),&f,&s,
+			     &dataformat_sample_t,1,DITHER_NONE,NULL);
+	       g_assert_cmpfloat(fabs(s),<=,silent_float_value(&f));
+	       g_assert_cmpfloat(silent_float_value(&f),<,ldexp(1.5,-(int)bits));
+	  }
+     }
+     sample_convert_mode = CONVERT_MODE_BIASED;
+     g_assert_cmpfloat(silent_float_value(&dataformat_sample_t),==,0.0);
+     sample_convert_mode = CONVERT_MODE_NOOFFS;
+     g_assert_cmpfloat(silent_float_value(&s16_mono),==,0.0);
+}
+
 static void test_convert_float(void)
 {
      static const struct { int mode; gint16 out[5]; } expected[] = {
@@ -3708,6 +3738,7 @@ int main(int argc, char **argv)
      g_test_add_func("/convert/pcm",test_convert_pcm);
      g_test_add_func("/convert/roundtrip",test_convert_roundtrip);
      g_test_add_func("/convert/clip-low",test_convert_clip_low);
+     g_test_add_func("/convert/silence",test_convert_silence);
      g_test_add_func("/convert/float",test_convert_float);
      g_test_add_func("/document/update",test_document_update);
      g_test_add_func("/document/update-empty",test_document_update_empty);

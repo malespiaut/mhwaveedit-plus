@@ -745,6 +745,17 @@ sample_t minimum_float_value(Dataformat *x)
 	  return tbl[real_ssize(x) - 1];
 }
 
+sample_t silent_float_value(Dataformat *x)
+{
+     static const sample_t tbl[4] = {
+	  (0.5/127.5), (0.5/32767.5), (0.5/8388607.5), (0.5/2147483647.5) };
+
+     if (sample_convert_mode!=CONVERT_MODE_BIASED || x->type!=DATAFORMAT_PCM)
+	  return 0.0;
+     else
+	  return tbl[real_ssize(x) - 1];
+}
+
 sample_t convert_factor(Dataformat *infmt, Dataformat *outfmt)
 {
      sample_t fneg;
