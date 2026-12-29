@@ -23,7 +23,6 @@
 #define GOTODIALOG_H_INCLUDED
 
 #include <gtk/gtk.h>
-#include "float_box.h"
 #include "mainwindow.h"
 
 #define GOTO_DIALOG(obj) GTK_CHECK_CAST(obj,goto_dialog_get_type(),GotoDialog)
@@ -42,7 +41,7 @@
 typedef struct _GotoDialog {
      GtkWindow parent;
      Mainwindow *mw;
-     Floatbox *offset;
+     GtkEntry *offset;
      GtkToggleButton *relbuttons[5];
      GtkToggleButton *unitbuttons[2];
 } GotoDialog;

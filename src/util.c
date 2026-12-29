@@ -184,6 +184,32 @@ gchar *channel_format_name(guint chans)
      }
 }
 
+/* Returns the NTSC time code in frames. The dropped frame numbers (0 and 1 in
+ * each minute that is not a multiple of ten) are counted too, so there are 
+ * always 30 per second. */
+static off_t ntsc_timecode(guint32 samplerate, off_t samples)
+{
+     off_t frame = samples * 30 * 1000 / ((off_t)samplerate * 1001);
+     /* Ten minutes are 17982 real frames. The first minute has all 1800 
+      * frames, the others 1798. */
+     off_t rest = frame % 17982;
+     frame += frame / 17982 * 18;
+     if (rest >= 1800) frame += 2 + (rest-1800) / 1798 * 2;
+     return frame;
+}
+
+/* Returns the first sample of a second on the time scale */
+static off_t second_start(guint32 samplerate, off_t second, int timemode)
+{
+     off_t mins, frame;
+     if (timemode != TIMEMODE_NTSC) return second * samplerate;
+     mins = second / 60;
+     frame = second * 30 - 2 * (mins - mins/10);
+     /* This second starts with frame number 2 */
+     if (second % 60 == 0 && mins % 10 != 0) frame += 2;
+     return (frame * samplerate * 1001 + 29999) / 30000;
+}
+
 gchar *get_time(guint32 samplerate, off_t samples, off_t samplemax, 
 		gchar *timebuf, gint mode)
 {
@@ -191,7 +217,6 @@ gchar *get_time(guint32 samplerate, off_t samples, off_t samplemax,
      /* Whole numbers only, so that the result is exact */
      off_t total;
      guint mins, msecs, hours, maxhours, frames, ifps, isecs;
-     guint fptm;
 
      if (samplemax == 0) samplemax = samples;
      /* A file with a broken header can have this */
@@ -238,41 +263,13 @@ gchar *get_time(guint32 samplerate, off_t samples, off_t samplemax,
 	  else ifps=30;
 
 	  if (mode == 5)
-	       total = samples * 30 * 1000 / ((off_t)samplerate * 1001);
+	       total = ntsc_timecode(samplerate,samples);
 	  else
 	       total = samples * ifps / samplerate;
 
-	  /* Ten-minute units never need to be dropped. */
-	  if (mode == 5) {
-	       fptm = 60*30*10 - 2*9;
-	  } else {
-	       fptm = ifps * 600;
-	  }
-	  mins = 10 * (total / fptm);
-	  frames = total % fptm;
-
-	  /* Translate the remaining frames to mins+isecs+frames */
-	  if (mode != 5) {
-	       isecs = frames / ifps;
-	       frames %= ifps;
-	       mins += isecs / 60;
-	       isecs %= 60;
-	  } else {
-	       /* First minute is 60x30 frames */
-	       if (frames >= 60*30) {
-		    mins ++;
-		    frames -= 60*30;
-		    /* Remaining minutes are 60x30-2 frames */
-		    mins += frames / (60*30-2);
-		    frames %= (60*30-2);
-		    /* Skip two frames on the last minute */
-		    frames += 2;
-	       }
-	       isecs = frames / ifps;
-	       frames %= ifps;
-	       g_assert(isecs < 60);	       
-	  }
-
+	  frames = total % ifps;
+	  isecs = total / ifps % 60;
+	  mins = total / ifps / 60;
 	  hours = mins / 60;
 	  mins = mins % 60;
 
@@ -304,10 +301,12 @@ gchar *get_time_head(guint32 samplerate, off_t samples, off_t samplemax,
      case TIMEMODE_REALLONG:
      case TIMEMODE_24FPS:
      case TIMEMODE_25FPS:
-     case TIMEMODE_NTSC:
      case TIMEMODE_30FPS:	  
      default:
 	  return get_time(samplerate,samples,samplemax,timebuf,-1);
+     case TIMEMODE_NTSC:
+	  return get_time(30,ntsc_timecode(samplerate,samples),
+			  ntsc_timecode(samplerate,samplemax),timebuf,-1);
      case TIMEMODE_SAMPLES:
 	  return get_time(samplerate,samples,samplemax,timebuf,
 			    TIMEMODE_SAMPLES);
@@ -318,7 +317,6 @@ gchar *get_time_tail(guint32 samplerate, off_t samples, off_t samplemax,
 		     gchar *timebuf, gint timemode)
 {
      
-     off_t frameno;
      guint i;
      switch (timemode) {
      case TIMEMODE_REAL:
@@ -336,19 +334,7 @@ gchar *get_time_tail(guint32 samplerate, off_t samples, off_t samplemax,
 	  g_snprintf(timebuf,50,"[%02d]",i);
 	  return timebuf;
      case TIMEMODE_NTSC:
-	  frameno = (samples * 30 * 1000) / ((off_t)samplerate * 1001);
-	  /* Remove all 10 minute blocks of 60x30x10-2x9 frames */
-	  i = (guint) (frameno % (60*30*10-2*9));
-	  /* Remove the first minute */
-	  if (i >= 60*30) {
-	       i -= 60*30;
-	       /* Remove subsequent minutes */
-	       i %= 60*30-2;
-	       /* Add drop frame in current minute to count */
-	       i += 2;
-	  }
-	  /* Remove seconds */
-	  i %= 30;
+	  i = ntsc_timecode(samplerate,samples) % 30;
 	  g_snprintf(timebuf,50,"[%02d]",i);
 	  return timebuf;
      case TIMEMODE_30FPS:	  
@@ -399,6 +385,8 @@ guint find_timescale_points(guint32 samplerate, off_t start_samp,
 {
      guint pctr=0,mpctr=0,midpctr=0;
      off_t p,q,r,s;
+     off_t start = start_samp, end = end_samp;
+     guint32 rate = samplerate;
      int i;
      const int *ss;
      int ssl;
@@ -443,17 +431,25 @@ guint find_timescale_points(guint32 samplerate, off_t start_samp,
 	  return 0;
      }
 
+     /* The NTSC time code has its own seconds, so count time code frames */
+     if (timemode == TIMEMODE_NTSC) {
+	  start = ntsc_timecode(samplerate,start_samp);
+	  end = ntsc_timecode(samplerate,end_samp);
+	  rate = 30;
+     }
+
      /* Handle major points (common between timecode and real time) */
      i = 0;
      while (i < (ARRAY_LENGTH(bigsizes)-1) &&
-	    ( (end_samp-start_samp)/(bigsizes[i]*samplerate) > 
+	    ( (end-start)/(bigsizes[i]*rate) > 
 	      (off_t)(max_points-2) ) )
 	  i++;
-     q = start_samp / (bigsizes[i] * samplerate);
-     r = end_samp / (bigsizes[i] * samplerate);
+     q = start / (bigsizes[i] * rate);
+     r = end / (bigsizes[i] * rate);
      /* printf("q = %d, r = %d\n",(int)q,(int)r); */
      while (1) {
-	  points[pctr++] = (q++) * bigsizes[i] * samplerate;
+	  points[pctr++] = second_start(samplerate,(q++)*bigsizes[i],
+					timemode);
 	  /* printf("q = %d, pctr = %d, max_points = %d\n",(int)q,(int)pctr,(int)max_points); */
 	  g_assert(pctr <= max_points);
 	  if (q > r) break;
@@ -464,20 +460,21 @@ guint find_timescale_points(guint32 samplerate, off_t start_samp,
      if (i > 0) {
 	  i--;
 	  while (bigskip[i]) i--;
-	  if ( (end_samp-start_samp) / (bigsizes[i]*samplerate) >= 
+	  if ( (end-start) / (bigsizes[i]*rate) >= 
 	       (off_t)(max_minorpoints-2)) {
 	       *nminorpoints = 0;
 	       return 0;
 	  }
 	  while (i > 0 &&
-		 ( (end_samp-start_samp)/(bigsizes[i-1]*samplerate) < 
+		 ( (end-start)/(bigsizes[i-1]*rate) < 
 		   (off_t)(max_minorpoints-2) ) )
 	       i--;
 	  
-	  q = start_samp / (bigsizes[i] * samplerate);
-	  r = end_samp / (bigsizes[i] * samplerate);
+	  q = start / (bigsizes[i] * rate);
+	  r = end / (bigsizes[i] * rate);
 	  for (s=q; s<=r+1; s++) {
-	       minor_points[mpctr++] = s * bigsizes[i] * samplerate;
+	       minor_points[mpctr++] = 
+		    second_start(samplerate,s*bigsizes[i],timemode);
 	       g_assert(mpctr <= max_minorpoints);
 	  }	  
 	  *nminorpoints = mpctr;

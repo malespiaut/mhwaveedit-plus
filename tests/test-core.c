@@ -2771,6 +2771,69 @@ static void test_timescale_long(void)
      }
 }
 
+/* Each mark must be at the first sample of a time code second, and its label
+ * must be the time code that the status bar shows there. */
+static void check_ntsc_marks(guint32 rate, off_t max, const off_t *points,
+			     int npoints)
+{
+     int i,h,m,s,f;
+     gchar code[64],label[64],before[64];
+
+     /* The last mark can be after the visible part */
+     for (i=0; i<npoints && points[i]<=max; i++) {
+	  get_time(rate,points[i],max,code,TIMEMODE_NTSC);
+	  g_assert_cmpint(sscanf(code,"%d:%d:%d[%d]",&h,&m,&s,&f),==,4);
+	  g_assert_cmpint(f,==,(s==0 && m%10!=0) ? 2 : 0);
+	  /* The label has the hours only in a long file */
+	  get_time_head(rate,points[i],max,label,TIMEMODE_NTSC);
+	  if (strchr(label,'\'') != NULL)
+	       g_snprintf(code,sizeof(code),"%d'%02d:%02d",h,m,s);
+	  else {
+	       g_assert_cmpint(h,==,0);
+	       g_snprintf(code,sizeof(code),"%02d:%02d",m,s);
+	  }
+	  g_assert_cmpstr(label,==,code);
+	  if (points[i] > 0) {
+	       get_time_head(rate,points[i]-1,max,before,TIMEMODE_NTSC);
+	       g_assert_cmpstr(before,!=,label);
+	  }
+     }
+}
+
+static void test_timescale_ntsc(void)
+{
+     static const int spans[] = { 1, 5, 9, 30, 100, 700, 5000, 40000 };
+     off_t points[12],mid[12],minor[100],start,span;
+     int npoints,nmid,nminor,t;
+     guint i,j,text;
+     gchar buf[64];
+
+     /* The example from issue #116 */
+     g_assert_cmpstr(get_time_head(44100,2646000,0,buf,TIMEMODE_NTSC),==,
+		     "00:59");
+     g_assert_cmpstr(get_time_head(44100,2648646,0,buf,TIMEMODE_NTSC),==,
+		     "01:00");
+
+     for (i=0; i<ARRAY_LENGTH(time_rates); i++)
+	  for (j=0; j<ARRAY_LENGTH(spans); j++)
+	       for (t=0; t<4000; t+=7) {
+		    start = (off_t)time_rates[i] * t;
+		    span = (off_t)time_rates[i] * spans[j];
+		    npoints = nmid = ARRAY_LENGTH(points);
+		    nminor = ARRAY_LENGTH(minor);
+		    text = find_timescale_points(time_rates[i],start,
+						 start+span,points,&npoints,
+						 mid,&nmid,minor,&nminor,
+						 TIMEMODE_NTSC);
+		    g_assert_cmpint(points[0],<=,start);
+		    check_ntsc_marks(time_rates[i],start+span,points,npoints);
+		    /* Otherwise the small marks are frames */
+		    if (text == 0) 
+			 check_ntsc_marks(time_rates[i],start+span,minor,
+					  nminor);
+	       }
+}
+
 static void test_parse_time(void)
 {
      g_assert_cmpfloat(parse_time("0"),==,0.0);
@@ -3350,6 +3413,7 @@ int main(int argc, char **argv)
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
      g_test_add_func("/time/scale-long",test_timescale_long);
+     g_test_add_func("/time/scale-ntsc",test_timescale_ntsc);
      g_test_add_func("/time/parse",test_parse_time);
      g_test_add_func("/time/parse-roundtrip",test_parse_time_roundtrip);
      g_test_add_func("/inifile/roundtrip",test_inifile);

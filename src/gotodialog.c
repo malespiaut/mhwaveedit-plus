@@ -20,21 +20,33 @@
 
 
 #include <config.h>
+#include <math.h>
+#include <stdlib.h>
 #include <gdk/gdkkeysyms.h>
 
 #include "gotodialog.h"
 #include "inifile.h"
 #include "main.h"
+#include "um.h"
 #include "gettext.h"
 
 static gboolean goto_dialog_apply(GotoDialog *gd)
 {
      off_t p=0,q;
-     float f;
+     double f;
+     const gchar *c;
+     gchar *e;
      Document *d = gd->mw->doc;
      int i, j;
      if (d == NULL) return FALSE;
-     if (floatbox_check(gd->offset)) return TRUE;
+     c = gtk_entry_get_text(gd->offset);
+     f = strtod(c,&e);
+     if (*e != 0) {
+	  e = g_strdup_printf(_("'%s' is not a number!"),c);
+	  user_error(e);
+	  g_free(e);
+	  return TRUE;
+     }
      for (i=0; i<5; i++)
 	  if (gtk_toggle_button_get_active(gd->relbuttons[i]))
 	       break;
@@ -61,10 +73,11 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
      for (j=0; j<2; j++)
           if (gtk_toggle_button_get_active(gd->unitbuttons[j]))
                break;
-     f = gd->offset->val;
+     inifile_set_gfloat("gotoOffset",f);
      if (j == GOTO_DIALOG_UNIT_SECONDS)
-          f *= ((float)(d->chunk->format.samplerate));
-     q = p+(off_t)f;
+          f *= d->chunk->format.samplerate;
+     /* Round, because 0.7 s * 44100 Hz is slightly below 30870 */
+     q = p+(off_t)rint(f);
 
      if(q > d->chunk->length) {
           q = d->chunk->length;
@@ -74,7 +87,6 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
      
      document_set_cursor(d,q);
 
-     inifile_set_gfloat("gotoOffset",gd->offset->val);
      inifile_set_guint32("gotoRel",i);
      inifile_set_guint32("gotoUnits",j);
      return FALSE;
@@ -91,6 +103,7 @@ static void goto_dialog_init(GotoDialog *gd)
      GtkWidget *a,*b,*c;
      guint32 i;
      GtkAccelGroup* ag;
+     gchar buf[32];
 
      ag = gtk_accel_group_new();
 
@@ -101,8 +114,11 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,3);
      c = gtk_label_new(_("Place cursor "));
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     c = floatbox_new(inifile_get_gfloat("gotoOffset",0.0));
-     gd->offset = FLOATBOX(c);
+     c = gtk_entry_new();
+     gd->offset = GTK_ENTRY(c);
+     gtk_entry_set_width_chars(gd->offset,10);
+     g_snprintf(buf,sizeof(buf),"%.15g",inifile_get_gfloat("gotoOffset",0.0));
+     gtk_entry_set_text(gd->offset,buf);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = gtk_radio_button_new_with_label(NULL, _("seconds"));
      gd->unitbuttons[GOTO_DIALOG_UNIT_SECONDS] = GTK_TOGGLE_BUTTON(c);
