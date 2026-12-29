@@ -1623,18 +1623,47 @@ static void test_sndfile_short(void)
      assert_clean();
 }
 
+/* Loads a file made of two parts with junk between them. Returns the length
+ * after checking the number of messages and whether the last of them says that
+ * there is more audio. */
+static off_t joined_length(gchar *filename, guint8 *part1, gsize size1,
+			   gchar junk, gsize junk_size, guint8 *part2,
+			   gsize size2, int messages, gboolean more)
+{
+     GString *s = g_string_new_len((gchar *)part1,size1);
+     Chunk *c;
+     off_t length;
+     while (junk_size-- > 0) g_string_append_c(s,junk);
+     g_string_append_len(s,(gchar *)part2,size2);
+     g_assert_true(g_file_set_contents(filename,s->str,s->len,NULL));
+     g_string_free(s,TRUE);
+     c = chunk_load(filename,DITHER_NONE,NULL);
+     g_assert_nonnull(c);
+     g_object_ref_sink(c);
+     length = c->length;
+     g_object_unref(c);
+     g_unlink(filename);
+     g_assert_cmpint(stub_message_count,==,messages);
+     if (messages > 0)
+	  g_assert_true(more == (strstr(stub_message,"more audio") != NULL));
+     stub_message_count = 0;
+     return length;
+}
+
 /* MPEG files that are longer than Libsndfile reports */
 static void test_sndfile_vbr(void)
 {
      const guint n = 5*44100;
      gchar *filename = g_build_filename(g_getenv("HOME"),"vbr",NULL);
+     gchar *mp3name = g_strconcat(filename,".mp3",NULL);
      gint16 *data = g_new(gint16,n);
      float *expected = g_new(float,n);
      sample_t buf[1024];
      int mode = SF_BITRATE_MODE_VARIABLE;
      guint i,j,k,shift;
-     guint8 *file,*tag;
-     gsize size;
+     guint8 *file,*file2,*tag;
+     gsize size,size2;
+     off_t length;
      SF_INFO info = { .samplerate = 44100, .channels = 1,
 		      .format = SF_FORMAT_MPEG|SF_FORMAT_MPEG_LAYER_III };
      SNDFILE *s;
@@ -1677,6 +1706,14 @@ static void test_sndfile_vbr(void)
      g_assert_cmpint(stub_message_count,==,1);
      stub_message_count = 0;
 
+     /* The same with other data between them */
+     g_assert_cmpint(joined_length(filename,file,size,0,10,file,size,1,TRUE),
+		     ==,n);
+     g_assert_cmpint(joined_length(filename,file,size,'x',5000,file,size,1,
+				   TRUE),==,n);
+     g_assert_cmpint(joined_length(filename,file,size,'x',5000,file,0,0,FALSE),
+		     ==,n);
+
      /* Without the length. The first frame becomes silence, and the decoder no
       * longer removes the delay of the encoder (576) and its own (529). */
      tag = memmem(file,size,"Xing",4);
@@ -1701,11 +1738,34 @@ static void test_sndfile_vbr(void)
 	       g_assert_cmpfloat_with_epsilon(buf[k],expected[i+k],0.0001);
      }
      chunk_close(ch);
+     length = c->length;
      g_object_unref(c);
-     g_unlink(filename);
+
+     /* Data after the audio gives an error, but no audio may be lost */
+     g_assert_cmpint(joined_length(filename,file,size,'x',5000,file,0,1,FALSE),
+		     ==,length);
+
+     /* The decoder stops if the sample rate or the number of channels changes.
+      * If lame is installed, it opens the .mp3 file. */
+     for (i=0; i<2; i++) {
+	  info = (SF_INFO) { .samplerate = i ? 44100 : 48000, .channels = i+1,
+			     .format = SF_FORMAT_MPEG|SF_FORMAT_MPEG_LAYER_III };
+	  s = sf_open(filename,SFM_WRITE,&info);
+	  g_assert_nonnull(s);
+	  g_assert_cmpint(sf_write_short(s,data,44100),==,44100);
+	  sf_close(s);
+	  g_assert_true(g_file_get_contents(filename,(gchar **)&file2,&size2,
+					    NULL));
+	  g_assert_cmpint(joined_length(filename,file,size,0,0,file2,size2,1,
+					TRUE),==,length);
+	  g_assert_cmpint(joined_length(mp3name,file,size,0,0,file2,size2,1,
+					TRUE),<=,length);
+	  g_free(file2);
+     }
      g_free(file);
 end:
      g_free(filename);
+     g_free(mp3name);
      g_free(data);
      g_free(expected);
      assert_clean();
