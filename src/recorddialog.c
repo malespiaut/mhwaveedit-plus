@@ -631,7 +631,7 @@ static void update_limit(RecordDialog *rd)
 {
      gdouble d;
      if (rd->tf == NULL) return;
-     d = (gdouble)rd->limit_seconds;
+     d = rd->limit_seconds;
      d *= (gdouble)(rd->current_format->samplerate);
      d *= (gdouble)(rd->current_format->samplebytes);
      rd->limit_bytes = (off_t)d;
@@ -640,7 +640,7 @@ static void update_limit(RecordDialog *rd)
 
 static void set_time_limit(GtkButton *button, gpointer user_data)
 {
-     gfloat f;
+     gdouble f;
      gchar buf[64];
      RecordDialog *rd = RECORD_DIALOG(user_data);
      
@@ -654,7 +654,7 @@ static void set_time_limit(GtkButton *button, gpointer user_data)
      
      rd->limit_record = TRUE;
      rd->limit_seconds = f;
-     get_time_l(1000,(off_t)(f*1000.0),(off_t)(f*1000.0),buf);
+     get_time_l(1000,(off_t)(f*1000.0+0.5),0,buf);
      gtk_label_set_text(rd->limit_set_label, buf);
      gtk_widget_set_sensitive(GTK_WIDGET(rd->disable_limit_button),TRUE);
      update_limit(rd);
@@ -865,7 +865,7 @@ void record_dialog_init(RecordDialog *obj)
      obj->limit_record = inifile_get_gboolean("limitRecord",FALSE);
      obj->limit_seconds = inifile_get_gfloat("limitSecs",3600.0);
      if (obj->limit_seconds < 0.0) obj->limit_seconds = 3600.0;
-     get_time_l(1000,(off_t)(obj->limit_seconds*1000.0),0,limitbuf);
+     get_time_l(1000,(off_t)(obj->limit_seconds*1000.0+0.5),0,limitbuf);
 
      gtk_window_set_title(GTK_WINDOW(obj),_("Record"));
      gtk_window_set_modal(GTK_WINDOW(obj),TRUE);
