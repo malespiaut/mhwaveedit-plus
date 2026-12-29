@@ -983,22 +983,29 @@ static void test_wav_save_odd(void)
 static void test_wav_overwrite(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"over.wav",NULL);
-     Chunk *c = split_chunk();
+     Chunk *c;
      Document *d;
+     guint i;
 
-     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
-     g_object_unref(c);
-     d = g_object_ref_sink(document_new_with_file(filename,NULL));
-     g_assert_cmpstr(d->titlename,==,"over.wav");
-     document_update(d,chunk_remove_part(d->chunk,2,3),2,-3);
-     document_update(d,chunk_append(d->chunk,d->chunk),d->chunk->length,0);
-     g_assert_false(document_save(d,filename,-1,TRUE));
-     g_assert_false(document_can_undo(d));
-     assert_s16(d->chunk,0,1,5,6,7,8,9,0,1,5,6,7,8,9);
-     assert_s16(chunk_load(filename,DITHER_NONE,NULL),
-		0,1,5,6,7,8,9,0,1,5,6,7,8,9);
-     free_document(d);
-     g_unlink(filename);
+     /* With the audio in the file and in memory */
+     for (i=0; i<2; i++) {
+	  inifile_set_guint32(INI_SETTING_REALMAX,
+			      i==0 ? 1 : INI_SETTING_REALMAX_DEFAULT);
+	  c = split_chunk();
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_object_unref(c);
+	  d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	  g_assert_cmpstr(d->titlename,==,"over.wav");
+	  document_update(d,chunk_remove_part(d->chunk,2,3),2,-3);
+	  document_update(d,chunk_append(d->chunk,d->chunk),d->chunk->length,0);
+	  g_assert_false(document_save(d,filename,-1,TRUE));
+	  g_assert_false(document_can_undo(d));
+	  assert_s16(d->chunk,0,1,5,6,7,8,9,0,1,5,6,7,8,9);
+	  assert_s16(chunk_load(filename,DITHER_NONE,NULL),
+		     0,1,5,6,7,8,9,0,1,5,6,7,8,9);
+	  free_document(d);
+	  g_unlink(filename);
+     }
      g_free(filename);
 }
 
@@ -1990,7 +1997,7 @@ static void test_save_failed(void)
 /* The document must stay readable, and the links must be kept */
 static void test_save_link(void)
 {
-     static const gchar *exts[] = { "wav",
+     static const gchar *exts[] = { "wav","wav",
 #ifdef HAVE_LIBSNDFILE
 				    "aiff","flac"
 #endif
@@ -2010,6 +2017,9 @@ static void test_save_link(void)
      signal(SIGXFSZ,SIG_IGN);
      g_assert_no_errno(g_mkdir(dir,0777));
      for (i=0; i<G_N_ELEMENTS(exts); i++) {
+	  /* The first WAV file isn't kept in memory */
+	  inifile_set_guint32(INI_SETTING_REALMAX,
+			      i==0 ? 1 : INI_SETTING_REALMAX_DEFAULT);
 	  real = g_strdup_printf("%s/real.%s",dir,exts[i]);
 	  rel = g_strdup_printf("%s/rel.%s",home,exts[i]);
 	  absolute = g_strdup_printf("%s/abs.%s",home,exts[i]);
@@ -2776,18 +2786,66 @@ static void test_tempfile_no_dir(void)
      assert_clean();
 }
 
+static Datasource *first_datasource(Chunk *c)
+{
+     return ((DataPart *)c->parts->data)->ds;
+}
+
+/* Other programs can change a small file without changing the opened audio */
 static void test_wav_small_in_memory(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"small.wav",NULL);
+     gchar *temp = g_build_filename(g_getenv("HOME"),"mhwaveedit-temp-1-0001-1",
+				    NULL);
+     gchar *contents;
+     gsize size;
+     guint i;
      Chunk *c = split_chunk();
+     Datasource *ds;
 
      g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
      g_object_unref(c);
+     g_assert_true(g_file_get_contents(filename,&contents,&size,NULL));
+     /* The second time, the last sample is cut in half */
+     for (i=0; i<2; i++) {
+	  g_assert_true(g_file_set_contents(filename,contents,size-i,NULL));
+	  c = chunk_load(filename,DITHER_NONE,NULL);
+	  g_assert_nonnull(c);
+	  ds = first_datasource(c);
+	  g_assert_cmpint(ds->type,==,DATASOURCE_REAL);
+	  g_assert_cmpint(ds->bytes,==,ds->length*2);
+	  g_assert_no_errno(truncate(filename,0));
+	  if (i == 0) assert_s16(c,0,1,2,3,4,5,6,7,8,9);
+	  else assert_s16(c,0,1,2,3,4,5,6,7,8);
+     }
+
+     /* The file gets shorter before it's read into memory */
+     g_assert_true(g_file_set_contents(filename,contents,size,NULL));
+     inifile_set_guint32(INI_SETTING_REALMAX,1);
      c = g_object_ref_sink(chunk_load(filename,DITHER_NONE,NULL));
-     if (((DataPart *)c->parts->data)->ds->type != DATASOURCE_REAL)
-	  g_test_incomplete("issue #87");
+     inifile_set_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT);
+     ds = first_datasource(c);
+     g_assert_no_errno(truncate(filename,size-2));
+     g_assert_true(datasource_realize(ds,DITHER_NONE));
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+     g_assert_cmpint(ds->type,==,DATASOURCE_VIRTUAL);
+     g_assert_true(g_file_set_contents(filename,contents,size,NULL));
+     assert_s16(c,0,1,2,3,4,5,6,7,8,9);
      g_object_unref(c);
-     g_unlink(filename);
+
+     /* Temporary files are kept, for recovering them after a crash */
+     g_assert_no_errno(g_rename(filename,temp));
+     c = g_object_ref_sink(chunk_load(temp,DITHER_NONE,NULL));
+     g_assert_false(datasource_backup_unlink(temp));
+     ds = first_datasource(c);
+     g_assert_cmpint(ds->type,==,DATASOURCE_TEMPFILE);
+     g_assert_true(g_file_test(ds->data.virtual.filename,G_FILE_TEST_EXISTS));
+     assert_s16(c,0,1,2,3,4,5,6,7,8,9);
+     g_object_unref(c);
+
+     g_free(contents);
+     g_free(temp);
      g_free(filename);
      assert_clean();
 }
