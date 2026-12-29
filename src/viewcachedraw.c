@@ -31,6 +31,18 @@ void view_cache_draw(ViewCache *cache, GdkDrawable *d, gint yres,
      view_cache_draw_part(cache,d,0,cache->xres-1,yres,wid,scale);
 }
 
+/* One request with all segments of a file with very many channels can be larger
+ * than the X server allows, which would end the program. */
+static void draw_segments(GdkDrawable *d, GdkGC *gc, GdkSegment *seg, 
+			  gint count)
+{
+     gint n;
+     for (; count>0; count-=n, seg+=n) {
+	  n = MIN(count,10000);
+	  gdk_draw_segments(d,gc,seg,n);
+     }
+}
+
 void view_cache_draw_part(ViewCache *cache, GdkDrawable *d, gint xs, gint xe, 
 			  gint yres, GtkWidget *wid, gfloat scale)
 {
@@ -108,8 +120,8 @@ void view_cache_draw_part(ViewCache *cache, GdkDrawable *d, gint xs, gint xe,
 	  *segcp = segc;
      }
      
-     gdk_draw_segments(d,get_gc(WAVE1,wid),seg1,segc1);
-     if (seg2 != NULL) gdk_draw_segments(d,get_gc(WAVE2,wid),seg2,segc2);
+     draw_segments(d,get_gc(WAVE1,wid),seg1,segc1);
+     if (seg2 != NULL) draw_segments(d,get_gc(WAVE2,wid),seg2,segc2);
      
      g_free(seg1);
      g_free(seg2);

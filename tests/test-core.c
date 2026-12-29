@@ -1622,6 +1622,135 @@ static void test_save_acl(void)
 }
 #endif
 
+/* Opens a file that the program should either refuse with a message, or open
+ * with the given number of frames. */
+static void check_wav_header(const guint8 *contents, gsize size, int frames,
+			     gboolean message)
+{
+     gchar *filename = g_build_filename(g_getenv("HOME"),"header.wav",NULL);
+     sample_t *buf;
+     Chunk *c;
+     ChunkHandle *ch;
+
+     g_assert_true(g_file_set_contents(filename,(const gchar *)contents,size,
+				       NULL));
+     c = chunk_load(filename,DITHER_NONE,NULL);
+     g_assert_cmpint(stub_message_count > 0,==,message);
+     stub_message_count = 0;
+     if (frames < 0)
+	  g_assert_null(c);
+     else {
+	  g_assert_nonnull(c);
+	  g_object_ref_sink(c);
+	  g_assert_cmpint(c->length,==,frames);
+	  if (frames > 0) {
+	       buf = g_new(sample_t,frames*c->format.channels);
+	       ch = chunk_open(c);
+	       g_assert_cmpint(chunk_read_array_fp(ch,0,frames,buf,DITHER_NONE,
+						   NULL),==,frames);
+	       chunk_close(ch);
+	       g_free(buf);
+	  }
+	  g_object_unref(c);
+     }
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
+
+static void test_wav_bad_header(void)
+{
+     /* 240 bytes of audio, 60 frames in the unchanged file */
+     static const struct {
+	  int format,offset,bytes; 
+	  guint32 value; 
+	  int frames; 
+	  gboolean message;
+     } tests[] = {
+	  { 1,22,2,0,-1,TRUE },			/* Channels */
+	  { 1,22,2,9,13,FALSE },
+	  { 1,22,2,65535,0,FALSE },
+	  { 1,24,4,0,-1,TRUE },			/* Sample rate */
+	  { 1,24,4,1,60,FALSE },
+	  { 1,24,4,0xFFFFFFFF,60,FALSE },
+	  { 1,28,4,0,60,FALSE },		/* Bytes per second */
+	  { 1,32,2,0,60,TRUE },			/* Bytes per frame */
+	  { 1,32,2,65535,60,FALSE },
+	  { 1,34,2,0,-1,TRUE },			/* Bits per sample */
+	  { 1,34,2,1,120,FALSE },
+	  { 1,34,2,12,60,FALSE },
+	  { 1,34,2,32,30,FALSE },
+	  { 1,34,2,33,-1,TRUE },
+	  { 1,34,2,64,-1,TRUE },
+	  { 1,34,2,65535,-1,TRUE },
+	  { 3,34,2,0,-1,TRUE },
+	  { 3,34,2,16,-1,TRUE },
+	  { 3,34,2,32,30,FALSE },
+	  { 3,34,2,64,15,FALSE },
+	  { 3,34,2,80,-1,TRUE },
+	  { 1,16,4,0,-1,TRUE },			/* Size of the fmt chunk */
+	  { 1,16,4,15,-1,TRUE },
+	  { 1,16,4,17,-1,TRUE },
+	  { 1,16,4,0x7FFFFFFF,-1,TRUE },
+	  { 1,16,4,0xFFFFFFFF,-1,TRUE },
+	  { 1,4,4,0,60,FALSE },			/* Size of the file */
+	  { 1,4,4,0xFFFFFFFF,60,FALSE },
+	  { 1,40,4,0,0,FALSE },			/* Size of the data chunk */
+	  { 1,40,4,3,0,FALSE },
+	  { 1,40,4,239,59,FALSE },
+	  { 1,40,4,241,60,FALSE },
+	  { 1,40,4,0x7FFFFFFF,60,FALSE },
+	  { 1,40,4,0xFFFFFFFF,60,FALSE },
+	  { 0x55,22,2,0,-1,TRUE }		/* Not PCM */
+     };
+     guint8 file[44+240] = { 0 }, damaged[sizeof(file)];
+#ifdef HAVE_LIBSNDFILE
+     guint8 ext[68+240];
+#endif
+     guint i;
+
+     memcpy(file,wav_header,sizeof(wav_header));
+     put_le(file+4,sizeof(file)-8,4);
+     put_le(file+22,2,2);
+     put_le(file+28,44100*4,4);
+     put_le(file+32,4,2);
+     put_le(file+34,16,2);
+     put_le(file+40,240,4);
+     check_wav_header(file,sizeof(file),60,FALSE);
+
+     for (i=0; i<G_N_ELEMENTS(tests); i++) {
+	  g_test_message("format %d, value %u at byte %d",tests[i].format,
+			 tests[i].value,tests[i].offset);
+	  memcpy(damaged,file,sizeof(file));
+	  put_le(damaged+20,tests[i].format,2);
+	  put_le(damaged+tests[i].offset,tests[i].value,tests[i].bytes);
+	  check_wav_header(damaged,sizeof(damaged),tests[i].frames,
+			   tests[i].message);
+     }
+
+     /* Truncated files. Shorter ones aren't seen as wav files. */
+     for (i=12; i<sizeof(file); i++)
+	  check_wav_header(file,i,i<44 ? -1 : (i-44)/4,i<44);
+
+#ifdef HAVE_LIBSNDFILE
+     /* WAVE_FORMAT_EXTENSIBLE, which Libsndfile reads */
+     memcpy(ext,file,36);
+     memcpy(ext+36,"\26\0\20\0\3\0\0\0"
+	    "\1\0\0\0\0\0\20\0\x80\0\0\xAA\0\x38\x9B\x71",24);
+     memcpy(ext+60,file+36,8+240);
+     put_le(ext+4,sizeof(ext)-8,4);
+     put_le(ext+16,40,4);
+     put_le(ext+20,0xFFFE,2);
+     check_wav_header(ext,sizeof(ext),60,FALSE);
+     put_le(ext+32,0,2);
+     check_wav_header(ext,sizeof(ext),60,TRUE);
+     put_le(ext+22,0,2);
+     check_wav_header(ext,sizeof(ext),-1,TRUE);
+     for (i=12; i<60; i++)
+	  check_wav_header(ext,i,-1,TRUE);
+#endif
+}
+
 static void assert_private(const gchar *filename)
 {
      gchar *dir = g_path_get_dirname(filename);
@@ -2251,6 +2380,7 @@ int main(int argc, char **argv)
 #ifdef __linux__
      g_test_add_func("/save/acl",test_save_acl);
 #endif
+     g_test_add_func("/wav/bad-header",test_wav_bad_header);
      g_test_add_func("/tempfile/private",test_tempfile_private);
      g_test_add_func("/tempfile/replaced",test_tempfile_replaced);
      g_test_add_func("/tempfile/recover",test_tempfile_recover);
