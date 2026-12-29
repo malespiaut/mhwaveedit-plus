@@ -28,6 +28,7 @@
 
 int stub_message_count = 0;
 char stub_message[1024];
+int stub_answer = MR_OK;
 gboolean stub_cancel = FALSE;
 
 /* ---- coreui.h ---- */
@@ -50,7 +51,7 @@ void user_warning(char *msg) { message(msg); }
 int user_message(char *msg, int type)
 {
      message(msg);
-     return MR_OK;
+     return stub_answer;
 }
 
 void status_bar_begin_progress(StatusBar *sb, off_t progress_length,

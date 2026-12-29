@@ -1248,6 +1248,10 @@ static void test_sndfile_choice(void)
 	  { "c.xi",DATAFORMAT_PCM,2,1,48000,0 },
 	  { "c.wve",DATAFORMAT_PCM,2,1,8000,SF_FORMAT_ALAW },
 	  { "c.wve",DATAFORMAT_PCM,2,1,44100,0 },
+	  { "c.iff",DATAFORMAT_PCM,2,1,65535,SF_FORMAT_PCM_16 },
+	  { "c.iff",DATAFORMAT_PCM,2,1,65536,0 },
+	  { "c.mpc",DATAFORMAT_PCM,2,2,65535,SF_FORMAT_PCM_16 },
+	  { "c.mpc",DATAFORMAT_PCM,2,2,96000,0 },
 	  { "c.voc",DATAFORMAT_PCM,2,2,44100,SF_FORMAT_PCM_16 },
 	  { "c.voc",DATAFORMAT_PCM,3,2,44100,SF_FORMAT_PCM_16 },
 	  { "c.voc",DATAFORMAT_PCM,4,2,44100,SF_FORMAT_PCM_16 },
@@ -1303,12 +1307,116 @@ static void test_sndfile_choice(void)
      assert_clean();
 }
 
+/* A file that gets another sample rate must only be saved after a question. A
+ * difference up to 0.1 percent is ignored. */
+static void test_sndfile_rate(void)
+{
+     static const struct {
+	  const gchar *name; guint size,channels,rate,stored; gboolean ask;
+     } files[] = {
+	  { "r.voc",1,1,8000,8000,FALSE },
+	  { "r.voc",1,1,44100,45454,TRUE },
+	  { "r.voc",1,2,44100,44107,FALSE },
+	  { "r.voc",2,1,44100,44100,FALSE },
+	  { "r.htk",2,1,16000,16000,FALSE },
+	  { "r.htk",2,1,22050,22075,TRUE },
+	  { "r.sds",2,1,192000,192012,FALSE },
+	  { "r.flac",2,1,44100,44100,FALSE },
+	  { "r.sd2",2,1,96000,96000,FALSE },
+	  { "r.aiff",2,1,192001,192001,FALSE }
+     };
+     static const gint16 data[3000];
+     Dataformat f;
+     Chunk *c;
+     gchar *filename,*fork;
+     guint i;
+
+     for (i=0; i<G_N_ELEMENTS(files); i++) {
+	  g_test_message("%s, size %u, %u channels, %u Hz",files[i].name,
+			 files[i].size,files[i].channels,files[i].rate);
+	  filename = g_build_filename(g_getenv("HOME"),files[i].name,NULL);
+	  f = s16_mono;
+	  f.samplesize = files[i].size;
+	  f.sign = (f.samplesize > 1);
+	  f.channels = files[i].channels;
+	  f.samplebytes = f.samplesize * f.channels;
+	  f.samplerate = files[i].rate;
+	  c = new_chunk(&f,data,sizeof(data));
+	  if (files[i].ask) {
+	       stub_answer = MR_CANCEL;
+	       g_assert_true(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       stub_answer = MR_OK;
+	       g_assert_cmpint(stub_message_count,==,1);
+	       stub_message_count = 0;
+	       g_assert_false(g_file_test(filename,G_FILE_TEST_EXISTS));
+	  }
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_cmpint(stub_message_count,==,files[i].ask);
+	  stub_message_count = 0;
+	  g_object_unref(c);
+
+	  /* The rate from the file can be stored */
+	  c = g_object_ref_sink(chunk_load(filename,DITHER_NONE,NULL));
+	  g_assert_cmpint(c->format.samplerate,==,files[i].stored);
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_cmpint(stub_message_count,==,0);
+	  g_object_unref(c);
+
+	  g_unlink(filename);
+	  fork = g_strdup_printf("%s/._%s",g_getenv("HOME"),files[i].name);
+	  g_unlink(fork);
+	  g_free(fork);
+	  g_free(filename);
+     }
+     assert_clean();
+}
+
+/* Libsndfile 1.2.2 writes 24-bit PAF files with 10 samples or less that it
+ * can't read */
+static void test_sndfile_short_paf(void)
+{
+     static const gint32 data[2*11] = { 1<<8,2<<8,3<<8,4<<8 };
+     gchar *filename = g_build_filename(g_getenv("HOME"),"short.paf",NULL);
+     Dataformat f = s16_stereo;
+     Chunk *c,*loaded,*old = split_chunk();
+     guint n;
+
+     /* 16 bits can be read */
+     g_assert_false(chunk_save(old,filename,-1,TRUE,DITHER_NONE,NULL));
+     f.samplesize = 4;
+     f.packing = 1;
+     f.samplebytes = 8;
+     for (n=1; n<=11; n++) {
+	  c = new_chunk(&f,data,n*f.samplebytes);
+	  if (n < 11) {
+	       g_assert_true(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       g_assert_cmpint(stub_message_count,==,1);
+	       stub_message_count = 0;
+	       assert_s16(chunk_load(filename,DITHER_NONE,NULL),0,1,2,3,4,5,6,
+			  7,8,9);
+	  } else {
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       /* The file is filled up to a multiple of 10 samples */
+	       loaded = g_object_ref_sink(chunk_load(filename,DITHER_NONE,
+						     NULL));
+	       assert_chunk(chunk_get_part(loaded,0,n),&f,data,
+			    n*f.samplebytes);
+	       g_object_unref(loaded);
+	  }
+	  g_object_unref(c);
+     }
+     g_object_unref(old);
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
+
 /* Samples that don't fit in the file must be clipped, with a warning */
 static void test_sndfile_clip(void)
 {
      static const struct { const gchar *name; guint rate; gboolean clip; }
      files[] = {
-	  { "c.htk",44100,TRUE }, { "c.pvf",44100,TRUE },
+	  { "c.htk",8000,TRUE }, { "c.pvf",44100,TRUE },
 	  { "c.iff",44100,TRUE }, { "c.voc",44100,TRUE },
 	  { "c.sds",44100,TRUE }, { "c.paf",44100,TRUE },
 	  { "c.flac",44100,TRUE },
@@ -3758,6 +3866,8 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/8-bit",test_sndfile_8bit);
      g_test_add_func("/sndfile/sds",test_sndfile_sds);
      g_test_add_func("/sndfile/choice",test_sndfile_choice);
+     g_test_add_func("/sndfile/rate",test_sndfile_rate);
+     g_test_add_func("/sndfile/short-paf",test_sndfile_short_paf);
      g_test_add_func("/sndfile/clip",test_sndfile_clip);
      g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
      g_test_add_func("/sndfile/short",test_sndfile_short);

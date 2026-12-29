@@ -1222,8 +1222,24 @@ static gboolean find_nearest_sndfile_format(Dataformat *fmt, int format,
      int i,j,k,first;
      SF_FORMAT_INFO sfi;
      gboolean unsafe;
+     gchar *c;
      info->samplerate = fmt->samplerate;
      info->channels = fmt->channels;
+     /* Libsndfile 1.2.2 accepts these in sf_format_check(), but it crashes
+      * when it writes Vorbis with more than 200000 Hz. XI files always get
+      * 44100 Hz and WVE files 8000 Hz. SVX (.iff) and MPC2K files have 16 bits
+      * for the sample rate, so a higher rate wraps around. */
+     if ((format == SF_FORMAT_OGG && fmt->samplerate > 200000) ||
+	 (format == SF_FORMAT_XI && fmt->samplerate != 44100) ||
+	 (format == SF_FORMAT_WVE && fmt->samplerate != 8000) ||
+	 ((format == SF_FORMAT_SVX || format == SF_FORMAT_MPC2K) &&
+	  fmt->samplerate > 65535)) {
+	  c = g_strdup_printf(_("This file format can't store the sample rate "
+				"%u Hz."),fmt->samplerate);
+	  user_error(c);
+	  g_free(c);
+	  return TRUE;
+     }
      /* Try suggestions first... */
      if (fmt->type == DATAFORMAT_PCM) {
 	  i = fmt->samplesize;
@@ -1246,14 +1262,10 @@ static gboolean find_nearest_sndfile_format(Dataformat *fmt, int format,
 	  if (sf_format_check(info)) return FALSE;
      }
      /* Libsndfile 1.2.2 accepts these in sf_format_check(), but it crashes
-      * when it writes Vorbis with more than 200000 Hz or 255 channels. It
-      * can't write MPEG layer I and II, and a full disk goes unnoticed with
-      * layer III. XI files always get 44100 Hz and WVE files 8000 Hz. */
+      * when it writes Vorbis with more than 255 channels. It can't write MPEG
+      * layer I and II, and a full disk goes unnoticed with layer III. */
      unsafe = (format == SF_FORMAT_MPEG ||
-	       (format == SF_FORMAT_XI && fmt->samplerate != 44100) ||
-	       (format == SF_FORMAT_WVE && fmt->samplerate != 8000) ||
-	       (format == SF_FORMAT_OGG && 
-		(fmt->samplerate > 200000 || fmt->channels > 255)));
+	       (format == SF_FORMAT_OGG && fmt->channels > 255));
      /* Finally try the formats that were not in the suggestion array... */
      sf_command(NULL, SFC_GET_FORMAT_SUBTYPE_COUNT, &i, sizeof(int));
      for (j=0; j<i && !unsafe; j++) {
@@ -1273,6 +1285,22 @@ static gboolean find_nearest_sndfile_format(Dataformat *fmt, int format,
      
 }
 
+/* Some formats only store a rounded sample rate. Finds out which one by writing
+ * a file without samples. The formats that can't be read back without samples
+ * (FLAC, SD2) store the exact rate. */
+static int stored_samplerate(gchar *filename, SF_INFO *info)
+{
+     SF_INFO i = *info;
+     SNDFILE *s = sf_open(filename, SFM_WRITE, &i);
+     if (s) {
+	  sf_close(s);
+	  memset(&i,0,sizeof(i));
+	  s = sf_open(filename, SFM_READ, &i);
+	  if (s) sf_close(s);
+	  unlink(filename);
+     }
+     return s ? i.samplerate : info->samplerate;
+}
 
 /* Libsndfile 1.2.2 doesn't clip by default, and SFC_SET_CLIPPING changes how the
  * other samples are rounded, so clip before writing. */
@@ -1323,15 +1351,29 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      void *samplebuf;
      short *shortbuf;
      static const int silence[120];
-     gboolean failed;
+     gboolean failed,unreadable;
      ChunkHandle *ch;
      off_t clipcount = 0;
      Dataformat fmt;
      Chunk *convchunk;
      sf_count_t wc;
+     int rate;
 
      if (find_nearest_sndfile_format(&(chunk->format),format,&info,filename)) 
 	  return -1;
+
+     /* Ignore differences up to 0.1 percent */
+     rate = stored_samplerate(filename,&info);
+     if (ABS((gint64)rate - info.samplerate)*1000 > info.samplerate) {
+	  c = g_strdup_printf(_("This file format can't store the sample rate "
+				"%d Hz exactly. The file will have the sample "
+				"rate %d Hz instead, which changes the speed. "
+				"Do you want to save it anyway?"),
+			      info.samplerate,rate);
+	  i = user_message(c,UM_OKCANCEL);
+	  g_free(c);
+	  if (i != MR_OK) return -1;
+     }
      
      s = sf_open(filename, SFM_WRITE, &info);
      if (!s) {
@@ -1441,7 +1483,6 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      chunk_close(ch);
      sf_close(s);
      g_free(samplebuf);
-     g_free(shortbuf);
      g_object_unref(convchunk);
 
      /* Libsndfile doesn't report all errors when writing (a full disk with FLAC
@@ -1449,11 +1490,20 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
       * file has an unknown length, which is reported as SF_COUNT_MAX. */
      memset(&info,0,sizeof(info));
      s = sf_open(filename, SFM_READ, &info);
+     /* Libsndfile 1.2.2 can't read 24-bit PAF files with 10 samples or less */
+     unreadable = (s && format == SF_FORMAT_PAF && chunk->length > 0 &&
+		   sf_readf_short(s,shortbuf,1) != 1);
+     g_free(shortbuf);
      if (s) sf_close(s);
      if (!s || failed || info.frames < chunk->length ||
-	 info.frames == SF_COUNT_MAX) {
+	 info.frames == SF_COUNT_MAX || unreadable) {
 	  if (chunk->length == 0) {
 	       user_error(_("This file format can't store a file without any "
+			    "samples."));
+	       return -1;
+	  }
+	  if (unreadable) {
+	       user_error(_("This file format can't store a file with so few "
 			    "samples."));
 	       return -1;
 	  }

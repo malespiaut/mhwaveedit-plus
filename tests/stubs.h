@@ -25,6 +25,9 @@ extern int stub_message_count;
 /* The last of them */
 extern char stub_message[1024];
 
+/* The answer to all questions */
+extern int stub_answer;
+
 /* Set to TRUE to act as if the user cancels everything with a progress bar */
 extern gboolean stub_cancel;
 
