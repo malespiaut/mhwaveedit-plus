@@ -25,6 +25,7 @@
 
 #include "documentlist.h"
 #include "effectdialog.h"
+#include "textlist.h"
 
 
 #define EFFECT_BROWSER(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,effect_browser_get_type(),EffectBrowser)
@@ -40,8 +41,8 @@ typedef struct {
      DocumentList *dl;
 
      GtkBox *mw_list_box;
-     GtkList *list_widget;
-     GtkListItem *list_widget_sel,*list_widget_clicked;
+     TextList *list_widget;
+     int clicked_index;
 
      GtkToggleButton *close_after;
 
