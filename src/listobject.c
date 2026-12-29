@@ -20,7 +20,7 @@
 
 #include <config.h>
 
-#include "main.h"
+#include "util.h"
 #include "listobject.h"
 
 enum { ITEM_ADDED_SIGNAL, ITEM_REMOVED_SIGNAL, ITEM_NOTIFY_SIGNAL, 

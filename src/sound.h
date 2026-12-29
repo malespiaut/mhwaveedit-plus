@@ -23,7 +23,7 @@
 #define OUTPUT_H_INCLUDED
 
 #include <gtk/gtk.h>
-#include "main.h"
+#include "util.h"
 #include "dataformat.h"
 #include "ringbuf.h"
 

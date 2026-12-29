@@ -33,7 +33,7 @@
 #include "um.h"
 #include "chunk.h"
 #include "inifile.h"
-#include "main.h"
+#include "util.h"
 #include "ringbuf.h"
 #include "rawdialog.h"
 #include "tempfile.h"

@@ -30,7 +30,6 @@
 #define STATUSBAR_H_INCLUDED
 
 #include <gtk/gtk.h>
-#include "main.h"
 
 #define STATUSBAR(obj) GTK_CHECK_CAST(obj,status_bar_get_type(),StatusBar)
 #define STATUSBAR_CLASS(klass) GTK_CHECK_CLASS_CAST(klass,status_bar_get_type(),StatusBarClass)

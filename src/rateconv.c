@@ -36,6 +36,7 @@
 #include "ringbuf.h"
 #include "um.h"
 #include "gettext.h"
+#include "util.h"
 
 struct driver_data {
      const gchar *name;
