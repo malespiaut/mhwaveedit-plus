@@ -1780,6 +1780,14 @@ static void test_inifile_old_file(void)
 	  "no equals sign\n"
 	  "word\n"
 	  "= no name\n"
+	  "=no name\n"
+	  "testNoSpace=100\n"
+	  "testSpaceAfter= two words\n"
+	  "testTabAfter=\ttab\n"
+	  "testEquals=a = b=c\n"
+	  "testNoSpaceEmpty=\n"
+	  "testNoSpaceEscaped=\\\"a \\0431\"\n"
+	  "testNoSpaceComment=5#five\n"
 	  "testUnfinished = \\\"x\n"
 	  "testNoNumber =\n"
 	  "testLast = last",-1,NULL));
@@ -1791,6 +1799,14 @@ static void test_inifile_old_file(void)
      g_assert_cmpuint(inifile_get_guint32("testComment",0),==,5);
      g_assert_cmpstr(inifile_get("testSpaces",NULL),==,"two words");
      g_assert_cmpstr(inifile_get("testUnfinished",NULL),==,"\\\"x");
+     g_assert_null(inifile_get("",NULL));
+     g_assert_cmpuint(inifile_get_guint32("testNoSpace",0),==,100);
+     g_assert_cmpstr(inifile_get("testSpaceAfter",NULL),==,"two words");
+     g_assert_cmpstr(inifile_get("testTabAfter",NULL),==,"tab");
+     g_assert_cmpstr(inifile_get("testEquals",NULL),==,"a = b=c");
+     g_assert_cmpstr(inifile_get("testNoSpaceEmpty",NULL),==,"");
+     g_assert_cmpstr(inifile_get("testNoSpaceEscaped",NULL),==,"a #1");
+     g_assert_cmpuint(inifile_get_guint32("testNoSpaceComment",0),==,5);
      g_assert_cmpstr(inifile_get("testLast",NULL),==,"last");
 
      /* An empty value is not a number */

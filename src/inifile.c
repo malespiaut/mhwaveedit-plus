@@ -56,7 +56,7 @@ static gchar *skipspace(gchar *c)
 void inifile_init(void)
 {
      EFILE *f;
-     gchar *c,*d,*namestart,*valuestart;
+     gchar *c,*d,*namestart,*nameend,*valuestart;
      size_t s = 0;
      int x;
      settings = g_hash_table_new(g_str_hash,g_str_equal);
@@ -85,17 +85,13 @@ void inifile_init(void)
 
 	  namestart = d;
 	  while (*d!=0 && *d!=' ' && *d!='\t' && *d!='=') d++;
-	  if (*d == 0) {
-	       g_printerr(_("%s: Expected '=': %s\n"),ininame,c);
-	       continue;
-	  }
-	  *d = 0;
-	  d++;
+	  nameend = d;
 	  d = skipspace(d);
-	  if (*d!='=') {
+	  if (nameend == namestart || *d != '=') {
 	       g_printerr(_("%s: Expected '=': %s\n"),ininame,c);
 	       continue;
 	  }
+	  *nameend = 0;
 	  d++;
 	  valuestart = skipspace(d);
 	  if (g_str_has_prefix(valuestart,ESCAPED_PREFIX) &&
