@@ -225,6 +225,7 @@ void set_temp_directories(GList *l)
 	  g_free(d);
 	  i++;
      }
+     g_free(d);
 }
 
 gchar *get_temp_directory(guint num)
@@ -252,6 +253,7 @@ gchar *get_temp_directory(guint num)
 	       mkdir(c,CONFDIR_PERMISSION);
 	       if (try_tempdir(c))
 		    tempdirs = g_list_append(tempdirs,g_strdup(c));
+	       g_free(c);
 	  }
      }
      return (gchar *)g_list_nth_data(tempdirs,num);
