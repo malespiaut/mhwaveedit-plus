@@ -224,6 +224,8 @@ static void fix_title(Mainwindow *wnd)
 
 static void update_desc(Mainwindow *w)
 {
+     /* This would end the progress mode. procend() updates it afterwards. */
+     if (!w->sensitive) return;
      if (w->doc != NULL)
 	  status_bar_set_info(w->statusbar,w->doc->cursorpos,
 			      (playing_document==w->doc),w->doc->viewstart,
@@ -445,6 +447,12 @@ static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
 {
      Mainwindow *w = MAINWINDOW ( widget );
      GtkWidgetClass *pcw = GTK_WIDGET_CLASS(mainwindow_parent_class);
+     /* The running operation uses the document and the status bar, which shows
+      * how to cancel it. */
+     if (!w->sensitive) {
+	  gtk_widget_error_bell(widget);
+	  return TRUE;
+     }
      if (change_check(w)) return TRUE;
      if (playing_document == w->doc) player_stop();
      geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
@@ -680,7 +688,8 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 {
      gchar *c,*d,*e,*f,*pos;
      gint len = gtk_selection_data_get_length(selection_data);
-     if (len > 0) {
+     /* A busy window can't use its status bar for loading a file */
+     if (len > 0 && MAINWINDOW(widget)->sensitive) {
 	  
 	  /* Copy and add extra null for safety */
 	  c = g_malloc(len+1);
@@ -2704,7 +2713,7 @@ GtkWidget *mainwindow_new_with_file(char *filename, gboolean log)
 
 static void reset_statusbar(Mainwindow *w)
 {
-     status_bar_reset(w->statusbar);
+     if (w->sensitive) status_bar_reset(w->statusbar);
 }
 
 void mainwindow_update_texts(void)

@@ -334,7 +334,9 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress)
 	  gtk_widget_queue_draw(GTK_WIDGET(sb));
      }
      sb->bar_width = bw;
-     idle_work_flag = FALSE;
+     /* Outside progress mode, the main loop could close the window while the 
+      * caller is still using it. */
+     idle_work_flag = (sb->mode != 1);
      while (!idle_work_flag) mainloop();
      return sb->progress_break;
 }
