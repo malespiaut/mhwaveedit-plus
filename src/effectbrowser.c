@@ -59,8 +59,7 @@ static gboolean geometry_stack_inited = FALSE;
 
 G_DEFINE_TYPE(EffectBrowser,effect_browser,GTK_TYPE_WINDOW)
 
-static void list_widget_rebuild(gpointer dummy, gpointer dummy2, 
-				EffectBrowser *eb);
+static void list_widget_rebuild(EffectBrowser *eb);
 
 void effect_register_add_source(gchar *name, gchar tag,
 				effect_register_rebuild_func rebuild_func,
@@ -178,13 +177,15 @@ void effect_register_rebuild(void)
 {
      GSList *s;
      struct source *src;
-     list_object_foreach(effect_list,(GFunc)free_effect,NULL);
-     list_object_clear(effect_list,FALSE);
+     GList *old = effect_list->list;
+     effect_list->list = NULL;
      for (s=sources; s!=NULL; s=s->next) {
 	  src = (struct source *)s->data;
 	  src->is_new = TRUE;
      }
      effect_register_update_list();
+     /* The effect browsers read the old effects when they are notified */
+     g_list_free_full(old,(GDestroyNotify)free_effect);
 }
 
 static void effect_browser_remove_effect(EffectBrowser *eb)
@@ -196,9 +197,8 @@ static void effect_browser_remove_effect(EffectBrowser *eb)
      eb->current_dialog = -1;
 }
 
-static void effect_browser_destroy(GtkObject *obj)
+static void effect_browser_clear_cache(EffectBrowser *eb)
 {
-     EffectBrowser *eb = EFFECT_BROWSER(obj);
      guint i;
      effect_browser_remove_effect(eb);
      for (i=0; i<EFFECT_BROWSER_CACHE_SIZE; i++) {
@@ -206,7 +206,13 @@ static void effect_browser_destroy(GtkObject *obj)
 	       g_object_unref(eb->dialogs[i]);
 	       eb->dialogs[i] = NULL;
 	  }
+	  eb->dialog_effects[i] = NULL;
      }
+}
+
+static void effect_browser_destroy(GtkObject *obj)
+{
+     effect_browser_clear_cache(EFFECT_BROWSER(obj));
      if (GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy)
 	  GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy(obj);
 }
@@ -473,7 +479,7 @@ static void list_item_sort_main(EffectBrowser *eb, GCompareFunc compfunc)
      inifile_set(c,NULL);
      g_free(c);
      g_list_free(m);
-     list_widget_rebuild(NULL,NULL,eb);
+     list_widget_rebuild(eb);
 }
 
 gint title_sort_func(gconstpointer a, gconstpointer b)
@@ -532,7 +538,7 @@ static void list_item_sortbyauth(GtkMenuItem *menuitem, gpointer user_data)
 static void list_item_unsort(GtkMenuItem *menuitem, gpointer user_data)
 {
      inifile_set("effectBrowserOrder0",NULL);
-     list_widget_rebuild(NULL,NULL,clicked_eb);
+     list_widget_rebuild(clicked_eb);
 }
 
 static void list_item_rebuild(GtkMenuItem *menuitem, gpointer user_data)
@@ -667,11 +673,21 @@ static void add_list_widget_items(EffectBrowser *eb)
      }
 }
 
-static void list_widget_rebuild(gpointer dummy, gpointer dummy2, 
-				EffectBrowser *eb)
+static void list_widget_rebuild(EffectBrowser *eb)
 {
      text_list_clear(eb->list_widget);
      add_list_widget_items(eb);
+}
+
+static void effect_list_rebuilt(ListObject *list, gpointer item,
+				EffectBrowser *eb)
+{
+     struct effect *e = eb->dialog_effects[eb->current_dialog];
+     /* The dialogs point to data of the old effects */
+     effect_browser_clear_cache(eb);
+     list_widget_rebuild(eb);
+     effect_browser_set_effect(eb,e->name,e->source_tag);
+     if (eb->current_dialog < 0) effect_browser_set_effect(eb,"volume",'B');
 }
 
 static void effect_browser_init(EffectBrowser *eb)
@@ -696,8 +712,8 @@ static void effect_browser_init(EffectBrowser *eb)
      effect_register_update_list();
      add_list_widget_items(eb);
 
-     g_signal_connect(effect_list,"item-notify",
-		      G_CALLBACK(list_widget_rebuild),eb);
+     g_signal_connect_object(effect_list,"item-notify",
+			     G_CALLBACK(effect_list_rebuilt),eb,0);
 
      b11 = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b11),
