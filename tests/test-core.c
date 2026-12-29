@@ -930,22 +930,29 @@ static void test_wav_save_odd(void)
 static void test_wav_overwrite(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"over.wav",NULL);
-     Chunk *c = split_chunk();
+     Chunk *c;
      Document *d;
+     guint i;
 
-     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
-     g_object_unref(c);
-     d = g_object_ref_sink(document_new_with_file(filename,NULL));
-     g_assert_cmpstr(d->titlename,==,"over.wav");
-     document_update(d,chunk_remove_part(d->chunk,2,3),2,-3);
-     document_update(d,chunk_append(d->chunk,d->chunk),d->chunk->length,0);
-     g_assert_false(document_save(d,filename,-1,TRUE));
-     g_assert_false(document_can_undo(d));
-     assert_s16(d->chunk,0,1,5,6,7,8,9,0,1,5,6,7,8,9);
-     assert_s16(chunk_load(filename,DITHER_NONE,NULL),
-		0,1,5,6,7,8,9,0,1,5,6,7,8,9);
-     free_document(d);
-     g_unlink(filename);
+     /* With the audio in the file and in memory */
+     for (i=0; i<2; i++) {
+	  inifile_set_guint32(INI_SETTING_REALMAX,
+			      i==0 ? 1 : INI_SETTING_REALMAX_DEFAULT);
+	  c = split_chunk();
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_object_unref(c);
+	  d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	  g_assert_cmpstr(d->titlename,==,"over.wav");
+	  document_update(d,chunk_remove_part(d->chunk,2,3),2,-3);
+	  document_update(d,chunk_append(d->chunk,d->chunk),d->chunk->length,0);
+	  g_assert_false(document_save(d,filename,-1,TRUE));
+	  g_assert_false(document_can_undo(d));
+	  assert_s16(d->chunk,0,1,5,6,7,8,9,0,1,5,6,7,8,9);
+	  assert_s16(chunk_load(filename,DITHER_NONE,NULL),
+		     0,1,5,6,7,8,9,0,1,5,6,7,8,9);
+	  free_document(d);
+	  g_unlink(filename);
+     }
      g_free(filename);
 }
 
@@ -1907,7 +1914,7 @@ static void test_save_failed(void)
 /* The document must stay readable, and the links must be kept */
 static void test_save_link(void)
 {
-     static const gchar *exts[] = { "wav",
+     static const gchar *exts[] = { "wav","wav",
 #ifdef HAVE_LIBSNDFILE
 				    "aiff","flac"
 #endif
@@ -1927,6 +1934,9 @@ static void test_save_link(void)
      signal(SIGXFSZ,SIG_IGN);
      g_assert_no_errno(g_mkdir(dir,0777));
      for (i=0; i<G_N_ELEMENTS(exts); i++) {
+	  /* The first WAV file isn't kept in memory */
+	  inifile_set_guint32(INI_SETTING_REALMAX,
+			      i==0 ? 1 : INI_SETTING_REALMAX_DEFAULT);
 	  real = g_strdup_printf("%s/real.%s",dir,exts[i]);
 	  rel = g_strdup_printf("%s/rel.%s",home,exts[i]);
 	  absolute = g_strdup_printf("%s/abs.%s",home,exts[i]);
