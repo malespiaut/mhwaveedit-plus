@@ -837,17 +837,95 @@ static void test_inifile(void)
 
 static void test_inifile_special_values(void)
 {
-     inifile_set("testHash","song #1.wav");
-     reload_inifile();
-     if (g_strcmp0(inifile_get("testHash",NULL),"song #1.wav"))
-	  g_test_incomplete("issue #85");
-     inifile_set("testHash",NULL);
+     gchar *values[] = {
+	  "", " ", "\t", " leading", "trailing ", "\ttabs\t", "#",
+	  "song #1.wav", "/music/#a # b#", "a\nb = c", "\n", "a = b", "\"",
+	  "\"\"", "\"/opt/my mixer\"", "\\", "back\\slash\\", "\\\"", "\\\"\"",
+	  "\\\"x #\\043\"", "\\n#\\\\ ", "carriage\r",
+	  "/m\303\274sic/\343\203\225 #1.wav", "/latin1/\374 #1.wav",
+	  "/latin1/\374.wav"
+     };
+     gchar *name;
+     guint i;
 
-     inifile_set("testEmpty","");
+     for (i=0; i<G_N_ELEMENTS(values); i++) {
+	  name = g_strdup_printf("testSpecial%d",i);
+	  inifile_set(name,values[i]);
+	  g_free(name);
+     }
+     /* The second time also saves what was loaded the first time */
      reload_inifile();
-     if (g_strcmp0(inifile_get("testEmpty",NULL),""))
-	  g_test_incomplete("issue #85");
-     inifile_set("testEmpty",NULL);
+     inifile_set("testOther","x");
+     reload_inifile();
+     for (i=0; i<G_N_ELEMENTS(values); i++) {
+	  name = g_strdup_printf("testSpecial%d",i);
+	  g_assert_cmpstr(inifile_get(name,NULL),==,values[i]);
+	  inifile_set(name,NULL);
+	  g_free(name);
+     }
+     g_assert_cmpstr(inifile_get("testOther",NULL),==,"x");
+     inifile_set("testOther",NULL);
+}
+
+static gchar *config_filename(void)
+{
+     return g_build_filename(get_home_directory(),".mhwaveedit","config",NULL);
+}
+
+/* Files from older versions, which did no escaping, or edited by hand */
+static void test_inifile_old_file(void)
+{
+     gchar *filename = config_filename();
+
+     inifile_quit();
+     g_assert_true(g_file_set_contents(filename,
+	  "# mhWaveEdit configuration file.\n"
+	  "\n"
+	  "testFirst = 1\n"
+	  "mixerUtility = \n"
+	  "testQuoted = \"/opt/my mixer\"\n"
+	  "testBackslash = \\043 a\\\\b\\\n"
+	  "testComment = 5   # five\n"
+	  "  testSpaces\t =two words\t \n"
+	  "no equals sign\n"
+	  "word\n"
+	  "= no name\n"
+	  "testUnfinished = \\\"x\n"
+	  "testNoNumber =\n"
+	  "testLast = last",-1,NULL));
+     inifile_init();
+     g_assert_cmpstr(inifile_get("testFirst",NULL),==,"1");
+     g_assert_cmpstr(inifile_get("mixerUtility",NULL),==,"");
+     g_assert_cmpstr(inifile_get("testQuoted",NULL),==,"\"/opt/my mixer\"");
+     g_assert_cmpstr(inifile_get("testBackslash",NULL),==,"\\043 a\\\\b\\");
+     g_assert_cmpuint(inifile_get_guint32("testComment",0),==,5);
+     g_assert_cmpstr(inifile_get("testSpaces",NULL),==,"two words");
+     g_assert_cmpstr(inifile_get("testUnfinished",NULL),==,"\\\"x");
+     g_assert_cmpstr(inifile_get("testLast",NULL),==,"last");
+
+     /* An empty value is not a number */
+     g_assert_cmpuint(inifile_get_guint32("testNoNumber",7),==,7);
+     inifile_set("testNoNumber","");
+     g_assert_cmpint(inifile_get_gint32("testNoNumber",-7),==,-7);
+     inifile_set("testNoNumber","");
+     g_assert_cmpfloat(inifile_get_gfloat("testNoNumber",0.5),==,0.5);
+     g_free(filename);
+}
+
+/* Plain values must stay readable for older versions */
+static void test_inifile_plain_file(void)
+{
+     gchar *filename = config_filename(),*contents;
+
+     inifile_set("testPlain","\"/opt/m\303\274 mixer\" -a \\b = 2");
+     inifile_set("testHash","a #1");
+     inifile_save();
+     g_assert_true(g_file_get_contents(filename,&contents,NULL,NULL));
+     g_assert_nonnull(strstr(contents,"\ntestPlain = "
+			     "\"/opt/m\303\274 mixer\" -a \\b = 2\n"));
+     g_assert_nonnull(strstr(contents,"\ntestHash = \\\"a \\0431\"\n"));
+     g_free(contents);
+     g_free(filename);
 }
 
 /* ---- Main program ---- */
@@ -902,6 +980,8 @@ int main(int argc, char **argv)
      g_test_add_func("/time/parse",test_parse_time);
      g_test_add_func("/inifile/roundtrip",test_inifile);
      g_test_add_func("/inifile/special-values",test_inifile_special_values);
+     g_test_add_func("/inifile/old-file",test_inifile_old_file);
+     g_test_add_func("/inifile/plain-file",test_inifile_plain_file);
      r = g_test_run();
 
      inifile_quit();
