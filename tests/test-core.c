@@ -1182,6 +1182,115 @@ static void test_save_failed(void)
      assert_clean();
 }
 
+/* The document must stay readable, and the links must be kept */
+static void test_save_link(void)
+{
+     static const gchar *exts[] = { "wav",
+#ifdef HAVE_LIBSNDFILE
+				    "aiff","flac"
+#endif
+     };
+     gchar *home = g_strdup(g_getenv("HOME"));
+     gchar *dir = g_build_filename(home,"d",NULL);
+     gchar *real,*rel,*absolute,*chain,*names[4],*to[4],*c,*old;
+     gsize oldsize;
+     Chunk *chunk;
+     Document *d,*d2;
+     struct rlimit limit,small;
+     guint i,j,pass;
+
+     g_assert_no_errno(getrlimit(RLIMIT_FSIZE,&limit));
+     small = limit;
+     small.rlim_cur = 1;
+     signal(SIGXFSZ,SIG_IGN);
+     g_assert_no_errno(g_mkdir(dir,0777));
+     for (i=0; i<G_N_ELEMENTS(exts); i++) {
+	  real = g_strdup_printf("%s/real.%s",dir,exts[i]);
+	  rel = g_strdup_printf("%s/rel.%s",home,exts[i]);
+	  absolute = g_strdup_printf("%s/abs.%s",home,exts[i]);
+	  chain = g_strdup_printf("%s/chain.%s",dir,exts[i]);
+	  names[0] = rel;
+	  to[0] = g_strdup_printf("d/real.%s",exts[i]);
+	  names[1] = absolute;
+	  to[1] = g_strdup(real);
+	  names[2] = chain;
+	  to[2] = g_strdup_printf("../rel.%s",exts[i]);
+	  names[3] = real;
+	  to[3] = NULL;
+	  for (j=0; j<3; j++) g_assert_no_errno(symlink(to[j],names[j]));
+
+	  /* A link to nothing */
+	  chunk = split_chunk();
+	  for (j=0; j<3; j++) {
+	       g_assert_true(chunk_save(chunk,names[j],-1,TRUE,DITHER_NONE,
+					NULL));
+	       g_assert_cmpint(stub_message_count,==,1);
+	       stub_message_count = 0;
+	       g_assert_false(g_file_test(real,G_FILE_TEST_EXISTS));
+	  }
+
+	  for (j=0; j<3; j++) {
+	       g_test_message("%s",names[j]);
+	       g_assert_false(chunk_save(chunk,real,-1,TRUE,DITHER_NONE,NULL));
+	       d = g_object_ref_sink(document_new_with_file(names[j],NULL));
+	       /* The same file under another name */
+	       d2 = g_object_ref_sink(document_new_with_file(names[j+1],NULL));
+
+	       g_assert_true(g_file_get_contents(real,&old,&oldsize,NULL));
+	       document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
+	       stub_cancel = TRUE;
+	       g_assert_true(document_save(d,names[j],-1,TRUE));
+	       stub_cancel = FALSE;
+	       g_assert_cmpint(stub_message_count,==,0);
+	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
+	       g_assert_true(document_save(d,names[j],-1,TRUE));
+	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
+	       g_assert_cmpint(stub_message_count,>,0);
+	       stub_message_count = 0;
+	       if (geteuid() != 0) {
+		    g_assert_no_errno(g_chmod(dir,0555));
+		    g_assert_true(document_save(d,names[j],-1,TRUE));
+		    g_assert_no_errno(g_chmod(dir,0777));
+		    g_assert_cmpint(stub_message_count,==,1);
+		    stub_message_count = 0;
+	       }
+	       assert_file(real,old,oldsize);
+	       g_free(old);
+	       document_undo(d);
+
+	       for (pass=0; pass<3; pass++) {
+		    document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
+		    document_update(d,chunk_remove_part(d->chunk,0,3),0,-3);
+		    document_undo(d);
+		    g_assert_false(document_save(d,names[j],-1,TRUE));
+	       }
+	       assert_s16(d->chunk,3,4,5,6,7,8,9);
+	       assert_s16(d2->chunk,0,1,2,3,4,5,6,7,8,9);
+	       assert_s16(chunk_load(real,DITHER_NONE,NULL),3,4,5,6,7,8,9);
+	       g_assert_false(g_file_test(real,G_FILE_TEST_IS_SYMLINK));
+	       for (pass=0; pass<3; pass++) {
+		    c = g_file_read_link(names[pass],NULL);
+		    g_assert_cmpstr(c,==,to[pass]);
+		    g_free(c);
+	       }
+	       g_object_unref(d2);
+	       g_object_unref(d);
+	  }
+	  g_object_unref(chunk);
+	  for (j=0; j<4; j++) {
+	       g_unlink(names[j]);
+	       g_free(names[j]);
+	       g_free(to[j]);
+	  }
+     }
+     signal(SIGXFSZ,SIG_DFL);
+     /* This fails if a temporary folder is left */
+     g_assert_no_errno(g_rmdir(dir));
+     g_free(dir);
+     g_free(home);
+     assert_clean();
+}
+
 static void test_wav_small_in_memory(void)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"small.wav",NULL);
@@ -1494,6 +1603,7 @@ int main(int argc, char **argv)
 #endif
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);
+     g_test_add_func("/save/link",test_save_link);
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
