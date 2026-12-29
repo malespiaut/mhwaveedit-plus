@@ -57,7 +57,6 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     gchar *c;
     gboolean b = FALSE;
     GList *la,*lb;
-    GtkWidget *w;
     guint i;
     gint driver;
     ConfigDialog *cd = CONFIG_DIALOG(user_data);
@@ -150,16 +149,12 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     lb = NULL;
     b = FALSE;
     for (i=0; la != NULL; la = la->next, i++) {
-	 w = GTK_WIDGET(la->data);
-	 w = GTK_BIN(w)->child;
-	 gtk_label_get(GTK_LABEL(w),&c);
+	 c = g_object_get_data(G_OBJECT(la->data),"dir");
 	 lb = g_list_append(lb,c);
-	 b = b || get_temp_directory(i) == NULL ||
-	      strcmp(c,get_temp_directory(i)) != 0;
+	 b = b || g_strcmp0(c,get_configured_temp_directory(i)) != 0;
     }
-    /* The list only has the directories that can be used right now, so saving
-     * it unchanged could remove directories from the settings */
-    if (b || get_temp_directory(i) != NULL) set_temp_directories(lb);
+    /* Don't save the default directories if the list is unchanged */
+    if (b || get_configured_temp_directory(i) != NULL) set_temp_directories(lb);
     g_list_free(lb);
 
     inifile_set_guint32("recentFiles",cd->recent_files->val);
@@ -381,16 +376,29 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_window_add_accel_group(GTK_WINDOW (a), ag);
 }
 
+static void tempdir_list_append(ConfigDialog *cd, gchar *dir)
+{
+     GtkWidget *w;
+     gchar *c;
+     if (try_tempdir(dir))
+	  w = gtk_list_item_new_with_label(dir);
+     else {
+	  c = g_strdup_printf(_("%s (not available)"),dir);
+	  w = gtk_list_item_new_with_label(c);
+	  g_free(c);
+     }
+     g_object_set_data_full(G_OBJECT(w),"dir",g_strdup(dir),g_free);
+     gtk_container_add(GTK_CONTAINER(cd->tempdirs),w);
+     gtk_widget_show(w);
+}
+
 static void tempdir_add_click(GtkButton *button, gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
-     GtkWidget *w;
      gchar *ch;
      ch = (gchar *)gtk_entry_get_text(cd->tempdir_add_entry);
      if (ch[0] == 0) return;
-     w = gtk_list_item_new_with_label(ch);
-     gtk_container_add(GTK_CONTAINER(cd->tempdirs),w);
-     gtk_widget_show(w);
+     tempdir_list_append(cd,ch);
      gtk_entry_set_text(cd->tempdir_add_entry,"");
 }
 
@@ -738,10 +746,9 @@ static void config_dialog_init(ConfigDialog *cd)
     cd->tempdirs = GTK_LIST(w);
     gtk_list_set_selection_mode(cd->tempdirs,GTK_SELECTION_SINGLE);
     for (i=0; 1; i++) {
-	 ch = get_temp_directory(i);
+	 ch = get_configured_temp_directory(i);
 	 if (ch == NULL) break;
-	 a = gtk_list_item_new_with_label(ch);
-	 gtk_container_add(GTK_CONTAINER(w),a);
+	 tempdir_list_append(cd,ch);
     }
     gtk_signal_connect(GTK_OBJECT(w),"select_child",
 		       GTK_SIGNAL_FUNC(tempdir_select),cd);

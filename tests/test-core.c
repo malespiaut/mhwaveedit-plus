@@ -2598,6 +2598,7 @@ static void test_inifile_bad_tempdir(void)
 {
      gchar *dir = g_build_filename(get_home_directory(),".mhwaveedit",NULL);
      gchar *bad = g_build_filename(dir,"missing",NULL);
+     GList *l;
 
      set_temp_directories(NULL);
      inifile_set("tempDir1",bad);
@@ -2610,9 +2611,24 @@ static void test_inifile_bad_tempdir(void)
      inifile_set("tempDir2",(gchar *)g_getenv("HOME"));
      g_assert_cmpstr(get_temp_directory(0),==,g_getenv("HOME"));
      g_assert_null(get_temp_directory(1));
+     g_assert_cmpstr(get_configured_temp_directory(0),==,bad);
+     g_assert_cmpstr(get_configured_temp_directory(1),==,g_getenv("HOME"));
+     g_assert_null(get_configured_temp_directory(2));
+
+     /* A directory that can't be used is saved but not used */
+     l = g_list_append(NULL,bad);
+     l = g_list_append(l,dir);
+     set_temp_directories(l);
+     g_list_free(l);
+     g_assert_cmpstr(inifile_get("tempDir1",NULL),==,bad);
+     g_assert_cmpstr(inifile_get("tempDir2",NULL),==,dir);
+     g_assert_cmpstr(get_temp_directory(0),==,dir);
+     g_assert_null(get_temp_directory(1));
 
      set_temp_directories(NULL);
      g_assert_null(inifile_get("tempDir1",NULL));
+     g_assert_cmpstr(get_configured_temp_directory(0),==,dir);
+     g_assert_null(get_configured_temp_directory(1));
      g_free(bad);
      g_free(dir);
 }
