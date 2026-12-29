@@ -1097,7 +1097,7 @@ static void pulse_preferences(void)
      up->wnd = a;
      gtk_window_set_title(GTK_WINDOW(a),_("PulseAudio Preferences"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
-     gtk_window_set_position(GTK_WINDOW(a),GTK_WIN_POS_MOUSE);
+     set_dialog_parent(GTK_WINDOW(a));
      gtk_container_set_border_width(GTK_CONTAINER(a),5);
      g_signal_connect_swapped(a,"destroy",G_CALLBACK(g_free),up);
      b = gtk_vbox_new(FALSE,5);

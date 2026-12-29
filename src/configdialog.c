@@ -408,7 +408,7 @@ static void config_dialog_init(ConfigDialog *cd)
 
     gtk_window_set_title(GTK_WINDOW(cd),_("Preferences"));
     gtk_window_set_modal(GTK_WINDOW(cd),TRUE);
-    gtk_window_set_position(GTK_WINDOW (cd), GTK_WIN_POS_CENTER);
+    set_dialog_parent(GTK_WINDOW(cd));
     gtk_window_set_default_size(GTK_WINDOW(cd),10,400);
     gtk_container_set_border_width(GTK_CONTAINER(cd),5);
 

@@ -23,7 +23,7 @@
 
 #include <string.h>
 #include <gtk/gtk.h>
-#include "coreui.h"
+#include "um.h"
 #include "combo.h"
 #include "inifile.h"
 #include "mainloop.h"
@@ -121,6 +121,7 @@ gpointer mp3_get_settings(void)
      a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
      gtk_window_set_title(GTK_WINDOW(a),_("MP3 Preferences"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
+     set_dialog_parent(GTK_WINDOW(a));
      g_signal_connect_swapped(a,"destroy",G_CALLBACK(set_flag),
 			      &(mp3_get_settings_data.destroyed_flag));
      b = gtk_vbox_new(FALSE,6);

@@ -861,7 +861,7 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_window_set_title(GTK_WINDOW(obj),_("Record"));
      gtk_window_set_modal(GTK_WINDOW(obj),TRUE);
      gtk_window_set_default_size(GTK_WINDOW(obj),320,400);
-     gtk_window_set_position(GTK_WINDOW(obj),GTK_WIN_POS_CENTER);
+     set_dialog_parent(GTK_WINDOW(obj));
      gtk_container_set_border_width(GTK_CONTAINER(obj),10);
 
      g_signal_connect(obj,"delete_event",

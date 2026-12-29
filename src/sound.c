@@ -23,7 +23,7 @@
 
 #include "sound.h"
 #include "inifile.h"
-#include "coreui.h"
+#include "um.h"
 #include "gettext.h"
 #include "mainloop.h"
 
