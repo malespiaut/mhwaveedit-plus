@@ -121,6 +121,7 @@ int main(int argc, char **argv)
 		puts(_("Testing conversion functions:"));
 		b = conversion_selftest();
 		puts(_("Testing conversion functions finished."));
+		b = sox_dialog_selftest() || b;
 		return b ? 1 : 0;
 	  } else if (!strcmp(argv[i],"--perftest")) {
 	       conversion_performance_test();

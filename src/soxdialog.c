@@ -47,8 +47,8 @@ static gchar *supported_effects[] = {
 };
 
 static gboolean sox_support_map[22] = { FALSE };
-static gboolean v13_mode = FALSE;
-static gboolean v14_mode = FALSE;
+/* Major version * 100 + minor version */
+static int sox_version = 1404;
 
 static gchar *supported_effect_names[] = { 
      N_("Echo"),
@@ -85,11 +85,11 @@ void sox_dialog_format_string(gchar *buf, guint bufsize, Dataformat *fmt)
 {
      g_assert(fmt->type == DATAFORMAT_PCM && fmt->samplesize != 3 && fmt->packing == 0);
 
-     if (v14_mode)
+     if (sox_version >= 1402)
 	  g_snprintf(buf,bufsize,"-t raw -r %d -e %s -b %d -c %d",fmt->samplerate,
 		     fmt->sign?"signed":"unsigned",(8 * fmt->samplesize),
 		     fmt->channels);
-     else if (v13_mode)
+     else if (sox_version >= 1300)
 	  g_snprintf(buf,bufsize,"-t raw -r %d %s %s -c %d",fmt->samplerate,
 		     fmt->sign?"-s":"-u",samplesize_switch_v13[fmt->samplesize],
 		     fmt->channels);
@@ -97,6 +97,52 @@ void sox_dialog_format_string(gchar *buf, guint bufsize, Dataformat *fmt)
 	  g_snprintf(buf,bufsize,"-t raw -r %d %s %s -c %d",fmt->samplerate,
 		     fmt->sign?"-s":"-u",samplesize_switch[fmt->samplesize],
 		     fmt->channels);
+}
+
+const gchar *sox_dialog_rate_effect(const gchar *name)
+{
+     /* SoX 14.4 removed "resample" and "polyphase" in favour of "rate" */
+     return (sox_version < 1404) ? name : "rate";
+}
+
+/* Get the version number from the first line of the output from 'sox -h'.
+ * Unknown versions are treated as version 14.4. */
+static int parse_version(gchar *line)
+{
+     gchar *c;
+     int major=0,minor=0;
+     c = strstr(line,"Version ");
+     if (c != NULL) sscanf(c+8,"%d.%d",&major,&minor);
+     else {
+	  c = strstr(line," v");
+	  if (c != NULL) sscanf(c+2,"%d.%d",&major,&minor);
+     }
+     return (major > 0) ? major*100+minor : 1404;
+}
+
+gboolean sox_dialog_selftest(void)
+{
+     static struct { gchar *line; int version; } tests[] = {
+	  { "sox: Version 12.18.2", 1218 },
+	  { "sox: SoX Version 13.0.0", 1300 },
+	  { "sox: SoX v14.0.1", 1400 },
+	  { "sox:      SoX v14.4.2", 1404 },
+	  { "sox:      SoX_ng v14.8.0.1", 1408 },
+	  { "sox: something else", 1404 },
+	  { "", 1404 }
+     };
+     guint i;
+     int j;
+     gboolean b = FALSE;
+     for (i=0; i<ARRAY_LENGTH(tests); i++) {
+	  j = parse_version(tests[i].line);
+	  if (j != tests[i].version) {
+	       printf("SoX version of '%s': expected %d, got %d\n",
+		      tests[i].line,tests[i].version,j);
+	       b = TRUE;
+	  }
+     }
+     return b;
 }
 
 static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar, 
@@ -118,7 +164,18 @@ static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar,
      g_snprintf(cmd_buf,sizeof(cmd_buf),"sox %s - %s - ",fmt_buf,fmt_buf);
      
      c=strchr(cmd_buf,0);     
-     if (!strcmp(ed->effect_name,"echo") || 
+     if (!strcmp(ed->effect_name,"flanger") && sox_version >= 1300) {
+	  /* SoX 13 replaced the gain-in, gain-out, delay and decay arguments.
+	   * The new effect divides its output by gain-in+decay, the vol effect
+	   * restores the level. */
+	  inifile_set_gfloat("sox_flanger_gain",sd->fb1->val);
+	  f = sd->fba[1][0]->val;
+	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),
+		     "flanger 0 %f 0 %f %f %s 0 vol %f",sd->fba[0][0]->val,
+		     100.0*f/sd->fb1->val,sd->fba[2][0]->val,
+		     combo_selected_index(sd->ca[0])==0?"sine":"triangle",
+		     sd->fb1->val+f);
+     } else if (!strcmp(ed->effect_name,"echo") || 
 	 !strcmp(ed->effect_name,"echos") ||
 	 !strcmp(ed->effect_name,"reverb") || 
 	 !strcmp(ed->effect_name,"chorus") || 
@@ -221,13 +278,20 @@ static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar,
      } else if (!strcmp(ed->effect_name,"pitch")) {
 	  inifile_set_gfloat("sox_pitch_amount",sd->fb1->val);
 	  inifile_set_gfloat("sox_pitch_width",sd->fb2->val);
-	  t1 = combo_selected_string(sd->c1);
-	  t2 = combo_selected_string(sd->c2);
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"pitch %f %f %s %s",
-		     sd->fb1->val,sd->fb2->val,t1,t2);
-	  g_free(t1);
-	  g_free(t2);
-	  g_strdown(c);
+	  if (sox_version >= 1402) {
+	       /* This effect was rewritten in SoX 14.2 and has no interpolation
+		* and fade arguments. */
+	       g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"pitch %f %f",
+			  sd->fb1->val,sd->fb2->val);
+	  } else {
+	       t1 = combo_selected_string(sd->c1);
+	       t2 = combo_selected_string(sd->c2);
+	       g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"pitch %f %f %s %s",
+			  sd->fb1->val,sd->fb2->val,t1,t2);
+	       g_free(t1);
+	       g_free(t2);
+	       g_strdown(c);
+	  }
      } else if (!strcmp(ed->effect_name,"stretch")) {
 	  inifile_set_gfloat("sox_stretch_factor",sd->fb1->val);
 	  inifile_set_gfloat("sox_stretch_window",sd->fb2->val);
@@ -706,7 +770,6 @@ gboolean sox_dialog_register_main(gchar source_tag)
      gchar *c,*d,**s,**sn;
      gchar linebuf[8192];
      gboolean *map;
-     int sox_maj=0;
 
      if (!program_exists("sox")) return FALSE;
 
@@ -762,20 +825,11 @@ gboolean sox_dialog_register_main(gchar source_tag)
 	  linebuf[lb_pos] = 0;
 	  if (lb_pos == 0) return TRUE;
 	  /* printf("Sox output: %s\n",linebuf); */
-	  /* Look at first line to see if it's SoX version >= 13 */
+	  /* Look at first line to see which SoX version it is */
 	  c = strchr(linebuf,'\n');
 	  *c = 0;
-	  d = strstr(linebuf,"SoX Version ");
-	  if (d != NULL) sox_maj = strtol(d+12,NULL,10);
-	  d = strstr(linebuf,"SoX v");
-	  if (d != NULL && sox_maj==0) sox_maj = strtol(d+5,NULL,10);
-	  if (sox_maj > 13) {
-	       /* printf("SoX version %d detected\n",sox_maj); */
-	       v14_mode = TRUE;
-	  } else if (sox_maj > 12) {
-	       /* printf("SoX version %d detected\n",sox_maj); */
-	       v13_mode = TRUE;
-	  }
+	  sox_version = parse_version(linebuf);
+	  /* printf("SoX version %d detected\n",sox_version); */
 	  *c = '\n';
 	  /* Scan for available effects */
 	  c = strstr(linebuf,"effect: ");

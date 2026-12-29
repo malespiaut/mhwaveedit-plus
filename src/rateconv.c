@@ -231,12 +231,13 @@ static gpointer sox_new(struct driver_data *driver, gboolean realtime,
      Dataformat fmt;
      gchar c[512],d[64],e[64];
      if (format->type == DATAFORMAT_FLOAT || format->samplesize == 3 ||
-	 XOR(format->bigendian,IS_BIGENDIAN)) {
+	 format->packing != 0 || XOR(format->bigendian,IS_BIGENDIAN)) {
 	  cd.converting = TRUE;
 	  memcpy(&(cd.convert_from_format),format,sizeof(Dataformat));
 	  cd.format.type = DATAFORMAT_PCM;
 	  cd.format.samplerate = format->samplerate;
 	  cd.format.samplesize = 4;
+	  cd.format.packing = 0;
 	  cd.format.channels = format->channels;
 	  cd.format.sign = FALSE;
 	  cd.format.bigendian = IS_BIGENDIAN;
@@ -251,7 +252,8 @@ static gpointer sox_new(struct driver_data *driver, gboolean realtime,
      sox_dialog_format_string(e,sizeof(e),&fmt);
      /* driver->id+4 converts driver name to effect name, for example 
       * "sox_resample" to "resample" */
-     g_snprintf(c,sizeof(c),"sox %s - %s - %s",d,e,driver->id+4);
+     g_snprintf(c,sizeof(c),"sox %s - %s - %s",d,e,
+		sox_dialog_rate_effect(driver->id+4));
      /* puts(c); */
      cd.pipehandle = pipe_dialog_open_pipe(c,cd.fds,TRUE);
      if (cd.pipehandle == NULL) return NULL;
@@ -314,10 +316,13 @@ static gint sox_write_main(struct convdata_sox *cd, gpointer buf,
 	  return purged?cd->format.samplebytes:0;     
      /* puts("sox_write: calling write..."); */
 #ifdef PIPE_BUF
-     i = write(cd->fds[0],buf,MIN(bufsize,PIPE_BUF));
+     bufsize = MIN(bufsize,PIPE_BUF);
 #else
-     i = write(cd->fds[0],buf,MIN(bufsize,fpathconf(cd->fds[0], _PC_PIPE_BUF)));
+     bufsize = MIN(bufsize,fpathconf(cd->fds[0], _PC_PIPE_BUF));
 #endif
+     /* Write whole frames only, a split frame would be sent twice */
+     bufsize -= bufsize % cd->format.samplebytes;
+     i = write(cd->fds[0],buf,bufsize);
      /* printf("tried = %d, got = %d\n",(int)bufsize,i); */
      if (i == 0) {
 	  user_error(_("Unexpected EOF in connection to subprocess"));
@@ -391,7 +396,9 @@ static gint sox_read_main(struct convdata_sox *cd, gpointer buf, guint bufsize)
 	       return 0;
 	  }
 	  cd->tmpbuf_in_size += i;
-	  if (cd->tmpbuf_in_size < cd->format.samplebytes) return 0;
+	  /* Returning 0 here would be taken as end of data, read the rest */
+	  if (cd->tmpbuf_in_size < cd->format.samplebytes)
+	       return sox_read_main(cd,buf,bufsize);
 	  memcpy(buf,cd->tmpbuf_in,cd->format.samplebytes);
 	  cd->tmpbuf_in_size = 0;
 	  i = sox_read_main(cd, p+cd->format.samplebytes,
@@ -424,6 +431,7 @@ static gint sox_read_main(struct convdata_sox *cd, gpointer buf, guint bufsize)
 	  cd->tmpbuf_in_size = j;
 	  i -= j;
 	  memcpy(cd->tmpbuf_in, p+i, j);
+	  if (i == 0) return sox_read_main(cd,buf,bufsize);
      }
      
      return i;
@@ -446,8 +454,8 @@ static gint sox_read(gpointer convdata, gpointer buf, guint bufsize)
 	  }
 	  g_free(p);
 	  if (i<=0) return i;
-	  return (i / cd->convert_from_format.samplebytes) * 
-	       cd->format.samplebytes;
+	  return (i / cd->format.samplebytes) * 
+	       cd->convert_from_format.samplebytes;
      }
      return sox_read_main(cd,buf,bufsize);     
 }
