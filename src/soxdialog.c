@@ -398,7 +398,7 @@ static void setup_echos(EffectDialog *ed, gchar *gain_name, gint lines,
      }
      if (show_mtype) {
 	  attach_label(_("Modulation  "),b,0,4);
-	  sd->ca = g_malloc(lines*sizeof(GtkCombo *));
+	  sd->ca = g_malloc(lines*sizeof(Combo *));
 	  l = NULL;
 	  l = g_list_append(l,translate_strip(N_("Modulation|Sinusoidal")));
 	  l = g_list_append(l,translate_strip(N_("Modulation|Triangular")));
