@@ -1391,6 +1391,94 @@ static void test_sndfile_short(void)
      assert_clean();
 }
 
+/* MPEG files that are longer than Libsndfile reports */
+static void test_sndfile_vbr(void)
+{
+     const guint n = 5*44100;
+     gchar *filename = g_build_filename(g_getenv("HOME"),"vbr",NULL);
+     gint16 *data = g_new(gint16,n);
+     float *expected = g_new(float,n);
+     sample_t buf[1024];
+     int mode = SF_BITRATE_MODE_VARIABLE;
+     guint i,j,k,shift;
+     guint8 *file,*tag;
+     gsize size;
+     SF_INFO info = { .samplerate = 44100, .channels = 1,
+		      .format = SF_FORMAT_MPEG|SF_FORMAT_MPEG_LAYER_III };
+     SNDFILE *s;
+     Chunk *c;
+     ChunkHandle *ch;
+
+     s = sf_open(filename,SFM_WRITE,&info);
+     if (s == NULL) {
+	  g_test_skip("MP3 is not supported");
+	  goto end;
+     }
+     /* Only the start needs a high bitrate */
+     for (i=0; i<n; i++)
+	  data[i] = i<44100 ? (i*2654435761u) >> 18 : (i%100)*50;
+     sf_command(s,SFC_SET_BITRATE_MODE,&mode,sizeof(mode));
+     g_assert_cmpint(sf_write_short(s,data,n),==,n);
+     sf_close(s);
+     s = sf_open(filename,SFM_READ,&info);
+     g_assert_cmpint(sf_readf_float(s,expected,n),==,n);
+     sf_close(s);
+     g_assert_true(g_file_get_contents(filename,(gchar **)&file,&size,NULL));
+
+     /* The length is stored in the first frame */
+     c = chunk_load(filename,DITHER_NONE,NULL);
+     g_assert_nonnull(c);
+     g_object_ref_sink(c);
+     g_assert_cmpint(c->length,==,n);
+     g_object_unref(c);
+     assert_clean();
+
+     /* Two joined files. Only the length of the first one is stored. */
+     file = g_realloc(file,2*size);
+     memcpy(file+size,file,size);
+     g_assert_true(g_file_set_contents(filename,(gchar *)file,2*size,NULL));
+     c = chunk_load(filename,DITHER_NONE,NULL);
+     g_assert_nonnull(c);
+     g_object_ref_sink(c);
+     g_assert_cmpint(c->length,==,n);
+     g_object_unref(c);
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+
+     /* Without the length. The first frame becomes silence, and the decoder no
+      * longer removes the delay of the encoder (576) and its own (529). */
+     tag = memmem(file,size,"Xing",4);
+     g_assert_nonnull(tag);
+     memset(tag,0,4);
+     g_assert_true(g_file_set_contents(filename,(gchar *)file,size,NULL));
+     s = sf_open(filename,SFM_READ,&info);
+     g_assert_cmpint(info.frames,<,n);
+     sf_close(s);
+     c = chunk_load(filename,DITHER_NONE,NULL);
+     g_assert_nonnull(c);
+     g_object_ref_sink(c);
+     shift = 1152+576+529;
+     g_assert_cmpint(c->length,>=,n+shift);
+     g_assert_cmpint(c->length,<,n+shift+2*1152);
+     ch = chunk_open(c);
+     for (i=0; i<n; i+=j) {
+	  j = chunk_read_array_fp(ch,shift+i,MIN(n-i,1024),buf,DITHER_NONE,
+				  NULL);
+	  g_assert_cmpint(j,>,0);
+	  for (k=0; k<j; k++)
+	       g_assert_cmpfloat_with_epsilon(buf[k],expected[i+k],0.0001);
+     }
+     chunk_close(ch);
+     g_object_unref(c);
+     g_unlink(filename);
+     g_free(file);
+end:
+     g_free(filename);
+     g_free(data);
+     g_free(expected);
+     assert_clean();
+}
+
 /* FLAC files written to a pipe have no length in the header */
 static void test_sndfile_no_length(void)
 {
@@ -3237,6 +3325,7 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/clip",test_sndfile_clip);
      g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
      g_test_add_func("/sndfile/short",test_sndfile_short);
+     g_test_add_func("/sndfile/vbr",test_sndfile_vbr);
      g_test_add_func("/sndfile/no-length",test_sndfile_no_length);
 #endif
      g_test_add_func("/chunk/read-error",test_read_error);

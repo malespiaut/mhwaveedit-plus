@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #ifdef __linux__
@@ -32,6 +33,7 @@
 #include <signal.h>
 #include <unistd.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include "coreui.h"
 #include "inifile.h"
@@ -945,6 +947,136 @@ static gboolean sndfile_length_wrong(SNDFILE *s, SF_INFO *info)
      return FALSE;
 }
 
+/* Sends an MPEG file to Libsndfile through a socket */
+struct mpeg_feed {
+     GThread *thread;
+     int file;
+     int sock[2]; /* Libsndfile reads from sock[0] */
+};
+
+/* Returns the errno value if the file couldn't be read. Failing to write only
+ * means that nobody reads any more. */
+static gpointer mpeg_feed_thread(gpointer data)
+{
+     struct mpeg_feed *feed = data;
+     gchar buf[16384];
+     ssize_t n,sent,i;
+     int err = 0;
+     while (1) {
+	  n = read(feed->file,buf,sizeof(buf));
+	  if (n == -1 && errno == EINTR) continue;
+	  if (n == -1) err = errno;
+	  if (n <= 0) break;
+	  for (sent=0; sent<n; sent+=i) {
+	       i = send(feed->sock[1],buf+sent,n-sent,MSG_NOSIGNAL);
+	       if (i == -1 && errno == EINTR) i = 0;
+	       if (i == -1) goto done;
+	  }
+     }
+done:
+     close(feed->sock[1]);
+     return GINT_TO_POINTER(err);
+}
+
+/* Call this after closing the SNDFILE. Returns TRUE and shows a message if the
+ * file couldn't be read. */
+static gboolean mpeg_feed_end(struct mpeg_feed *feed, gchar *filename)
+{
+     int err;
+     gchar *c;
+     close(feed->sock[0]);
+     err = GPOINTER_TO_INT(g_thread_join(feed->thread));
+     close(feed->file);
+     feed->thread = NULL;
+     if (err == 0) return FALSE;
+     c = g_strdup_printf(_("Could not read from %s: %s"),filename,
+			 strerror(err));
+     user_error(c);
+     g_free(c);
+     return TRUE;
+}
+
+/* Libsndfile 1.2.2 never reads past the length it reports. If an MPEG file
+ * doesn't store its length, that is an estimate from the first frames, which
+ * can be much too short if the bitrate varies. If there is no way to get the
+ * length, as for a socket, it reads until the end.
+ *
+ * If there is audio after the reported length, this opens the file through a
+ * socket and adds an estimate of the missing length to frames. Returns NULL
+ * otherwise, or after a warning if the rest of the audio can't be read. */
+static SNDFILE *mpeg_open_whole(gchar *filename, sf_count_t *frames,
+				struct mpeg_feed *feed)
+{
+     /* Header of an MP3 in WAV file of unknown size. The format is read from
+      * the MPEG data instead. */
+     static const guint8 wavhead[58] =
+	  "RIFF\xFF\xFF\xFF\xFFWAVEfmt \x1E\0\0\0"
+	  "\x55\0" "\2\0" "\x44\xAC\0\0" "\x80\x3E\0\0" "\1\0" "\0\0"
+	  "\x0C\0" "\1\0" "\2\0\0\0" "\0\0" "\0\0" "\0\0"
+	  "data\xFF\xFF\xFF\xFF";
+     SF_INFO info = {}, rest = {};
+     SNDFILE *s;
+     guint8 b[3];
+     off_t end;
+     ssize_t n;
+     gchar *c;
+
+     feed->file = xopen(filename,O_RDONLY,0);
+     if (feed->file == -1) return NULL;
+
+     /* See where in the file the decoder is after the last sample */
+     s = sf_open_fd(feed->file,SFM_READ,&info,FALSE);
+     if (s) {
+	  sndfile_length_wrong(s,&info);
+	  sf_close(s);
+     }
+     end = lseek(feed->file,0,SEEK_CUR);
+     /* Joined files can have an ID3v1 tag (128 bytes) in the middle */
+     if (pread(feed->file,b,3,end) == 3 && !memcmp(b,"TAG",3)) end += 128;
+     /* Is there another frame, or an ID3v2 tag that starts another file? */
+     n = pread(feed->file,b,3,end);
+     if (n != -1 && (n < 3 || ((b[0] != 0xFF || b[1] < 0xE0) &&
+			       memcmp(b,"ID3",3)))) {
+	  close(feed->file);
+	  return NULL;
+     }
+     lseek(feed->file,end,SEEK_SET);
+     s = sf_open_fd(feed->file,SFM_READ,&rest,FALSE);
+     if (s) sf_close(s);
+
+     lseek(feed->file,0,SEEK_SET);
+     if (socketpair(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC,0,feed->sock)) {
+	  close(feed->file);
+	  s = NULL;
+     } else {
+	  /* For a plain MPEG file without a length, Libsndfile 1.2.2 reads one
+	   * byte before its buffer, and it can't skip a large ID3v2 tag. It
+	   * doesn't have these problems with WAV files. */
+	  if ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_MPEG)
+	       send(feed->sock[1],wavhead,sizeof(wavhead),MSG_NOSIGNAL);
+	  feed->thread = g_thread_new("mpeg-feed",mpeg_feed_thread,feed);
+	  memset(&info,0,sizeof(info));
+	  s = sf_open_fd(feed->sock[0],SFM_READ,&info,FALSE);
+	  if (s && info.frames == SF_COUNT_MAX) {
+	       *frames += rest.frames;
+	       return s;
+	  }
+	  /* The length is stored in the file, so it is used here too. The rest
+	   * can be padding from the encoder, which is less than 4096 samples (a
+	   * 12-bit value in the LAME tag). */
+	  if (s) sf_close(s);
+	  if (mpeg_feed_end(feed,filename) || (s && rest.frames < 4096))
+	       return NULL;
+     }
+     c = g_strdup_printf(_("The file %s can't be read completely. It contains "
+			   "more audio after the part that was opened. If you "
+			   "save over the file, the rest will be lost."),
+			 filename);
+     user_warning(c);
+     g_free(c);
+     return NULL;
+}
+
 static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
 {
      SF_INFO info = {};
@@ -956,6 +1088,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      void *rawbuf;
      guint st;
      gboolean wrong,estimated=FALSE;
+     struct mpeg_feed feed = {};
      TempFile tmp;
      s = sf_open(filename, SFM_READ, &info);
      if (!s) {
@@ -1017,9 +1150,17 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      if (info.seekable) {
 	  wrong = sndfile_length_wrong(s,&info);
 	  datasource_close(ds);
-	  if (!wrong) return chunk_new_from_datasource(ds);
-	  /* A failed seek can leave the handle unusable */
-	  if (datasource_open(ds)) {
+	  if (!wrong) {
+	       s = estimated ?
+		    mpeg_open_whole(filename,&info.frames,&feed) : NULL;
+	       if (s == NULL) return chunk_new_from_datasource(ds);
+	       ds->opencount = 1;
+	       ds->data.sndfile.handle = s;
+	       ds->length = SF_COUNT_MAX / f.samplebytes;
+	       ds->bytes = ds->length * f.samplebytes;
+	  } else if (datasource_open(ds)) {
+	       /* A failed seek can leave the handle unusable, so it was
+		* reopened */
 	       object_sink(ds);
 	       return NULL;
 	  }
@@ -1047,6 +1188,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
 	      status_bar_progress(bar, st/f.samplebytes)) {
 	       datasource_close(ds);
 	       object_sink(ds);
+	       if (feed.thread) mpeg_feed_end(&feed,filename);
 	       tempfile_abort(tmp);
 	       g_free(rawbuf);
 	       status_bar_end_progress(bar);
@@ -1057,6 +1199,10 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      datasource_close(ds);
      object_sink(ds);
      status_bar_end_progress(bar);
+     if (feed.thread && mpeg_feed_end(&feed,filename)) {
+	  tempfile_abort(tmp);
+	  return NULL;
+     }
      return tempfile_finished(tmp);
 }
 
