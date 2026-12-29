@@ -34,6 +34,7 @@ static struct {
      gboolean eventdriv;
      gboolean inside_ready_func;
      int rw_call_count;
+     gboolean padded;
      GVoidFunc ready_func;
 } alsa_data = { 0 };
 
@@ -460,6 +461,27 @@ static gboolean alsa_output_want_data(void)
      return (s > 0);
 }
 
+/* PipeWire's PulseAudio server holds back the last frames if they don't fill a
+ * whole cycle, until more data or a drain comes. snd_pcm_drain can block for as
+ * long as the buffer lasts, so follow the sound with a period of silence. Wait
+ * until little is left, since playback can still go on after this. */
+static void alsa_pad_output(void)
+{
+     snd_pcm_uframes_t buf,per;
+     snd_pcm_sframes_t avail;
+     gchar *silence;
+     if (alsa_data.padded || 
+	 snd_pcm_get_params(alsa_data.whand,&buf,&per) < 0) return;
+     avail = snd_pcm_avail_update(alsa_data.whand);
+     if (avail < (snd_pcm_sframes_t)per || avail+4*per < buf) return;
+     silence = g_malloc(per*alsa_data.wfmt.samplebytes);
+     snd_pcm_format_set_silence(alsa_get_format(&(alsa_data.wfmt)),silence,
+				per*alsa_data.wfmt.channels);
+     snd_pcm_writei(alsa_data.whand,silence,per);
+     g_free(silence);
+     alsa_data.padded = TRUE;
+}
+
 static guint alsa_output_play(gchar *buffer, guint bufsize)
 {
      snd_pcm_sframes_t r,s;
@@ -468,7 +490,11 @@ static guint alsa_output_play(gchar *buffer, guint bufsize)
      gint64 t;
 #endif
      /* signal(SIGPIPE,SIG_IGN); */
-     if (bufsize == 0) return 0;
+     if (bufsize == 0) {
+	  alsa_pad_output();
+	  return 0;
+     }
+     alsa_data.padded = FALSE;
      if (!alsa_data.inside_ready_func)
 	  alsa_start_csource();
      alsa_data.rw_call_count ++;
