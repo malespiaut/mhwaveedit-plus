@@ -1307,6 +1307,46 @@ static void test_sndfile_rate(void)
      assert_clean();
 }
 
+/* Libsndfile 1.2.2 writes 24-bit PAF files with 10 samples or less that it
+ * can't read */
+static void test_sndfile_short_paf(void)
+{
+     static const gint32 data[2*11] = { 1<<8,2<<8,3<<8,4<<8 };
+     gchar *filename = g_build_filename(g_getenv("HOME"),"short.paf",NULL);
+     Dataformat f = s16_stereo;
+     Chunk *c,*loaded,*old = split_chunk();
+     guint n;
+
+     /* 16 bits can be read */
+     g_assert_false(chunk_save(old,filename,-1,TRUE,DITHER_NONE,NULL));
+     f.samplesize = 4;
+     f.packing = 1;
+     f.samplebytes = 8;
+     for (n=1; n<=11; n++) {
+	  c = new_chunk(&f,data,n*f.samplebytes);
+	  if (n < 11) {
+	       g_assert_true(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       g_assert_cmpint(stub_message_count,==,1);
+	       stub_message_count = 0;
+	       assert_s16(chunk_load(filename,DITHER_NONE,NULL),0,1,2,3,4,5,6,
+			  7,8,9);
+	  } else {
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       /* The file is filled up to a multiple of 10 samples */
+	       loaded = g_object_ref_sink(chunk_load(filename,DITHER_NONE,
+						     NULL));
+	       assert_chunk(chunk_get_part(loaded,0,n),&f,data,
+			    n*f.samplebytes);
+	       g_object_unref(loaded);
+	  }
+	  g_object_unref(c);
+     }
+     g_object_unref(old);
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
+
 /* Samples that don't fit in the file must be clipped, with a warning */
 static void test_sndfile_clip(void)
 {
@@ -3761,6 +3801,7 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/sds",test_sndfile_sds);
      g_test_add_func("/sndfile/choice",test_sndfile_choice);
      g_test_add_func("/sndfile/rate",test_sndfile_rate);
+     g_test_add_func("/sndfile/short-paf",test_sndfile_short_paf);
      g_test_add_func("/sndfile/clip",test_sndfile_clip);
      g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
      g_test_add_func("/sndfile/short",test_sndfile_short);

@@ -1351,7 +1351,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      void *samplebuf;
      short *shortbuf;
      static const int silence[120];
-     gboolean failed;
+     gboolean failed,unreadable;
      ChunkHandle *ch;
      off_t clipcount = 0;
      Dataformat fmt;
@@ -1483,7 +1483,6 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      chunk_close(ch);
      sf_close(s);
      g_free(samplebuf);
-     g_free(shortbuf);
      g_object_unref(convchunk);
 
      /* Libsndfile doesn't report all errors when writing (a full disk with FLAC
@@ -1491,11 +1490,20 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
       * file has an unknown length, which is reported as SF_COUNT_MAX. */
      memset(&info,0,sizeof(info));
      s = sf_open(filename, SFM_READ, &info);
+     /* Libsndfile 1.2.2 can't read 24-bit PAF files with 10 samples or less */
+     unreadable = (s && format == SF_FORMAT_PAF && chunk->length > 0 &&
+		   sf_readf_short(s,shortbuf,1) != 1);
+     g_free(shortbuf);
      if (s) sf_close(s);
      if (!s || failed || info.frames < chunk->length ||
-	 info.frames == SF_COUNT_MAX) {
+	 info.frames == SF_COUNT_MAX || unreadable) {
 	  if (chunk->length == 0) {
 	       user_error(_("This file format can't store a file without any "
+			    "samples."));
+	       return -1;
+	  }
+	  if (unreadable) {
+	       user_error(_("This file format can't store a file with so few "
 			    "samples."));
 	       return -1;
 	  }
