@@ -1670,6 +1670,48 @@ static void test_tempfile_private(void)
      assert_clean();
 }
 
+static gchar *temp_file_dir(void)
+{
+     gchar *c = get_temp_filename(0);
+     gchar *dir = g_path_get_dirname(c);
+     g_free(c);
+     return dir;
+}
+
+/* The private directory is only used again if nobody has replaced it. */
+static void test_tempfile_replaced(void)
+{
+     gchar *dir = temp_file_dir();
+     gchar *moved = g_strconcat(dir,"-moved",NULL);
+     gchar *c;
+     int i;
+
+     c = temp_file_dir();
+     g_assert_cmpstr(c,==,dir);
+     g_free(c);
+
+     g_assert_no_errno(g_rename(dir,moved));
+     for (i=0; i<2; i++) {
+	  if (i == 0) {
+	       g_assert_no_errno(g_mkdir(dir,0700));
+	       g_assert_no_errno(g_chmod(dir,0777));
+	  } else
+	       g_assert_no_errno(symlink(moved,dir));
+	  c = temp_file_dir();
+	  g_assert_cmpstr(c,!=,dir);
+	  g_assert_cmphex(file_mode(c),==,0700);
+	  g_assert_no_errno(g_remove(dir));
+	  g_free(dir);
+	  dir = c;
+	  if (i == 0) g_assert_no_errno(g_rmdir(dir));
+     }
+
+     g_assert_no_errno(g_rmdir(moved));
+     g_free(moved);
+     g_free(dir);
+     assert_clean();
+}
+
 /* Files of a crashed session are found in its private directory, and directly
  * in the temporary directory where older versions put them. */
 static void test_tempfile_recover(void)
@@ -2210,6 +2252,7 @@ int main(int argc, char **argv)
      g_test_add_func("/save/acl",test_save_acl);
 #endif
      g_test_add_func("/tempfile/private",test_tempfile_private);
+     g_test_add_func("/tempfile/replaced",test_tempfile_replaced);
      g_test_add_func("/tempfile/recover",test_tempfile_recover);
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
