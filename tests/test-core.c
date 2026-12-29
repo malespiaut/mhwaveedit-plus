@@ -739,6 +739,7 @@ static void test_sndfile_empty(void)
 {
      gchar *aiff = g_build_filename(g_getenv("HOME"),"empty.aiff",NULL);
      gchar *flac = g_build_filename(g_getenv("HOME"),"empty.flac",NULL);
+     gchar *sd2 = g_build_filename(g_getenv("HOME"),"empty.sd2",NULL);
      Dataformat big = s16_mono;
      Chunk *c = empty_chunk(&s16_mono), *old = split_chunk(), *e;
 
@@ -758,6 +759,11 @@ static void test_sndfile_empty(void)
      stub_message_count = 0;
      assert_s16(chunk_load(flac,DITHER_NONE,NULL),0,1,2,3,4,5,6,7,8,9);
 
+     /* The resource fork must be removed too. main() checks that. */
+     g_assert_true(chunk_save(c,sd2,-1,TRUE,DITHER_NONE,NULL));
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+
      g_object_unref(c);
      g_object_unref(e);
      g_object_unref(old);
@@ -765,6 +771,7 @@ static void test_sndfile_empty(void)
      g_unlink(flac);
      g_free(aiff);
      g_free(flac);
+     g_free(sd2);
      assert_clean();
 }
 #endif
@@ -813,7 +820,7 @@ static void test_save_failed(void)
 {
      static const gchar *names[] = { "fail.wav","fail.raw",
 #ifdef HAVE_LIBSNDFILE
-				     "fail.aiff","fail.flac"
+				     "fail.aiff","fail.flac","fail.iff"
 #endif
      };
      const guint n = 100000;
@@ -852,6 +859,11 @@ static void test_save_failed(void)
 	  g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
 	  g_assert_cmpint(stub_message_count,>,0);
 	  stub_message_count = 0;
+	  assert_file(filename,old,oldsize);
+
+	  /* The same audio must give the same file as the first time. IFF files
+	   * contain their own name. */
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
 	  assert_file(filename,old,oldsize);
 
 	  if (!g_str_has_suffix(filename,".raw")) {

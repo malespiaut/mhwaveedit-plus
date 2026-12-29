@@ -370,8 +370,8 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
 		    gboolean use_default_settings, int dither_mode, 
 		    StatusBar *bar)
 {
-     gchar *d,*savename;
-     gboolean b=FALSE,res,replace;
+     gchar *d,*savename,*savedir=NULL,*forkname;
+     gboolean b=FALSE,res,replace,old_fork;
      EFILE *f;
      gpointer settings = NULL;
      struct file_type *ft;
@@ -405,13 +405,26 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
           if (f == NULL) return TRUE;
           e_fclose(f);
 
-          /* Save to another name in the same directory first, so that the old
-           * file is left alone until we know that the saving worked. */
+          /* Save to a temporary directory next to the file first, so that the
+           * old file is left alone until we know that the saving worked. Some
+           * formats store the file name, so it must be the right one. */
           d = g_path_get_dirname(filename);
-          savename = get_temp_filename_d(d);
-          g_free(d);
+	  savedir = g_strdup_printf("%s/mhwaveedit-save-XXXXXX",d);
+	  g_free(d);
+	  if (g_mkdtemp(savedir) == NULL) {
+	       d = g_strdup_printf(_("Could not create %s: %s"),savedir,
+				   strerror(errno));
+	       user_error(d);
+	       g_free(d);
+	       g_free(savedir);
+	       if (settings != NULL) ft->free_settings(settings);
+	       return TRUE;
+	  }
+	  savename = g_strdup_printf("%s/%s",savedir,namepart(filename));
      } else
           savename = g_strdup(filename);
+     forkname = resource_fork_name(savename);
+     old_fork = file_exists(forkname);
 
      status_bar_begin_progress(bar,chunk->size,_("Saving"));
      res = ft->save(chunk,savename,settings,ft,dither_mode,bar,&b);
@@ -419,8 +432,9 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
      if (res && b && !status_bar_progress(bar,0)) {
 	  d = g_strdup_printf(_("The file %s was not saved since the saving "
 				"failed. If the file existed before, it has not "
-				"been changed. Try to free up some disk space "
-				"and save again."),filename);
+				"been changed. If the disk is full, free up "
+				"some space and save again. Otherwise, try "
+				"another file format."),filename);
 	  user_warning(d);
 	  g_free(d);
      }
@@ -432,14 +446,14 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
 
      if (res) {
 	  xunlink(savename);
-	  if (replace) {
-	       d = resource_fork_name(savename);
-	       xunlink(d);
-	       g_free(d);
-	  }
+	  if (!old_fork) xunlink(forkname);
      } else if (replace)
 	  res = move_saved_file(savename,filename);
+     /* If the file couldn't be moved, this fails and the file is kept */
+     if (replace) rmdir(savedir);
      g_free(savename);
+     g_free(savedir);
+     g_free(forkname);
 
      if (settings != NULL) ft->free_settings(settings);
 
