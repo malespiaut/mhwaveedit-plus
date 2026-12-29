@@ -159,8 +159,10 @@ void format_selector_set(FormatSelector *fs, Dataformat *fmt)
 	  if (fmt->samplesize == 4 && fmt->packing != 0) {
 	       combo_set_selection(fs->samplesize_combo, 2);
 	       combo_set_selection(fs->packing_combo, fmt->packing);
-	  } else
+	  } else {
 	       combo_set_selection(fs->samplesize_combo, fmt->samplesize-1);
+	       combo_set_selection(fs->packing_combo, 0);
+	  }
 	  combo_set_selection(fs->sign_combo, fmt->sign?1:0);
      } else {
 	  if (fmt->samplesize == sizeof(float))

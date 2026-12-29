@@ -1016,6 +1016,45 @@ static void test_inifile(void)
      g_assert_cmpuint(inifile_get_guint32("testString",5),==,5);
 }
 
+static void test_inifile_formats(void)
+{
+     Dataformat formats[] = {
+	  { DATAFORMAT_PCM, 8000, 1, 0, 1, 1 },
+	  { DATAFORMAT_PCM, 44100, 2, 0, 2, 4 },
+	  { DATAFORMAT_PCM, 48000, 3, 0, 2, 6 },
+	  { DATAFORMAT_PCM, 48000, 4, 1, 2, 8 },
+	  { DATAFORMAT_PCM, 48000, 4, 2, 2, 8 },
+	  { DATAFORMAT_PCM, 96000, 4, 0, 8, 32 },
+	  { DATAFORMAT_FLOAT, 44100, sizeof(float), 0, 1, sizeof(float) },
+	  { DATAFORMAT_FLOAT, 44100, sizeof(double), 0, 1, sizeof(double) }
+     };
+     Dataformat f,g;
+     gchar *name;
+     guint i;
+     gint pass;
+
+     /* The first pass saves and the second one checks. The two lowest bits
+      * of i give the signedness and the endianness. */
+     for (pass=0; pass<2; pass++) {
+	  for (i=0; i<4*G_N_ELEMENTS(formats); i++) {
+	       f = formats[i/4];
+	       f.sign = (i & 1) != 0;
+	       f.bigendian = (i & 2) != 0;
+	       name = g_strdup_printf("testFormat%d",i);
+	       if (pass == 0)
+		    dataformat_save_to_inifile(name,&f,TRUE);
+	       else {
+		    g_assert_true(dataformat_get_from_inifile(name,TRUE,&g));
+		    g_assert_true(dataformat_equal(&g,&f));
+		    g_assert_cmpint(g.packing,==,f.packing);
+		    g_assert_cmpint(g.samplebytes,==,f.samplebytes);
+	       }
+	       g_free(name);
+	  }
+	  reload_inifile();
+     }
+}
+
 static void test_inifile_special_values(void)
 {
      gchar *values[] = {
@@ -1175,6 +1214,7 @@ int main(int argc, char **argv)
      g_test_add_func("/time/exact",test_get_time_exact);
      g_test_add_func("/time/parse",test_parse_time);
      g_test_add_func("/inifile/roundtrip",test_inifile);
+     g_test_add_func("/inifile/formats",test_inifile_formats);
      g_test_add_func("/inifile/special-values",test_inifile_special_values);
      g_test_add_func("/inifile/old-file",test_inifile_old_file);
      g_test_add_func("/inifile/plain-file",test_inifile_plain_file);

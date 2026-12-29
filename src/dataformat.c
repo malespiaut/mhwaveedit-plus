@@ -120,6 +120,7 @@ gboolean dataformat_get_from_inifile(gchar *ini_prefix, gboolean full,
 	  default:
 	       t=DATAFORMAT_PCM; ss=3; break;
 	  }
+	  break;
      case '4': t=DATAFORMAT_PCM; ss=4; break;
      case 's': t=DATAFORMAT_FLOAT; ss=sizeof(float); break;
      case 'd': t=DATAFORMAT_FLOAT; ss=sizeof(double); break;
