@@ -45,7 +45,7 @@
 
 #include "datasource.h"
 #include "statusbar.h"
-#include "gtkfiles.h"
+#include "efile.h"
 
 #define CHUNK(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,chunk_get_type(),Chunk)
 #define CHUNK_CLASS(class) G_TYPE_CHECK_CLASS_CAST(class,chunk_get_type(),ChunkClass)

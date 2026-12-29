@@ -24,7 +24,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "util.h"
-#include "gtkfiles.h"
+#include "efile.h"
 #include "inifile.h"
 #include "gettext.h"
 

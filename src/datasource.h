@@ -26,7 +26,7 @@
 #define DATASOURCE_H_INCLUDED
 
 #include <gtk/gtk.h>
-#include "gtkfiles.h"
+#include "efile.h"
 #include "statusbar.h"
 #include "dataformat.h"
 

@@ -24,7 +24,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include "gtkfiles.h"
+#include "efile.h"
 #include "ringbuf.h"
 #include "um.h"
 #include "util.h"

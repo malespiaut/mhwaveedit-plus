@@ -8,6 +8,7 @@ src/dataformat.c
 src/datasource.c
 src/effectbrowser.c
 src/effectdialog.c
+src/efile.c
 src/filetypes.c
 src/float_box.c
 src/float_box_marsh.c
