@@ -346,7 +346,7 @@ static struct file_type *choose_format(gchar *filename)
 			 "should be saved."),filename);
      i = (guint)inifile_get_guint32("lastSaveFileType",0);
      if (i>=g_list_length(file_types)) i=0;
-     x = user_choice(z, (guint)i, _("Unknown file type"), c, TRUE);
+     x = user_choice(z, (guint)i, _("Unknown file type"), c);
      g_free(z);
      g_free(c);
      if (x==-1) return NULL;
