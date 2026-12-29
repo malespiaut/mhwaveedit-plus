@@ -764,18 +764,21 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 
      /* If we're saving an entire TEMPFILE and it's in WAV format, we can just 
       * link to it (this speeds up things like saving directly after
-      * recording). If linking fails, we do a regular save. */
+      * recording). If linking fails, we do a regular save. Links share their
+      * permissions, so only the first save may link, and never to a file that
+      * was moved here by datasource_backup_unlink. */
      if (chunk->parts != NULL) {
 	  dp = (DataPart *)chunk->parts->data;
 	  ds = dp->ds;
      }
      if (dp != NULL && chunk->parts->next == NULL &&
 	 dp->position == 0 && dp->length == ds->length && 
-	 (ds->type == DATASOURCE_TEMPFILE) &&
+	 (ds->type == DATASOURCE_TEMPFILE) && ds->data.virtual.can_link &&
 	 (ds->data.virtual.offset == 44 || 
 	  (ieee_le_compatible && ds->data.virtual.offset == 58)) && 
 	 wav_check(ds->data.virtual.filename) &&
 	 link(ds->data.virtual.filename,filename) == 0) {
+	  ds->data.virtual.can_link = FALSE;
 	  return FALSE;
      } else {
           /* Regular saving */
@@ -1284,8 +1287,10 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar *progname,
 	  r=wav_load(tempname,dither_mode,bar);
 	  if (r != NULL) {
 	       ds = ((DataPart *)(r->parts->data))->ds;
-	       if (ds->type == DATASOURCE_VIRTUAL)
+	       if (ds->type == DATASOURCE_VIRTUAL) {
 	            ds->type = DATASOURCE_TEMPFILE;
+		    ds->data.virtual.can_link = TRUE;
+	       }
 	  }
      }
      status_bar_end_progress(bar);

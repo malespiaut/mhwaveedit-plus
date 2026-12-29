@@ -495,6 +495,7 @@ Chunk *tempfile_finished(TempFile handle)
 	  ds->bytes = ds->length * ds->format.samplebytes;
 	  ds->data.virtual.filename = g_strdup(t->handles[i]->filename);
 	  ds->data.virtual.offset = o;
+	  ds->data.virtual.can_link = TRUE;
 
 	  e_fclose(t->handles[i]);
 	  t->handles[i] = NULL;

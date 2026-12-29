@@ -43,6 +43,7 @@
 #include "filetypes.h"
 #include "inifile.h"
 #include "sox.h"
+#include "tempfile.h"
 #include "util.h"
 #include "viewcache.h"
 #include "stubs.h"
@@ -1451,6 +1452,82 @@ static void test_save_permissions(void)
      assert_clean();
 }
 
+/* The first save of a temporary WAV file only links to it. That must not make
+ * different saved files share their permissions. */
+static void test_save_shared(void)
+{
+     static const gint16 data[] = { 1,2,3,4 };
+     static const struct { guint mask,old; } modes[] = {
+	  { 0077,0644 }, { 0022,0600 }, { 0022,0666 } };
+     gchar *home = g_strdup(g_getenv("HOME"));
+     gchar *a = g_build_filename(home,"a.wav",NULL);
+     gchar *b = g_build_filename(home,"b.wav",NULL);
+     gchar *names[2];
+     Dataformat le = s16_mono;
+     TempFile tmp;
+     Document *d;
+     Chunk *c;
+     mode_t mask = umask(022);
+     GStatBuf s;
+     guint i,j,new;
+
+     le.bigendian = FALSE;
+     for (i=0; i<2*G_N_ELEMENTS(modes); i++) {
+	  /* Save a new file and over an old one, in both orders */
+	  new = i&1;
+	  names[new] = a;
+	  names[!new] = b;
+	  umask(modes[i/2].mask);
+	  g_assert_true(g_file_set_contents(b,"x",1,NULL));
+	  g_assert_no_errno(g_chmod(b,modes[i/2].old));
+	  tmp = tempfile_init(&le,TRUE);
+	  g_assert_false(tempfile_write(tmp,(gpointer)data,sizeof(data)));
+	  c = g_object_ref_sink(tempfile_finished(tmp));
+	  for (j=0; j<2; j++) {
+	       g_assert_false(chunk_save(c,names[j],-1,TRUE,DITHER_NONE,NULL));
+	       g_assert_no_errno(g_stat(names[j],&s));
+	       g_assert_cmpint(s.st_nlink,==,j==0 ? 2 : 1);
+	  }
+	  g_assert_cmphex(file_mode(a),==,0666 & ~modes[i/2].mask);
+	  g_assert_cmphex(file_mode(b),==,modes[i/2].old);
+	  assert_chunk(chunk_load(a,DITHER_NONE,NULL),&le,data,sizeof(data));
+	  assert_chunk(chunk_load(b,DITHER_NONE,NULL),&le,data,sizeof(data));
+	  g_object_unref(c);
+	  g_unlink(a);
+	  g_unlink(b);
+     }
+
+     /* An opened file becomes a temporary file when it's saved over */
+     umask(022);
+     inifile_set_guint32(INI_SETTING_REALMAX,1);
+     c = split_chunk();
+     g_assert_false(chunk_save(c,a,-1,TRUE,DITHER_NONE,NULL));
+     g_assert_false(chunk_save(c,b,-1,TRUE,DITHER_NONE,NULL));
+     g_object_unref(c);
+     g_assert_no_errno(g_chmod(a,0600));
+     for (i=0; i<2; i++) {
+	  d = g_object_ref_sink(document_new_with_file(a,NULL));
+	  g_assert_false(document_save(d,a,-1,TRUE));
+	  if (i == 0)
+	       g_assert_false(document_save(d,a,-1,TRUE));
+	  else
+	       g_unlink(b);
+	  g_assert_false(document_save(d,b,-1,TRUE));
+	  g_assert_cmphex(file_mode(a),==,0600);
+	  g_assert_cmphex(file_mode(b),==,0644);
+	  g_object_unref(d);
+     }
+     inifile_set_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT);
+
+     umask(mask);
+     g_unlink(a);
+     g_unlink(b);
+     g_free(a);
+     g_free(b);
+     g_free(home);
+     assert_clean();
+}
+
 #ifdef __linux__
 /* With an ACL, the group bits of the mode are not the access of the group */
 static void test_save_acl(void)
@@ -1926,6 +2003,7 @@ int main(int argc, char **argv)
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
      g_test_add_func("/save/permissions",test_save_permissions);
+     g_test_add_func("/save/shared",test_save_shared);
 #ifdef __linux__
      g_test_add_func("/save/acl",test_save_acl);
 #endif
