@@ -53,19 +53,12 @@ typedef struct _Mainwindow {
      gboolean show_labels;
      gboolean esc_pressed_flag;
 
-     GList *need_chunk_items;
-     GList *need_selection_items;
-     GList *need_clipboard_items;
-     GList *need_undo_items, *need_redo_items;
-     GList *zoom_items;
+     GSimpleActionGroup *actions;
 
      Document *doc;
 
      gboolean loopmode,bouncemode;     
      gboolean followmode;
-     GtkWidget *recent_sep; /* Separator that should be hidden if there 
-			     * aren't any recent files */
-     GList *recent; /* List of menu items with recent files */
 } Mainwindow;
 
 typedef struct _MainwindowClass {
