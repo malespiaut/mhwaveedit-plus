@@ -71,7 +71,6 @@ static void status_bar_init(StatusBar *sb)
      gtk_fixed_put(fix,da,0,0);
 
      sb->mode = 2;
-     sb->rate = 0;
      sb->fresh_label = GTK_LABEL(gtk_label_new(_("(no file loaded)")));
      sb->progress_label = GTK_LABEL(gtk_label_new(""));
      sb->cursor = GTK_LABEL(gtk_label_new(""));
@@ -189,8 +188,6 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      guint p;
      GtkRequisition req;
 
-     sb->rate = samplerate;
-
      /* What needs to be updated? */
      if (sb->mode != 0) {	  
 	  mdif = TRUE;
@@ -302,13 +299,8 @@ void status_bar_begin_progress(StatusBar *sb, off_t progress_length,
 
 void status_bar_end_progress(StatusBar *sb)
 {
-     if (sb != NULL) {
-	  if (sb->rate != 0) 
-	       status_bar_set_info(sb,sb->cur,sb->rolling,sb->vs,sb->ve,sb->ss,sb->se,
-				   sb->rate,sb->max);
-	  else
-	       status_bar_reset(sb);
-     }
+     /* The progress-end handler shows the current values. */
+     if (sb != NULL && sb->mode == 1) status_bar_reset(sb);
 }
 
 gboolean status_bar_progress(StatusBar *sb, off_t progress)
