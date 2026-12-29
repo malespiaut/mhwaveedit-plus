@@ -442,6 +442,8 @@ static const struct {
 			 0,0,0,0xFF } },
      { 4,1,TRUE, FALSE,{ 0,0,0,0x80, 0,0,0,0xC0, 0,0,0,0, 0,0,0,0x40,
 			 0,0,0,0x7F } },
+     { 4,1,FALSE,FALSE,{ 0,0,0,0, 0,0,0,0x40, 0,0,0,0x80, 0,0,0,0xC0,
+			 0,0,0,0xFF } },
      { 4,2,FALSE,FALSE,{ 0,0,0,0, 0,0,0x40,0, 0,0,0x80,0, 0,0,0xC0,0,
 			 0,0,0xFF,0 } },
 };
@@ -500,6 +502,68 @@ static void test_convert_roundtrip(void)
      g_object_unref(c);
      g_free(all);
      assert_clean();
+}
+
+/* Samples below -1.0 must become the lowest value, which is the first sample in
+ * pcm_formats */
+static void test_convert_clip_low(void)
+{
+     static const int modes[] = { CONVERT_MODE_NOOFFS,CONVERT_MODE_BIASED };
+     float in_s[] = { -1.01,-1.5,-3.0 };
+     double in_d[] = { -1.01,-1.5,-3.0 };
+     guint8 out[3*4];
+     Dataformat fs = dataformat_single, fd = dataformat_single, f = s16_mono;
+     guint i,j,k,size;
+
+     fd.samplesize = fd.samplebytes = sizeof(double);
+     for (i=0; i<G_N_ELEMENTS(pcm_formats); i++) {
+	  size = pcm_formats[i].samplesize;
+	  f.samplesize = f.samplebytes = size;
+	  f.packing = pcm_formats[i].packing;
+	  f.sign = pcm_formats[i].sign;
+	  f.bigendian = pcm_formats[i].bigendian;
+	  for (j=0; j<2*G_N_ELEMENTS(modes); j++) {
+	       g_test_message("format %d, case %d",i,j);
+	       sample_convert_mode = modes[j/2];
+	       if (j & 1)
+		    convert_array(in_d,&fd,out,&f,3,DITHER_NONE,NULL);
+	       else
+		    convert_array(in_s,&fs,out,&f,3,DITHER_NONE,NULL);
+	       for (k=0; k<3; k++)
+		    g_assert_cmpmem(out+k*size,size,pcm_formats[i].data,size);
+	  }
+     }
+     sample_convert_mode = CONVERT_MODE_NOOFFS;
+}
+
+/* The third sample in pcm_formats is silence. One step above it must be louder
+ * than silent_float_value(). */
+static void test_convert_silence(void)
+{
+     sample_t s;
+     Dataformat f = s16_mono;
+     guint i,size,bits;
+
+     for (i=0; i<G_N_ELEMENTS(pcm_formats); i++) {
+	  g_test_message("format %d",i);
+	  size = pcm_formats[i].samplesize;
+	  bits = pcm_formats[i].packing ? 24 : 8*size;
+	  f.samplesize = f.samplebytes = size;
+	  f.packing = pcm_formats[i].packing;
+	  f.sign = pcm_formats[i].sign;
+	  f.bigendian = pcm_formats[i].bigendian;
+	  for (sample_convert_mode=0; sample_convert_mode<=CONVERT_MODE_MAX;
+	       sample_convert_mode++) {
+	       convert_array((void *)(pcm_formats[i].data+2*size),&f,&s,
+			     &dataformat_sample_t,1,DITHER_NONE,NULL);
+	       g_assert_cmpfloat(fabs(s),<=,silent_float_value(&f));
+	       g_assert_cmpfloat(silent_float_value(&f),<,ldexp(1.5,-(int)bits));
+	  }
+     }
+     sample_convert_mode = CONVERT_MODE_BIASED;
+     g_assert_cmpfloat(silent_float_value(&dataformat_sample_t),==,0.0);
+     sample_convert_mode = CONVERT_MODE_NOOFFS;
+     g_assert_cmpfloat(silent_float_value(&s16_mono),==,0.0);
 }
 
 static void test_convert_float(void)
@@ -3673,6 +3737,8 @@ int main(int argc, char **argv)
      g_test_add_func("/chunk/peak-level",test_chunk_peak_level);
      g_test_add_func("/convert/pcm",test_convert_pcm);
      g_test_add_func("/convert/roundtrip",test_convert_roundtrip);
+     g_test_add_func("/convert/clip-low",test_convert_clip_low);
+     g_test_add_func("/convert/silence",test_convert_silence);
      g_test_add_func("/convert/float",test_convert_float);
      g_test_add_func("/document/update",test_document_update);
      g_test_add_func("/document/update-empty",test_document_update_empty);

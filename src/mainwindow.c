@@ -1686,8 +1686,10 @@ static Chunk *effects_normalize_proc(Chunk *chunk, StatusBar *bar,
      gfloat *lp = (gfloat *)user_data;
      sample_t level = (lp == NULL) ? 1.0 : *lp;
      s = chunk_peak_level(chunk,bar);
-     /* Failed, or already at the right level */
-     if (s < 0.0 || s == level) return NULL;
+     /* Failed, already at the right level, or silence. The factor can be
+      * infinite for very quiet floating point data. */
+     if (s < 0.0 || s == level || s <= silent_float_value(&(chunk->format)) ||
+	 !isfinite(level/s)) return NULL;
      c = chunk_amplify(chunk,level/s,dither_editing,bar);
      return c;
 }

@@ -116,6 +116,9 @@ typedef gfloat sample_t;
 
 #define maximum_float_value(x) (1.0)
 sample_t minimum_float_value(Dataformat *x);
+/* The absolute value that silence is read as. This is above 0 for PCM data in
+ * biased mode. */
+sample_t silent_float_value(Dataformat *x);
 
 void convert_array(void *indata, Dataformat *indata_format,
 		   void *outdata, Dataformat *outdata_format,
