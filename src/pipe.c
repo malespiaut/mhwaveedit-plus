@@ -182,7 +182,7 @@ gboolean pipe_dialog_error_check(gpointer handle)
      i = select(pd->fds[2]+1,&set,NULL,NULL,&tv);
      if (i < 1) return FALSE;
      i = read(pd->fds[2],c,sizeof(c)-1);
-     if (i == 0) return FALSE;
+     if (i <= 0) return FALSE;
      c[i] = 0;
      if (!pd->error_log) pd->error_log = create_error_window(pd->command);
      add_error_text(pd->error_log,c);

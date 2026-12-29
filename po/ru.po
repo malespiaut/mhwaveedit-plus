@@ -951,6 +951,11 @@ msgstr "Неожиданный конец файла при чтении из %s"
 msgid "Unable to write data to %s"
 msgstr "Не могу записать данные в %s"
 
+#: src/efile.c:202
+#, c-format
+msgid "Could not write to %s: %s"
+msgstr "Не могу писать в %s: %s"
+
 #: src/gtkfiles.c:262
 #, c-format
 msgid "Could not get file position in %s: %s"

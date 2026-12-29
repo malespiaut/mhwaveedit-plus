@@ -903,6 +903,11 @@ msgstr ""
 msgid "Unable to write data to %s"
 msgstr ""
 
+#: src/efile.c:202
+#, c-format
+msgid "Could not write to %s: %s"
+msgstr ""
+
 #: src/gtkfiles.c:262
 #, c-format
 msgid "Could not get file position in %s: %s"

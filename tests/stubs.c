@@ -27,6 +27,7 @@
 #include "stubs.h"
 
 int stub_message_count = 0;
+char stub_message[1024];
 gboolean stub_cancel = FALSE;
 
 /* ---- coreui.h ---- */
@@ -36,6 +37,7 @@ gboolean um_use_gtk = FALSE;
 static void message(const char *msg)
 {
      g_test_message("%s",msg);
+     g_strlcpy(stub_message,msg,sizeof(stub_message));
      stub_message_count++;
 }
 

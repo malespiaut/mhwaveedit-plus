@@ -45,6 +45,7 @@
 #include "efile.h"
 #include "filetypes.h"
 #include "inifile.h"
+#include "pipe.h"
 #include "session.h"
 #include "sox.h"
 #include "tempfile.h"
@@ -359,6 +360,58 @@ static void test_chunk_sandwich(void)
 
      g_object_unref(ca);
      g_object_unref(cb);
+     assert_clean();
+}
+
+/* The peak level search stops at the first sample at full level. That must not
+ * look like an error, or "Normalize to..." does nothing. */
+static void test_chunk_peak_level(void)
+{
+     static const gint16 full[][3] = {
+	  { 100,-32768,5 }, { 100,32767,5 }, { -32768,32767,0 },
+	  { 32767,-32768,0 }
+     };
+     static const sample_t loud[] = { 0.5,1.0,-2.0 };
+     Dataformat f = dataformat_sample_t;
+     Chunk *c,*d;
+     ChunkHandle *ch;
+     sample_t buf[3];
+     off_t clipcount = 0;
+     guint i,j;
+
+     for (sample_convert_mode=0; sample_convert_mode<=CONVERT_MODE_MAX;
+	  sample_convert_mode++)
+	  for (i=0; i<G_N_ELEMENTS(full); i++) {
+	       c = new_chunk(&s16_mono,full[i],sizeof(full[i]));
+	       g_assert_cmpfloat_with_epsilon(chunk_peak_level(c,NULL),1.0,
+					      0.0001);
+	       d = g_object_ref_sink(chunk_amplify(
+					  c,0.5/chunk_peak_level(c,NULL),
+					  DITHER_NONE,NULL));
+	       ch = chunk_open(d);
+	       g_assert_cmpint(chunk_read_array_fp(ch,0,3,buf,DITHER_NONE,
+						   &clipcount),==,3);
+	       chunk_close(ch);
+	       for (j=0; j<3; j++)
+		    g_assert_cmpfloat_with_epsilon(
+			 buf[j],full[i][j]/65536.0,0.0001);
+	       g_object_unref(d);
+	       g_object_unref(c);
+	  }
+     sample_convert_mode = CONVERT_MODE_NOOFFS;
+
+     /* The result of an effect on PCM data can be louder than full level */
+     f.samplerate = 44100;
+     f.channels = 1;
+     f.samplebytes = f.samplesize;
+     c = new_chunk(&f,loud,sizeof(loud));
+     d = g_object_ref_sink(chunk_convert_sampletype(c,&s16_mono));
+     g_assert_cmpfloat_with_epsilon(chunk_peak_level(d,NULL),2.0,0.0001);
+     stub_cancel = TRUE;
+     g_assert_cmpfloat(chunk_peak_level(d,NULL),<,0.0);
+     stub_cancel = FALSE;
+     g_object_unref(d);
+     g_object_unref(c);
      assert_clean();
 }
 
@@ -1736,6 +1789,36 @@ static void test_efile_read_error(void)
      assert_clean();
 }
 
+static void test_efile_write_error(void)
+{
+     EFILE *f = e_fopen("/dev/null",EFILE_READ);
+     gchar *msg = g_strdup_printf("Could not write to /dev/null: %s",
+				  g_strerror(EBADF));
+
+     g_assert_true(e_fwrite("abc",3,f));
+     g_assert_cmpint(stub_message_count,==,1);
+     g_assert_cmpstr(stub_message,==,msg);
+     stub_message_count = 0;
+     g_assert_false(e_fclose(f));
+     g_free(msg);
+     assert_clean();
+}
+
+/* Standard error of a command that can't be read must not give any text */
+static void test_pipe_read_error(void)
+{
+     int fds[3],null;
+     gpointer handle = pipe_dialog_open_pipe("true",fds,TRUE);
+
+     g_assert_nonnull(handle);
+     null = g_open("/dev/null",O_WRONLY,0);
+     g_assert_no_errno(dup2(null,fds[2]));
+     close(null);
+     g_assert_false(pipe_dialog_error_check(handle));
+     g_assert_false(pipe_dialog_close(handle));
+     assert_clean();
+}
+
 /* Reading again after an error must not continue where the error was */
 static void test_read_again(void)
 {
@@ -2724,6 +2807,78 @@ static void test_tempfile_finish_error(void)
      assert_clean();
 }
 
+static gboolean loud_proc(void *in, guint sample_size,
+			  chunk_writeout_func out_func, WriteoutID id,
+			  Dataformat *format)
+{
+     sample_t s = 2.0;
+     return out_func(id,&s,sizeof(s));
+}
+
+static int broken_fd;
+
+static gboolean break_proc(void *in, guint sample_size,
+			   chunk_writeout_func out_func, WriteoutID id,
+			   Dataformat *format)
+{
+     int null = g_open("/dev/null",O_RDONLY,0);
+     g_assert_no_errno(dup2(null,broken_fd));
+     close(null);
+     return FALSE;
+}
+
+/* An effect whose result is clipped, and whose file can't be finished. There
+ * is nothing left to ask the user about. */
+static void test_filter_finish_error(void)
+{
+     static const gint16 data[] = { 1,2,3 };
+     Chunk *c = new_chunk(&s16_mono,data,sizeof(data));
+
+     chunk_filter_use_floating_tempfiles = FALSE;
+     inifile_set_guint32(INI_SETTING_REALMAX,1);
+     /* The temporary file gets the lowest free number */
+     broken_fd = g_open("/dev/null",O_RDONLY,0);
+     g_assert_no_errno(broken_fd);
+     close(broken_fd);
+     g_assert_null(chunk_filter(c,loud_proc,break_proc,CHUNK_FILTER_ONE,TRUE,
+				DITHER_NONE,NULL,NULL));
+     g_assert_cmpint(stub_message_count,==,1);
+     g_assert_true(g_str_has_prefix(stub_message,"Could not write to "));
+     stub_message_count = 0;
+     inifile_set_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT);
+     chunk_filter_use_floating_tempfiles = TRUE;
+     g_object_unref(c);
+     assert_clean();
+}
+
+/* The only temporary directory is removed after the program has started */
+static void test_tempfile_no_dir(void)
+{
+     gchar *dir = g_build_filename(g_getenv("HOME"),"gone",NULL);
+     GList *dirs = g_list_append(NULL,dir);
+     guint size = 2 * INI_SETTING_REALMAX_DEFAULT;
+     gchar *data = g_malloc0(size);
+     TempFile tmp;
+     guint i;
+
+     g_assert_no_errno(g_mkdir(dir,0700));
+     set_temp_directories(dirs);
+     g_assert_cmpstr(get_temp_directory(0),==,dir);
+     g_assert_no_errno(g_rmdir(dir));
+     for (i=0; i<2; i++) {
+	  tmp = tempfile_init(&s16_mono,i==1);
+	  g_assert_true(tempfile_write(tmp,data,size));
+	  g_assert_cmpint(stub_message_count,>,0);
+	  stub_message_count = 0;
+	  tempfile_abort(tmp);
+     }
+     set_temp_directories(NULL);
+     g_list_free(dirs);
+     g_free(data);
+     g_free(dir);
+     assert_clean();
+}
+
 static Datasource *first_datasource(Chunk *c)
 {
      return ((DataPart *)c->parts->data)->ds;
@@ -3515,6 +3670,7 @@ int main(int argc, char **argv)
      g_test_add_func("/chunk/channels",test_chunk_channels);
      g_test_add_func("/chunk/many-channels",test_chunk_many_channels);
      g_test_add_func("/chunk/sandwich",test_chunk_sandwich);
+     g_test_add_func("/chunk/peak-level",test_chunk_peak_level);
      g_test_add_func("/convert/pcm",test_convert_pcm);
      g_test_add_func("/convert/roundtrip",test_convert_roundtrip);
      g_test_add_func("/convert/float",test_convert_float);
@@ -3545,6 +3701,8 @@ int main(int argc, char **argv)
      g_test_add_func("/chunk/read-error",test_read_error);
      g_test_add_func("/chunk/read-again",test_read_again);
      g_test_add_func("/efile/read-error",test_efile_read_error);
+     g_test_add_func("/efile/write-error",test_efile_write_error);
+     g_test_add_func("/pipe/read-error",test_pipe_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
@@ -3563,6 +3721,8 @@ int main(int argc, char **argv)
      g_test_add_func("/tempfile/recover",test_tempfile_recover);
      g_test_add_func("/tempfile/many-channels",test_tempfile_many_channels);
      g_test_add_func("/tempfile/finish-error",test_tempfile_finish_error);
+     g_test_add_func("/tempfile/filter-finish-error",test_filter_finish_error);
+     g_test_add_func("/tempfile/no-dir",test_tempfile_no_dir);
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
