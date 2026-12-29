@@ -31,6 +31,7 @@
 #include "document.h"
 #include "filetypes.h"
 #include "inifile.h"
+#include "sox.h"
 #include "util.h"
 #include "stubs.h"
 
@@ -928,6 +929,19 @@ static void test_inifile_plain_file(void)
      g_free(filename);
 }
 
+/* ---- SoX ---- */
+
+/* sox_detect() is not called here, so no effect is marked as supported.
+ * Reading past the map is only noticed with -Db_sanitize=address. */
+static void test_sox_first_effect(void)
+{
+     guint last = g_strv_length(supported_effects)-1;
+     g_assert_null(sox_dialog_first_effect());
+     sox_support_map[last] = TRUE;
+     g_assert_cmpstr(sox_dialog_first_effect(),==,supported_effects[last]);
+     sox_support_map[last] = FALSE;
+}
+
 /* ---- Main program ---- */
 
 int main(int argc, char **argv)
@@ -982,6 +996,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/special-values",test_inifile_special_values);
      g_test_add_func("/inifile/old-file",test_inifile_old_file);
      g_test_add_func("/inifile/plain-file",test_inifile_plain_file);
+     g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 
      inifile_quit();
