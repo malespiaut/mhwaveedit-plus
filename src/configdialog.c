@@ -35,6 +35,7 @@
 #include "rateconv.h"
 #include "gettext.h"
 #include "filetypes.h"
+#include "gtkfiles.h"
 
 static GtkObjectClass *parent_class;
 

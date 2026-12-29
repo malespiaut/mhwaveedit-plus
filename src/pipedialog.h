@@ -46,16 +46,9 @@ typedef struct {
 
 GtkType pipe_dialog_get_type(void);
 
-gpointer pipe_dialog_open_pipe(gchar *command, int *fds, gboolean open_out);
-gboolean pipe_dialog_error_check(gpointer handle);
-void pipe_dialog_close(gpointer handle);
-void pipe_dialog_close_input(gpointer handle);
-
-Chunk *pipe_dialog_pipe_chunk(Chunk *chunk, gchar *command, gboolean sendwav, 
-			      int dither_mode, StatusBar *bar, 
-			      off_t *clipcount);
-gboolean pipe_dialog_send_chunk(Chunk *chunk, gchar *command, gboolean sendwav,
-				int dither_mode, StatusBar *bar, 
-				off_t *clipcount);
+/* Window showing the error output of a process. Returns the text widget to pass
+ * to add_error_text. */
+GtkWidget *create_error_window(gchar *command);
+void add_error_text(GtkWidget *t, gchar *text);
 
 #endif

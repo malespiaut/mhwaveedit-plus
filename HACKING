@@ -47,7 +47,7 @@ different activities.
 
 File handling is separated into layers. 
 
-The lowest layer is the efile functions in gtkfiles.h, that provides a 
+The lowest layer is the efile functions in efile.h, that provides a 
 wrapper around the C library IO functions. 
 
 Above that is the Datasource layer. Each Datasource object gives access 

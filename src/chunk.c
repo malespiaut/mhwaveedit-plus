@@ -29,7 +29,7 @@
 #include <math.h>
 #include <sys/stat.h>
 #include <gtk/gtk.h>
-#include "gtkfiles.h"
+#include "efile.h"
 #include "um.h"
 #include "chunk.h"
 #include "inifile.h"
