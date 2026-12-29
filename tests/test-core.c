@@ -775,6 +775,91 @@ static void test_sndfile_empty(void)
      g_free(sd2);
      assert_clean();
 }
+
+/* Libsndfile must convert 8-bit samples to the format of the file */
+static void test_sndfile_8bit(void)
+{
+     static const struct { const gchar *name; guint size; gboolean sign; }
+     files[] = {
+	  { "8bit.aiff",1,FALSE }, { "8bit.au",1,TRUE }, { "8bit.flac",1,TRUE },
+	  { "8bit.sf",2,TRUE }
+     };
+     /* More than one block of 1024 stereo samples */
+     guint8 data[6002], expect8[6002];
+     gint16 expect16[6002];
+     Dataformat f = s16_stereo, to;
+     Chunk *c;
+     gchar *filename;
+     guint i,j,sign,flip;
+
+     f.samplesize = 1;
+     f.samplebytes = 2;
+     for (i=0; i<sizeof(data); i++) data[i] = i;
+     for (sign=0; sign<2; sign++) {
+	  f.sign = sign;
+	  c = new_chunk(&f,data,sizeof(data));
+	  for (i=0; i<G_N_ELEMENTS(files); i++) {
+	       g_test_message("%s, sign %u",files[i].name,sign);
+	       filename = g_build_filename(g_getenv("HOME"),files[i].name,NULL);
+	       to = s16_stereo;
+	       to.samplesize = files[i].size;
+	       to.samplebytes = 2*files[i].size;
+	       to.sign = files[i].sign;
+	       flip = (to.sign != f.sign) ? 0x80 : 0;
+	       for (j=0; j<sizeof(data); j++) {
+		    expect8[j] = data[j] ^ flip;
+		    expect16[j] = (gint8)expect8[j] * 256;
+	       }
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_MINIMAL,
+					 NULL));
+	       if (to.samplesize == 1)
+		    assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&to,
+				 expect8,sizeof(expect8));
+	       else
+		    assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&to,
+				 expect16,sizeof(expect16));
+	       g_unlink(filename);
+	       g_free(filename);
+	  }
+	  g_object_unref(c);
+     }
+     assert_clean();
+}
+
+/* The last samples must not be lost when they don't fill a block */
+static void test_sndfile_sds(void)
+{
+     static const gint16 expected[120] = { 0,1,2,3,4,5,6,7,8,9 };
+     /* Reading this in steps of 1024 samples stops inside the last block */
+     guint8 data[7200*2];
+     guint i,size;
+     gchar *filename = g_build_filename(g_getenv("HOME"),"test.sds",NULL);
+     Dataformat f = s16_mono;
+     Chunk *c = split_chunk();
+
+     f.samplerate = 1000000000/(1000000000/44100); /* The file has the period */
+     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+     assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&f,expected,
+		  sizeof(expected));
+     g_object_unref(c);
+
+     for (i=0; i<sizeof(data); i++) data[i] = i*7;
+     for (size=1; size<=2; size++) {
+	  f.samplesize = f.samplebytes = size;
+	  c = new_chunk(&f,data,7200*size);
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_object_unref(c);
+	  c = chunk_load(filename,DITHER_NONE,NULL);
+	  g_assert_nonnull(c);
+	  g_object_ref_sink(c);
+	  assert_chunk(chunk_get_part(c,0,7200),&f,data,7200*size);
+	  assert_chunk(chunk_get_part(c,7195,5),&f,data+7195*size,5*size);
+	  g_object_unref(c);
+     }
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
 #endif
 
 static void test_convert_empty(void)
@@ -821,10 +906,11 @@ static void test_save_failed(void)
 {
      static const gchar *names[] = { "fail.wav","fail.raw",
 #ifdef HAVE_LIBSNDFILE
-				     "fail.aiff","fail.flac","fail.iff"
+				     "fail.aiff","fail.flac","fail.iff",
+				     "fail.sds"
 #endif
      };
-     const guint n = 100000;
+     const guint n = 833*120; /* Full blocks in the SDS file */
      gint16 *data = g_new(gint16,n);
      Chunk *c;
      Document *d,*d2;
@@ -871,25 +957,28 @@ static void test_save_failed(void)
 	       /* The file is used by two documents */
 	       d = g_object_ref_sink(document_new_with_file(filename,NULL));
 	       d2 = g_object_ref_sink(document_new_with_file(filename,NULL));
-	       document_update(d,chunk_remove_part(d->chunk,0,10),0,-10);
+	       document_update(d,chunk_remove_part(d->chunk,0,120),0,-120);
 	       stub_cancel = TRUE;
 	       g_assert_true(document_save(d,filename,-1,TRUE));
 	       stub_cancel = FALSE;
 	       assert_file(filename,old,oldsize);
 	       g_assert_true(document_can_undo(d));
 
-	       /* The copy for the second document doesn't fit */
-	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
-	       g_assert_true(datasource_backup_unlink(filename));
-	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
-	       assert_file(filename,old,oldsize);
-	       stub_message_count = 0;
+	       /* The copy for the second document doesn't fit. SDS files are
+		* copied to a temporary file when they are opened. */
+	       if (!g_str_has_suffix(filename,".sds")) {
+		    g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
+		    g_assert_true(datasource_backup_unlink(filename));
+		    g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
+		    assert_file(filename,old,oldsize);
+		    stub_message_count = 0;
+	       }
 
 	       g_assert_false(document_save(d,filename,-1,TRUE));
 	       g_assert_cmpint(stub_message_count,==,0);
 	       g_object_unref(d2);
 	       d2 = g_object_ref_sink(document_new_with_file(filename,NULL));
-	       g_assert_cmpint(d2->chunk->length,==,n-10);
+	       g_assert_cmpint(d2->chunk->length,==,n-120);
 	       g_object_unref(d);
 	       g_object_unref(d2);
 	  }
@@ -1206,6 +1295,8 @@ int main(int argc, char **argv)
      g_test_add_func("/wav/empty",test_wav_empty);
 #ifdef HAVE_LIBSNDFILE
      g_test_add_func("/sndfile/empty",test_sndfile_empty);
+     g_test_add_func("/sndfile/8-bit",test_sndfile_8bit);
+     g_test_add_func("/sndfile/sds",test_sndfile_sds);
 #endif
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);

@@ -122,7 +122,6 @@ struct _Datasource {
 	  /* --- DATASOURCE_SNDFILE and DATASOURCE_SNDFILE_TEMPORARY --- */
 	  struct {
 	       char *filename;
-	       gboolean raw_readable;
 	       SNDFILE *handle;
 	       off_t pos; /* Current position in file (samples) */
 	  } sndfile;

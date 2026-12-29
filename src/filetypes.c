@@ -776,7 +776,6 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      int rawbuf_size;
      void *rawbuf;
      guint st;
-     gboolean raw_readable=FALSE;
      TempFile tmp;
      s = sf_open(filename, SFM_READ, &info);
      if (!s) {
@@ -791,8 +790,8 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      f.bigendian = IS_BIGENDIAN;
      /* Fix samplesize parameter */
      switch (info.format&SF_FORMAT_SUBMASK) {
-     case SF_FORMAT_PCM_U8: f.sign=FALSE;f.samplesize=1;raw_readable=TRUE;break;
-     case SF_FORMAT_PCM_S8: f.sign=TRUE; f.samplesize=1;raw_readable=TRUE;break;
+     case SF_FORMAT_PCM_U8: f.sign=FALSE;f.samplesize=1;break;
+     case SF_FORMAT_PCM_S8: f.sign=TRUE; f.samplesize=1;break;
      case SF_FORMAT_PCM_16: f.sign=TRUE; f.samplesize=2;break;
      case SF_FORMAT_PCM_24: f.sign=TRUE; f.samplesize=4; f.packing=1; break;
      case SF_FORMAT_PCM_32: f.sign=TRUE; f.samplesize=4; break;
@@ -815,9 +814,11 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      ds->bytes = (off_t) (ds->length * f.samplebytes);
      ds->opencount = 1;
      ds->data.sndfile.filename = g_strdup(filename);
-     ds->data.sndfile.raw_readable = raw_readable;	  
      ds->data.sndfile.handle = s;
      ds->data.sndfile.pos = 0;
+     /* Libsndfile 1.2.2 can't read from a position inside the last block of an
+      * SDS file */
+     if ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_SDS) info.seekable = 0;
      /* Handle seekable chunks */
      if (info.seekable) {
 	  datasource_close(ds);
@@ -827,7 +828,8 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      /* puts("Non-native format!!"); */
      tmp = tempfile_init(&f,FALSE);
      status_bar_begin_progress(bar,info.frames,NULL);
-     rawbuf_size = f.samplesize * f.channels * 1024;
+     /* Read whole SDS blocks (30, 40 or 60 samples), see above */
+     rawbuf_size = f.samplesize * f.channels * 960;
      rawbuf = g_malloc(rawbuf_size);
 
      while (ds->data.sndfile.pos < ds->length) {
@@ -910,10 +912,13 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 {
      gchar *c;
      off_t i;
-     guint n;
+     guint n,j;
      SNDFILE *s;
      SF_INFO info = {};
      void *samplebuf;
+     short *shortbuf;
+     static const int silence[120];
+     gboolean failed;
      ChunkHandle *ch;
      off_t clipcount = 0;
      Dataformat fmt;
@@ -960,6 +965,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      }
 
      samplebuf = g_malloc(fmt.samplebytes * 1024);
+     shortbuf = g_new(short,fmt.channels * 1024);
 
      for (i=0; i<convchunk->length; i+=n) {
 	  n = chunk_read_array(ch,i,1024*fmt.samplebytes,samplebuf,dither_mode,&clipcount);
@@ -967,6 +973,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       chunk_close(ch);
 	       sf_close(s);
 	       g_free(samplebuf);
+	       g_free(shortbuf);
 	       g_object_unref(convchunk);
 	       *fatal = TRUE;
 	       return -1;
@@ -980,8 +987,13 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       }
 	  } else if (fmt.type == DATAFORMAT_PCM) {
 	       if (fmt.samplesize == 1) {
-		    wc = sf_write_raw(s,samplebuf,n*fmt.samplebytes);
-		    wc /= fmt.samplebytes;
+		    /* Libsndfile has no function for 8-bit samples that converts
+		     * them to the format of the file */
+		    for (j=0; j<n*fmt.channels; j++)
+			 shortbuf[j] = 256 * (fmt.sign ? 
+					      ((gint8 *)samplebuf)[j] :
+					      ((guint8 *)samplebuf)[j] - 128);
+		    wc = sf_writef_short(s,shortbuf,n);
 	       } else if (fmt.samplesize == 2) {
 		    wc = sf_writef_short(s,samplebuf,n);
 	       } else {
@@ -989,13 +1001,15 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       }
 	  }
 
-	  if (wc != n) {
+	  /* A full disk is only seen in sf_error() for SDS files */
+	  if (wc != n || sf_error(s)) {
 	       c = g_strdup_printf(_("Failed to write to '%s'!"),filename);
 	       user_error(c);
 	       g_free(c);
 	       chunk_close(ch);
 	       sf_close(s);
 	       g_free(samplebuf);
+	       g_free(shortbuf);
 	       g_object_unref(convchunk);
 	       *fatal = TRUE;
 	       return -1;  
@@ -1004,14 +1018,22 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       chunk_close(ch);
 	       sf_close(s);
 	       g_free(samplebuf);
+	       g_free(shortbuf);
 	       xunlink(filename);
 	       g_object_unref(convchunk);
 	       return -1;
 	  }
      }
+     /* Libsndfile 1.2.2 loses samples in the last block of an SDS file if the
+      * block isn't full, so fill it with silence. Blocks have 30, 40 or 60
+      * samples. */
+     if (format == SF_FORMAT_SDS && i%120 != 0)
+	  sf_write_int(s,silence,120-i%120);
+     failed = (sf_error(s) != 0);
      chunk_close(ch);
      sf_close(s);
      g_free(samplebuf);
+     g_free(shortbuf);
      g_object_unref(convchunk);
 
      /* Libsndfile doesn't report all errors when writing (a full disk with FLAC
@@ -1020,7 +1042,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      memset(&info,0,sizeof(info));
      s = sf_open(filename, SFM_READ, &info);
      if (s) sf_close(s);
-     if (!s || info.frames < chunk->length || info.frames == SF_COUNT_MAX) {
+     if (!s || failed || info.frames < chunk->length ||
+	 info.frames == SF_COUNT_MAX) {
 	  if (chunk->length == 0) {
 	       user_error(_("This file format can't store a file without any "
 			    "samples."));

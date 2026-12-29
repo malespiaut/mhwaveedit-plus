@@ -1143,14 +1143,12 @@ static void dump_dp(DataPart *dp)
 	  puts("        SILENCE");
 	  break;
      case DATASOURCE_SNDFILE:
-	  printf("        SNDFILE @ %s:%Ld <rr:%c>\n",
-		 dp->ds->data.sndfile.filename, dp->ds->data.sndfile.pos,
-		 dp->ds->data.sndfile.raw_readable?'T':'F');
+	  printf("        SNDFILE @ %s:%Ld\n",
+		 dp->ds->data.sndfile.filename, dp->ds->data.sndfile.pos);
 	  break;
      case DATASOURCE_SNDFILE_TEMPORARY:
-	  printf("        SNDFILE @ %s:%Ld <rr:%c>\n",
-		 dp->ds->data.sndfile.filename, dp->ds->data.sndfile.pos,
-		 dp->ds->data.sndfile.raw_readable?'T':'F');
+	  printf("        SNDFILE @ %s:%Ld\n",
+		 dp->ds->data.sndfile.filename, dp->ds->data.sndfile.pos);
 	  break;
      case DATASOURCE_REF:
 	  printf("        REF --> %p\n",dp->ds->data.clone);
