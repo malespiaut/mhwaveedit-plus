@@ -26,6 +26,7 @@
 #include "filetypes.h"
 #include "player.h"
 #include "gettext.h"
+#include "util.h"
 
 ListObject *document_objects = NULL;
 

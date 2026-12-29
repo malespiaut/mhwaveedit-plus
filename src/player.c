@@ -25,7 +25,7 @@
 #include "inifile.h"
 #include "sound.h"
 #include "player.h"
-#include "main.h"
+#include "util.h"
 #include "um.h"
 #include "rateest.h"
 #include "rateconv.h"

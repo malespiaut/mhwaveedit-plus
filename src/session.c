@@ -35,6 +35,7 @@
 #include "gettext.h"
 #include "document.h"
 #include "mainloop.h"
+#include "main.h"
 
 /* Session states */
 #define SESSION_RUNNING 0   /* Currently running in another process */

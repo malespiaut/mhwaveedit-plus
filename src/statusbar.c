@@ -26,6 +26,7 @@
 #include "statusbar.h"
 #include "mainloop.h"
 #include "gettext.h"
+#include "main.h"
 
 #define LEFT_MARGIN 4
 

@@ -29,7 +29,7 @@
 #include <math.h>
 #include "dataformat.h"
 #include "inifile.h"
-#include "main.h"
+#include "util.h"
 #include "gettext.h"
 
 Dataformat dataformat_sample_t,dataformat_single;

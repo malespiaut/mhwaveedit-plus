@@ -26,7 +26,7 @@
 #ifndef RATEEST_H_INCLUDED
 #define RATEEST_H_INCLUDED
 
-#include "main.h"
+#include "util.h"
 
 /* Reset and setup estimator */
 void rateest_init(guint expected_samplerate);

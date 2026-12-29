@@ -29,6 +29,7 @@
 #include "statusbar.h"
 #include "document.h"
 #include "mainwindow.h"
+#include "util.h"
 
 gboolean idle_work_flag;
 

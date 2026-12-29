@@ -23,7 +23,7 @@
 
 #include <string.h>
 #include <sys/stat.h>
-#include "main.h"
+#include "util.h"
 #include "gtkfiles.h"
 #include "inifile.h"
 #include "gettext.h"

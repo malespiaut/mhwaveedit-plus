@@ -27,7 +27,7 @@
 #include "gtkfiles.h"
 #include "ringbuf.h"
 #include "um.h"
-#include "main.h"
+#include "util.h"
 #include "inifile.h"
 
 #include "datasource.h"
