@@ -215,7 +215,7 @@ struct convdata_sox {
      Dataformat convert_from_format;
      int fds[3];     
      gpointer pipehandle;
-     gchar tmpbuf[32],tmpbuf_in[32];
+     gchar *tmpbuf,*tmpbuf_in; /* One frame each */
      /* 0 = opened, 1 = purge tmpbuf then close, 2 = write closed, 
 	3 = read closed */
      int close_status; 
@@ -256,6 +256,8 @@ static gpointer sox_new(struct driver_data *driver, gboolean realtime,
      /* puts(c); */
      cd.pipehandle = pipe_dialog_open_pipe(c,cd.fds,TRUE);
      if (cd.pipehandle == NULL) return NULL;
+     cd.tmpbuf = g_malloc(cd.format.samplebytes);
+     cd.tmpbuf_in = g_malloc(cd.format.samplebytes);
      cd.tmpbuf_size = 0;
      cd.tmpbuf_in_size = 0;
      cd.close_status = 0;
@@ -269,6 +271,8 @@ static void sox_destroy(gpointer convdata)
 {
      struct convdata_sox *cd = (struct convdata_sox *)convdata;
      if (cd->pipehandle != NULL) pipe_dialog_close(cd->pipehandle);
+     g_free(cd->tmpbuf);
+     g_free(cd->tmpbuf_in);
      g_free(convdata);
 }
 
