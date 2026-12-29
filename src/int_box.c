@@ -69,7 +69,7 @@ static gint intbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
      l=strtol(c,&d,10);
      if (*d==0 && b->adj!=NULL && l>=(long)gtk_adjustment_get_lower(b->adj) &&
 	 l<=(long)gtk_adjustment_get_upper(b->adj))
-	  gtk_adjustment_set_value(b->adj,l);
+	  intbox_set(b,l);
      return GTK_WIDGET_CLASS(parent_class)->focus_out_event(widget,event);
 }
 
@@ -112,11 +112,17 @@ return id;
 
 void intbox_set(Intbox *box, long val)
 {
-if (box->val == val) return;
- if (box->adj != NULL && 
+if (box->val == val) {
+      /* The user may have typed something else */
+      intbox_update_text(box);
+      return;
+ }
+ /* The adjustment does not signal if it has the value already, which happens
+  * when box->val was outside its range. */
+ if (box->adj != NULL && val != gtk_adjustment_get_value(box->adj) &&
      val >= (long)gtk_adjustment_get_lower(box->adj) && 
      val <= (long)gtk_adjustment_get_upper(box->adj)) {
-      gtk_adjustment_set_value(box->adj,(gfloat)val);
+      gtk_adjustment_set_value(box->adj,val);
       return;
  } 
 box->val=val;
