@@ -398,7 +398,7 @@ static gboolean tempfile_write_main(struct temp *t, gchar *data, guint length)
 gboolean tempfile_write(TempFile handle, gpointer data, guint length)
 {
      struct temp *t = (struct temp *)handle;
-     gchar *buf,*c=data;
+     gchar buf[4096],*c=data;
      guint32 u;
      /* Just add to start buffer */
      if (t->start_buf != NULL) {
@@ -408,9 +408,8 @@ gboolean tempfile_write(TempFile handle, gpointer data, guint length)
 	  /* Send buffer to file*/
 	  c = c+u;
 	  length = length - u;
-	  buf = g_malloc(4096);
 	  while (1) {
-	       u = ringbuf_dequeue(t->start_buf, buf, 4096);
+	       u = ringbuf_dequeue(t->start_buf, buf, sizeof(buf));
 	       if (u == 0) break;
 	       if (tempfile_write_main(t,buf,u)) return TRUE;	       
 	  }
