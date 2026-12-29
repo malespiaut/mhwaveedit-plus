@@ -28,6 +28,7 @@
 #include <signal.h>
 #include <unistd.h>
 #include <errno.h>
+#include <math.h>
 #include "coreui.h"
 #include "inifile.h"
 #include "pipe.h"
@@ -942,6 +943,43 @@ static gboolean find_nearest_sndfile_format(Dataformat *fmt, int format,
 }
 
 
+/* Libsndfile 1.2.2 doesn't clip by default, and SFC_SET_CLIPPING changes how the
+ * other samples are rounded, so clip before writing. */
+static off_t clip_for_sndfile(void *buf, guint count, gboolean single,
+			      int format)
+{
+     int type = format & SF_FORMAT_TYPEMASK, sub = format & SF_FORMAT_SUBMASK;
+     float *f = buf;
+     double *d = buf;
+     double x,y,min,max=1.0,scale=0x7FFF;
+     off_t clipcount = 0;
+     guint i;
+
+     /* Vorbis is decoded to floating point and keeps values outside the range */
+     if (sub == SF_FORMAT_FLOAT || sub == SF_FORMAT_DOUBLE ||
+	 sub == SF_FORMAT_VORBIS) return 0;
+
+     /* The lowest PCM value is a bit below -1.0 */
+     if (sub == SF_FORMAT_PCM_24) scale = 0x7FFFFF;
+     else if (sub == SF_FORMAT_PCM_32) scale = 0x7FFFFFFF;
+     min = -(scale+1.0)/scale;
+     if (single) min = (float)min;
+     /* Libsndfile turns 1.0 into the lowest value in these (in PAF only for
+      * single precision) */
+     if (type == SF_FORMAT_SDS || type == SF_FORMAT_PAF)
+	  max = single ? nextafterf(1.0,0.0) : nextafter(1.0,0.0);
+
+     for (i=0; i<count; i++) {
+	  x = single ? f[i] : d[i];
+	  y = isnan(x) ? 0.0 : CLAMP(x,min,max);
+	  if (y == x) continue;
+	  if (single) f[i] = y;
+	  else d[i] = y;
+	  if (x != 1.0) clipcount++;
+     }
+     return clipcount;
+}
+
 static gboolean sndfile_save_main(Chunk *chunk, gchar *filename, 
 				  int format, int dither_mode, StatusBar *bar,
 				  gboolean *fatal)
@@ -1016,6 +1054,9 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	  }
 	  n /= fmt.samplebytes;
 	  if (fmt.type == DATAFORMAT_FLOAT) {
+	       clipcount += clip_for_sndfile(samplebuf,n*fmt.channels,
+					     fmt.samplesize == sizeof(float),
+					     info.format);
 	       if (fmt.samplesize == sizeof(float)) {
 		    wc = sf_writef_float(s,samplebuf,n);
 	       } else {
