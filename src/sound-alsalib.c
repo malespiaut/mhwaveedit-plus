@@ -223,6 +223,16 @@ static int csource_func(gpointer csource, gpointer user_data)
      return -1;
 }    
 
+/* Fills the buffer at once, then lets the IO group take over. The device starts
+ * with the first write and could run out of data before the group's next call.
+ */
+static void alsa_start_csource(void)
+{
+     if (alsa_data.csource == NULL) 
+	  alsa_data.csource = mainloop_constant_source_add(csource_func,NULL,FALSE);
+     mainloop_constant_source_enable(alsa_data.csource,TRUE);
+}
+
 /* A plugin's descriptor can be ready without any event for us, and some plugins
  * reset it only when asked here. */
 static gboolean alsa_has_event(snd_pcm_t *hand)
@@ -263,9 +273,7 @@ static int iogroup_ready_func(gpointer iogroup, int fd, gushort revents,
      alsa_data.inside_ready_func = FALSE;     
      if (alsa_data.rw_call_count == i) return -1;
      if (!alsa_data.eventdriv && alsa_data.whand!=NULL && alsa_output_want_data()) {
-	  if (alsa_data.csource == NULL) 
-	       alsa_data.csource = mainloop_constant_source_add(csource_func,NULL,FALSE);
-	  mainloop_constant_source_enable(alsa_data.csource,TRUE);
+	  alsa_start_csource();
 	  return -1;
      }
      return 1;
@@ -412,6 +420,8 @@ static void alsa_stop_iosource(void)
 	  mainloop_io_group_free(alsa_data.iogroup);
 	  alsa_data.iogroup = NULL;
      }
+     if (alsa_data.csource != NULL)
+	  mainloop_constant_source_enable(alsa_data.csource,FALSE);
 }
 
 static gboolean alsa_output_stop(gboolean must_flush)
@@ -464,7 +474,7 @@ static guint alsa_output_play(gchar *buffer, guint bufsize)
      /* signal(SIGPIPE,SIG_IGN); */
      if (bufsize == 0) return 0;
      if (!alsa_data.inside_ready_func)
-	  mainloop_io_group_enable(alsa_data.iogroup,TRUE);
+	  alsa_start_csource();
      alsa_data.rw_call_count ++;
 #ifdef ALSADEBUG
      t = g_get_monotonic_time();
