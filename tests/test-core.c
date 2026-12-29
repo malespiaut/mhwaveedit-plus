@@ -767,6 +767,7 @@ static void check_wav(Chunk *c, Dataformat *format, gconstpointer data,
 		      guint size)
 {
      gchar *filename = g_build_filename(g_getenv("HOME"),"test.wav",NULL);
+     guint pad = size & 1;
      gboolean is_float = (format->type == DATAFORMAT_FLOAT);
      guint headsize = is_float ? 58 : 44;
      guint8 head[58];
@@ -775,7 +776,7 @@ static void check_wav(Chunk *c, Dataformat *format, gconstpointer data,
      gboolean lossy = TRUE;
 
      memcpy(head,wav_header,sizeof(wav_header));
-     put_le(head+4,headsize-8+size,4);
+     put_le(head+4,headsize-8+size+pad,4);
      put_le(head+22,format->channels,2);
      put_le(head+28,44100*format->samplebytes,4);
      put_le(head+32,format->samplebytes,2);
@@ -791,9 +792,10 @@ static void check_wav(Chunk *c, Dataformat *format, gconstpointer data,
 
      g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_MINIMAL,NULL));
      g_assert_true(g_file_get_contents(filename,&contents,&length,NULL));
-     g_assert_cmpint(length,==,headsize+size);
+     g_assert_cmpint(length,==,headsize+size+pad);
      g_assert_cmpmem(contents,headsize,head,headsize);
      g_assert_cmpmem(contents+headsize,size,data,size);
+     if (pad) g_assert_cmpint(contents[length-1],==,0);
      g_free(contents);
 
      assert_chunk(chunk_load_x(filename,DITHER_MINIMAL,NULL,&lossy),format,
@@ -846,6 +848,42 @@ static void test_wav(void)
 	       }
 	       g_object_unref(c);
 	  }
+     }
+     g_free(data);
+     assert_clean();
+}
+
+/* Audio data with an odd size needs a padding byte in the file */
+static void test_wav_save_odd(void)
+{
+     const guint size = 3*21845;
+     guint8 *data = g_malloc(2*size);
+     Dataformat f = s16_mono;
+     Chunk *c;
+     TempFile t;
+     guint i,n;
+
+     memset(data,0xAA,2*size);
+     for (i=1; i<=3; i+=2) {
+	  f.samplesize = f.samplebytes = i;
+	  f.sign = (i > 1);
+	  f.bigendian = FALSE;
+	  c = new_chunk(&f,data,i);
+	  check_wav(c,&f,data,i);
+	  g_object_unref(c);
+	  c = new_chunk(&f,data,size);
+	  check_wav(c,&f,data,size);
+	  g_object_unref(c);
+
+	  /* A temporary file, which has no padding byte */
+	  n = 2*size - i;
+	  t = tempfile_init(&f,TRUE);
+	  g_assert_false(tempfile_write(t,data,n));
+	  c = g_object_ref_sink(tempfile_finished(t));
+	  g_assert_cmpint(((DataPart *)c->parts->data)->ds->type,==,
+			  DATASOURCE_TEMPFILE);
+	  check_wav(c,&f,data,n);
+	  g_object_unref(c);
      }
      g_free(data);
      assert_clean();
@@ -2745,6 +2783,7 @@ int main(int argc, char **argv)
      g_test_add_func("/view-cache/empty",test_view_cache_empty);
      g_test_add_func("/view-cache/quality",test_view_cache_quality);
      g_test_add_func("/wav/formats",test_wav);
+     g_test_add_func("/wav/save-odd",test_wav_save_odd);
      g_test_add_func("/wav/overwrite",test_wav_overwrite);
      g_test_add_func("/wav/empty",test_wav_empty);
 #ifdef HAVE_LIBSNDFILE

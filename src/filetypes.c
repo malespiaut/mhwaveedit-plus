@@ -742,7 +742,10 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
      Datasource *ds;
      DataPart *dp = NULL;
      Dataformat *fmt,cfmt;
-     gboolean b,q;
+     gboolean b,q,pad;
+     guint8 head[58];
+     guint32 l;
+     guint i;
 
      fmt = &(chunk->format);
      
@@ -815,16 +818,22 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	  inifile_set_gboolean("warnLargeWav",TRUE);		       
      }
 
+     /* Audio data with an odd size must be followed by a padding byte. Near the
+      * 4GB limit wav_load reads until the end of the file, so there the byte
+      * would be read as audio. */
+     pad = (chunk->size & 1) && (gint64)chunk->size < 0xFFFFFF00;
+
      /* If we're saving an entire TEMPFILE and it's in WAV format, we can just 
       * link to it (this speeds up things like saving directly after
       * recording). If linking fails, we do a regular save. Links share their
       * permissions, so only the first save may link, and never to a file that
-      * was moved here by datasource_backup_unlink. */
+      * was moved here by datasource_backup_unlink. Our temporary files have no
+      * padding byte. */
      if (chunk->parts != NULL) {
 	  dp = (DataPart *)chunk->parts->data;
 	  ds = dp->ds;
      }
-     if (dp != NULL && chunk->parts->next == NULL &&
+     if (!pad && dp != NULL && chunk->parts->next == NULL &&
 	 dp->position == 0 && dp->length == ds->length && 
 	 (ds->type == DATASOURCE_TEMPFILE) && ds->data.virtual.can_link &&
 	 (ds->data.virtual.offset == 44 || 
@@ -842,11 +851,19 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	  if (!f) return TRUE;
 	  *fatal = TRUE;
 	  
-	  if (write_wav_header(f,fmt,chunk->size)) {
+	  i = get_wav_header(fmt,chunk->size,head);
+	  if (pad) {
+	       /* Unlike the size of the data, the size of the file counts the
+		* padding byte */
+	       l = GUINT32_TO_LE((guint32)(chunk->size+37));
+	       memcpy(head+4,&l,4);
+	  }
+	  if (e_fwrite(head,i,f)) {
 	       e_fclose(f);
 	       return TRUE;
 	  }
-	  b = chunk_dump(chunk,f,FALSE,dither_mode,bar);
+	  b = chunk_dump(chunk,f,FALSE,dither_mode,bar) ||
+	       (pad && e_fwrite0(1,f));
 	  if (b) {
 	       e_fclose_remove(f);
 	       return TRUE;
