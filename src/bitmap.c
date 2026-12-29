@@ -28,94 +28,56 @@
 
 G_DEFINE_TYPE(Bitmap,bitmap,GTK_TYPE_WIDGET)
 
-static void bitmap_style_set(GtkWidget *widget, GtkStyle *previous_style)
-{
-     BITMAP(widget)->update_gc = TRUE;
-     if (GTK_WIDGET_CLASS(bitmap_parent_class)->style_set != NULL)
-	  GTK_WIDGET_CLASS(bitmap_parent_class)->style_set(widget,previous_style);
-}
-
 static gboolean bitmap_expose(GtkWidget *widget, GdkEventExpose *event)
 {
      Bitmap *b = BITMAP(widget);
-     GdkWindow *win = gtk_widget_get_window(widget);
      GtkStyle *style = gtk_widget_get_style(widget);
      GtkAllocation al;
      GdkColor cb,cf,c;
+     cairo_t *cr;
      gint af,ab;
-     gint allx,ally,allw,allh,ox,oy;
-     g_assert(b->bmp != NULL);
-     if (b->gc == NULL) {
-	  b->gc = gdk_gc_new(win);
-	  b->update_gc = TRUE;
-     }
-     if (b->update_gc) {
-	  if (b->color_mode == 0) {
-	       gdk_gc_set_rgb_fg_color(b->gc, &b->clr);
-	  } else {
-	       cb = style->bg[0];
-	       cf = style->fg[0];
-	       af = b->alpha;
-	       ab = 256-af;
-	       c.pixel = 0;
-	       c.red = (cf.red*af + cb.red*ab) >> 8;
-	       c.green = (cf.green*af + cb.red*ab) >> 8;
-	       c.blue = (cf.blue*af + cb.blue*ab) >> 8;
-	       gdk_gc_set_rgb_fg_color(b->gc, &c);
-	  }	  
-	  gdk_gc_set_fill(b->gc, GDK_STIPPLED);
-	  gdk_gc_set_stipple(b->gc, b->bmp);
-	  b->update_gc = FALSE;
+     gint ox,oy,x,y;
+     if (b->color_mode == 0) {
+	  c = b->clr;
+     } else {
+	  cb = style->bg[0];
+	  cf = style->fg[0];
+	  af = b->alpha;
+	  ab = 256-af;
+	  c.red = (cf.red*af + cb.red*ab) >> 8;
+	  c.green = (cf.green*af + cb.red*ab) >> 8;
+	  c.blue = (cf.blue*af + cb.blue*ab) >> 8;
      }
      gtk_widget_get_allocation(widget,&al);
-     ox = allx = al.x;
-     oy = ally = al.y;
-     allw = al.width;
-     allh = al.height;
-     if (allw != b->bmpw) 
-	  ox += (allw-b->bmpw) / 2;
-     if (allh != b->bmph)
-	  oy += (allh-b->bmph) / 2;
+     ox = al.x + (al.width-b->bmpw) / 2;
+     oy = al.y + (al.height-b->bmph) / 2;
 
-     gdk_gc_set_ts_origin(b->gc, ox, oy);
-     
-     gdk_draw_rectangle(win, b->gc, TRUE, ox, oy, b->bmpw, b->bmph);
+     cr = gdk_cairo_create(gtk_widget_get_window(widget));
+     gdk_cairo_set_source_color(cr,&c);
+     /* Each row starts at a new byte, with the leftmost pixel in bit 0 */
+     for (y=0; y<b->bmph; y++)
+	  for (x=0; x<b->bmpw; x++)
+	       if (b->data[y*((b->bmpw+7)/8) + x/8] & (1 << (x%8)))
+		    cairo_rectangle(cr,ox+x,oy+y,1,1);
+     cairo_fill(cr);
+     cairo_destroy(cr);
 
      if (GTK_WIDGET_CLASS(bitmap_parent_class)->expose_event != NULL)
 	  return GTK_WIDGET_CLASS(bitmap_parent_class)->expose_event(widget,event);
      return FALSE;
 }
 
-static void bitmap_destroy(GtkObject *object)
-{
-     Bitmap *b = BITMAP(object);
-     if (b->gc != NULL) {
-	  gdk_gc_unref(b->gc);
-	  b->gc = NULL;
-     }
-     if (b->bmp != NULL) {
-	  gdk_bitmap_unref(b->bmp);
-	  b->bmp = NULL;
-     }
-     if (GTK_OBJECT_CLASS(bitmap_parent_class)->destroy != NULL)
-	  GTK_OBJECT_CLASS(bitmap_parent_class)->destroy(object);
-}
-
 static void bitmap_class_init(BitmapClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     GtkObjectClass *oc = GTK_OBJECT_CLASS(klass);
-     wc->style_set = bitmap_style_set;
      wc->expose_event = bitmap_expose;
-     oc->destroy = bitmap_destroy;
 }
 
 static void bitmap_init(Bitmap *b)
 {
      gtk_widget_set_has_window(GTK_WIDGET(b),FALSE);
 
-     b->gc = NULL;
-     b->bmp = NULL;
+     b->data = NULL;
      b->color_mode = 0;
      memset(&(b->clr), 0, sizeof(b->clr));
      b->alpha = 1.0;
@@ -129,7 +91,7 @@ GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height)
      p = g_object_new(bitmap_get_type(),NULL);
      w = p;
      b = p;
-     b->bmp = gdk_bitmap_create_from_data(NULL,(const gchar *)data,width,height);    
+     b->data = data;
      gtk_widget_set_size_request(w,width,height);
      b->bmpw = width;
      b->bmph = height;

@@ -38,9 +38,7 @@
 
 typedef struct {
      GtkWidget wid;
-     GdkGC *gc;
-     gboolean update_gc;
-     GdkBitmap *bmp;
+     const unsigned char *data;
      gint bmpw, bmph;
      gint color_mode; /* 0=fixed, 1=between fg/bg */
      GdkColor clr;
@@ -52,6 +50,7 @@ typedef struct {
 } BitmapClass;
 
 GType bitmap_get_type(void);
+/* The data is not copied. */
 GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height);
 void bitmap_set_color(Bitmap *bmp, GdkColor *clr);
 void bitmap_set_fg(Bitmap *bmp, gfloat alpha);
