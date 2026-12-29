@@ -995,6 +995,86 @@ static void test_sndfile_choice(void)
      assert_clean();
 }
 
+/* Samples that don't fit in the file must be clipped, with a warning */
+static void test_sndfile_clip(void)
+{
+     static const struct { const gchar *name; guint rate; gboolean clip; }
+     files[] = {
+	  { "c.htk",44100,TRUE }, { "c.pvf",44100,TRUE },
+	  { "c.iff",44100,TRUE }, { "c.voc",44100,TRUE },
+	  { "c.sds",44100,TRUE }, { "c.paf",44100,TRUE },
+	  { "c.flac",44100,TRUE },
+	  { "c.xi",44100,TRUE }, { "c.wve",8000,TRUE },
+	  { "c.wav",44100,FALSE }, { "c.aiff",44100,FALSE }
+     };
+     /* The first 11 samples fit in all files. Libsndfile 1.2.2 can't read a PAF
+      * file with less. */
+     static const guint fit = 11;
+     static const double in[] = {
+	  0.5, 1.0, -1.0, 0.0, 0.25, -0.25, 0.75, -0.75, 0.1, -0.1, 1.0,
+	  1.2, -1.2, 3.0, -3.0, 1e10, -1e10, INFINITY, -INFINITY, NAN
+     };
+     /* How a 16-bit file with -32768 and 32767 is opened, see NORM16S */
+     static const sample_t full[] = { -32768.0/32767.0, 1.0 };
+     static const gint16 full16[] = { -32768, 32767 };
+     double expected,out[G_N_ELEMENTS(in)];
+     float single[G_N_ELEMENTS(in)];
+     Dataformat f = dataformat_sample_t;
+     Chunk *c;
+     SNDFILE *s;
+     SF_INFO info;
+     gchar *filename;
+     guint i,j,size,n;
+
+     for (i=0; i<G_N_ELEMENTS(in); i++) single[i] = in[i];
+     f.channels = 1;
+     for (i=0; i<G_N_ELEMENTS(files); i++)
+	  for (size=4; size<=8; size+=4)
+	       for (n=fit; n<=G_N_ELEMENTS(in); n+=G_N_ELEMENTS(in)-fit) {
+	  g_test_message("%s, size %u, %u samples",files[i].name,size,n);
+	  filename = g_build_filename(g_getenv("HOME"),files[i].name,NULL);
+	  f.samplesize = f.samplebytes = size;
+	  f.samplerate = files[i].rate;
+	  c = new_chunk(&f,(size == 4) ? (gconstpointer)single : in,n*size);
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_cmpint(stub_message_count,==,(files[i].clip && n>fit));
+	  stub_message_count = 0;
+	  g_object_unref(c);
+	  memset(&info,0,sizeof(info));
+	  s = sf_open(filename,SFM_READ,&info);
+	  g_assert_nonnull(s);
+	  g_assert_cmpint(sf_readf_double(s,out,n),==,n);
+	  sf_close(s);
+	  for (j=0; j<n; j++) {
+	       expected = (size == 4) ? single[j] : in[j];
+	       if (files[i].clip)
+		    expected = isnan(expected) ? 0.0 : CLAMP(expected,-1.0,1.0);
+	       if (isfinite(expected))
+		    /* A-law is the least exact */
+		    g_assert_cmpfloat_with_epsilon(out[j],expected,0.02);
+	       else
+		    g_assert_true(isnan(expected) ? isnan(out[j]) :
+				  out[j] == expected);
+	  }
+	  g_unlink(filename);
+	  g_free(filename);
+     }
+
+     f = dataformat_sample_t;
+     f.samplerate = 44100;
+     f.channels = 1;
+     f.samplebytes = f.samplesize;
+     filename = g_build_filename(g_getenv("HOME"),"c.iff",NULL);
+     c = new_chunk(&f,full,sizeof(full));
+     g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+     g_object_unref(c);
+     assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&s16_mono,full16,
+		  sizeof(full16));
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
+
 /* Save an edited file as Ogg Vorbis and open it again, also over itself */
 static void test_sndfile_ogg(void)
 {
@@ -1599,6 +1679,7 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/8-bit",test_sndfile_8bit);
      g_test_add_func("/sndfile/sds",test_sndfile_sds);
      g_test_add_func("/sndfile/choice",test_sndfile_choice);
+     g_test_add_func("/sndfile/clip",test_sndfile_clip);
      g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
 #endif
      g_test_add_func("/convert/empty",test_convert_empty);
