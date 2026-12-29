@@ -223,6 +223,6 @@ gchar *sox_dialog_first_effect(void)
      gchar **s;
      s = supported_effects;
      map = sox_support_map;
-     while (*map == FALSE && *s != NULL) { map++; s++; }
+     while (*s != NULL && *map == FALSE) { map++; s++; }
      return *s;
 }
