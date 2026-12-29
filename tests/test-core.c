@@ -889,10 +889,11 @@ static void test_save_failed(void)
 {
      static const gchar *names[] = { "fail.wav","fail.raw",
 #ifdef HAVE_LIBSNDFILE
-				     "fail.aiff","fail.flac","fail.iff"
+				     "fail.aiff","fail.flac","fail.iff",
+				     "fail.sds"
 #endif
      };
-     const guint n = 100000;
+     const guint n = 833*120; /* Full blocks in the SDS file */
      gint16 *data = g_new(gint16,n);
      Chunk *c;
      Document *d,*d2;
@@ -939,7 +940,7 @@ static void test_save_failed(void)
 	       /* The file is used by two documents */
 	       d = g_object_ref_sink(document_new_with_file(filename,NULL));
 	       d2 = g_object_ref_sink(document_new_with_file(filename,NULL));
-	       document_update(d,chunk_remove_part(d->chunk,0,10),0,-10);
+	       document_update(d,chunk_remove_part(d->chunk,0,120),0,-120);
 	       stub_cancel = TRUE;
 	       g_assert_true(document_save(d,filename,-1,TRUE));
 	       stub_cancel = FALSE;
@@ -957,7 +958,7 @@ static void test_save_failed(void)
 	       g_assert_cmpint(stub_message_count,==,0);
 	       g_object_unref(d2);
 	       d2 = g_object_ref_sink(document_new_with_file(filename,NULL));
-	       g_assert_cmpint(d2->chunk->length,==,n-10);
+	       g_assert_cmpint(d2->chunk->length,==,n-120);
 	       g_object_unref(d);
 	       g_object_unref(d2);
 	  }

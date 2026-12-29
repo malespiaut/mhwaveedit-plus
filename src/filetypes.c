@@ -914,6 +914,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      void *samplebuf;
      short *shortbuf;
      static const int silence[120];
+     gboolean failed;
      ChunkHandle *ch;
      off_t clipcount = 0;
      Dataformat fmt;
@@ -996,7 +997,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 	       }
 	  }
 
-	  if (wc != n) {
+	  /* A full disk is only seen in sf_error() for SDS files */
+	  if (wc != n || sf_error(s)) {
 	       c = g_strdup_printf(_("Failed to write to '%s'!"),filename);
 	       user_error(c);
 	       g_free(c);
@@ -1023,6 +1025,7 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
       * samples. */
      if (format == SF_FORMAT_SDS && i%120 != 0)
 	  sf_write_int(s,silence,120-i%120);
+     failed = (sf_error(s) != 0);
      chunk_close(ch);
      sf_close(s);
      g_free(samplebuf);
@@ -1035,7 +1038,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      memset(&info,0,sizeof(info));
      s = sf_open(filename, SFM_READ, &info);
      if (s) sf_close(s);
-     if (!s || info.frames < chunk->length || info.frames == SF_COUNT_MAX) {
+     if (!s || failed || info.frames < chunk->length ||
+	 info.frames == SF_COUNT_MAX) {
 	  if (chunk->length == 0) {
 	       user_error(_("This file format can't store a file without any "
 			    "samples."));
