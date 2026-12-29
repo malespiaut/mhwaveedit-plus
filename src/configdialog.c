@@ -56,7 +56,7 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
 {
     gchar *c;
     gboolean b = FALSE;
-    GList *la,*lb;
+    GList *la,*lb,*l;
     guint i;
     gint driver;
     ConfigDialog *cd = CONFIG_DIALOG(user_data);
@@ -143,13 +143,14 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     la = gtk_container_children(GTK_CONTAINER(cd->tempdirs));
     lb = NULL;
     b = FALSE;
-    for (i=0; la != NULL; la = la->next, i++) {
-	 c = g_object_get_data(G_OBJECT(la->data),"dir");
+    for (l=la, i=0; l != NULL; l = l->next, i++) {
+	 c = g_object_get_data(G_OBJECT(l->data),"dir");
 	 lb = g_list_append(lb,c);
 	 b = b || g_strcmp0(c,get_configured_temp_directory(i)) != 0;
     }
     /* Don't save the default directories if the list is unchanged */
     if (b || get_configured_temp_directory(i) != NULL) set_temp_directories(lb);
+    g_list_free(la);
     g_list_free(lb);
 
     inifile_set_guint32("recentFiles",cd->recent_files->val);
@@ -512,6 +513,7 @@ static void config_dialog_init(ConfigDialog *cd)
 						    DEFAULT_DRIVER));
     combo_set_items(cd->sound_driver,l,
 		    driver < 0 ? sound_driver_index() : driver);
+    g_list_free(l);
     gtk_signal_connect(GTK_OBJECT(cd->sound_driver),"selection_changed",
 		       GTK_SIGNAL_FUNC(sound_driver_changed),cd);    
 

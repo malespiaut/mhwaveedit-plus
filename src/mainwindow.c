@@ -390,6 +390,7 @@ static gboolean change_check ( Mainwindow *w )
      c = g_strdup_printf( _("Save changes to %s?"),
 			  w->doc->titlename );
      i = user_message ( c, UM_YESNOCANCEL );
+     g_free(c);
      switch (i) {
      case MR_YES:
 	  return mainwindow_save ( w, w->doc->filename );
