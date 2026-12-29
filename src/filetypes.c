@@ -921,6 +921,88 @@ static gint raw_save(Chunk *chunk, gchar *filename, gpointer settings,
      return i;
 }
 
+/* MPEG audio. Used for both Libsndfile and lame. */
+
+/* The decoders remove the delay and the padding that the encoder added, if the
+ * LAME tag gives their size. Each is a 12-bit value. */
+#define MPEG_PADDING 4096
+/* The frame with the tag isn't decoded, and the decoder has its own delay */
+#define MPEG_REMOVED (2*MPEG_PADDING+1152+529)
+
+/* Returns the size in bytes of the MPEG audio frame with this header and sets
+ * samples to its length, or returns 0 if the header isn't valid. The size isn't
+ * known for frames in "free format" (bitrate 0), so they are not valid here. */
+static guint mpeg_frame_size(const guint8 *h, guint *samples)
+{
+     /* From tabsel_123 in src/libmpg123/parse.c of mpg123 1.34.1, in kbit/s */
+     static const guint16 rates[5][16] = {
+	  { 0,32,64,96,128,160,192,224,256,288,320,352,384,416,448 },
+	  { 0,32,48,56,64,80,96,112,128,160,192,224,256,320,384 },
+	  { 0,32,40,48,56,64,80,96,112,128,160,192,224,256,320 },
+	  { 0,32,48,56,64,80,96,112,128,144,160,176,192,224,256 },
+	  { 0,8,16,24,32,40,48,56,64,80,96,112,128,144,160 }
+     };
+     static const guint freqs[3] = { 44100,48000,32000 };
+     guint version = (h[1] >> 3) & 3; /* 3 = MPEG 1, 2 = MPEG 2, 0 = 2.5 */
+     guint layer = 4 - ((h[1] >> 1) & 3);
+     guint pad = (h[2] >> 1) & 1;
+     guint freq,rate;
+     if (h[0] != 0xFF || h[1] < 0xE0 || version == 1 || layer == 4 ||
+	 ((h[2] >> 2) & 3) == 3) return 0;
+     freq = freqs[(h[2] >> 2) & 3] >> (version == 3 ? 0 : version == 2 ? 1 : 2);
+     rate = rates[version == 3 ? layer-1 : MIN(layer+2,4)][h[2] >> 4] * 1000;
+     if (rate == 0) return 0;
+     *samples = layer == 1 ? 384 : (layer == 3 && version != 3) ? 576 : 1152;
+     if (layer == 1) return (12*rate/freq + pad) * 4;
+     return *samples/8*rate/freq + pad;
+}
+
+/* Reads the frame header at pos, see above */
+static guint mpeg_read_header(FILE *f, off_t pos, guint8 *h, guint *samples)
+{
+     if (fseeko(f,pos,SEEK_SET) || fread(h,4,1,f) != 1) return 0;
+     return mpeg_frame_size(h,samples);
+}
+
+/* Shows a warning if there are more than max samples in the MPEG file after the
+ * position pos. Anything between the frames is skipped. */
+static void mpeg_check_rest(gchar *filename, off_t pos, off_t max)
+{
+     FILE *f = fopen(filename,"rb");
+     guint8 h[4],last[4] = {};
+     guint size,n,m;
+     gint i;
+     gchar *c;
+     if (f == NULL) return;
+     while (max >= 0) {
+	  size = mpeg_read_header(f,pos,h,&n);
+	  /* Other data can look like a header, so one with the same version,
+	   * layer and sample rate must come directly before or after it. */
+#define SAME(a,b) (((a[1]^b[1])&0xFE) == 0 && ((a[2]^b[2])&0x0C) == 0)
+	  if (size && (SAME(h,last) ||
+		       (mpeg_read_header(f,pos+size,last,&m) &&
+			SAME(h,last)))) {
+#undef SAME
+	       max -= n;
+	       pos += size;
+	       memcpy(last,h,4);
+	       continue;
+	  }
+	  memset(last,0,4);
+	  if (fseeko(f,++pos,SEEK_SET)) break;
+	  while ((i = getc(f)) != EOF && i != 0xFF) pos++;
+	  if (i == EOF) break;
+     }
+     fclose(f);
+     if (max >= 0) return;
+     c = g_strdup_printf(_("The file %s can't be read completely. It contains "
+			   "more audio after the part that was opened. If you "
+			   "save over the file, the rest will be lost."),
+			 filename);
+     user_warning(c);
+     g_free(c);
+}
+
 /* SNDFILE */
 
 #if defined(HAVE_LIBSNDFILE)
@@ -1043,6 +1125,7 @@ static SNDFILE *mpeg_open_whole(gchar *filename, sf_count_t *frames,
      if (n != -1 && (n < 3 || ((b[0] != 0xFF || b[1] < 0xE0) &&
 			       memcmp(b,"ID3",3)))) {
 	  close(feed->file);
+	  mpeg_check_rest(filename,end,MPEG_PADDING);
 	  return NULL;
      }
      lseek(feed->file,end,SEEK_SET);
@@ -1066,19 +1149,12 @@ static SNDFILE *mpeg_open_whole(gchar *filename, sf_count_t *frames,
 	       *frames += rest.frames;
 	       return s;
 	  }
-	  /* The length is stored in the file, so it is used here too. The rest
-	   * can be padding from the encoder, which is less than 4096 samples (a
-	   * 12-bit value in the LAME tag). */
+	  /* The length is stored in the file, so it is used here too */
 	  if (s) sf_close(s);
-	  if (mpeg_feed_end(feed,filename) || (s && rest.frames < 4096))
-	       return NULL;
+	  if (mpeg_feed_end(feed,filename)) return NULL;
      }
-     c = g_strdup_printf(_("The file %s can't be read completely. It contains "
-			   "more audio after the part that was opened. If you "
-			   "save over the file, the rest will be lost."),
-			 filename);
-     user_warning(c);
-     g_free(c);
+     /* The estimate also covers free format */
+     mpeg_check_rest(filename,end,rest.frames<MPEG_PADDING ? MPEG_PADDING : -1);
      return NULL;
 }
 
@@ -1092,7 +1168,8 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      int rawbuf_size;
      void *rawbuf;
      guint st;
-     gboolean wrong,estimated=FALSE;
+     gboolean wrong,estimated=FALSE,mpeg=FALSE;
+     off_t length;
      struct mpeg_feed feed = {};
      TempFile tmp;
      s = sf_open(filename, SFM_READ, &info);
@@ -1123,7 +1200,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      case SF_FORMAT_MPEG_LAYER_I:
      case SF_FORMAT_MPEG_LAYER_II:
      case SF_FORMAT_MPEG_LAYER_III:
-	  estimated = TRUE;
+	  estimated = mpeg = TRUE;
 	  /* (Fall through on purpose) */
 
 	  /* Default to floating point */	  
@@ -1158,7 +1235,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
 	  wrong = sndfile_length_wrong(s,&info);
 	  datasource_close(ds);
 	  if (!wrong) {
-	       s = estimated ?
+	       s = mpeg ?
 		    mpeg_open_whole(filename,&info.frames,&feed) : NULL;
 	       if (s == NULL) return chunk_new_from_datasource(ds);
 	       ds->opencount = 1;
@@ -1179,8 +1256,10 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      ds->data.sndfile.estimated = estimated;
      tmp = tempfile_init(&f,FALSE);
      status_bar_begin_progress(bar,info.frames,NULL);
-     /* Read whole SDS blocks (30, 40 or 60 samples), see above */
-     rawbuf_size = f.samplesize * f.channels * 960;
+     /* Read whole SDS blocks (30, 40 or 60 samples), see above. Libsndfile
+      * 1.2.2 drops everything it has decoded in a call that ends with an error,
+      * so read no more than one MPEG frame (384, 576 or 1152 samples). */
+     rawbuf_size = f.samplesize * f.channels * (mpeg ? 192 : 960);
      rawbuf = g_malloc(rawbuf_size);
 
      while (ds->data.sndfile.pos < ds->length) {
@@ -1203,6 +1282,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
 	  }	  
      }
      g_free(rawbuf);
+     length = ds->length;
      datasource_close(ds);
      object_sink(ds);
      status_bar_end_progress(bar);
@@ -1210,6 +1290,7 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
 	  tempfile_abort(tmp);
 	  return NULL;
      }
+     if (mpeg) mpeg_check_rest(filename,0,length+MPEG_REMOVED);
      return tempfile_finished(tmp);
 }
 
@@ -1671,6 +1752,7 @@ static Chunk *mp3_load(gchar *filename, int dither_mode, StatusBar *bar)
      gchar *argv[] = { "lame", "--decode", filename, tempname, NULL };
      Chunk *c;
      c = run_decoder(filename,tempname,"lame",argv,dither_mode,bar);
+     if (c != NULL) mpeg_check_rest(filename,0,c->length+MPEG_REMOVED);
      g_free(tempname);
      return c;
 }
