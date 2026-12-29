@@ -502,6 +502,7 @@ Chunk *tempfile_finished(TempFile handle)
      Chunk *r=NULL,*c,*d;
      off_t l,o;
      guint i;
+     gboolean failed=FALSE;
      
      if (t->start_buf != NULL) {
 	  ds = g_object_new(datasource_get_type(),NULL);
@@ -530,16 +531,11 @@ Chunk *tempfile_finished(TempFile handle)
 	  }
 
 	  if (e_fseek(t->handles[i],0,SEEK_SET) ||
-	      write_wav_header(t->handles[i], &(t->format),l)) {
+	      write_wav_header(t->handles[i], &(t->format),l) ||
+	      (o = e_ftell(t->handles[i])) < 0) {
 	       e_fclose_remove(t->handles[i]);
 	       t->handles[i] = NULL;
-	       continue;
-	  }
-	  
-	  o = e_ftell(t->handles[i]);
-	  if (o < 0) {
-	       e_fclose_remove(t->handles[i]);
-	       t->handles[i] = NULL;
+	       failed = TRUE;
 	       continue;
 	  }
 
@@ -553,7 +549,7 @@ Chunk *tempfile_finished(TempFile handle)
 	  ds->data.virtual.offset = o;
 	  ds->data.virtual.can_link = TRUE;
 
-	  e_fclose(t->handles[i]);
+	  if (e_fclose(t->handles[i])) failed = TRUE;
 	  t->handles[i] = NULL;
 
 	  c = chunk_new_from_datasource(ds);
@@ -565,6 +561,13 @@ Chunk *tempfile_finished(TempFile handle)
 	       object_sink(d);
 	       object_sink(c);
 	  }	  
+     }
+
+     /* Don't return audio with a part missing. A recording can't be made again,
+      * so keep the rest of it. */
+     if (failed && !t->realtime && r != NULL) {
+	  object_sink(r);
+	  r = NULL;
      }
 
      tempfile_abort((TempFile)t);
