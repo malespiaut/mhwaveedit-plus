@@ -197,15 +197,25 @@ static void pulse_api_io_set_destroy(pa_io_event *e,
      es->destroy_cb = cb;
 }
 
-static gint pa_api_time_new_cb(gpointer timesource, GTimeVal *current_time,
+/* PulseAudio passes wall-clock times, but the main loop uses monotonic time */
+static gint64 pulse_to_monotonic(const struct timeval *tv)
+{
+     gint64 t;
+     t = tv->tv_sec*G_GINT64_CONSTANT(1000000) + tv->tv_usec;
+     t += g_get_monotonic_time() - g_get_real_time();
+     return MAX(t,0);
+}
+
+static gint pa_api_time_new_cb(gpointer timesource, gint64 current_time,
 			       gpointer user_data)
 {
      struct pulse_api_time_event *es = 
 	  (struct pulse_api_time_event *)user_data;
      struct timeval tv;
      /* puts("Time event triggered"); */
-     tv.tv_sec = current_time->tv_sec;
-     tv.tv_usec = current_time->tv_usec;
+     current_time += g_get_real_time() - g_get_monotonic_time();
+     tv.tv_sec = current_time / 1000000;
+     tv.tv_usec = current_time % 1000000;
      es->cb(pulse_api(),(pa_time_event *)es,&tv,es->userdata);
      return 0;
 }
@@ -216,23 +226,18 @@ static pa_time_event *pulse_api_time_new(pa_mainloop_api *a,
 					 void *userdata)
 {
      struct pulse_api_time_event *es;
-     GTimeVal gtv;
 
 #ifdef MLDEBUG
-     GTimeVal temp_tv;
-
-     g_get_current_time(&temp_tv);     
-     printf("Adding time event, triggers in %d s %d us\n",
-	    tv->tv_sec-temp_tv.tv_sec, tv->tv_usec-temp_tv.tv_usec);
+     printf("Adding time event, triggers in %d us\n",
+	    (int)(pulse_to_monotonic(tv)-g_get_monotonic_time()));
 #endif
 
      es = g_malloc(sizeof(*es));
      es->cb = cb;
      es->destroy_cb = NULL;
      es->userdata = userdata;
-     gtv.tv_sec = tv->tv_sec;
-     gtv.tv_usec = tv->tv_usec;
-     es->timesource = mainloop_time_source_add(&gtv,pa_api_time_new_cb,es);
+     es->timesource = mainloop_time_source_add(pulse_to_monotonic(tv),
+					       pa_api_time_new_cb,es);
      pulse_api_source_added(es->timesource, a);
      return (pa_time_event *)es;
 }
@@ -240,17 +245,12 @@ static pa_time_event *pulse_api_time_new(pa_mainloop_api *a,
 static void pulse_api_time_restart(pa_time_event *e, const struct timeval *tv)
 {
      struct pulse_api_time_event *es = (struct pulse_api_time_event *)e;
-     GTimeVal gtv;
 
      /*
-     GTimeVal temp_tv;
-     g_get_current_time(&temp_tv);
-     printf("Restarting time event, triggers in %d s %d us\n",
-	tv->tv_sec-temp_tv.tv_sec, tv->tv_usec-temp_tv.tv_usec); */
+     printf("Restarting time event, triggers in %d us\n",
+	    (int)(pulse_to_monotonic(tv)-g_get_monotonic_time())); */
 
-     gtv.tv_sec = tv->tv_sec;
-     gtv.tv_usec = tv->tv_usec;
-     mainloop_time_source_restart(es->timesource,&gtv);
+     mainloop_time_source_restart(es->timesource,pulse_to_monotonic(tv));
 }
 
 static void pulse_api_time_free(pa_time_event *e)

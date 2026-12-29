@@ -32,7 +32,6 @@ extern GdkPixmap *icon;
 
 extern gboolean quality_mode;
 
-extern gboolean idle_work_flag;
 
 
 /* Various functions */

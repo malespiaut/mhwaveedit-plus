@@ -5,8 +5,8 @@ help_c = custom_target('help.c',
   capture: true)
 
 # The core must not use GTK, so it is compiled without the GTK include paths.
-# It calls functions from coreui.h, mainloop.h and sound.h that are not in the
-# library. Every program that links it must supply them.
+# It calls functions from coreui.h and sound.h that are not in the library.
+# Every program that links it must supply them.
 # convert_inc.c is included by dataformat.c
 mhwcore = static_library('mhwcore',
   'chunk.c',
@@ -18,6 +18,7 @@ mhwcore = static_library('mhwcore',
   'inifile.c',
   'ladspacore.c',
   'listobject.c',
+  'mainloop.c',
   'pipe.c',
   'player.c',
   'rateconv.c',
@@ -49,7 +50,6 @@ mhwaveedit = executable('mhwaveedit',
   'int_box.c',
   'ladspadialog.c',
   'main.c',
-  'mainloop.c',
   'mainwindow.c',
   'mapchannelsdialog.c',
   'mp3dialog.c',

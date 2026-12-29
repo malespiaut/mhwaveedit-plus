@@ -17,13 +17,12 @@
  */
 
 /* Replacements for the functions outside the core library that the core calls.
- * See coreui.h, mainloop.h and sound.h. There is no main loop and no sound
- * here, so code that needs them can't be tested with these stubs. */
+ * See coreui.h and sound.h. There is no sound here, so code that needs it can't
+ * be tested with these stubs. */
 
 #include <config.h>
 
 #include "coreui.h"
-#include "mainloop.h"
 #include "sound.h"
 #include "stubs.h"
 
@@ -73,37 +72,6 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
 gpointer mp3_get_settings(void) { g_assert_not_reached(); }
 gpointer create_error_window(gchar *command) { g_assert_not_reached(); }
 void add_error_text(gpointer window, gchar *text) { g_assert_not_reached(); }
-
-/* ---- mainloop.h ---- */
-
-void mainloop(void) { g_assert_not_reached(); }
-
-gpointer mainloop_time_source_add(GTimeVal *tv, timesource_cb cb,
-				  gpointer user_data)
-{
-     g_assert_not_reached();
-}
-
-void mainloop_time_source_restart(gpointer timesource, GTimeVal *new_tv)
-{
-     g_assert_not_reached();
-}
-
-gpointer mainloop_constant_source_add(constsource_cb cb, gpointer user_data,
-				      gboolean lowprio)
-{
-     g_assert_not_reached();
-}
-
-void mainloop_constant_source_free(gpointer constsource)
-{
-     g_assert_not_reached();
-}
-
-void mainloop_defer_once(defer_once_cb cb, gint reltime, gpointer user_data)
-{
-     g_assert_not_reached();
-}
 
 /* ---- sound.h ---- */
 
