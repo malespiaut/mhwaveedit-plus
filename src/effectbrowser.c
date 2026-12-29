@@ -57,7 +57,7 @@ static GSList *sources = NULL;
 static GSList *geometry_stack = NULL;
 static gboolean geometry_stack_inited = FALSE;
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(EffectBrowser,effect_browser,GTK_TYPE_WINDOW)
 
 static void list_widget_rebuild(gpointer dummy, gpointer dummy2, 
 				EffectBrowser *eb);
@@ -119,7 +119,7 @@ static void builtin_rebuild_func(gchar source_tag, gpointer user_data)
 static EffectDialog *builtin_get_func(gchar *name, gchar source_tag,
 				      gpointer user_data)
 {
-     GtkType type = -1;
+     GType type = -1;
      if (!strcmp(name,"volume")) type = volume_dialog_get_type();
      else if (!strcmp(name,"srate")) type = samplerate_dialog_get_type();
      else if (!strcmp(name,"ssize")) type = samplesize_dialog_get_type();
@@ -131,7 +131,7 @@ static EffectDialog *builtin_get_func(gchar *name, gchar source_tag,
      else if (!strcmp(name,"pipe")) type = pipe_dialog_get_type();
      else if (!strcmp(name,"sandwich")) type = sandwich_dialog_get_type();
      if (type >= 0) 
-	  return EFFECT_DIALOG(gtk_type_new(type));
+	  return EFFECT_DIALOG(g_object_new(type,NULL));
      else
 	  return NULL;
 }
@@ -203,19 +203,22 @@ static void effect_browser_destroy(GtkObject *obj)
      effect_browser_remove_effect(eb);
      for (i=0; i<EFFECT_BROWSER_CACHE_SIZE; i++) {
 	  if (eb->dialogs[i] != NULL) {
-	       gtk_widget_unref(GTK_WIDGET(eb->dialogs[i]));
+	       g_object_unref(eb->dialogs[i]);
 	       eb->dialogs[i] = NULL;
 	  }
      }
-     if (parent_class->destroy) parent_class->destroy(obj);
+     if (GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy)
+	  GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy(obj);
 }
 
 static void geom_push(EffectBrowser *eb)
 {
      gchar *c;
      guint pos;
+     GtkAllocation al;
      /* This seems to be the only way to find out handle position */
-     pos = GTK_WIDGET(eb->effect_list_container)->allocation.width;
+     gtk_widget_get_allocation(GTK_WIDGET(eb->effect_list_container),&al);
+     pos = al.width;
      c = g_strdup_printf("%d",pos);
      geometry_stack_push(GTK_WINDOW(eb),c,&geometry_stack);
      g_free(c);
@@ -224,16 +227,15 @@ static void geom_push(EffectBrowser *eb)
 static gint effect_browser_delete_event(GtkWidget *widget, GdkEventAny *event)
 {
      geom_push(EFFECT_BROWSER(widget));
-     if (GTK_WIDGET_CLASS(parent_class)->delete_event)
-	  return GTK_WIDGET_CLASS(parent_class)->delete_event(widget,event);
+     if (GTK_WIDGET_CLASS(effect_browser_parent_class)->delete_event)
+	  return GTK_WIDGET_CLASS(effect_browser_parent_class)->delete_event(widget,event);
      else
 	  return FALSE;
 }
 
-static void effect_browser_class_init(GtkObjectClass *klass)
+static void effect_browser_class_init(EffectBrowserClass *klass)
 {
-     parent_class = gtk_type_class(gtk_window_get_type());
-     klass->destroy = effect_browser_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = effect_browser_destroy;
      GTK_WIDGET_CLASS(klass)->delete_event = effect_browser_delete_event;
 }
 
@@ -264,14 +266,14 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 	  else
 	       effect_browser_close(eb);
      } else if (!mwf)
-	  gdk_window_raise(GTK_WIDGET(eb)->window);
+	  gdk_window_raise(gtk_widget_get_window(GTK_WIDGET(eb)));
 }
 
 static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
 {
      EffectDialog *ed;
      GtkWidget *w;
-     ed = gtk_type_new(effect_dialog_get_type());
+     ed = g_object_new(effect_dialog_get_type(),NULL);
      w = gtk_label_new(_("This effect could not be loaded."));
      gtk_container_add(ed->input_area,w);
      gtk_widget_show(w);
@@ -303,7 +305,7 @@ static void effect_browser_set_effect_main(EffectBrowser *eb, struct effect *e)
 	  if (i >= EFFECT_BROWSER_CACHE_SIZE) {
 	       /* No room in cache, throw out last element */
 	       i = EFFECT_BROWSER_CACHE_SIZE-1;
-	       gtk_object_unref(GTK_OBJECT(eb->dialogs[i]));
+	       g_object_unref(eb->dialogs[i]);
 	       eb->dialogs[i] = NULL;
 	       eb->dialog_effects[i] = NULL;
 	  }
@@ -330,8 +332,7 @@ static void effect_browser_set_effect_main(EffectBrowser *eb, struct effect *e)
 
 	  g_assert(i == 0);
 	  eb->dialogs[i] = ed;
-	  gtk_object_ref(GTK_OBJECT(ed));
-	  gtk_object_sink(GTK_OBJECT(ed));
+	  g_object_ref_sink(ed);
 	  eb->dialog_effects[i] = e;
      }
 
@@ -365,7 +366,7 @@ void effect_browser_invalidate_effect(EffectBrowser *eb, gchar *effect_name,
      
      displayed = (i == eb->current_dialog);
      if (displayed) effect_browser_remove_effect(eb);
-     gtk_object_unref(GTK_OBJECT(eb->dialogs[i]));
+     g_object_unref(eb->dialogs[i]);
      eb->dialogs[i] = NULL;
      eb->dialog_effects[i] = NULL;
      if (displayed) effect_browser_set_effect_main(eb,e);
@@ -377,7 +378,7 @@ static void effect_browser_select_child(GtkList *list, GtkWidget *widget,
      EffectBrowser *eb = EFFECT_BROWSER(user_data);     
      struct effect *effect;
      
-     effect = gtk_object_get_data(GTK_OBJECT(widget),"effectptr");
+     effect = g_object_get_data(G_OBJECT(widget),"effectptr");
      g_assert(effect != NULL);
      effect_browser_set_effect_main(eb,effect);
      eb->list_widget_sel = GTK_LIST_ITEM(widget);
@@ -392,7 +393,7 @@ static void save_effect_order(EffectBrowser *eb)
      l = gtk_container_get_children(GTK_CONTAINER(eb->list_widget));
      for (i=0; l!=NULL; l=l->next,i++) {
 	  c = g_strdup_printf("effectBrowserOrder%d",i);
-	  effect = gtk_object_get_data(GTK_OBJECT(l->data),"effectptr");
+	  effect = g_object_get_data(G_OBJECT(l->data),"effectptr");
 	  d = g_strdup_printf("%c%s",effect->source_tag,effect->name);
 	  inifile_set(c,d);
 	  g_free(c);
@@ -483,7 +484,7 @@ static void list_item_sort_main(EffectBrowser *eb, GCompareFunc compfunc)
      gchar *c,*d;
      k = gtk_container_get_children(GTK_CONTAINER(eb->list_widget));
      for (l=k; l!=NULL; l=l->next) {
-	  e = gtk_object_get_data(GTK_OBJECT(l->data),"effectptr");
+	  e = g_object_get_data(G_OBJECT(l->data),"effectptr");
 	  g_assert(e != NULL);
 	  m = g_list_insert_sorted(m,e,compfunc);
      }
@@ -625,9 +626,9 @@ static void add_list_item_main(struct effect *e, GtkList *l, EffectBrowser *eb)
 
      w = gtk_list_item_new_with_label(d);
      g_free(c);
-     gtk_object_set_data(GTK_OBJECT(w),"effectptr",e);
-     gtk_signal_connect(GTK_OBJECT(w),"button_press_event",
-			GTK_SIGNAL_FUNC(list_item_button_press),eb);
+     g_object_set_data(G_OBJECT(w),"effectptr",e);
+     g_signal_connect(w,"button_press_event",
+		      G_CALLBACK(list_item_button_press),eb);
      gtk_container_add(GTK_CONTAINER(l),w);
      gtk_widget_show(w);
 }
@@ -739,17 +740,13 @@ static void effect_browser_init(EffectBrowser *eb)
      eb->effect_list_container = GTK_CONTAINER(b11);
 
      b121 = gtk_button_new_from_stock(GTK_STOCK_GOTO_TOP);
-     gtk_signal_connect(GTK_OBJECT(b121),"clicked",
-			GTK_SIGNAL_FUNC(top_click),eb);
+     g_signal_connect(b121,"clicked",G_CALLBACK(top_click),eb);
      b122 = gtk_button_new_from_stock(GTK_STOCK_GO_UP);
-     gtk_signal_connect(GTK_OBJECT(b122),"clicked",
-			GTK_SIGNAL_FUNC(up_click),eb);
+     g_signal_connect(b122,"clicked",G_CALLBACK(up_click),eb);
      b123 = gtk_button_new_from_stock(GTK_STOCK_GO_DOWN);
-     gtk_signal_connect(GTK_OBJECT(b123),"clicked",
-			GTK_SIGNAL_FUNC(down_click),eb);
+     g_signal_connect(b123,"clicked",G_CALLBACK(down_click),eb);
      b124 = gtk_button_new_from_stock(GTK_STOCK_GOTO_BOTTOM);
-     gtk_signal_connect(GTK_OBJECT(b124),"clicked",
-			GTK_SIGNAL_FUNC(bottom_click),eb);
+     g_signal_connect(b124,"clicked",G_CALLBACK(bottom_click),eb);
 
      b12 = gtk_hbox_new(FALSE,5);
      gtk_box_pack_start(GTK_BOX(b12),b121,FALSE,FALSE,0);
@@ -779,14 +776,12 @@ static void effect_browser_init(EffectBrowser *eb)
      eb->close_after = GTK_TOGGLE_BUTTON(b24);
 
      b251 = gtk_button_new_from_stock(GTK_STOCK_APPLY);
-     gtk_signal_connect(GTK_OBJECT(b251),"clicked",(GtkSignalFunc)apply_click,
-			eb);
+     g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
 
      b252 = gtk_button_new_from_stock(GTK_STOCK_CLOSE);
      gtk_widget_add_accelerator (b252, "clicked", ag, GDK_Escape, 0, (GtkAccelFlags) 0);
-     gtk_signal_connect_object(GTK_OBJECT(b252),"clicked",
-			       (GtkSignalFunc)effect_browser_close,
-			       GTK_OBJECT(eb));
+     g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
+			      eb);
 
      b25 = gtk_hbutton_box_new(); 
      gtk_box_pack_start(GTK_BOX(b25),b251,FALSE,TRUE,3);
@@ -825,25 +820,9 @@ static void effect_browser_init(EffectBrowser *eb)
      }
      gtk_container_set_border_width(GTK_CONTAINER(eb),5);
      gtk_container_add(GTK_CONTAINER(eb),b);
-     GTK_WIDGET_SET_FLAGS(GTK_WIDGET(b251),GTK_CAN_DEFAULT);
+     gtk_widget_set_can_default(b251,TRUE);
      gtk_widget_grab_default(GTK_WIDGET(b251));
      gtk_widget_show_all(b);
-}
-
-GtkType effect_browser_get_type(void)
-{
-     static GtkType id=0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "EffectBrowser",
-	       sizeof(EffectBrowser),
-	       sizeof(EffectBrowserClass),
-	       (GtkClassInitFunc)effect_browser_class_init,
-	       (GtkObjectInitFunc)effect_browser_init
-	  };
-	  id = gtk_type_unique(gtk_window_get_type(),&info);
-     }
-     return id;
 }
 
 GtkWidget *effect_browser_new(Document *doc)
@@ -857,9 +836,9 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
 {
      GtkWidget *w;
      EffectBrowser *eb = 
-	  EFFECT_BROWSER(gtk_type_new(effect_browser_get_type()));
-     gtk_signal_connect(GTK_OBJECT(eb->list_widget),"select_child",
-			(GtkSignalFunc)effect_browser_select_child,eb);
+	  EFFECT_BROWSER(g_object_new(effect_browser_get_type(),NULL));
+     g_signal_connect(eb->list_widget,"select_child",
+		      G_CALLBACK(effect_browser_select_child),eb);
 
      w = document_list_new(doc);
      gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,TRUE,TRUE,0);
@@ -894,7 +873,7 @@ void effect_browser_set_effect(EffectBrowser *eb, gchar *effect,
 	       /* Find the list item which points to this effect */
 	       w = gtk_container_get_children(GTK_CONTAINER(eb->list_widget));
 	       for (; w!=NULL; w=w->next) {
-		    p = gtk_object_get_data(GTK_OBJECT(w->data),"effectptr");
+		    p = g_object_get_data(G_OBJECT(w->data),"effectptr");
 		    g_assert(p != NULL);
 		    if (p == e) {
 			 gtk_list_select_child(eb->list_widget,

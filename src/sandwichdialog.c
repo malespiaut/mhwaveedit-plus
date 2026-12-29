@@ -26,6 +26,8 @@
 #include "effectbrowser.h"
 #include "um.h"
 
+G_DEFINE_TYPE(SandwichDialog,sandwich_dialog,effect_dialog_get_type())
+
 static gboolean sandwich_dialog_apply(EffectDialog *ed)
 {
      SandwichDialog *sd = SANDWICH_DIALOG(ed);
@@ -117,8 +119,8 @@ static void sandwich_dialog_init(SandwichDialog *obj)
      obj->marker_entry = GTK_ENTRY(a);
      gtk_entry_set_width_chars(obj->marker_entry, 7);
      gtk_entry_set_text(obj->marker_entry, "0");
-     gtk_signal_connect(GTK_OBJECT(obj->marker_entry),"changed",
-			GTK_SIGNAL_FUNC(marker_entry_changed),obj);
+     g_signal_connect(obj->marker_entry,"changed",
+		      G_CALLBACK(marker_entry_changed),obj);
      
      a = gtk_vbox_new(FALSE,3);
      b = gtk_hbox_new(FALSE,0);
@@ -142,20 +144,4 @@ static void sandwich_dialog_init(SandwichDialog *obj)
      gtk_box_pack_start(GTK_BOX(EFFECT_DIALOG(obj)->input_area),
 			a,FALSE,FALSE,0);
      gtk_widget_show_all(a);
-}
-
-GtkType sandwich_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "SandwichDialog",
-	       sizeof(SandwichDialog),
-	       sizeof(SandwichDialogClass),
-	       (GtkClassInitFunc) sandwich_dialog_class_init,
-	       (GtkObjectInitFunc) sandwich_dialog_init
-	  };
-	  id = gtk_type_unique(effect_dialog_get_type(),&info);
-     }
-     return id;
 }

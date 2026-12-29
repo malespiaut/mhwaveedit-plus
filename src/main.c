@@ -289,7 +289,7 @@ GdkColor *get_color(enum Color c)
 GdkGC *get_gc(enum Color c, GtkWidget *w)
 {
      if (gc_table[c] == NULL) {
-	  gc_table[c] = gdk_gc_new(w->window);
+	  gc_table[c] = gdk_gc_new(gtk_widget_get_window(w));
 	  gdk_gc_set_foreground(gc_table[c],get_color(c));
      }
      return gc_table[c];
@@ -424,8 +424,9 @@ gboolean parse_geom(gchar *str, GtkAllocation *result)
 static gchar *get_geom_x(GtkWindow *window, gchar *extra)
 {
      gint x,y,width,height;
-     gdk_window_get_size(GTK_WIDGET(window)->window,&width,&height);
-     gdk_window_get_root_origin(GTK_WIDGET(window)->window,&x,&y);
+     GdkWindow *gw = gtk_widget_get_window(GTK_WIDGET(window));
+     gdk_window_get_size(gw,&width,&height);
+     gdk_window_get_root_origin(gw,&x,&y);
      if (extra == NULL)
 	  return g_strdup_printf("%d_%d_%d_%d",x,y,width,height);
      else
@@ -516,10 +517,11 @@ gboolean geometry_stack_pop(GSList **stackp, gchar **extra, GtkWindow *wnd)
 void geometry_stack_push(GtkWindow *w, gchar *extra, GSList **stackp)
 {
      struct geometry_stack_item *all;
+     GdkWindow *gw = gtk_widget_get_window(GTK_WIDGET(w));
      gint x,y,width,height;
      all = g_malloc(sizeof(*all));
-     gdk_window_get_size(GTK_WIDGET(w)->window,&width,&height);
-     gdk_window_get_root_origin(GTK_WIDGET(w)->window,&x,&y);
+     gdk_window_get_size(gw,&width,&height);
+     gdk_window_get_root_origin(gw,&x,&y);
      all->x = x;
      all->y = y;
      all->width = width;

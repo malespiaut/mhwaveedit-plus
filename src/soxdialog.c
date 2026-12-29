@@ -34,7 +34,7 @@
 #include "um.h"
 #include "gettext.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(SoxDialog,sox_dialog,effect_dialog_get_type())
 
 static gchar *supported_effect_names[] = { 
      N_("Echo"),
@@ -498,8 +498,8 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  sd->fb1 = FLOATBOX(b);
 	  gtk_table_attach(GTK_TABLE(a),b,1,2,5,6,GTK_FILL,0,0,0);
 
-	  gtk_signal_connect(GTK_OBJECT(w1),"selection_changed",
-			     GTK_SIGNAL_FUNC(sox_filter_type_changed),sd);
+	  g_signal_connect(w1,"selection_changed",
+			   G_CALLBACK(sox_filter_type_changed),sd);
 	  combo_set_selection(COMBO(w1),sd->i1);
 	  gtk_widget_show_all(a);
      } else if (!strcmp(ed->effect_name,"compand")) {
@@ -564,8 +564,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  b = floatbox_new(inifile_get_gfloat("sox_dcshift_gain",0.05));
 	  gtk_table_attach(GTK_TABLE(a),b,1,2,2,3,0,0,0,0);
 	  sd->fb2 = FLOATBOX(b);
-	  gtk_signal_connect(GTK_OBJECT(w1),"toggled",
-			     GTK_SIGNAL_FUNC(toggle_sensitive),sd->fb2);
+	  g_signal_connect(w1,"toggled",G_CALLBACK(toggle_sensitive),sd->fb2);
 	  gtk_toggle_button_set_active
 	       (GTK_TOGGLE_BUTTON(w1),
 		inifile_get_gboolean("sox_dcshift_limiter",FALSE));
@@ -650,20 +649,18 @@ static void sox_dialog_destroy(GtkObject *obj)
      g_free(sd->fba[3]);
      memset(sd->fba,0,sizeof(sd->fba));
      g_free(sd->ca);
-     parent_class->destroy(obj);
+     GTK_OBJECT_CLASS(sox_dialog_parent_class)->destroy(obj);
 }
 
-static void sox_dialog_class_init(GtkObjectClass *klass)
+static void sox_dialog_class_init(SoxDialogClass *klass)
 {
-     parent_class = gtk_type_class(effect_dialog_get_type());
      EFFECT_DIALOG_CLASS(klass)->apply = sox_dialog_apply;
      EFFECT_DIALOG_CLASS(klass)->setup = sox_dialog_browser_setup;
-     klass->destroy = sox_dialog_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = sox_dialog_destroy;
 }
 
-static void sox_dialog_init(GtkObject *obj)
+static void sox_dialog_init(SoxDialog *sd)
 {
-     SoxDialog *sd = SOX_DIALOG(obj);
      sd->fb1 = sd->fb2 = sd->fb3 = sd->fb4 = sd->fb5 = NULL;
      sd->tb1 = NULL;
      sd->ib1 = sd->ib2 = sd->ib3 = NULL;    
@@ -671,22 +668,6 @@ static void sox_dialog_init(GtkObject *obj)
      sd->ca = NULL;
      /* We wait with proper initialization until we know
       * which effect we represent (in sox_dialog_mainwindow_set). */
-}
-
-GtkType sox_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "SoxDialog",
-	       sizeof(SoxDialog),
-	       sizeof(SoxDialogClass),
-	       (GtkClassInitFunc)sox_dialog_class_init,
-	       (GtkObjectInitFunc)sox_dialog_init
-	  };
-	  id = gtk_type_unique(effect_dialog_get_type(),&info);	  
-     }
-     return id;
 }
 
 gboolean sox_dialog_register_main(gchar source_tag)
@@ -719,7 +700,7 @@ EffectDialog *sox_dialog_get_func(gchar *name, gchar source_tag,
      gboolean *b;
      for (c=supported_effects,b=sox_support_map; *c!=NULL; c++,b++) {
 	  if (*b && !strcmp(*c,name)) 
-	       return gtk_type_new(sox_dialog_get_type());
+	       return g_object_new(sox_dialog_get_type(),NULL);
      }
      return NULL;
 }

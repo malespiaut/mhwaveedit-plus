@@ -28,12 +28,12 @@ static guint combo_signals[LAST_SIGNAL] = { 0 };
 
 static gboolean updating_flag = FALSE;
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(Combo,combo,GTK_TYPE_COMBO_BOX)
 
 static void combo_size_request(GtkWidget *widget, GtkRequisition *req)
 {
      Combo *obj = COMBO(widget);
-     GTK_WIDGET_CLASS(parent_class)->size_request(widget,req);
+     GTK_WIDGET_CLASS(combo_parent_class)->size_request(widget,req);
      if (obj->max_request_width >= 0 && req->width > obj->max_request_width)
 	  req->width = obj->max_request_width;
 }
@@ -46,33 +46,32 @@ static void combo_destroy(GtkObject *obj)
 	  g_list_free(combo->strings);
 	  combo->strings = NULL;
      }
-     parent_class->destroy(obj);
+     GTK_OBJECT_CLASS(combo_parent_class)->destroy(obj);
 }
 
 static void combo_changed(GtkComboBox *combo)
 {
      if (!updating_flag)
-	  gtk_signal_emit(GTK_OBJECT(combo),combo_signals[CHANGED_SIGNAL]);
-     if (GTK_COMBO_BOX_CLASS(parent_class)->changed)
-	  GTK_COMBO_BOX_CLASS(parent_class)->changed(combo);
+	  g_signal_emit(combo,combo_signals[CHANGED_SIGNAL],0);
+     if (GTK_COMBO_BOX_CLASS(combo_parent_class)->changed)
+	  GTK_COMBO_BOX_CLASS(combo_parent_class)->changed(combo);
 }
 
-static void combo_class_init(GtkObjectClass *klass)
+static void combo_class_init(ComboClass *klass)
 {
-     parent_class = gtk_type_class(gtk_combo_box_get_type());
-     klass->destroy = combo_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = combo_destroy;
      GTK_COMBO_BOX_CLASS(klass)->changed = combo_changed;
-     COMBO_CLASS(klass)->selection_changed = NULL;
+     klass->selection_changed = NULL;
      GTK_WIDGET_CLASS(klass)->size_request = combo_size_request;
      combo_signals[CHANGED_SIGNAL] = 
-	  gtk_signal_new("selection_changed",GTK_RUN_LAST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(ComboClass,selection_changed),
-			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
+	  g_signal_new("selection_changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_LAST,
+		       G_STRUCT_OFFSET(ComboClass,selection_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 
-static void combo_init(GtkObject *obj)
+static void combo_init(Combo *obj)
 {
      /* Most of this was taken from the code for gtk_combo_box_new_text in 
       * GTK+ 2.4.13 */
@@ -90,8 +89,8 @@ static void combo_init(GtkObject *obj)
                                   "text", 0,
                                   NULL);
 
-  COMBO(obj)->strings = NULL;     
-  COMBO(obj)->max_request_width = -1;
+  obj->strings = NULL;     
+  obj->max_request_width = -1;
 }
 
 void combo_set_items(Combo *combo, GList *item_strings, int default_index)
@@ -114,7 +113,7 @@ void combo_set_items(Combo *combo, GList *item_strings, int default_index)
      if (default_index >= len || default_index < 0) default_index = 0;
      gtk_combo_box_set_active(GTK_COMBO_BOX(combo),default_index);
      updating_flag = FALSE;
-     gtk_signal_emit(GTK_OBJECT(combo),combo_signals[CHANGED_SIGNAL]);
+     g_signal_emit(combo,combo_signals[CHANGED_SIGNAL],0);
 }
 
 void combo_set_selection(Combo *combo, int item_index)
@@ -152,25 +151,9 @@ void combo_remove_item(Combo *combo, int item_index)
      g_free(c);
 }
 
-GtkType combo_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "Combo",
-	       sizeof(Combo),
-	       sizeof(ComboClass),
-	       (GtkClassInitFunc)combo_class_init,
-	       (GtkObjectInitFunc)combo_init
-	  };
-	  id = gtk_type_unique(gtk_combo_box_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *combo_new(void)
 {
-     return (GtkWidget *)gtk_type_new(combo_get_type());
+     return (GtkWidget *)g_object_new(combo_get_type(),NULL);
 }
 
 void combo_set_max_request_width(Combo *c, int width)

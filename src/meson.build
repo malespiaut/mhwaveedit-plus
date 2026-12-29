@@ -32,7 +32,7 @@ mhwcore = static_library('mhwcore',
   include_directories: include_directories('..'),
   dependencies: core_deps)
 
-# sound-*.c and *_marsh.c are included by other source files
+# sound-*.c is included by sound.c
 mhwaveedit = executable('mhwaveedit',
   'bitmap.c',
   'chunkview.c',

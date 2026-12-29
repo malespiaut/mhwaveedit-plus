@@ -26,7 +26,9 @@
 #include "effectbrowser.h"
 #include "main.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(CombineChannelsDialog,combine_channels_dialog,
+	      effect_dialog_get_type())
+
 static sample_t *combination_matrix;
 static sample_t *samples = NULL;
 
@@ -114,34 +116,18 @@ static void combine_channels_destroy(GtkObject *obj)
     CombineChannelsDialog *ccd = COMBINE_CHANNELS_DIALOG(obj);
     g_free(ccd->combination_matrix);
     ccd->combination_matrix = NULL;
-    parent_class->destroy(obj);
+    GTK_OBJECT_CLASS(combine_channels_dialog_parent_class)->destroy(obj);
 }
 
-static void combine_channels_dialog_class_init(EffectDialogClass *klass)
+static void combine_channels_dialog_class_init(CombineChannelsDialogClass *klass)
 {
-    parent_class = gtk_type_class(effect_dialog_get_type());
-    klass->apply = combine_channels_dialog_apply;
-    klass->setup = combine_channels_setup;
-    klass->target_changed = combine_channels_dialog_target_changed;
+    EFFECT_DIALOG_CLASS(klass)->apply = combine_channels_dialog_apply;
+    EFFECT_DIALOG_CLASS(klass)->setup = combine_channels_setup;
+    EFFECT_DIALOG_CLASS(klass)->target_changed =
+	combine_channels_dialog_target_changed;
     GTK_OBJECT_CLASS(klass)->destroy = combine_channels_destroy;
 }
 
 static void combine_channels_dialog_init(CombineChannelsDialog *obj)
 {
-}
-
-GtkType combine_channels_dialog_get_type(void)
-{
-    static GtkType id = 0;
-    if (!id) {
-        GtkTypeInfo info = {
-            "CombineChannelsDialog",
-            sizeof(CombineChannelsDialog),
-            sizeof(CombineChannelsDialogClass),
-            (GtkClassInitFunc)combine_channels_dialog_class_init,
-            (GtkObjectInitFunc)combine_channels_dialog_init
-        };
-        id = gtk_type_unique(effect_dialog_get_type(),&info);
-    }
-    return id;
 }

@@ -24,7 +24,7 @@
 #include "recordformatcombo.h"
 #include "gettext.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(RecordFormatCombo,record_format_combo,combo_get_type())
 
 enum { FORMAT_CHANGED_SIGNAL, FORMAT_DIALOG_REQUEST_SIGNAL, LAST_SIGNAL };
 static guint record_format_combo_signals[LAST_SIGNAL] = { 0 };
@@ -45,7 +45,7 @@ static void record_format_combo_destroy(GtkObject *obj)
 	  g_object_unref(rfc->nameless_presets);
 	  rfc->nameless_presets = NULL;
      }
-     parent_class->destroy(obj);
+     GTK_OBJECT_CLASS(record_format_combo_parent_class)->destroy(obj);
 }
 
 static gchar *rf_string(Dataformat *fmt, gchar *name)
@@ -135,8 +135,7 @@ static void record_format_set_main(RecordFormatCombo *rfc, int type,
 	  rebuild_strings(rfc);
 	  nosignal_flag = FALSE;
      }
-     gtk_signal_emit(GTK_OBJECT(rfc),
-		     record_format_combo_signals[FORMAT_CHANGED_SIGNAL]);
+     g_signal_emit(rfc,record_format_combo_signals[FORMAT_CHANGED_SIGNAL],0);
 }
 
 static void record_format_combo_selection_changed(Combo *obj)
@@ -150,9 +149,9 @@ static void record_format_combo_selection_changed(Combo *obj)
 
      i = combo_selected_index(obj);
      if (i >= rfc->other_start) {
-	  gtk_signal_emit(GTK_OBJECT(obj),
-			  record_format_combo_signals
-			  [FORMAT_DIALOG_REQUEST_SIGNAL]);
+	  g_signal_emit(obj,
+			record_format_combo_signals[FORMAT_DIALOG_REQUEST_SIGNAL],
+			0);
 	  rebuild_strings(rfc);
      } else if (i >= rfc->custom_start) { 
 	  g_assert(i == rfc->custom_start && rfc->current_selection_type == 3);
@@ -171,45 +170,26 @@ static void record_format_combo_selection_changed(Combo *obj)
      }
 }
 
-static void record_format_combo_class_init(GtkObjectClass *klass)
+static void record_format_combo_class_init(RecordFormatComboClass *klass)
 {
-     parent_class = gtk_type_class(combo_get_type());
-     klass->destroy = record_format_combo_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = record_format_combo_destroy;
      COMBO_CLASS(klass)->selection_changed = 
 	  record_format_combo_selection_changed;
      RECORD_FORMAT_COMBO_CLASS(klass)->format_changed = NULL;
      record_format_combo_signals[FORMAT_CHANGED_SIGNAL] = 
-	  gtk_signal_new("format_changed",GTK_RUN_LAST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(RecordFormatComboClass,
-					   format_changed),
-			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
+	  g_signal_new("format_changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_LAST,
+		       G_STRUCT_OFFSET(RecordFormatComboClass,format_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
      record_format_combo_signals[FORMAT_DIALOG_REQUEST_SIGNAL] = 
-	  gtk_signal_new("format_dialog_request",GTK_RUN_LAST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(RecordFormatComboClass,
-					   format_dialog_request),
-			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
+	  g_signal_new("format_dialog_request", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_LAST,
+		       G_STRUCT_OFFSET(RecordFormatComboClass,format_dialog_request),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
-static void record_format_combo_init(GtkObject *obj)
+static void record_format_combo_init(RecordFormatCombo *obj)
 {
-}
-
-GtkType record_format_combo_get_type(void)
-{
-     static GtkType id=0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "RecordFormatCombo",
-	       sizeof(RecordFormatCombo),
-	       sizeof(RecordFormatComboClass),
-	       (GtkClassInitFunc) record_format_combo_class_init,
-	       (GtkObjectInitFunc) record_format_combo_init
-	  };
-	  id = gtk_type_unique( combo_get_type(), &info );
-     }
-     return id;
 }
 
 static void presets_changed(ListObject *lo, gpointer item, gpointer user_data)
@@ -223,7 +203,7 @@ GtkWidget *record_format_combo_new(ListObject *named_presets,
 				   gboolean show_other)
 {
      RecordFormatCombo *rfc = 
-	  (RecordFormatCombo *)gtk_type_new(record_format_combo_get_type());
+	  (RecordFormatCombo *)g_object_new(record_format_combo_get_type(),NULL);
      rfc->named_presets = named_presets;
      g_object_ref_sink(named_presets);
      g_signal_connect_object(named_presets,"item_added",

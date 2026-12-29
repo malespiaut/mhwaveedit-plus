@@ -23,7 +23,8 @@
 
 #include "documentlist.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(DocumentList,document_list,combo_get_type())
+
 enum { CHANGED_SIGNAL, LAST_SIGNAL };
 static guint document_list_signals[LAST_SIGNAL] = { 0 };
 static gboolean updating = FALSE;
@@ -39,12 +40,11 @@ static void document_list_changed(Combo *combo)
      if (d != dl->selected) {
 	  dl->selected = d;
 	  memcpy(&(dl->format),&(d->chunk->format),sizeof(Dataformat));
-	  gtk_signal_emit(GTK_OBJECT(dl),
-			  document_list_signals[CHANGED_SIGNAL]);
+	  g_signal_emit(dl,document_list_signals[CHANGED_SIGNAL],0);
      }
 
-     if (COMBO_CLASS(parent_class)->selection_changed)
-	  COMBO_CLASS(parent_class)->selection_changed(combo);
+     if (COMBO_CLASS(document_list_parent_class)->selection_changed)
+	  COMBO_CLASS(document_list_parent_class)->selection_changed(combo);
 }
 
 static void document_list_addnotify(ListObject *lo, gpointer item, 
@@ -58,8 +58,7 @@ static void document_list_addnotify(ListObject *lo, gpointer item,
      }
      document_list_setup(dl,dl->selected);     
      if (d == dl->selected) {	  
-	  gtk_signal_emit(GTK_OBJECT(dl),
-			  document_list_signals[CHANGED_SIGNAL]);
+	  g_signal_emit(dl,document_list_signals[CHANGED_SIGNAL],0);
      }
 }
 
@@ -78,62 +77,41 @@ static void document_list_remove(ListObject *lo, gpointer item,
 	  }
 	  mwl->selected = DOCUMENT(list_object_get(document_objects,0));
 	  document_list_setup(mwl,mwl->selected);
-	  gtk_signal_emit(GTK_OBJECT(mwl),
-			  document_list_signals[CHANGED_SIGNAL]);
+	  g_signal_emit(mwl,document_list_signals[CHANGED_SIGNAL],0);
      } else
 	  document_list_setup(mwl,mwl->selected);
 
 }
 
-static void document_list_init(GtkObject *obj)
+static void document_list_init(DocumentList *mwl)
 {
-     DocumentList *mwl = DOCUMENT_LIST(obj);
      /* Most initialization is done in document_list_setup */
-     combo_set_max_request_width(COMBO(obj),350);
+     combo_set_max_request_width(COMBO(mwl),350);
      mwl->selected = NULL;
      g_signal_connect_object(document_objects,"item_added",
-			     G_CALLBACK(document_list_addnotify),obj,0);
+			     G_CALLBACK(document_list_addnotify),mwl,0);
      g_signal_connect_object(document_objects,"item_removed",
-			     G_CALLBACK(document_list_remove),obj,0);
+			     G_CALLBACK(document_list_remove),mwl,0);
      g_signal_connect_object(document_objects,"item_notify",
-			     G_CALLBACK(document_list_addnotify),obj,0);
+			     G_CALLBACK(document_list_addnotify),mwl,0);
 }
 
-static void document_list_class_init(GtkObjectClass *klass)
+static void document_list_class_init(DocumentListClass *klass)
 {
-     DocumentListClass *mwlc = DOCUMENT_LIST_CLASS(klass);
-     parent_class = gtk_type_class(combo_get_type());
-     mwlc->document_changed = NULL;
+     klass->document_changed = NULL;
      COMBO_CLASS(klass)->selection_changed = document_list_changed;
 
      document_list_signals[CHANGED_SIGNAL] = 
-	  gtk_signal_new( "document_changed", GTK_RUN_FIRST, 
-			  GTK_CLASS_TYPE(klass),
-			  GTK_SIGNAL_OFFSET(DocumentListClass,
-					    document_changed),
-			  gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
-}
-
-GtkType document_list_get_type(void)
-{
-     static GtkType id=0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "DocumentList",
-	       sizeof(DocumentList),
-	       sizeof(DocumentListClass),
-	       (GtkClassInitFunc)document_list_class_init,
-	       (GtkObjectInitFunc)document_list_init
-	  };
-	  id = gtk_type_unique( combo_get_type(), &info );	       
-     }	
-     return id;
+	  g_signal_new("document_changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(DocumentListClass,document_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 GtkWidget *document_list_new(Document *chosen)
 {
      GtkWidget *widget;
-     widget = GTK_WIDGET(gtk_type_new(document_list_get_type()));
+     widget = GTK_WIDGET(g_object_new(document_list_get_type(),NULL));
      document_list_setup(DOCUMENT_LIST(widget),chosen);
      return widget;     
 }

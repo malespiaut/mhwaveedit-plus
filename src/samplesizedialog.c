@@ -27,6 +27,8 @@
 #include "gettext.h"
 #include "um.h"
 
+G_DEFINE_TYPE(SamplesizeDialog,samplesize_dialog,effect_dialog_get_type())
+
 static Chunk *samplesize_apply_proc(Chunk *chunk, StatusBar *bar,
 				    gpointer user_data)
 {
@@ -60,10 +62,10 @@ static void samplesize_setup(EffectDialog *ed)
      format_selector_set(SAMPLESIZE_DIALOG(ed)->fs, f);
 }
 
-static void samplesize_dialog_class_init(EffectDialogClass *klass)
+static void samplesize_dialog_class_init(SamplesizeDialogClass *klass)
 {
-     klass->apply = samplesize_apply;
-     klass->setup = samplesize_setup;
+     EFFECT_DIALOG_CLASS(klass)->apply = samplesize_apply;
+     EFFECT_DIALOG_CLASS(klass)->setup = samplesize_setup;
 }
 
 static void gurumode_toggle(GtkToggleButton *togglebutton, gpointer user_data)
@@ -98,24 +100,7 @@ static void samplesize_dialog_init(SamplesizeDialog *ssd)
 
      c=gtk_check_button_new_with_label(_("Don't actually change the data "
 				       "(for repairing bad files etc)"));
-     gtk_signal_connect(GTK_OBJECT(c),"toggled",GTK_SIGNAL_FUNC(gurumode_toggle),
-			ssd);
+     g_signal_connect(c,"toggled",G_CALLBACK(gurumode_toggle),ssd);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      gtk_widget_show(c);
-}
-
-GtkType samplesize_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "SamplesizeDialog",
-	       sizeof(SamplesizeDialog),
-	       sizeof(SamplesizeDialogClass),
-	       (GtkClassInitFunc) samplesize_dialog_class_init,
-	       (GtkObjectInitFunc) samplesize_dialog_init
-	  };
-	  id = gtk_type_unique(effect_dialog_get_type(),&info);
-     }
-     return id;
 }

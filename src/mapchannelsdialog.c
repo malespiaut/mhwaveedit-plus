@@ -28,7 +28,8 @@
 #include "effectbrowser.h"
 #include "main.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(MapChannelsDialog,map_channels_dialog,effect_dialog_get_type())
+
 static gboolean *map_matrix = NULL;
 
 static const gchar *too_many_channels = 
@@ -181,36 +182,20 @@ static void map_channels_setup(EffectDialog *ed)
 
     gtk_widget_show_all(z);
 
-    gtk_signal_connect(GTK_OBJECT(mcd->outchannels),"numchanged",
-		       GTK_SIGNAL_FUNC(numchannels_changed),mcd);
+    g_signal_connect(mcd->outchannels,"numchanged",
+		     G_CALLBACK(numchannels_changed),mcd);
     intbox_set(mcd->outchannels,mcd->channels_out);
     
 }
 
-static void map_channels_dialog_class_init(EffectDialogClass *klass)
+static void map_channels_dialog_class_init(MapChannelsDialogClass *klass)
 {
-    parent_class = gtk_type_class(effect_dialog_get_type());
-    klass->apply = map_channels_dialog_apply;
-    klass->setup = map_channels_setup;
-    klass->target_changed = map_channels_dialog_target_changed;
+    EFFECT_DIALOG_CLASS(klass)->apply = map_channels_dialog_apply;
+    EFFECT_DIALOG_CLASS(klass)->setup = map_channels_setup;
+    EFFECT_DIALOG_CLASS(klass)->target_changed =
+	map_channels_dialog_target_changed;
 }
 
 static void map_channels_dialog_init(MapChannelsDialog *obj)
 {
-}
-
-GtkType map_channels_dialog_get_type(void)
-{
-    static GtkType id = 0;
-    if (!id) {
-        GtkTypeInfo info = {
-            "MapChannelsDialog",
-            sizeof(MapChannelsDialog),
-            sizeof(MapChannelsDialogClass),
-            (GtkClassInitFunc)map_channels_dialog_class_init,
-            (GtkObjectInitFunc)map_channels_dialog_init
-        };
-        id = gtk_type_unique(effect_dialog_get_type(),&info);
-    }
-    return id;
 }

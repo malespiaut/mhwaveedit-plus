@@ -35,6 +35,8 @@
 #include "rateconv.h"
 #include "gettext.h"
 
+G_DEFINE_TYPE(SamplerateDialog,samplerate_dialog,effect_dialog_get_type())
+
 static void set_method(Combo *cbo, gpointer user_data)
 {
      SamplerateDialog *s = SAMPLERATE_DIALOG(user_data);
@@ -69,10 +71,10 @@ static void samplerate_dialog_setup(EffectDialog *ed)
 		EFFECT_BROWSER(ed->eb)->dl->format.samplerate);
 }
 
-static void samplerate_dialog_class_init(EffectDialogClass *klass)
+static void samplerate_dialog_class_init(SamplerateDialogClass *klass)
 {
-     klass->apply = apply;
-     klass->setup = samplerate_dialog_setup;
+     EFFECT_DIALOG_CLASS(klass)->apply = apply;
+     EFFECT_DIALOG_CLASS(klass)->setup = samplerate_dialog_setup;
 }
 
 static void samplerate_dialog_init(SamplerateDialog *v)
@@ -109,24 +111,7 @@ static void samplerate_dialog_init(SamplerateDialog *v)
      combo_set_items(COMBO(c),l,v->method);
      g_list_free(l);
      
-     gtk_signal_connect(GTK_OBJECT(c),"selection_changed",
-			GTK_SIGNAL_FUNC(set_method),v);
+     g_signal_connect(c,"selection_changed",G_CALLBACK(set_method),v);
 
      gtk_widget_show_all(a);
-}
-
-GtkType samplerate_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "SamplerateDialog",
-	       sizeof(SamplerateDialog),
-	       sizeof(SamplerateDialogClass),
-	       (GtkClassInitFunc) samplerate_dialog_class_init,
-	       (GtkObjectInitFunc) samplerate_dialog_init
-	  };
-	  id = gtk_type_unique(effect_dialog_get_type(),&info);
-     }
-     return id;
 }

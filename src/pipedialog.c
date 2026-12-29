@@ -32,6 +32,8 @@
 #include "effectbrowser.h"
 #include "gettext.h"
 
+G_DEFINE_TYPE(PipeDialog,pipe_dialog,effect_dialog_get_type())
+
 static Chunk *pipe_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 				     gpointer user_data)
 {
@@ -89,25 +91,9 @@ static void pipe_dialog_init(PipeDialog *pd)
 
 }
 
-static void pipe_dialog_class_init(EffectDialogClass *edc)
+static void pipe_dialog_class_init(PipeDialogClass *edc)
 {
-     edc->apply = pipe_dialog_apply;
-}
-
-GtkType pipe_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "PipeDialog",
-	       sizeof(PipeDialog),
-	       sizeof(PipeDialogClass),
-	       (GtkClassInitFunc) pipe_dialog_class_init,
-	       (GtkObjectInitFunc) pipe_dialog_init
-	  };
-	  id = gtk_type_unique(effect_dialog_get_type(),&info);
-     }
-     return id;
+     EFFECT_DIALOG_CLASS(edc)->apply = pipe_dialog_apply;
 }
 
 void add_error_text(gpointer window, gchar *text)
@@ -144,9 +130,7 @@ gpointer create_error_window(gchar *command)
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_Escape, 0, 
 				 (GtkAccelFlags) 0);
 
-     gtk_signal_connect_object(GTK_OBJECT(c),"clicked",
-			       GTK_SIGNAL_FUNC(gtk_widget_destroy),
-			       GTK_OBJECT(a));
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
 
      q = g_strdup_printf(_("Output from command '%s':\n\n"),command);

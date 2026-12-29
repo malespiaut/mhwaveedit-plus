@@ -28,15 +28,12 @@
 #include "main.h"
 #include "gettext.h"
 
-static GtkEntryClass *parent_class;
+G_DEFINE_TYPE(Intbox,intbox,GTK_TYPE_ENTRY)
 
 enum {
      NUMCHANGED_SIGNAL,
      LAST_SIGNAL
 };
-
-#include "int_box_marsh.c"
-#define gtk_marshal_NONE__LONG gtk_marshal_VOID__LONG
 
 static guint intbox_signals[LAST_SIGNAL] = { 0 };
 
@@ -57,7 +54,8 @@ static void intbox_activate(GtkEntry *editable)
 	  intbox_set(INTBOX(editable),l);
      else
 	  intbox_update_text(INTBOX(editable));
-     if (parent_class->activate) parent_class->activate(editable);
+     if (GTK_ENTRY_CLASS(intbox_parent_class)->activate)
+	  GTK_ENTRY_CLASS(intbox_parent_class)->activate(editable);
 }
 
 static gint intbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
@@ -70,44 +68,25 @@ static gint intbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
      if (*d==0 && b->adj!=NULL && l>=(long)gtk_adjustment_get_lower(b->adj) &&
 	 l<=(long)gtk_adjustment_get_upper(b->adj))
 	  intbox_set(b,l);
-     return GTK_WIDGET_CLASS(parent_class)->focus_out_event(widget,event);
+     return GTK_WIDGET_CLASS(intbox_parent_class)->focus_out_event(widget,event);
 }
 
 static void intbox_class_init(IntboxClass *klass)
 {
-     parent_class = gtk_type_class(gtk_entry_get_type());
      GTK_ENTRY_CLASS(klass)->activate = intbox_activate;
      GTK_WIDGET_CLASS(klass)->focus_out_event = intbox_focus_out;
      klass->numchange=NULL;
      intbox_signals[NUMCHANGED_SIGNAL] = 
-	  gtk_signal_new("numchanged",GTK_RUN_FIRST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(IntboxClass,numchange),
-			 gtk_marshal_NONE__LONG,GTK_TYPE_NONE,1,
-			 GTK_TYPE_LONG);
+	  g_signal_new("numchanged", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(IntboxClass,numchange),
+		       NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_LONG);
 }
 
 static void intbox_init(Intbox *fbox)
 {
      gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
      fbox->adj = NULL;
-}
-
-GtkType intbox_get_type(void)
-{
-static GtkType id=0;
-if (!id) {
-	GtkTypeInfo info = {
-		"Intbox",
-		sizeof(Intbox),
-		sizeof(IntboxClass),
-		(GtkClassInitFunc) intbox_class_init,
-		(GtkObjectInitFunc) intbox_init,
-		NULL,
-		NULL};
-	id=gtk_type_unique(gtk_entry_get_type(),&info);
-	}
-return id;
 }
 
 void intbox_set(Intbox *box, long val)
@@ -127,13 +106,13 @@ if (box->val == val) {
  } 
 box->val=val;
  intbox_update_text(box); 
-gtk_signal_emit(GTK_OBJECT(box),intbox_signals[NUMCHANGED_SIGNAL],box->val);
+g_signal_emit(box,intbox_signals[NUMCHANGED_SIGNAL],0,box->val);
 }
 
 GtkWidget *intbox_new(long val)
 {
 Intbox *box;
-box=gtk_type_new(intbox_get_type());
+box=g_object_new(intbox_get_type(),NULL);
 box->val=val-1;
 intbox_set(box,val);
 return GTK_WIDGET(box);
@@ -178,10 +157,9 @@ gboolean intbox_check_limit(Intbox *box, long int lowest, long int highest,
 static void intbox_adj_changed(GtkAdjustment *adjustment, gpointer user_data)
 {
      Intbox *box = INTBOX(user_data);
-     box->val = box->adj->value;
+     box->val = gtk_adjustment_get_value(box->adj);
      intbox_update_text(box);
-     gtk_signal_emit(GTK_OBJECT(box),intbox_signals[NUMCHANGED_SIGNAL],
-		     box->val);
+     g_signal_emit(box,intbox_signals[NUMCHANGED_SIGNAL],0,box->val);
 }
 
 
@@ -196,8 +174,8 @@ GtkWidget *intbox_create_scale(Intbox *box, long minval, long maxval)
 						       1.0,
 						       10.0,
 						       1.0));
-	  gtk_signal_connect(GTK_OBJECT(box->adj),"value_changed",
-			     GTK_SIGNAL_FUNC(intbox_adj_changed),box);
+	  g_signal_connect(box->adj,"value_changed",
+			   G_CALLBACK(intbox_adj_changed),box);
 	  gtk_adjustment_set_value(box->adj,box->val);
      }
      w = gtk_hscale_new(box->adj);

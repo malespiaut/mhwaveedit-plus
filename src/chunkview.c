@@ -31,7 +31,8 @@
 #include "player.h"
 #include "mainloop.h"
 
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(ChunkView,chunk_view,GTK_TYPE_DRAWING_AREA)
+
 static guint font_height=0,font_width=0;
 
 enum { VIEW_CHANGED_SIGNAL, SELECTION_CHANGED_SIGNAL, CURSOR_CHANGED_SIGNAL, 
@@ -97,9 +98,12 @@ static void chunk_view_cursor_changed(Document *d, gboolean rolling,
 				      gpointer user_data)
 {     
      ChunkView *cv = CHUNKVIEW(user_data);
+     GtkAllocation al;
      off_t pos[4];
-     int npos,pix[4],npix,i,p,j, w=GTK_WIDGET(cv)->allocation.width;
+     int npos,pix[4],npix,i,p,j, w;
 
+     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
+     w = al.width;
      npos = 0;
      pos[npos++] = d->old_cursorpos;
      pos[npos++] = d->cursorpos;
@@ -129,7 +133,7 @@ static void chunk_view_destroy (GtkObject *object)
 	  g_object_unref(cv->doc);
      }
      cv->doc = NULL;
-     parent_class->destroy(object);
+     GTK_OBJECT_CLASS(chunk_view_parent_class)->destroy(object);
      if (cv->cache) view_cache_free(cv->cache);
      cv->cache = NULL;
 }
@@ -168,8 +172,10 @@ static void chunk_view_update_image_main(ChunkView *cv, GdkDrawable *image,
      gint w,h;
      GtkWidget *wid = GTK_WIDGET(cv);
      Document *d = cv->doc;
-     w = wid->allocation.width;
-     h = wid->allocation.height;
+     GtkAllocation al;
+     gtk_widget_get_allocation(wid,&al);
+     w = al.width;
+     h = al.height;
      if (cv->timescale) h-=font_height;
      if (xe < xs) return;
      /* Svart bakgrund */
@@ -223,21 +229,25 @@ static void draw_mark(gchar *label, off_t position, gpointer user_data)
      ChunkView *cv = dd->view;
      GdkEventExpose *event = dd->event;
      GtkWidget *widget = GTK_WIDGET(cv);
+     GdkWindow *win = gtk_widget_get_window(widget);
+     GtkStyle *style = gtk_widget_get_style(widget);
+     GtkAllocation al;
      Document *d = cv->doc;
      guint i;
 
+     gtk_widget_get_allocation(widget,&al);
      if ( position >= d->viewstart && position <= d->viewend ) {
-	  i = calc_x( cv, position, widget->allocation.width );
+	  i = calc_x( cv, position, al.width );
 	  if (event->area.x <= i+10 && event->area.x+event->area.width > i) {
-	       gdk_draw_line( widget->window, get_gc(MARK,widget), i, 
+	       gdk_draw_line( win, get_gc(MARK,widget), i, 
 			      event->area.y, i, 
 			      event->area.y+event->area.height-1);
 	       /* Render the text */
-	       gdk_gc_set_foreground(widget->style->fg_gc[0],get_color(MARK));
-	       gtk_draw_string( widget->style, widget->window, 
+	       gdk_gc_set_foreground(style->fg_gc[0],get_color(MARK));
+	       gtk_draw_string( style, win, 
 				GTK_STATE_NORMAL, i+2, font_height+2, label );
-	       gdk_gc_set_foreground(widget->style->fg_gc[0],get_color(BLACK));
-/*	       gdk_draw_text( widget->window, widget->style->font, 
+	       gdk_gc_set_foreground(style->fg_gc[0],get_color(BLACK));
+/*	       gdk_draw_text( win, style->font, 
 			      gc_mark(widget), i+2, 12, (gchar *)key, 
 			      strlen(key) ); */
 	  }
@@ -253,10 +263,14 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
      gint c,i,j;
      PangoLayout *pl;
      GtkWidget *widget = GTK_WIDGET(view);
+     GdkWindow *win = gtk_widget_get_window(widget);
+     GtkStyle *style = gtk_widget_get_style(widget);
+     GtkAllocation al;
      Document *d = view->doc;
      char *s;
      int ignctr = 0;
      
+     gtk_widget_get_allocation(widget,&al);
      for (c=0; c<npoints; c++) {
 	  
 	  while (ignctr < nignpoints && ignpoints[ignctr] < points[c])
@@ -264,12 +278,12 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
 	  if (ignctr < nignpoints && ignpoints[ignctr] == points[c]) 
 	       continue;
 
-	  j = calc_x_noclamp(view, points[c], widget->allocation.width);
+	  j = calc_x_noclamp(view, points[c], al.width);
 
 	  /* printf("draw_time_bars: f=%f, h=%f\n",f,h); */
-	  gdk_draw_line( widget->window, widget->style->white_gc, j, 
-			 widget->allocation.height-font_height-(small?3:7), 
-			 j, widget->allocation.height-font_height);
+	  gdk_draw_line( win, style->white_gc, j, 
+			 al.height-font_height-(small?3:7), 
+			 j, al.height-font_height);
 
 	  if (text >= 0) {
 
@@ -288,8 +302,8 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
 	       /* puts(buf); */
 	       pl = gtk_widget_create_pango_layout( widget, buf );
 	       pango_layout_get_pixel_size(pl, &i, NULL);
-	       gdk_draw_layout( widget->window, widget->style->fg_gc[GTK_STATE_NORMAL],
-				j-i/2, widget->allocation.height-font_height,
+	       gdk_draw_layout( win, style->fg_gc[GTK_STATE_NORMAL],
+				j-i/2, al.height-font_height,
 				pl);
 	       g_object_unref(G_OBJECT(pl));
 	  }
@@ -299,6 +313,8 @@ static void draw_time_bars(ChunkView *view, GdkEventExpose *event,
 static void draw_timescale(ChunkView *view, GdkEventExpose *event, gboolean text)
 {
      GtkWidget *widget = GTK_WIDGET(view);
+     GdkWindow *win = gtk_widget_get_window(widget);
+     GtkAllocation al;
      Document *d = view->doc;
      guint i;
 
@@ -307,24 +323,25 @@ static void draw_timescale(ChunkView *view, GdkEventExpose *event, gboolean text
 
      guint midtext,minortext;
 
-     if (text) gdk_window_clear_area(widget->window, event->area.x, 
+     gtk_widget_get_allocation(widget,&al);
+     if (text) gdk_window_clear_area(win, event->area.x, 
 				     view->image_height,event->area.width,
 				     font_height);
 
 
      /* Draw the horizontal line */
-     i = widget->allocation.height-font_height;
-     gdk_draw_line( widget->window, widget->style->white_gc, event->area.x, 
+     i = al.height-font_height;
+     gdk_draw_line( win, gtk_widget_get_style(widget)->white_gc, event->area.x, 
 		    i, event->area.x+event->area.width-1, i);
      if (d->viewstart == d->viewend) return;
      /* pixels/sec */
 
      /* We want at least font_width pixels/major point 
       * and 8 pixels/minor point*/
-     npoints = widget->allocation.width / font_width + 1;
+     npoints = al.width / font_width + 1;
      if (npoints < 3) npoints = 3;
      nmidpoints = npoints;
-     nminorpoints = widget->allocation.width / 8 + 1;
+     nminorpoints = al.width / 8 + 1;
      if (nminorpoints < npoints) nminorpoints = npoints;
      points = g_malloc(npoints * sizeof(off_t));
      midpoints = g_malloc(nmidpoints * sizeof(off_t));
@@ -339,18 +356,18 @@ static void draw_timescale(ChunkView *view, GdkEventExpose *event, gboolean text
 			   
      /*
      printf("npoints: %d, pixels/point: %d\n",npoints,
-	    widget->allocation.width / npoints); 
+	    al.width / npoints); 
      printf("nmidpoints: %d, pixels/midpoint: %d\n",nmidpoints,
-	    (nmidpoints > 0) ? widget->allocation.width / nmidpoints : 0); 
+	    (nmidpoints > 0) ? al.width / nmidpoints : 0); 
      printf("nminorpoints: %d, pixels/minorpoint: %d\n",nminorpoints,
-	    (nminorpoints > 0) ? widget->allocation.width / nminorpoints : 0); 
+	    (nminorpoints > 0) ? al.width / nminorpoints : 0); 
      printf("font_width: %d\n",font_width);
      */
 
      midtext = minortext;
 
      if (nminorpoints > 0 && 
-	 (widget->allocation.width / nminorpoints) < font_width) 
+	 (al.width / nminorpoints) < font_width) 
 	  minortext = -1;
      else
 	  midtext = -1;
@@ -374,13 +391,16 @@ static gint chunk_view_expose(GtkWidget *widget, GdkEventExpose *event)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
+     GdkWindow *win = gtk_widget_get_window(widget);
+     GtkAllocation al;
      guint i;
      struct draw_mark_data dd;
      gboolean expose_timescale=FALSE, expose_text=FALSE;
 
+     gtk_widget_get_allocation(widget,&al);
      /* printf("Expose: (%d,%d)+(%d,%d)\n",event->area.x,event->area.y,
 	event->area.width,event->area.height); */
-     chunk_view_update_image_main( cv, widget->window, event->area.x, 
+     chunk_view_update_image_main( cv, win, event->area.x, 
 				   event->area.x + event->area.width - 1 );
 
      if (d == NULL) return FALSE;
@@ -399,9 +419,9 @@ static gint chunk_view_expose(GtkWidget *widget, GdkEventExpose *event)
      /* Draw playback indicator */
      if ( (cv->show_bufpos) &&
 	  d->playbufpos >= d->viewstart && d->playbufpos <= d->viewend ) {
-	  i = calc_x( cv, d->playbufpos, widget->allocation.width );
+	  i = calc_x( cv, d->playbufpos, al.width );
 	  if (event->area.x <= i && event->area.x+event->area.width > i) {
-	       gdk_draw_line( widget->window, get_gc(BUFPOS,widget), i,
+	       gdk_draw_line( win, get_gc(BUFPOS,widget), i,
 			      event->area.y, i,
 			      event->area.y+event->area.height-1 );
 	  }
@@ -413,9 +433,9 @@ static gint chunk_view_expose(GtkWidget *widget, GdkEventExpose *event)
      /* Draw the cursor */
      if ( d->cursorpos >= d->viewstart && 
 	  d->cursorpos <= d->viewend ) {
-	  i = calc_x( cv, d->cursorpos, widget->allocation.width );
+	  i = calc_x( cv, d->cursorpos, al.width );
 	  if (event->area.x <= i && event->area.x+event->area.width > i) {
-	       gdk_draw_line( widget->window, get_gc(CURSOR,widget), i, 
+	       gdk_draw_line( win, get_gc(CURSOR,widget), i, 
 			      event->area.y, i, 
 			      event->area.y+event->area.height-1 );
 	  }
@@ -437,7 +457,7 @@ static void chunk_view_size_allocate(GtkWidget *widget, GtkAllocation *all)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
-     GTK_WIDGET_CLASS(parent_class)->size_allocate(widget,all);
+     GTK_WIDGET_CLASS(chunk_view_parent_class)->size_allocate(widget,all);
      cv->image_width = all->width;
      cv->image_height = all->height;
      if (cv->timescale) cv->image_height -= font_height;
@@ -445,7 +465,7 @@ static void chunk_view_size_allocate(GtkWidget *widget, GtkAllocation *all)
      /* Call view_cache_update to make sure the view cache knows the new 
       * size. */
      view_cache_update(cv->cache,d->chunk,d->viewstart,d->viewend,
-		       widget->allocation.width,NULL,NULL);
+		       all->width,NULL,NULL);
 }
 
 static off_t calc_sample(ChunkView *cv, gfloat x, gfloat xmax)
@@ -467,15 +487,17 @@ static gint scroll_wheel(GtkWidget *widget, gdouble mouse_x, int direction)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
+     GtkAllocation al;
      gfloat zf;
      off_t ui1,ui2;
      if (d == NULL) return FALSE;
+     gtk_widget_get_allocation(widget,&al);
      dragstart = dragend = 
-	  calc_sample( cv, mouse_x, (gfloat)widget->allocation.width);
+	  calc_sample( cv, mouse_x, (gfloat)al.width);
 	
      if (direction == -1)	// Scroll wheel down
      {
-       if (d->viewend - d->viewstart == widget->allocation.width)
+       if (d->viewend - d->viewstart == al.width)
 	    return FALSE;
        zf = 1.0/1.4;
      }
@@ -507,20 +529,21 @@ static gint chunk_view_button_press(GtkWidget *widget, GdkEventButton *event)
      ChunkView *cv = CHUNKVIEW(widget);
      gdouble sp,ep;
      off_t o;
+     GtkAllocation al;
      Document *d = cv->doc;
      if (d == NULL) return FALSE;
+     gtk_widget_get_allocation(widget,&al);
      if (event->type == GDK_2BUTTON_PRESS && event->button == 1) {
-	  o = calc_sample(cv,event->x,(gfloat)widget->allocation.width);
-	  gtk_signal_emit(GTK_OBJECT(cv),
-			  chunk_view_signals[DOUBLE_CLICK_SIGNAL],&o);
+	  o = calc_sample(cv,event->x,(gfloat)al.width);
+	  g_signal_emit(cv,chunk_view_signals[DOUBLE_CLICK_SIGNAL],0,&o);
 	  return FALSE;
      }
      dragstart = dragend = 
-	  calc_sample( cv, event->x, (gfloat)widget->allocation.width);
+	  calc_sample( cv, event->x, (gfloat)al.width);
 
      /* Snap to sel start/end */
-     sp = (gdouble)calc_x(cv,d->selstart,widget->allocation.width);
-     ep = (gdouble)calc_x(cv,d->selend,widget->allocation.width);
+     sp = (gdouble)calc_x(cv,d->selstart,al.width);
+     ep = (gdouble)calc_x(cv,d->selend,al.width);
      if (fabs(event->x - sp) < 3.0)
 	  dragstart = dragend = d->selstart;
      else if (fabs(event->x - ep) < 3.0)
@@ -580,42 +603,44 @@ static gint chunk_view_motion_notify(GtkWidget *widget, GdkEventMotion *event)
      static GdkCursor *arrows=NULL;
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
+     GtkAllocation al;
      if (d == NULL) return FALSE;
+     gtk_widget_get_allocation(widget,&al);
      if (dragmode) {
-	  if (event->x < widget->allocation.width)
+	  if (event->x < al.width)
 	       dragend = calc_sample ( cv, (event->x > 0.0) ? event->x : 0.0, 
-				       (gfloat)widget->allocation.width );
+				       (gfloat)al.width );
 	  else
 	       dragend = d->viewend;
 	  document_set_selection ( d, dragstart, dragend );
-	  if (event->x < 0.0 || event->x > widget->allocation.width) {
+	  if (event->x < 0.0 || event->x > al.width) {
 	       if (!autoscroll) {
 		    autoscroll = TRUE;
 		    autoscroll_view = cv;
 		    autoscroll_start = g_get_monotonic_time();
 	       }
 	       if (event->x < 0.0) autoscroll_amount = event->x;
-	       else autoscroll_amount = event->x - widget->allocation.width;
+	       else autoscroll_amount = event->x - al.width;
 	       chunk_view_autoscroll(NULL,autoscroll_start,NULL);
 	  } else {
 	       autoscroll = FALSE;
 	  }
      } else if (d->selstart != d->selend) {
 	  if (d->selstart >= d->viewstart) 
-	       x1 = calc_x(cv,d->selstart,widget->allocation.width);
+	       x1 = calc_x(cv,d->selstart,al.width);
 	  else
 	       x1 = -500;
 	  if (d->selend <= d->viewend)
-	       x2 = calc_x(cv,d->selend,widget->allocation.width);
+	       x2 = calc_x(cv,d->selend,al.width);
 	  else
 	       x2 = -500;
 	  if (fabs(event->x-(double)x1)<3.0 ||
 	      fabs(event->x-(double)x2)<3.0) {
 	       if (arrows == NULL)
 		    arrows = gdk_cursor_new(GDK_SB_H_DOUBLE_ARROW);
-	       gdk_window_set_cursor(widget->window,arrows);
+	       gdk_window_set_cursor(gtk_widget_get_window(widget),arrows);
 	  } else {
-	       gdk_window_set_cursor(widget->window,NULL);
+	       gdk_window_set_cursor(gtk_widget_get_window(widget),NULL);
 	  }
      }
      return FALSE;
@@ -629,6 +654,7 @@ static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
      gint64 diff,new_time;
      gfloat smp;
      off_t ismp;
+     GtkAllocation al;
 
      /* puts("chunk_view_autoscroll"); */
 
@@ -643,10 +669,11 @@ static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
 	  autoscroll_start = current_time;
 	  
 	  /* Convert diff -> smp */
+	  gtk_widget_get_allocation(GTK_WIDGET(autoscroll_view),&al);
 	  smp = 0.2 * FLOAT(diff/10000) * 
 	       autoscroll_amount *
 	       FLOAT(autoscroll_view->doc->viewend-autoscroll_view->doc->viewstart)/
-	       FLOAT(GTK_WIDGET(autoscroll_view)->allocation.width);
+	       FLOAT(al.width);
 	  /* Convert smp->ismp, update view and selection */
 	  if (smp < 0.0) {
 	       ismp = (off_t)(-smp);
@@ -696,13 +723,10 @@ static gint chunk_view_button_release(GtkWidget *widget, GdkEventButton *event)
      return FALSE;
 }
 
-static void chunk_view_class_init(GtkObjectClass *klass)
+static void chunk_view_class_init(ChunkViewClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     ChunkViewClass *cvc = CHUNKVIEW_CLASS(klass);
-     parent_class = gtk_type_class( gtk_drawing_area_get_type() );
-
-     klass->destroy = chunk_view_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = chunk_view_destroy;
      wc->expose_event = chunk_view_expose;
      wc->size_request = chunk_view_size_request;
      wc->size_allocate = chunk_view_size_allocate;
@@ -710,54 +734,36 @@ static void chunk_view_class_init(GtkObjectClass *klass)
      wc->motion_notify_event = chunk_view_motion_notify;
      wc->button_release_event = chunk_view_button_release;
      wc->scroll_event = chunk_view_scrollwheel;
-     cvc->double_click = NULL;
+     klass->double_click = NULL;
 
      chunk_view_signals[DOUBLE_CLICK_SIGNAL] = 
-         gtk_signal_new("double-click", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
-                        GTK_SIGNAL_OFFSET(ChunkViewClass,double_click),
-                        gtk_marshal_NONE__POINTER, GTK_TYPE_NONE, 1,
-			GTK_TYPE_POINTER );
+         g_signal_new("double-click", G_OBJECT_CLASS_TYPE(klass),
+		      G_SIGNAL_RUN_FIRST,
+		      G_STRUCT_OFFSET(ChunkViewClass,double_click),
+		      NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_POINTER);
 }
 
-static void chunk_view_init(GtkObject *obj)
+static void chunk_view_init(ChunkView *cv)
 {
-     ChunkView *cv;
-     cv = CHUNKVIEW(obj);
      cv->doc = NULL;
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
-     gtk_widget_add_events( GTK_WIDGET(obj), GDK_BUTTON_MOTION_MASK | 
+     gtk_widget_add_events( GTK_WIDGET(cv), GDK_BUTTON_MOTION_MASK | 
 			    GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
 			    GDK_POINTER_MOTION_MASK );
      if (!font_height) {
 	  PangoLayout *pl;
-	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(obj), "0123456789" );
+	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );
 	  pango_layout_get_pixel_size(pl, (gint *)&font_width, 
 				      (gint *)&font_height);
 	  g_object_unref(pl);
      }
 }
 
-GtkType chunk_view_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "ChunkView",
-	       sizeof(ChunkView),
-	       sizeof(ChunkViewClass),
-	       (GtkClassInitFunc) chunk_view_class_init,
-	       (GtkObjectInitFunc) chunk_view_init 
-	  };
-	  id = gtk_type_unique( gtk_drawing_area_get_type(), &info );
-     }
-     return id;
-}
-
 GtkWidget *chunk_view_new(void)
 {
-     return GTK_WIDGET(gtk_type_new(chunk_view_get_type()));
+     return GTK_WIDGET(g_object_new(chunk_view_get_type(),NULL));
 }
 
 void chunk_view_set_document(ChunkView *cv, Document *doc)
@@ -785,16 +791,18 @@ void chunk_view_set_document(ChunkView *cv, Document *doc)
 static void chunk_view_redraw_samples(ChunkView *cv, off_t start, off_t end)
 {
      guint startpix,endpix;
+     GtkAllocation al;
 
-     startpix = calc_x(cv,start,GTK_WIDGET(cv)->allocation.width);
-     endpix = calc_x(cv,end,GTK_WIDGET(cv)->allocation.width);
+     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
+     startpix = calc_x(cv,start,al.width);
+     endpix = calc_x(cv,end,al.width);
 
      /* printf("Calling queue_draw on: (%d,%d)+(%d,%d)\n",startpix,0,
-	    1+endpix-startpix,GTK_WIDGET(cv)->allocation.height-
+	    1+endpix-startpix,al.height-
 	    (cv->timescale?font_height:0)); */
 
      gtk_widget_queue_draw_area(GTK_WIDGET(cv),startpix,0,1+endpix-startpix,
-				GTK_WIDGET(cv)->allocation.height-
+				al.height-
 				(cv->timescale?font_height:0));
 }
 

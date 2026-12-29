@@ -90,7 +90,8 @@ ListObject *mainwindow_objects = NULL;
 static gboolean window_geometry_stack_inited = FALSE;
 static GSList *window_geometry_stack = NULL;
 static GList *recent_filenames = NULL;
-static GtkObjectClass *parent_class;
+G_DEFINE_TYPE(Mainwindow,mainwindow,GTK_TYPE_WINDOW)
+
 static Chunk *clipboard = NULL;
 gboolean autoplay_mark_flag = FALSE;
 gboolean varispeed_reset_flag = FALSE;
@@ -139,16 +140,19 @@ static void update_file_recent(Mainwindow *w)
      GList *l = recent_filenames;
      GList *m = w->recent;
      gchar *c,*d;
+     GtkWidget *label;
      for (; m!=NULL && l!=NULL; m=m->next,l=l->next,i++) {
 	  d = namepart((gchar *)l->data);
 	  c = g_strdup_printf("%d. %s",i,d);
-	  gtk_label_set_text(GTK_LABEL(GTK_BIN(m->data)->child),c);
+	  label = gtk_bin_get_child(GTK_BIN(m->data));
+	  gtk_label_set_text(GTK_LABEL(label),c);
 	  gtk_widget_set_sensitive(GTK_WIDGET(m->data),TRUE);
 	  g_free(c);
      }
      for (; m!=NULL; m=m->next,i++) {
 	  c = g_strdup_printf("%d.",i);
-	  gtk_label_set_text(GTK_LABEL(GTK_BIN(m->data)->child),c);
+	  label = gtk_bin_get_child(GTK_BIN(m->data));
+	  gtk_label_set_text(GTK_LABEL(label),c);
 	  gtk_widget_set_sensitive(GTK_WIDGET(m->data),FALSE);
 	  g_free(c);
      }
@@ -301,8 +305,8 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
 	  l = g_list_append(l,e);
      }
      combo_set_items(COMBO(typesel),l,0);
-     gtk_signal_connect(GTK_OBJECT(typesel),"selection-changed",
-			GTK_SIGNAL_FUNC(typesel_changed),usedef);
+     g_signal_connect(typesel,"selection-changed",G_CALLBACK(typesel_changed),
+		      usedef);
      g_list_foreach(l,(GFunc)g_free,NULL);
      g_list_free(l);
 
@@ -314,8 +318,8 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
      b2 = GTK_BOX(gtk_vbox_new(FALSE,8));
      gtk_box_pack_start(b2,GTK_WIDGET(b1),FALSE,FALSE,0);
 
-     gtk_object_ref(GTK_OBJECT(usedef));
-     gtk_object_ref(GTK_OBJECT(typesel));
+     g_object_ref(usedef);
+     g_object_ref(typesel);
 
      gtk_widget_show_all(GTK_WIDGET(b2));
 
@@ -339,8 +343,8 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
      *type_id = combo_selected_index(COMBO(typesel)) - 1;
 
      g_free(lsd);
-     gtk_object_unref(GTK_OBJECT(typesel));
-     gtk_object_unref(GTK_OBJECT(usedef));
+     g_object_unref(typesel);
+     g_object_unref(usedef);
      return filename;
      
 }
@@ -432,13 +436,13 @@ static void mainwindow_destroy(GtkObject *obj)
 					 window_geometry_stack);
      }
 
-     parent_class->destroy(obj);
+     GTK_OBJECT_CLASS(mainwindow_parent_class)->destroy(obj);
 }
 
 static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
 {
      Mainwindow *w = MAINWINDOW ( widget );
-     GtkWidgetClass *pcw = GTK_WIDGET_CLASS(parent_class);
+     GtkWidgetClass *pcw = GTK_WIDGET_CLASS(mainwindow_parent_class);
      if (change_check(w)) return TRUE;
      if (playing_document == w->doc) player_stop();
      geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
@@ -448,11 +452,13 @@ static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
 
 static void mainwindow_realize(GtkWidget *widget)
 {
-     if (GTK_WIDGET_CLASS(parent_class)->realize) 
-	  GTK_WIDGET_CLASS(parent_class)->realize(widget);
-     if (!icon) icon = gdk_pixmap_create_from_xpm_d(widget->window,NULL,NULL,
+     GdkWindow *win;
+     if (GTK_WIDGET_CLASS(mainwindow_parent_class)->realize) 
+	  GTK_WIDGET_CLASS(mainwindow_parent_class)->realize(widget);
+     win = gtk_widget_get_window(widget);
+     if (!icon) icon = gdk_pixmap_create_from_xpm_d(win,NULL,NULL,
 						    icon_xpm);
-     gdk_window_set_icon(widget->window,NULL,icon,NULL);     
+     gdk_window_set_icon(win,NULL,icon,NULL);     
 
 }
 
@@ -474,7 +480,8 @@ static void do_play(Mainwindow *w, off_t start, off_t end, gboolean loop)
 	  speed_reset = TRUE;
      if (speed_reset) document_stop(w->doc,FALSE);
      if (speed_reset) gtk_adjustment_set_value(w->speed_adj,1.0);
-     document_play(w->doc, start, end, loop, w->speed_adj->value);
+     document_play(w->doc, start, end, loop,
+		   gtk_adjustment_get_value(w->speed_adj));
      update_desc(w);
 }
 
@@ -510,7 +517,7 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 	  return TRUE;
      }
      if (w->doc == NULL) 
-          return GTK_WIDGET_CLASS(parent_class)->key_press_event(widget,event);
+          return GTK_WIDGET_CLASS(mainwindow_parent_class)->key_press_event(widget,event);
      if ((event->state & GDK_CONTROL_MASK))
 	  switch (event->keyval) {
 	  case GDK_0: mainwindow_toggle_mark(w,"0"); return TRUE;
@@ -645,7 +652,7 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 			       (w->doc->viewend+w->doc->viewstart)/2);
 	       return TRUE;
 	  }
-     return GTK_WIDGET_CLASS(parent_class)->key_press_event(widget,event);
+     return GTK_WIDGET_CLASS(mainwindow_parent_class)->key_press_event(widget,event);
 }
 
 static void urldecode(char *str)
@@ -682,12 +689,13 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 					  guint info, guint t)
 {
      gchar *c,*d,*e,*f;
-     if (selection_data->length > 0) {
+     gint len = gtk_selection_data_get_length(selection_data);
+     if (len > 0) {
 	  
 	  /* Copy and add extra null for safety */
-	  c = g_malloc(selection_data->length+1);
-	  memcpy(c,selection_data->data,selection_data->length);
-	  c[selection_data->length] = 0;
+	  c = g_malloc(len+1);
+	  memcpy(c,gtk_selection_data_get_data(selection_data),len);
+	  c[len] = 0;
 
 	  gtk_drag_finish(dc, TRUE, FALSE, t);
 	  
@@ -721,10 +729,9 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 	  gtk_drag_finish(dc, FALSE, FALSE, t);
 }
 
-static void mainwindow_class_init(GtkObjectClass *klass)
+static void mainwindow_class_init(MainwindowClass *klass)
 {
-     parent_class = gtk_type_class(gtk_window_get_type());
-     klass->destroy = mainwindow_destroy;
+     GTK_OBJECT_CLASS(klass)->destroy = mainwindow_destroy;
      GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
      GTK_WIDGET_CLASS(klass)->realize = mainwindow_realize;
      GTK_WIDGET_CLASS(klass)->key_press_event = mainwindow_keypress;     
@@ -1395,13 +1402,14 @@ static void help_readme(GtkMenuItem *menuitem, gpointer user_data)
 	g_free(c);
 if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 {
-     pfd = pango_font_description_copy_static(GTK_WIDGET(mw)->style->font_desc);
+     GtkStyle *style = gtk_widget_get_style(GTK_WIDGET(mw));
+     pfd = pango_font_description_copy_static(style->font_desc);
      pango_font_description_set_family_static(pfd, "Monospace");
      gtk_widget_modify_font(label2, pfd);
      pango_font_description_free(pfd);
 }
 	gtk_container_add (GTK_CONTAINER (viewport1), label2);
-	GTK_WIDGET_SET_FLAGS (label2, GTK_CAN_FOCUS);
+	gtk_widget_set_can_focus(label2,TRUE);
 	gtk_label_set_justify (GTK_LABEL (label2), GTK_JUSTIFY_LEFT);
 	gtk_label_set_line_wrap (GTK_LABEL (label2), TRUE);
 	gtk_misc_set_alignment (GTK_MISC (label2), 0, 0);
@@ -1429,10 +1437,9 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 				 (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (button, "clicked", ag, GDK_Escape, 0, 
 				 (GtkAccelFlags) 0);
-     GTK_WIDGET_SET_FLAGS (button, GTK_CAN_DEFAULT);
-     gtk_signal_connect_object(GTK_OBJECT(button),"clicked",
-			       (GtkSignalFunc)gtk_widget_destroy,
-			       GTK_OBJECT(window));
+     gtk_widget_set_can_default(button,TRUE);
+     g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_widget_destroy),
+			      window);
      gtk_box_pack_start (GTK_BOX (box2), button, TRUE, TRUE, 0);
      gtk_widget_show (button);
 
@@ -1497,8 +1504,7 @@ gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KP_Enter, 0, (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_Return, 0, (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_Escape, 0, (GtkAccelFlags) 0);
-     gtk_signal_connect_object(GTK_OBJECT(c),"clicked",
-			       (GtkSignalFunc)gtk_widget_destroy,GTK_OBJECT(a));
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      gtk_widget_show(c);
      
@@ -1578,14 +1584,15 @@ static void effects_sandwich(GtkMenuItem *menuitem, gpointer user_data)
 static void view_timescale(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
-     chunk_view_set_timescale(w->view, checkmenuitem->active);
+     chunk_view_set_timescale(w->view,
+			      gtk_check_menu_item_get_active(checkmenuitem));
 }
 
 static void view_horizoom(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      if (w->hzoom_icon == NULL) return;
-     if (checkmenuitem->active) {
+     if (gtk_check_menu_item_get_active(checkmenuitem)) {
 	  gtk_widget_show(w->hzoom_icon);
 	  gtk_widget_show(w->hzoom_slider);
      } else {
@@ -1598,7 +1605,7 @@ static void view_vertzoom(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      if (w->vzoom_icon == NULL) return;
-     if (checkmenuitem->active) {
+     if (gtk_check_menu_item_get_active(checkmenuitem)) {
 	  gtk_widget_show(w->vzoom_icon);
 	  gtk_widget_show(w->vzoom_slider);
 	  gtk_widget_show(GTK_WIDGET(w->vzoom_label));
@@ -1613,7 +1620,7 @@ static void view_speed(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      if (w->speed_icon == NULL) return;
-     if (checkmenuitem->active) {
+     if (gtk_check_menu_item_get_active(checkmenuitem)) {
 	  gtk_widget_show(w->speed_icon);
 	  gtk_widget_show(w->speed_slider);
 	  if (w->show_labels) gtk_widget_show(GTK_WIDGET(w->speed_label));
@@ -1627,12 +1634,12 @@ static void view_speed(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 static void view_sliderlabels(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     w->show_labels = checkmenuitem->active;
+     w->show_labels = gtk_check_menu_item_get_active(checkmenuitem);
      if (w->vzoom_slider == NULL) return;
      if (w->show_labels) {
-	  if (GTK_WIDGET_VISIBLE(w->vzoom_slider))
+	  if (gtk_widget_get_visible(w->vzoom_slider))
 	       gtk_widget_show(GTK_WIDGET(w->vzoom_label));
-	  if (GTK_WIDGET_VISIBLE(w->speed_slider))
+	  if (gtk_widget_get_visible(w->speed_slider))
 	       gtk_widget_show(GTK_WIDGET(w->speed_label));
      } else {
 	  gtk_widget_hide(GTK_WIDGET(w->vzoom_label));
@@ -1643,7 +1650,7 @@ static void view_sliderlabels(GtkCheckMenuItem *checkmenuitem, gpointer user_dat
 static void view_bufpos(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     w->view->show_bufpos = checkmenuitem->active;
+     w->view->show_bufpos = gtk_check_menu_item_get_active(checkmenuitem);
      gtk_widget_queue_draw(GTK_WIDGET(w->view));
 }
 
@@ -2202,14 +2209,14 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Load a file from disk"),"X",b,GTK_SIGNAL_FUNC(file_open),w);
+	  _("Load a file from disk"),"X",b,G_CALLBACK(file_open),w);
      p = gdk_pixmap_colormap_create_from_xpm_d(
 	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
 	  button_save_xpm);
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Save the current file to disk"),"X",b,GTK_SIGNAL_FUNC(file_save),w);
+	  _("Save the current file to disk"),"X",b,G_CALLBACK(file_save),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items,r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
      p = gdk_pixmap_colormap_create_from_xpm_d(
@@ -2218,7 +2225,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Undo the last change"),"X",b,GTK_SIGNAL_FUNC(edit_undo),w);
+	  _("Undo the last change"),"X",b,G_CALLBACK(edit_undo),w);
      w->need_undo_items = g_list_append(w->need_undo_items, r);
      p = gdk_pixmap_colormap_create_from_xpm_d(
 	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
@@ -2226,7 +2233,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Redo the last undo operation"),"X",b,GTK_SIGNAL_FUNC(edit_redo),
+	  _("Redo the last undo operation"),"X",b,G_CALLBACK(edit_redo),
 	  w);
      w->need_redo_items = g_list_append(w->need_redo_items, r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
@@ -2236,7 +2243,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Cut out the current selection"),"X",b,GTK_SIGNAL_FUNC(edit_cut),w);
+	  _("Cut out the current selection"),"X",b,G_CALLBACK(edit_cut),w);
      w->need_selection_items = g_list_append(w->need_selection_items, r);
      p = gdk_pixmap_colormap_create_from_xpm_d(
 	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
@@ -2244,7 +2251,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Copy the current selection"),"X",b,GTK_SIGNAL_FUNC(edit_copy),w);
+	  _("Copy the current selection"),"X",b,G_CALLBACK(edit_copy),w);
      w->need_selection_items = g_list_append(w->need_selection_items, r);
      p = gdk_pixmap_colormap_create_from_xpm_d(
 	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
@@ -2252,7 +2259,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Paste at cursor position"),"X",b,GTK_SIGNAL_FUNC(edit_paste),w);
+	  _("Paste at cursor position"),"X",b,G_CALLBACK(edit_paste),w);
      w->need_clipboard_items = g_list_append(w->need_clipboard_items, r);
      p = gdk_pixmap_colormap_create_from_xpm_d(
 	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
@@ -2261,7 +2268,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
 	  _("Paste, overwriting the data after the cursor position"),"X",b,
-	  GTK_SIGNAL_FUNC(edit_pasteover),w);
+	  G_CALLBACK(edit_pasteover),w);
      w->need_clipboard_items = g_list_append(w->need_clipboard_items, r);
      gtk_widget_set_sensitive(r,FALSE);
      p = gdk_pixmap_colormap_create_from_xpm_d(
@@ -2270,7 +2277,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Delete the selection"),"X",b,GTK_SIGNAL_FUNC(edit_delete),w);
+	  _("Delete the selection"),"X",b,G_CALLBACK(edit_delete),w);
      w->need_selection_items = g_list_append(w->need_selection_items, r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
      p = gdk_pixmap_colormap_create_from_xpm_d(
@@ -2280,7 +2287,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
 	  _("Set selection start to cursor position"),"X",b,
-	  GTK_SIGNAL_FUNC(edit_selstartcursor),w);
+	  G_CALLBACK(edit_selstartcursor),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items, r);
      p = gdk_pixmap_colormap_create_from_xpm_d(
 	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
@@ -2289,7 +2296,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
 	  _("Set selection end to cursor position"),"X",b,
-	  GTK_SIGNAL_FUNC(edit_selendcursor),w);
+	  G_CALLBACK(edit_selendcursor),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items, r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
      p = gdk_pixmap_colormap_create_from_xpm_d(
@@ -2299,7 +2306,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
 	  _("Play from cursor position"),"X",b,
-	  GTK_SIGNAL_FUNC(edit_play),w);
+	  G_CALLBACK(edit_play),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items, r);
      p = gdk_pixmap_colormap_create_from_xpm_d
        (NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
@@ -2308,7 +2315,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
 	  _("Play selected area"),"X",b,
-	  GTK_SIGNAL_FUNC(edit_playselection),w);
+	  G_CALLBACK(edit_playselection),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items,r);
      p = gdk_pixmap_colormap_create_from_xpm_d(
 	  NULL, gtk_widget_get_colormap(GTK_WIDGET(w)), &bmp, NULL,
@@ -2317,7 +2324,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
 	  _("Stop playing"),"X",b,
-	  GTK_SIGNAL_FUNC(edit_stop),w);
+	  G_CALLBACK(edit_stop),w);
      w->need_chunk_items = g_list_append(w->need_chunk_items, r);
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
      p = gdk_pixmap_colormap_create_from_xpm_d(
@@ -2327,7 +2334,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_TOGGLEBUTTON,NULL,NULL,
 	  _("Loop mode (play over and over)"),"X",b,
-	  GTK_SIGNAL_FUNC(loopmode_toggle),&(w->loopmode));
+	  G_CALLBACK(loopmode_toggle),&(w->loopmode));
      if ( inifile_get_gboolean("loopMode",FALSE) ) 
 	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
      p = gdk_pixmap_colormap_create_from_xpm_d(
@@ -2337,7 +2344,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_TOGGLEBUTTON,NULL,NULL,
 	  _("Keep view and playback together"),"X",b,
-	  GTK_SIGNAL_FUNC(followmode_toggle),w);
+	  G_CALLBACK(followmode_toggle),w);
      if ( inifile_get_gboolean("followMode",FALSE) ) {
 	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
 	  w->followmode = TRUE;
@@ -2350,7 +2357,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_TOGGLEBUTTON,NULL,NULL,
 	  _("Auto return to playback start"),"X",b,
-	  GTK_SIGNAL_FUNC(bouncemode_toggle),w);
+	  G_CALLBACK(bouncemode_toggle),w);
      if ( inifile_get_gboolean("bounceMode",FALSE) ) {
 	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
 	  w->bouncemode = TRUE;
@@ -2363,7 +2370,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Record"),"X",b,GTK_SIGNAL_FUNC(edit_record),w);
+	  _("Record"),"X",b,G_CALLBACK(edit_record),w);
      gtk_widget_set_sensitive(r,input_supported());
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
      p = gdk_pixmap_colormap_create_from_xpm_d(
@@ -2372,47 +2379,40 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      b = gtk_pixmap_new(p, bmp);
      r = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(t),GTK_TOOLBAR_CHILD_BUTTON,NULL,NULL,
-	  _("Launch mixer"),"X",b,GTK_SIGNAL_FUNC(launch_mixer),w);     
+	  _("Launch mixer"),"X",b,G_CALLBACK(launch_mixer),w);     
      return t;
 }
-
-static gboolean setting_zoom_flag = FALSE;
 
 static void mainwindow_view_changed(Document *d, gpointer user_data)
 {
      float max_samp,min_samp,current_samp;
+     gdouble page_size = d->viewend - d->viewstart, zoom_page = 0.2;
+     GtkAllocation al;
      Mainwindow *w = MAINWINDOW(user_data);
-     w->view_adj->page_size = (d->viewend - d->viewstart);
-     w->view_adj->upper = d->chunk->length;
-     w->view_adj->value = d->viewstart;
-     w->view_adj->step_increment = 16;
-     w->view_adj->page_increment = w->view_adj->page_size / 2;     
-     gtk_adjustment_changed ( w->view_adj );
-     setting_zoom_flag = TRUE;
+     gtk_adjustment_configure ( w->view_adj, d->viewstart, 0, d->chunk->length,
+				16, page_size / 2, page_size );
+     gtk_widget_get_allocation(GTK_WIDGET(w->view),&al);
      max_samp = w->doc->chunk->length;
-     min_samp = GTK_WIDGET(w->view)->allocation.width;
+     min_samp = al.width;
      current_samp = w->doc->viewend - w->doc->viewstart;
      if (current_samp <= min_samp) {
 	  if (current_samp < w->doc->chunk->length) {
 	       /* We are zoomed in as far as the slider allows, or longer, so 
 		* set it to max */
-	       w->zoom_adj->value = 1.0;
-	       w->zoom_adj->page_size = 0.2;
+	       w->zoom_pos = 1.0;
 	       set_sensitive(w->zoom_items,TRUE);
 	  } else {
 	       /* We're viewing the whole chunk and can't zoom in or out */
-	       w->zoom_adj->value = 0.0;
-	       w->zoom_adj->page_size = 1.2;
+	       w->zoom_pos = 0.0;
+	       zoom_page = 1.2;
 	       set_sensitive(w->zoom_items,FALSE);
 	  }
      } else {
-	  w->zoom_adj->value = 
-	       log(current_samp/max_samp)/log(min_samp/max_samp);
-	  w->zoom_adj->page_size = 0.2;
+	  w->zoom_pos = log(current_samp/max_samp)/log(min_samp/max_samp);
 	  set_sensitive(w->zoom_items,TRUE);
      }
-     gtk_adjustment_changed ( w->zoom_adj );
-     setting_zoom_flag = FALSE;
+     gtk_adjustment_set_page_size(w->zoom_adj,zoom_page);
+     gtk_adjustment_set_value(w->zoom_adj,w->zoom_pos);
      update_desc(w);
 }
 
@@ -2447,8 +2447,11 @@ static void mainwindow_value_changed(GtkAdjustment *adjustment,
 {
      Document *d = MAINWINDOW(user_data)->doc;
      off_t s,e;
-     s = (off_t)adjustment->value;
-     e = (off_t)(adjustment->value + adjustment->page_size);
+     gdouble value = gtk_adjustment_get_value(adjustment);
+     s = (off_t)value;
+     e = (off_t)(value + gtk_adjustment_get_page_size(adjustment));
+     /* Set by mainwindow_view_changed */
+     if (s == d->viewstart && e == d->viewend) return;
      /* Due to rounding, these can become out of range.  */
      if (s < 0) s = 0;
      if (e <= s) e = s+1; else if (e > d->chunk->length) e = d->chunk->length;
@@ -2460,14 +2463,19 @@ static void mainwindow_zoom_changed(GtkAdjustment *adjustment,
 {
      gboolean follow_cursor;
      float max_samp,min_samp,target_samp,current_samp;
+     GtkAllocation al;
      Mainwindow *w = MAINWINDOW(user_data);
+     gdouble value = gtk_adjustment_get_value(adjustment);
 
      /* puts("mainwindow_zoom_changed"); */
-     if (setting_zoom_flag) return;
+     /* Set by mainwindow_view_changed. A flag isn't enough: if the user moved
+      * the slider, GTK runs this function again after it returns. */
+     if (value == w->zoom_pos) return;
+     gtk_widget_get_allocation(GTK_WIDGET(w->view),&al);
      current_samp = w->doc->viewend - w->doc->viewstart;
-     min_samp = GTK_WIDGET(w->view)->allocation.width;
+     min_samp = al.width;
      max_samp = w->doc->chunk->length;
-     target_samp = max_samp * pow(min_samp/max_samp,adjustment->value);
+     target_samp = max_samp * pow(min_samp/max_samp,value);
      follow_cursor = target_samp <= current_samp;
      document_zoom(w->doc,current_samp/target_samp,follow_cursor);
 }
@@ -2479,9 +2487,10 @@ static void mainwindow_vertical_zoom_changed(GtkAdjustment *adjustment,
      Mainwindow *w = MAINWINDOW(user_data);
      gchar c[32],d[32];
      int ndec;
-     s = pow(100.0, adjustment->value);
+     gdouble value = gtk_adjustment_get_value(adjustment);
+     s = pow(100.0, value);
      chunk_view_set_scale(w->view, s);
-     ndec = 3-(int)(adjustment->value*2.0);
+     ndec = 3-(int)(value*2.0);
      if (ndec > 0) {
 	  g_snprintf(d,sizeof(d),"V: %%.0%df",ndec);
 	  g_snprintf(c,sizeof(c),d,(float) s);
@@ -2497,7 +2506,7 @@ static void mainwindow_speed_changed(GtkAdjustment *adjustment,
      Mainwindow *w = MAINWINDOW(user_data);
      gchar c[32];
      gfloat f;
-     f = adjustment->value;
+     f = gtk_adjustment_get_value(adjustment);
      if (w->doc == playing_document)
 	  player_set_speed(f);
     g_snprintf(c,sizeof(c),"S: %d%%",(int)(f*100.0+0.5));
@@ -2572,33 +2581,30 @@ static void mainwindow_init(Mainwindow *obj)
 					  INI_SETTING_TIMESCALE_DEFAULT));
      obj->view->show_bufpos = inifile_get_gboolean
 	  (INI_SETTING_BUFPOS,INI_SETTING_BUFPOS_DEFAULT);
-     gtk_signal_connect( GTK_OBJECT(obj->view), "double-click",
-			 GTK_SIGNAL_FUNC(mainwindow_view_double_click), obj);
+     g_signal_connect( obj->view, "double-click",
+		       G_CALLBACK(mainwindow_view_double_click), obj);
      obj->view_adj = GTK_ADJUSTMENT( gtk_adjustment_new ( 0,0,0,0,0,0 ));
-     gtk_signal_connect( GTK_OBJECT(obj->view_adj), "value-changed", 
-			 GTK_SIGNAL_FUNC(mainwindow_value_changed), obj);
+     g_signal_connect( obj->view_adj, "value-changed",
+		       G_CALLBACK(mainwindow_value_changed), obj);
      obj->zoom_adj = GTK_ADJUSTMENT( gtk_adjustment_new ( 0, 0, 1.2,0.01, 0.1, 
 							  0.2 ));
-     gtk_signal_connect( GTK_OBJECT(obj->zoom_adj), "value-changed",
-			 GTK_SIGNAL_FUNC(mainwindow_zoom_changed), obj);
+     g_signal_connect( obj->zoom_adj, "value-changed",
+		       G_CALLBACK(mainwindow_zoom_changed), obj);
      vzoom_max = inifile_get_guint32("vzoomMax",100);
      if (vzoom_max < 1 || vzoom_max > MAINWINDOW_VZOOM_MAX) vzoom_max = 100;
      obj->vertical_zoom_adj = 
        GTK_ADJUSTMENT(gtk_adjustment_new ( 0, 0, 0.2 + log (vzoom_max) / log (100.0), 0.01, 0.1, 0.2 ));
-     gtk_signal_connect( GTK_OBJECT(obj->vertical_zoom_adj), "value-changed",
-			 GTK_SIGNAL_FUNC(mainwindow_vertical_zoom_changed),
-			 obj);
+     g_signal_connect( obj->vertical_zoom_adj, "value-changed",
+		       G_CALLBACK(mainwindow_vertical_zoom_changed), obj);
      obj->speed_adj =
 	  GTK_ADJUSTMENT(gtk_adjustment_new(1.0,0.0,2.2,0.01,0.1,0.2));
-     gtk_signal_connect(GTK_OBJECT(obj->speed_adj),"value-changed",
-			GTK_SIGNAL_FUNC(mainwindow_speed_changed),
-			obj);
+     g_signal_connect(obj->speed_adj,"value-changed",
+		      G_CALLBACK(mainwindow_speed_changed),obj);
 
      obj->statusbar = STATUSBAR(status_bar_new());
-     gtk_signal_connect(GTK_OBJECT(obj->statusbar),"progress_begin",
-			GTK_SIGNAL_FUNC(procstart),obj);
-     gtk_signal_connect(GTK_OBJECT(obj->statusbar),"progress_end",
-			GTK_SIGNAL_FUNC(procend),obj);
+     g_signal_connect(obj->statusbar,"progress_begin",G_CALLBACK(procstart),
+		      obj);
+     g_signal_connect(obj->statusbar,"progress_end",G_CALLBACK(procend),obj);
      obj->loopmode = inifile_get_gboolean("loopMode",FALSE);
      obj->bouncemode = FALSE; /* Set to true by create_toolbar */
      obj->sensitive = TRUE;
@@ -2661,7 +2667,7 @@ static void mainwindow_init(Mainwindow *obj)
 		      GTK_EXPAND|GTK_FILL|GTK_SHRINK,0,0);
 
      c = gtk_vscale_new ( obj->zoom_adj );
-     gtk_signal_connect(GTK_OBJECT(c),"button_press_event",GTK_SIGNAL_FUNC(hzoom_scale_press),obj);
+     g_signal_connect(c,"button_press_event",G_CALLBACK(hzoom_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      gtk_table_attach(GTK_TABLE(b),c,2,3,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
@@ -2669,7 +2675,7 @@ static void mainwindow_init(Mainwindow *obj)
      obj->hzoom_slider = c;
 
      c = gtk_vscale_new ( obj->vertical_zoom_adj );
-     gtk_signal_connect(GTK_OBJECT(c),"button_press_event",GTK_SIGNAL_FUNC(vzoom_scale_press),obj);
+     g_signal_connect(c,"button_press_event",G_CALLBACK(vzoom_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      gtk_table_attach(GTK_TABLE(b),c,1,2,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
@@ -2677,7 +2683,7 @@ static void mainwindow_init(Mainwindow *obj)
      obj->vzoom_slider = c;
 
      c = gtk_vscale_new ( obj->speed_adj );
-     gtk_signal_connect(GTK_OBJECT(c),"button_press_event",GTK_SIGNAL_FUNC(speed_scale_press),obj);
+     g_signal_connect(c,"button_press_event",G_CALLBACK(speed_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),2);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      /* gtk_range_set_update_policy(GTK_RANGE(c),GTK_UPDATE_DELAYED); */
@@ -2744,25 +2750,9 @@ static void mainwindow_init(Mainwindow *obj)
 		       GDK_ACTION_COPY | GDK_ACTION_MOVE);
 }
 
-GtkType mainwindow_get_type(void)
-{
-static GtkType id=0;
-if (!id) {
-	GtkTypeInfo info = {
-	     "Mainwindow",
-	     sizeof(Mainwindow),
-	     sizeof(MainwindowClass),
-	     (GtkClassInitFunc) mainwindow_class_init,
-	     (GtkObjectInitFunc) mainwindow_init 
-	};
-	id=gtk_type_unique(gtk_window_get_type(),&info);
-	}
-return id;
-}
-
 GtkWidget *mainwindow_new(void)
 {
-     return GTK_WIDGET( gtk_type_new(mainwindow_get_type()) );
+     return GTK_WIDGET( g_object_new(mainwindow_get_type(),NULL) );
 }
 
 GtkWidget *mainwindow_new_with_file(char *filename, gboolean log)

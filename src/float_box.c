@@ -28,15 +28,12 @@
 #include "main.h"
 #include "gettext.h"
 
-static GtkEntryClass *parent_class;
+G_DEFINE_TYPE(Floatbox,floatbox,GTK_TYPE_ENTRY)
 
 enum {
      NUMCHANGED_SIGNAL,
      LAST_SIGNAL
 };
-
-#include "float_box_marsh.c"
-#define gtk_marshal_NONE__FLOAT gtk_marshal_VOID__FLOAT
 
 static guint floatbox_signals[LAST_SIGNAL] = { 0 };
 
@@ -57,7 +54,8 @@ static void floatbox_activate(GtkEntry *editable)
 	  floatbox_set(FLOATBOX(editable),f);
      else
 	  floatbox_update_text(FLOATBOX(editable));
-     if (parent_class->activate) parent_class->activate(editable);
+     if (GTK_ENTRY_CLASS(floatbox_parent_class)->activate)
+	  GTK_ENTRY_CLASS(floatbox_parent_class)->activate(editable);
 }
 
 static gint floatbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
@@ -71,44 +69,26 @@ static gint floatbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
 	 f<=gtk_adjustment_get_upper(b->adj)) {
 	  floatbox_set(b,f);
      }
-     return GTK_WIDGET_CLASS(parent_class)->focus_out_event(widget,event);
+     return GTK_WIDGET_CLASS(floatbox_parent_class)->focus_out_event(widget,event);
 }
 
 static void floatbox_class_init(FloatboxClass *klass)
 {
-     parent_class = gtk_type_class(gtk_entry_get_type());
-
      GTK_ENTRY_CLASS(klass)->activate = floatbox_activate;
      GTK_WIDGET_CLASS(klass)->focus_out_event = floatbox_focus_out;
      klass->numchange=NULL;
 
      floatbox_signals[NUMCHANGED_SIGNAL] = 
-	  gtk_signal_new("numchanged",GTK_RUN_FIRST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(FloatboxClass,numchange),
-			 gtk_marshal_NONE__FLOAT,GTK_TYPE_NONE,1,
-			 GTK_TYPE_FLOAT);
+	  g_signal_new("numchanged", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(FloatboxClass,numchange),
+		       NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_FLOAT);
 }
 
 static void floatbox_init(Floatbox *fbox)
 {
      gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
      fbox->adj = NULL;
-}
-
-GtkType floatbox_get_type(void)
-{
-     static GtkType id=0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "Floatbox",
-	       sizeof(Floatbox),
-	       sizeof(FloatboxClass),
-	       (GtkClassInitFunc) floatbox_class_init,
-	       (GtkObjectInitFunc) floatbox_init };
-	  id=gtk_type_unique(gtk_entry_get_type(),&info);
-     }
-     return id;
 }
 
 void floatbox_set(Floatbox *box, float val)
@@ -129,13 +109,13 @@ void floatbox_set(Floatbox *box, float val)
      }
      box->val=val;
      floatbox_update_text(box);
-     gtk_signal_emit(GTK_OBJECT(box),floatbox_signals[NUMCHANGED_SIGNAL],box->val);
+     g_signal_emit(box,floatbox_signals[NUMCHANGED_SIGNAL],0,box->val);
 }
 
 GtkWidget *floatbox_new(float val)
 {
      Floatbox *box;
-     box=gtk_type_new(floatbox_get_type());
+     box=g_object_new(floatbox_get_type(),NULL);
      box->val = val-1.0; /* To force update */
      floatbox_set(box,val);
      return GTK_WIDGET(box);
@@ -181,10 +161,9 @@ gboolean floatbox_check_limit(Floatbox *box, float lowest, float highest,
 static void floatbox_adj_changed(GtkAdjustment *adjustment, gpointer user_data)
 {
      Floatbox *box = FLOATBOX(user_data);
-     box->val = box->adj->value;
+     box->val = gtk_adjustment_get_value(box->adj);
      floatbox_update_text(box);
-     gtk_signal_emit(GTK_OBJECT(box),floatbox_signals[NUMCHANGED_SIGNAL],
-		     box->val);     
+     g_signal_emit(box,floatbox_signals[NUMCHANGED_SIGNAL],0,box->val);     
 }
 
 GtkWidget *floatbox_create_scale(Floatbox *box, float minval, float maxval)
@@ -198,8 +177,8 @@ GtkWidget *floatbox_create_scale(Floatbox *box, float minval, float maxval)
 						       (maxval-minval)/100.0,
 						       (maxval-minval)/4.0,
 						       (maxval-minval)/10.0));
-	  gtk_signal_connect(GTK_OBJECT(box->adj),"value_changed",
-			     GTK_SIGNAL_FUNC(floatbox_adj_changed),box);
+	  g_signal_connect(box->adj,"value_changed",
+			   G_CALLBACK(floatbox_adj_changed),box);
 	  gtk_adjustment_set_value(box->adj,box->val);
      }
      w = gtk_hscale_new(box->adj);

@@ -30,6 +30,8 @@
 #include "float_box.h"
 #include "gettext.h"
 
+G_DEFINE_TYPE(VolumeDialog,volume_dialog,effect_dialog_get_type())
+
 
 static Chunk *volume_dialog_apply_proc(Chunk *chunk, StatusBar *bar, 
 				       gpointer user_data)
@@ -71,7 +73,7 @@ static void findtop(VolumeDialog *v)
      if (d == NULL) return;
      stopped = document_parse(d,findtop_proc,FALSE,TRUE,
 			      _("Calculating peak volume..."));
-     gdk_window_raise(GTK_WIDGET(EFFECT_DIALOG(v)->eb)->window);
+     gdk_window_raise(gtk_widget_get_window(GTK_WIDGET(EFFECT_DIALOG(v)->eb)));
      /* Read error or Esc */
      if (stopped && peak < 1.0) return;
      f = 100.0 * maximum_float_value(&(d->chunk->format)) / peak;
@@ -113,29 +115,12 @@ static void volume_dialog_init(VolumeDialog *v)
      b = gtk_alignment_new(0,1,0,0);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_button_new_with_label(_("Find top volume"));
-     gtk_signal_connect_object(GTK_OBJECT(c),"clicked",
-			       GTK_SIGNAL_FUNC(findtop),GTK_OBJECT(v));
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(findtop),v);
      gtk_container_add(GTK_CONTAINER(b),c);
      gtk_widget_show_all(a);
 }
 
-static void volume_dialog_class_init(EffectDialogClass *klass)
+static void volume_dialog_class_init(VolumeDialogClass *klass)
 {
-     klass->apply = volume_dialog_apply;
-}
-
-GtkType volume_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "VolumeDialog",
-	       sizeof(VolumeDialog),
-	       sizeof(VolumeDialogClass),
-	       (GtkClassInitFunc) volume_dialog_class_init,
-	       (GtkObjectInitFunc) volume_dialog_init
-	  };
-	  id = gtk_type_unique(effect_dialog_get_type(),&info);
-     }
-     return id;
+     EFFECT_DIALOG_CLASS(klass)->apply = volume_dialog_apply;
 }

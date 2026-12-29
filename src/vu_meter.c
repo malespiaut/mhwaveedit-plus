@@ -26,6 +26,8 @@
 #include "main.h"
 #include "vu_meter.h"
 
+G_DEFINE_TYPE(VuMeter,vu_meter,GTK_TYPE_DRAWING_AREA)
+
 static void vu_meter_size_request(GtkWidget *widget, GtkRequisition *req)
 {
      req->width = 80;
@@ -37,44 +39,56 @@ static void draw_meter_line(VuMeter *v, GdkGC *gc)
      guint w,h;
      gfloat ang = (0.75-0.5*v->value)*3.1415;
      gfloat len;
-     w = GTK_WIDGET(v)->allocation.width;
-     h = GTK_WIDGET(v)->allocation.height;
+     GtkAllocation al;
+
+     gtk_widget_get_allocation(GTK_WIDGET(v),&al);
+     w = al.width;
+     h = al.height;
      len = ((gfloat)h)*0.8;
-     gdk_draw_line(GTK_WIDGET(v)->window,gc,w/2,h,
+     gdk_draw_line(gtk_widget_get_window(GTK_WIDGET(v)),gc,w/2,h,
 		   w/2+(gint)(len*cos(ang)),h-(gint)(len*sin(ang)));     
 }
 
 static void draw_black_arc(VuMeter *v)
 {
      GtkWidget *widget = GTK_WIDGET(v);
-     gdk_draw_arc(widget->window,widget->style->black_gc,1,
-		  widget->allocation.width/2-15,
-		  widget->allocation.height-15,30,30,0,180*64);
+     GtkAllocation al;
+
+     gtk_widget_get_allocation(widget,&al);
+     gdk_draw_arc(gtk_widget_get_window(widget),
+		  gtk_widget_get_style(widget)->black_gc,1,
+		  al.width/2-15,
+		  al.height-15,30,30,0,180*64);
 }
 
 static gint vu_meter_expose(GtkWidget *widget, GdkEventExpose *event)
 {
      VuMeter *vu = VU_METER(widget);
+     GdkWindow *win = gtk_widget_get_window(widget);
+     GtkStyle *style = gtk_widget_get_style(widget);
+     GtkAllocation al;
      guint w,h;
      gfloat len;
-     w = widget->allocation.width;
-     h = widget->allocation.height;
+
+     gtk_widget_get_allocation(widget,&al);
+     w = al.width;
+     h = al.height;
      len = ((gfloat)h)*0.8;
-     gdk_draw_rectangle(widget->window,widget->style->black_gc,0,0,0,w,h);
-     gdk_draw_rectangle(widget->window,widget->style->black_gc,0,1,1,w-2,h-2);
-     gdk_draw_rectangle(widget->window,widget->style->black_gc,0,2,2,w-4,h-4);
-     /* gdk_draw_rectangle(widget->window,widget->style->bg_gc[0],1,3,3,w-6,h-6); */
-     gdk_draw_arc(widget->window,widget->style->white_gc,1,w/2-len,h-len,
+     gdk_draw_rectangle(win,style->black_gc,0,0,0,w,h);
+     gdk_draw_rectangle(win,style->black_gc,0,1,1,w-2,h-2);
+     gdk_draw_rectangle(win,style->black_gc,0,2,2,w-4,h-4);
+     /* gdk_draw_rectangle(win,style->bg_gc[0],1,3,3,w-6,h-6); */
+     gdk_draw_arc(win,style->white_gc,1,w/2-len,h-len,
 		  len*2,len*2,45*64,90*64);
      draw_black_arc(vu);
-     draw_meter_line(vu,widget->style->black_gc);
+     draw_meter_line(vu,style->black_gc);
      return TRUE;
 }
 
-static void vu_meter_class_init(GtkWidgetClass *klass)
+static void vu_meter_class_init(VuMeterClass *klass)
 {
-     klass->size_request = vu_meter_size_request;
-     klass->expose_event = vu_meter_expose;
+     GTK_WIDGET_CLASS(klass)->size_request = vu_meter_size_request;
+     GTK_WIDGET_CLASS(klass)->expose_event = vu_meter_expose;
 }
 
 static void vu_meter_init(VuMeter *v)
@@ -83,26 +97,10 @@ static void vu_meter_init(VuMeter *v)
      v->goal = 0.0;
 }
 
-GtkType vu_meter_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "VuMeter",
-	       sizeof(VuMeter),
-	       sizeof(VuMeterClass),
-	       (GtkClassInitFunc) vu_meter_class_init,
-	       (GtkObjectInitFunc) vu_meter_init
-	  };
-	  id = gtk_type_unique(gtk_drawing_area_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *vu_meter_new(gfloat value)
 {
      VuMeter *v;
-     v = gtk_type_new(vu_meter_get_type());
+     v = g_object_new(vu_meter_get_type(),NULL);
      v->value = value;
      v->goal = value;
      g_get_current_time(&(v->valuetime));
@@ -121,13 +119,13 @@ static void vu_meter_update_value_real(VuMeter *v, GTimeVal *tv)
 
 static void undraw_value(VuMeter *v)
 {
-     draw_meter_line(v,GTK_WIDGET(v)->style->white_gc);
+     draw_meter_line(v,gtk_widget_get_style(GTK_WIDGET(v))->white_gc);
      draw_black_arc(v);
 }
 
 static void draw_value(VuMeter *v)
 {
-     draw_meter_line(v,GTK_WIDGET(v)->style->black_gc);
+     draw_meter_line(v,gtk_widget_get_style(GTK_WIDGET(v))->black_gc);
 }
 
 void vu_meter_update(VuMeter *v)

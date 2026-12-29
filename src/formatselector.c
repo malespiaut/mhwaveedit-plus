@@ -26,10 +26,12 @@
 #include "inifile.h"
 #include "gettext.h"
 
+G_DEFINE_TYPE(FormatSelector,format_selector,GTK_TYPE_TABLE)
+
 #define DEFAULT_CHANS 2
 #define DEFAULT_RATE 44100
 
-static void format_selector_class_init(GtkObjectClass *klass)
+static void format_selector_class_init(FormatSelectorClass *klass)
 {
 }
 
@@ -49,15 +51,14 @@ static void samplesize_changed(Combo *obj, gpointer user_data)
 			      dataformat_sample_t.bigendian?1:0);
 }
 
-static void format_selector_init(GtkWidget *widget)
+static void format_selector_init(FormatSelector *fs)
 {
-     GtkWidget *a=widget,*b;
-     FormatSelector *fs = FORMAT_SELECTOR(widget);
+     GtkWidget *a=GTK_WIDGET(fs),*b;
      GList *l;
 
-     gtk_table_set_row_spacings(GTK_TABLE(widget),3);
-     gtk_table_set_col_spacings(GTK_TABLE(widget),4);
-     attach_label(_("Sample type: "),widget,1,0);
+     gtk_table_set_row_spacings(GTK_TABLE(a),3);
+     gtk_table_set_col_spacings(GTK_TABLE(a),4);
+     attach_label(_("Sample type: "),a,1,0);
      b = combo_new();
      l = g_list_append(NULL,_("8 bit PCM"));
      l = g_list_append(l, _("16 bit PCM"));
@@ -68,8 +69,8 @@ static void format_selector_init(GtkWidget *widget)
      combo_set_items(COMBO(b),l,0);
      g_list_free(l);
      fs->samplesize_combo = COMBO(b);
-     gtk_signal_connect(GTK_OBJECT(b),"selection_changed",
-			GTK_SIGNAL_FUNC(samplesize_changed),fs);
+     g_signal_connect(b,"selection_changed",G_CALLBACK(samplesize_changed),
+		      fs);
      gtk_table_attach(GTK_TABLE(a),b,1,2,1,2,GTK_FILL,0,0,0);
      attach_label(_("Signedness: "),a,2,0);
      b = combo_new();     
@@ -101,24 +102,8 @@ static void format_selector_init(GtkWidget *widget)
      fs->channel_combo = NULL;
      fs->rate_box = NULL;
 
-     gtk_widget_show_all(widget);
-     gtk_widget_hide(widget);
-}
-
-GtkType format_selector_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "FormatSelector",
-	       sizeof(FormatSelector),
-	       sizeof(FormatSelectorClass),
-	       (GtkClassInitFunc) format_selector_class_init,
-	       (GtkObjectInitFunc) format_selector_init
-	  };
-	  id = gtk_type_unique(gtk_table_get_type(),&info);
-     }
-     return id;
+     gtk_widget_show_all(a);
+     gtk_widget_hide(a);
 }
 
 /* Show channel and sample rate items */
@@ -148,7 +133,7 @@ static void format_selector_show_full(FormatSelector *fs)
 
 GtkWidget *format_selector_new(gboolean show_full)
 {
-     GtkWidget *fs = gtk_type_new(format_selector_get_type());
+     GtkWidget *fs = g_object_new(format_selector_get_type(),NULL);
      if (show_full) format_selector_show_full(FORMAT_SELECTOR(fs));
      return fs;
 }

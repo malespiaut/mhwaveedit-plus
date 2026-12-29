@@ -29,33 +29,38 @@
 #include "main.h"
 #include "um.h"
 
+G_DEFINE_TYPE(EffectDialog,effect_dialog,GTK_TYPE_VBOX)
+
 enum { APPLY_SIGNAL, SETUP_SIGNAL, TARGET_CHANGED_SIGNAL, LAST_SIGNAL };
 static guint effect_dialog_signals[LAST_SIGNAL] = { 0 };
 
-static void effect_dialog_class_init(GtkObjectClass *klass)
+static void effect_dialog_class_init(EffectDialogClass *klass)
 {
-     EFFECT_DIALOG_CLASS(klass)->apply = NULL;
-     EFFECT_DIALOG_CLASS(klass)->setup = NULL;
-     EFFECT_DIALOG_CLASS(klass)->target_changed = NULL;
+     klass->apply = NULL;
+     klass->setup = NULL;
+     klass->target_changed = NULL;
 
      effect_dialog_signals[APPLY_SIGNAL] =
-	  gtk_signal_new("apply",GTK_RUN_LAST,GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(EffectDialogClass,apply),
-			 gtk_marshal_BOOL__NONE,GTK_TYPE_BOOL,0);
+	  g_signal_new("apply", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_LAST,
+		       G_STRUCT_OFFSET(EffectDialogClass,apply),
+		       NULL, NULL, NULL, G_TYPE_BOOLEAN, 0);
      effect_dialog_signals[SETUP_SIGNAL] =
-         gtk_signal_new("setup",GTK_RUN_FIRST,GTK_CLASS_TYPE(klass),
-                        GTK_SIGNAL_OFFSET(EffectDialogClass,setup),
-                        gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
+         g_signal_new("setup", G_OBJECT_CLASS_TYPE(klass),
+		      G_SIGNAL_RUN_FIRST,
+		      G_STRUCT_OFFSET(EffectDialogClass,setup),
+		      NULL, NULL, NULL, G_TYPE_NONE, 0);
      effect_dialog_signals[TARGET_CHANGED_SIGNAL] = 
-	  gtk_signal_new("target-changed",GTK_RUN_FIRST,GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(EffectDialogClass,target_changed),
-			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
+	  g_signal_new("target-changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(EffectDialogClass,target_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 gboolean effect_dialog_apply(EffectDialog *ed)
 {
      gboolean r;
-     gtk_signal_emit(GTK_OBJECT(ed),effect_dialog_signals[APPLY_SIGNAL],&r);
+     g_signal_emit(ed,effect_dialog_signals[APPLY_SIGNAL],0,&r);
      return r;
 }
 
@@ -73,28 +78,11 @@ static void effect_dialog_init(EffectDialog *v)
      gtk_container_set_border_width(GTK_CONTAINER(v),5);
 }
 
-GtkType effect_dialog_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "EffectDialog",
-	       sizeof(EffectDialog),
-	       sizeof(EffectDialogClass),
-	       (GtkClassInitFunc) effect_dialog_class_init,
-	       (GtkObjectInitFunc) effect_dialog_init
-	  };
-	  id = gtk_type_unique(gtk_vbox_get_type(),&info);
-     }
-     return id;
-}
-
 static void effect_dialog_eb_target_changed(DocumentList *dl, 
 					    gpointer user_data)
 {
      /* puts("effect_dialog_eb_target_changed"); */
-     gtk_signal_emit(GTK_OBJECT(user_data),
-		     effect_dialog_signals[TARGET_CHANGED_SIGNAL]);
+     g_signal_emit(user_data,effect_dialog_signals[TARGET_CHANGED_SIGNAL],0);
 }
 
 void effect_dialog_setup(EffectDialog *ed, gchar *effect_name, gpointer eb)
@@ -102,10 +90,9 @@ void effect_dialog_setup(EffectDialog *ed, gchar *effect_name, gpointer eb)
      g_assert(ed->eb == NULL && eb != NULL);
      ed->eb = eb;
      ed->effect_name = effect_name;
-     gtk_signal_connect_while_alive
-	  (GTK_OBJECT(EFFECT_BROWSER(eb)->dl),"document_changed",
-	   GTK_SIGNAL_FUNC(effect_dialog_eb_target_changed),ed,GTK_OBJECT(ed));
-     gtk_signal_emit(GTK_OBJECT(ed),
-                     effect_dialog_signals[SETUP_SIGNAL]);     
+     g_signal_connect_object(EFFECT_BROWSER(eb)->dl,"document_changed",
+			     G_CALLBACK(effect_dialog_eb_target_changed),ed,
+			     0);
+     g_signal_emit(ed,effect_dialog_signals[SETUP_SIGNAL],0);     
 }
 

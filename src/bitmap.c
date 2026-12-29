@@ -26,32 +26,35 @@
 
 #include <string.h>
 
-static GtkWidgetClass *parent_class;
+G_DEFINE_TYPE(Bitmap,bitmap,GTK_TYPE_WIDGET)
 
 static void bitmap_style_set(GtkWidget *widget, GtkStyle *previous_style)
 {
      BITMAP(widget)->update_gc = TRUE;
-     if (parent_class->style_set != NULL)
-	  parent_class->style_set(widget,previous_style);
+     if (GTK_WIDGET_CLASS(bitmap_parent_class)->style_set != NULL)
+	  GTK_WIDGET_CLASS(bitmap_parent_class)->style_set(widget,previous_style);
 }
 
 static gboolean bitmap_expose(GtkWidget *widget, GdkEventExpose *event)
 {
      Bitmap *b = BITMAP(widget);
+     GdkWindow *win = gtk_widget_get_window(widget);
+     GtkStyle *style = gtk_widget_get_style(widget);
+     GtkAllocation al;
      GdkColor cb,cf,c;
      gint af,ab;
      gint allx,ally,allw,allh,ox,oy;
      g_assert(b->bmp != NULL);
      if (b->gc == NULL) {
-	  b->gc = gdk_gc_new(widget->window);
+	  b->gc = gdk_gc_new(win);
 	  b->update_gc = TRUE;
      }
      if (b->update_gc) {
 	  if (b->color_mode == 0) {
 	       gdk_gc_set_rgb_fg_color(b->gc, &b->clr);
 	  } else {
-	       cb = widget->style->bg[0];
-	       cf = widget->style->fg[0];
+	       cb = style->bg[0];
+	       cf = style->fg[0];
 	       af = b->alpha;
 	       ab = 256-af;
 	       c.pixel = 0;
@@ -64,10 +67,11 @@ static gboolean bitmap_expose(GtkWidget *widget, GdkEventExpose *event)
 	  gdk_gc_set_stipple(b->gc, b->bmp);
 	  b->update_gc = FALSE;
      }
-     ox = allx = widget->allocation.x;
-     oy = ally = widget->allocation.y;
-     allw = widget->allocation.width;
-     allh = widget->allocation.height;
+     gtk_widget_get_allocation(widget,&al);
+     ox = allx = al.x;
+     oy = ally = al.y;
+     allw = al.width;
+     allh = al.height;
      if (allw != b->bmpw) 
 	  ox += (allw-b->bmpw) / 2;
      if (allh != b->bmph)
@@ -75,10 +79,10 @@ static gboolean bitmap_expose(GtkWidget *widget, GdkEventExpose *event)
 
      gdk_gc_set_ts_origin(b->gc, ox, oy);
      
-     gdk_draw_rectangle(widget->window, b->gc, TRUE, ox, oy, b->bmpw, b->bmph);
+     gdk_draw_rectangle(win, b->gc, TRUE, ox, oy, b->bmpw, b->bmph);
 
-     if (parent_class->expose_event != NULL)
-	  return parent_class->expose_event(widget,event);
+     if (GTK_WIDGET_CLASS(bitmap_parent_class)->expose_event != NULL)
+	  return GTK_WIDGET_CLASS(bitmap_parent_class)->expose_event(widget,event);
      return FALSE;
 }
 
@@ -93,25 +97,22 @@ static void bitmap_destroy(GtkObject *object)
 	  gdk_bitmap_unref(b->bmp);
 	  b->bmp = NULL;
      }
-     if (GTK_OBJECT_CLASS(parent_class)->destroy != NULL)
-	  GTK_OBJECT_CLASS(parent_class)->destroy(object);
+     if (GTK_OBJECT_CLASS(bitmap_parent_class)->destroy != NULL)
+	  GTK_OBJECT_CLASS(bitmap_parent_class)->destroy(object);
 }
 
-static void bitmap_class_init(GtkObjectClass *klass)
+static void bitmap_class_init(BitmapClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
      GtkObjectClass *oc = GTK_OBJECT_CLASS(klass);
-     parent_class = gtk_type_class(gtk_widget_get_type());
      wc->style_set = bitmap_style_set;
      wc->expose_event = bitmap_expose;
      oc->destroy = bitmap_destroy;
 }
 
-static void bitmap_init(GtkObject *obj)
+static void bitmap_init(Bitmap *b)
 {
-     Bitmap *b = BITMAP(obj);
-
-     gtk_widget_set_has_window(GTK_WIDGET(obj),FALSE);
+     gtk_widget_set_has_window(GTK_WIDGET(b),FALSE);
 
      b->gc = NULL;
      b->bmp = NULL;
@@ -120,33 +121,16 @@ static void bitmap_init(GtkObject *obj)
      b->alpha = 1.0;
 }
 
-GtkType bitmap_get_type(void)
-{
-     static GtkType id = 0;
-     if (!id) {
-	  GtkTypeInfo info = {
-	       "Bitmap",
-	       sizeof(Bitmap),
-	       sizeof(BitmapClass),
-	       (GtkClassInitFunc)bitmap_class_init,
-	       (GtkObjectInitFunc)bitmap_init
-	  };
-	  id = gtk_type_unique(gtk_widget_get_type(),&info);
-     }
-     return id;
-}
-
 GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height)
 {
      Bitmap *b;
      GtkWidget *w;
      gpointer p;
-     p = gtk_type_new(bitmap_get_type());
+     p = g_object_new(bitmap_get_type(),NULL);
      w = p;
      b = p;
      b->bmp = gdk_bitmap_create_from_data(NULL,(const gchar *)data,width,height);    
-     w->requisition.width = width;
-     w->requisition.height = height;
+     gtk_widget_set_size_request(w,width,height);
      b->bmpw = width;
      b->bmph = height;
      return GTK_WIDGET(b);
