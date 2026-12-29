@@ -1413,6 +1413,36 @@ static void test_sndfile_short_paf(void)
      assert_clean();
 }
 
+/* The last block of a 24-bit PAF file must be filled with silence. The length
+ * is above 1024 to have more than one write. */
+static void test_sndfile_paf_end(void)
+{
+     gchar *filename = g_build_filename(g_getenv("HOME"),"end.paf",NULL);
+     Dataformat f = s16_stereo;
+     Chunk *c;
+     gint32 *data;
+     guint channels,n,i;
+
+     f.samplesize = 4;
+     f.packing = 1;
+     for (channels=1; channels<=9; channels+=4)
+	  for (n=1031; n<=1040; n++) {
+	       f.channels = channels;
+	       f.samplebytes = 4*channels;
+	       data = g_new0(gint32,1040*channels);
+	       for (i=0; i<n*channels; i++) data[i] = (i+1)<<8;
+	       c = new_chunk(&f,data,n*f.samplebytes);
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       g_object_unref(c);
+	       assert_chunk(chunk_load(filename,DITHER_NONE,NULL),&f,data,
+			    1040*f.samplebytes);
+	       g_free(data);
+	  }
+     g_unlink(filename);
+     g_free(filename);
+     assert_clean();
+}
+
 /* Samples that don't fit in the file must be clipped, with a warning */
 static void test_sndfile_clip(void)
 {
@@ -4054,6 +4084,7 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/choice",test_sndfile_choice);
      g_test_add_func("/sndfile/rate",test_sndfile_rate);
      g_test_add_func("/sndfile/short-paf",test_sndfile_short_paf);
+     g_test_add_func("/sndfile/paf-end",test_sndfile_paf_end);
      g_test_add_func("/sndfile/clip",test_sndfile_clip);
      g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
      g_test_add_func("/sndfile/short",test_sndfile_short);
