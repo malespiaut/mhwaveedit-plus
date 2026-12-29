@@ -36,6 +36,8 @@
 #include "gettext.h"
 #include "mapchannelsdialog.h"
 #include "sandwichdialog.h"
+#include "commands.h"
+#include "gtk2menu.h"
 
 struct source {
      gchar tag;
@@ -212,7 +214,9 @@ static void effect_browser_clear_cache(EffectBrowser *eb)
 
 static void effect_browser_destroy(GtkObject *obj)
 {
-     effect_browser_clear_cache(EFFECT_BROWSER(obj));
+     EffectBrowser *eb = EFFECT_BROWSER(obj);
+     effect_browser_clear_cache(eb);
+     g_clear_pointer(&(eb->popup),gtk_widget_destroy);
      if (GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy)
 	  GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy(obj);
 }
@@ -435,26 +439,32 @@ static void movebot_main(EffectBrowser *eb, int i)
      save_effect_order(eb);    
 }
 
-static EffectBrowser *clicked_eb;
-
-static void list_item_moveup(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_moveup(GSimpleAction *action, GVariant *parameter,
+			     gpointer user_data)
 {
-     moveup_main(clicked_eb, clicked_eb->clicked_index);
+     EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     moveup_main(eb,eb->clicked_index);
 }
 
-static void list_item_movedown(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_movedown(GSimpleAction *action, GVariant *parameter,
+			       gpointer user_data)
 {
-     movedown_main(clicked_eb, clicked_eb->clicked_index);
+     EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     movedown_main(eb,eb->clicked_index);
 }
 
-static void list_item_movetotop(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_movetotop(GSimpleAction *action, GVariant *parameter,
+				gpointer user_data)
 {
-     movetop_main(clicked_eb, clicked_eb->clicked_index);
+     EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     movetop_main(eb,eb->clicked_index);
 }
 
-static void list_item_movetobottom(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_movetobottom(GSimpleAction *action, GVariant *parameter,
+				   gpointer user_data)
 {
-     movebot_main(clicked_eb, clicked_eb->clicked_index);
+     EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     movebot_main(eb,eb->clicked_index);
 }
 
 static void list_item_sort_main(EffectBrowser *eb, GCompareFunc compfunc)
@@ -515,80 +525,86 @@ gint loc_sort_func(gconstpointer a, gconstpointer b)
 }
 
 
-static void list_item_sortbytitle(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_sortbytitle(GSimpleAction *action, GVariant *parameter,
+				  gpointer user_data)
 {     
-     list_item_sort_main(clicked_eb, title_sort_func);
+     list_item_sort_main(EFFECT_BROWSER(user_data), title_sort_func);
 }
 
-static void list_item_sortbytype(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_sortbytype(GSimpleAction *action, GVariant *parameter,
+				 gpointer user_data)
 {
-     list_item_sort_main(clicked_eb, type_sort_func);
+     list_item_sort_main(EFFECT_BROWSER(user_data), type_sort_func);
 }
 
-static void list_item_sortbyloc(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_sortbyloc(GSimpleAction *action, GVariant *parameter,
+				gpointer user_data)
 {
-     list_item_sort_main(clicked_eb, loc_sort_func);
+     list_item_sort_main(EFFECT_BROWSER(user_data), loc_sort_func);
 }
 
-static void list_item_sortbyauth(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_sortbyauth(GSimpleAction *action, GVariant *parameter,
+				 gpointer user_data)
 {
-     list_item_sort_main(clicked_eb, auth_sort_func);
+     list_item_sort_main(EFFECT_BROWSER(user_data), auth_sort_func);
 }
 
-static void list_item_unsort(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_unsort(GSimpleAction *action, GVariant *parameter,
+			     gpointer user_data)
 {
      inifile_set("effectBrowserOrder0",NULL);
-     list_widget_rebuild(clicked_eb);
+     list_widget_rebuild(EFFECT_BROWSER(user_data));
 }
 
-static void list_item_rebuild(GtkMenuItem *menuitem, gpointer user_data)
+static void list_item_rebuild(GSimpleAction *action, GVariant *parameter,
+			      gpointer user_data)
 {
      effect_register_rebuild();
 }
 
-static gchar *translate_menu_path(const gchar *path, gpointer func_data)
+static const Command popup_commands[] = {
+     { N_("/Move Up"), NULL, 0, { "move-up", list_item_moveup } },
+     { N_("/Move Down"), NULL, 0, { "move-down", list_item_movedown } },
+     { N_("/Move to Top"), NULL, 0, { "move-to-top", list_item_movetotop } },
+     { N_("/Move to Bottom"), NULL, 0,
+       { "move-to-bottom", list_item_movetobottom } },
+     { "/sep1" },
+     { N_("/Sort by Name"), NULL, 0, { "sort-by-name", list_item_sortbytitle } },
+     { N_("/Sort by Type"), NULL, 0, { "sort-by-type", list_item_sortbytype } },
+     { N_("/Sort by Location"), NULL, 0,
+       { "sort-by-location", list_item_sortbyloc } },
+     { N_("/Sort by Author"), NULL, 0,
+       { "sort-by-author", list_item_sortbyauth } },
+     { "/sep2" },
+     { N_("/Restore Order"), NULL, 0, { "restore-order", list_item_unsort } },
+     { N_("/Rebuild Effect List"), NULL, 0, { "rebuild", list_item_rebuild } }
+};
+
+static void create_popup(EffectBrowser *eb)
 {
-    return _(path);
+     GSimpleActionGroup *actions = g_simple_action_group_new();
+     GMenu *menu = commands_menu_new(popup_commands,
+				     ARRAY_LENGTH(popup_commands));
+     commands_add_actions(G_ACTION_MAP(actions),popup_commands,
+			  ARRAY_LENGTH(popup_commands),eb);
+     eb->popup = gtk_menu_new();
+     gtk2_menu_shell_bind_model(GTK_MENU_SHELL(eb->popup),G_MENU_MODEL(menu),
+				G_ACTION_GROUP(actions),NULL);
+     g_object_unref(menu);
+     g_object_set_data_full(G_OBJECT(eb),"actions",actions,g_object_unref);
+     gtk_menu_attach_to_widget(GTK_MENU(eb->popup),GTK_WIDGET(eb),NULL);
 }
 
 static gint list_button_press(GtkWidget *widget, GdkEventButton *event,
 			      gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     static GtkItemFactory *item_factory = NULL;
-     GtkWidget *w;
-     static GtkItemFactoryEntry menu_items[] = {
-	  { N_("/Move Up"),        NULL, list_item_moveup,      0, NULL },
-	  { N_("/Move Down"),      NULL, list_item_movedown,    0, NULL },
-	  { N_("/Move to Top"),    NULL, list_item_movetotop,   0, NULL },
-	  { N_("/Move to Bottom"), NULL, list_item_movetobottom,0, NULL },
-	  { "/sep1",           NULL, NULL,                  0, "<Separator>" },
-	  { N_("/Sort by Name"), NULL, list_item_sortbytitle, 0, NULL },
-	  { N_("/Sort by Type"), NULL, list_item_sortbytype, 0, NULL },
-	  { N_("/Sort by Location"), NULL, list_item_sortbyloc,0,NULL },
-	  { N_("/Sort by Author"), NULL, list_item_sortbyauth,0, NULL },
-	  { "/sep2", NULL, NULL, 0, "<Separator>" },
-	  { N_("/Restore Order"), NULL, list_item_unsort, 0, NULL },
-	  { N_("/Rebuild Effect List"), NULL, list_item_rebuild,0,NULL }
-     };
 
      if (event->button == 3) {
 	  eb->clicked_index = text_list_event_index(eb->list_widget,event);
 	  if (eb->clicked_index < 0) return FALSE;
-	  if (item_factory == NULL) {
-	       item_factory = gtk_item_factory_new(GTK_TYPE_MENU,"<popup>",NULL);
-#ifdef ENABLE_NLS
-	       gtk_item_factory_set_translate_func(item_factory, 
-						   translate_menu_path, NULL, NULL);
-#endif
-	       gtk_item_factory_create_items(item_factory,
-					     ARRAY_LENGTH(menu_items),
-					     menu_items,NULL);
-	  }
-	  clicked_eb = eb;
-	  w = gtk_item_factory_get_widget(item_factory,"<popup>");
-	  gtk_menu_popup(GTK_MENU(w),NULL,NULL,NULL,NULL,event->button,
-			 event->time);
+	  gtk_menu_popup(GTK_MENU(eb->popup),NULL,NULL,NULL,NULL,
+			 event->button,event->time);
 	  return TRUE; /* Don't select the row */
      }
      return FALSE;
@@ -706,6 +722,7 @@ static void effect_browser_init(EffectBrowser *eb)
      
      b11w = text_list_new();
      eb->list_widget = TEXT_LIST(b11w);
+     create_popup(eb);
      g_signal_connect(b11w,"button_press_event",G_CALLBACK(list_button_press),
 		      eb);
 
