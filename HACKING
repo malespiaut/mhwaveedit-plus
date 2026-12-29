@@ -115,5 +115,7 @@ driver.
 
 ringbuf.h contains a lock-free ring buffer implementation.
 
-main.h contains apart from the main() function main loop, some utility 
-macros and functions. 
+util.h has utility macros and functions that need only GLib.
+
+main.h contains apart from the main() function main loop, some GUI utility 
+functions. 

@@ -44,6 +44,7 @@ src/speeddialog.c
 src/statusbar.c
 src/tempfile.c
 src/um.c
+src/util.c
 src/viewcache.c
 src/volumedialog.c
 src/vu_meter.c
