@@ -147,6 +147,7 @@ static void setup_types(void)
 #if defined(HAVE_LIBSNDFILE)
      SF_FORMAT_INFO info;
      int major_count,i;
+     gboolean lossy;
      gchar buf[32];
 #endif
      if (file_types) return;
@@ -162,14 +163,15 @@ static void setup_types(void)
 	  }
 	  if ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_RAW ||
 	      (info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_WAV) continue;
-	  if ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_OGG)
-	       sndfile_ogg_flag=TRUE;
+	  /* Libsndfile only has lossy formats for Ogg files */
+	  lossy = ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_OGG);
+	  if (lossy) sndfile_ogg_flag=TRUE;
 	  snprintf(buf,sizeof(buf),".%s",info.extension);
-	  register_file_type((gchar *)info.name, buf, FALSE, sndfile_check, 
+	  register_file_type((gchar *)info.name, buf, lossy, sndfile_check, 
 			     sndfile_load, sndfile_save, 
 			     info.format&SF_FORMAT_TYPEMASK);
 	  if (!strcmp(info.extension,"oga"))
-	       register_file_type((gchar *)info.name, ".ogg", FALSE,
+	       register_file_type((gchar *)info.name, ".ogg", lossy,
 				  sndfile_check,
 				  sndfile_load, sndfile_save,
 				  info.format&SF_FORMAT_TYPEMASK);
@@ -860,8 +862,9 @@ static gboolean find_nearest_sndfile_format(Dataformat *fmt, int format,
   int suggestions[] = { SF_FORMAT_PCM_U8, SF_FORMAT_PCM_S8, SF_FORMAT_PCM_16,
 			   SF_FORMAT_PCM_24, SF_FORMAT_PCM_32, SF_FORMAT_FLOAT,
                            SF_FORMAT_DOUBLE };
-     int i,j,k;
-     SF_INFO sfi;
+     int i,j,k,first;
+     SF_FORMAT_INFO sfi;
+     gboolean unsafe;
      info->samplerate = fmt->samplerate;
      info->channels = fmt->channels;
      /* Try suggestions first... */
@@ -873,15 +876,33 @@ static gboolean find_nearest_sndfile_format(Dataformat *fmt, int format,
 	  i = 5;
      else
 	  i = 6;
+     first = i;
      for (; i<ARRAY_LENGTH(suggestions); i++) {
 	  info->format = format | suggestions[i];
 	  if (sf_format_check(info)) return FALSE;
      }
-     /* Now try the formats that were not in the suggestion array... */
+     /* Then the left out suggestions, before any lossy format. This skips
+      * SF_FORMAT_PCM_32 for a float, since libsndfile 1.2.2 turns the sample
+      * 1.0 into the lowest negative value there. */
+     for (i=MIN((int)fmt->samplesize,first)-1; i>=0; i--) {
+	  info->format = format | suggestions[i];
+	  if (sf_format_check(info)) return FALSE;
+     }
+     /* Libsndfile 1.2.2 accepts these in sf_format_check(), but it crashes
+      * when it writes Vorbis with more than 200000 Hz or 255 channels. It
+      * can't write MPEG layer I and II, and a full disk goes unnoticed with
+      * layer III. XI files always get 44100 Hz and WVE files 8000 Hz. */
+     unsafe = (format == SF_FORMAT_MPEG ||
+	       (format == SF_FORMAT_XI && fmt->samplerate != 44100) ||
+	       (format == SF_FORMAT_WVE && fmt->samplerate != 8000) ||
+	       (format == SF_FORMAT_OGG && 
+		(fmt->samplerate > 200000 || fmt->channels > 255)));
+     /* Finally try the formats that were not in the suggestion array... */
      sf_command(NULL, SFC_GET_FORMAT_SUBTYPE_COUNT, &i, sizeof(int));
-     for (j=0; j<i; j++) {
+     for (j=0; j<i && !unsafe; j++) {
 	  sfi.format = j;
-	  sf_command(NULL, SFC_GET_FORMAT_SUBTYPE, &sfi, sizeof(sfi));
+	  if (sf_command(NULL, SFC_GET_FORMAT_SUBTYPE, &sfi, sizeof(sfi)))
+	       continue;
 	  for (k=0; k<ARRAY_LENGTH(suggestions); k++)
 	       if ((sfi.format & SF_FORMAT_SUBMASK) == suggestions[k])
 		    break;
@@ -889,16 +910,6 @@ static gboolean find_nearest_sndfile_format(Dataformat *fmt, int format,
 	  info->format = (sfi.format&SF_FORMAT_SUBMASK) | format;
 	  if (sf_format_check(info)) return FALSE;
      }
-     /* Try the left out suggestions finally... */
-     i = fmt->samplesize;
-     if (i > 1) {
-	  i--;
-	  for (; i>=0; i--) {
-	       info->format = format | suggestions[i];
-	       if (sf_format_check(info)) return FALSE;
-	  }
-     }
-
      user_error(_("Invalid sample format or number of channels for this file"
 		" format"));
      return TRUE;

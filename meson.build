@@ -24,7 +24,8 @@ endif
 # Libraries
 
 m_dep = cc.find_library('m', required: false)
-sndfile_dep = dependency('sndfile', required: get_option('libsndfile'))
+sndfile_dep = dependency('sndfile', version: '>= 1.1.0',
+  required: get_option('libsndfile'))
 samplerate_dep = dependency('samplerate', required: get_option('libsamplerate'))
 dl_dep = dependency('dl', required: get_option('ladspa'))
 core_deps = [

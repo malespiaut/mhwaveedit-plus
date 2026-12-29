@@ -29,6 +29,10 @@
 #include <sys/resource.h>
 #include <unistd.h>
 #include <glib/gstdio.h>
+#ifdef HAVE_LIBSNDFILE
+#include <math.h>
+#include <sndfile.h>
+#endif
 #include "chunk.h"
 #include "document.h"
 #include "filetypes.h"
@@ -917,6 +921,136 @@ static void test_sndfile_sds(void)
      g_free(filename);
      assert_clean();
 }
+
+/* A lossy format must only be chosen when the file type has no other */
+static void test_sndfile_choice(void)
+{
+     static const struct {
+	  const gchar *name; int type; guint size,channels,rate; int format;
+     } files[] = {
+	  { "c.ogg",DATAFORMAT_PCM,1,2,44100,SF_FORMAT_VORBIS },
+	  { "c.ogg",DATAFORMAT_PCM,2,2,48000,SF_FORMAT_VORBIS },
+	  { "c.oga",DATAFORMAT_PCM,4,1,8000,SF_FORMAT_VORBIS },
+	  { "c.ogg",DATAFORMAT_FLOAT,4,2,200000,SF_FORMAT_VORBIS },
+	  { "c.ogg",DATAFORMAT_FLOAT,8,2,44100,SF_FORMAT_VORBIS },
+	  { "c.ogg",DATAFORMAT_PCM,2,2,200001,0 },
+	  { "c.ogg",DATAFORMAT_PCM,2,255,44100,SF_FORMAT_VORBIS },
+	  { "c.ogg",DATAFORMAT_PCM,2,256,44100,0 },
+	  { "c.m1a",DATAFORMAT_PCM,2,2,44100,0 },
+	  { "c.xi",DATAFORMAT_PCM,2,1,44100,SF_FORMAT_DPCM_16 },
+	  { "c.xi",DATAFORMAT_PCM,2,1,48000,0 },
+	  { "c.wve",DATAFORMAT_PCM,2,1,8000,SF_FORMAT_ALAW },
+	  { "c.wve",DATAFORMAT_PCM,2,1,44100,0 },
+	  { "c.voc",DATAFORMAT_PCM,2,2,44100,SF_FORMAT_PCM_16 },
+	  { "c.voc",DATAFORMAT_PCM,3,2,44100,SF_FORMAT_PCM_16 },
+	  { "c.voc",DATAFORMAT_PCM,4,2,44100,SF_FORMAT_PCM_16 },
+	  { "c.voc",DATAFORMAT_FLOAT,4,2,44100,SF_FORMAT_PCM_16 },
+	  { "c.voc",DATAFORMAT_FLOAT,8,2,44100,SF_FORMAT_PCM_16 },
+	  { "c.flac",DATAFORMAT_PCM,4,2,44100,SF_FORMAT_PCM_24 },
+	  { "c.flac",DATAFORMAT_FLOAT,4,2,44100,SF_FORMAT_PCM_24 },
+	  { "c.flac",DATAFORMAT_FLOAT,8,2,44100,SF_FORMAT_PCM_24 },
+	  { "c.htk",DATAFORMAT_PCM,2,2,44100,0 }
+     };
+     const guint length = 3000;
+     Dataformat f;
+     Chunk *c;
+     SNDFILE *s;
+     SF_INFO info;
+     gchar *filename,*data;
+     guint i;
+
+     for (i=0; i<G_N_ELEMENTS(files); i++) {
+	  g_test_message("%s, type %d, size %u, %u channels, %u Hz",
+			 files[i].name,files[i].type,files[i].size,
+			 files[i].channels,files[i].rate);
+	  filename = g_build_filename(g_getenv("HOME"),files[i].name,NULL);
+	  f = s16_mono;
+	  f.type = files[i].type;
+	  f.samplesize = files[i].size;
+	  f.channels = files[i].channels;
+	  f.samplebytes = f.samplesize * f.channels;
+	  f.samplerate = files[i].rate;
+	  data = g_malloc0(length*f.samplebytes);
+	  c = new_chunk(&f,data,length*f.samplebytes);
+	  g_free(data);
+	  memset(&info,0,sizeof(info));
+	  if (files[i].format == 0) {
+	       g_assert_true(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       g_assert_cmpint(stub_message_count,==,1);
+	       stub_message_count = 0;
+	       g_assert_false(g_file_test(filename,G_FILE_TEST_EXISTS));
+	  } else {
+	       g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	       s = sf_open(filename,SFM_READ,&info);
+	       g_assert_nonnull(s);
+	       g_assert_cmphex(info.format & SF_FORMAT_SUBMASK,==,
+			       files[i].format);
+	       g_assert_cmpint(info.frames,==,length);
+	       g_assert_cmpint(info.samplerate,==,files[i].rate);
+	       sf_close(s);
+	       g_unlink(filename);
+	  }
+	  g_object_unref(c);
+	  g_free(filename);
+     }
+     assert_clean();
+}
+
+/* Save an edited file as Ogg Vorbis and open it again, also over itself */
+static void test_sndfile_ogg(void)
+{
+     const guint n = 20000;
+     gchar *filename = g_build_filename(g_getenv("HOME"),"test.ogg",NULL);
+     gint16 *data = g_new(gint16,2*n);
+     sample_t *buf = g_new(sample_t,2*n);
+     Dataformat f = dataformat_sample_t;
+     Document *d;
+     ChunkHandle *ch;
+     guint i,mode,pass,start;
+
+     for (i=0; i<n; i++) {
+	  data[2*i] = 16384*sin(i*0.05);
+	  data[2*i+1] = 8192*sin(i*0.02);
+     }
+     f.samplerate = 44100;
+     f.channels = 2;
+     f.samplebytes = 2*f.samplesize;
+     for (mode=0; mode<2; mode++) {
+	  inifile_set_guint32("sndfileOggMode",mode);
+	  d = g_object_ref_sink(document_new_with_chunk(
+	       chunk_new_from_datasource(datasource_new_from_data(
+		    g_memdup2(data,4*n),&s16_stereo,4*n)),NULL,NULL));
+	  for (pass=1; pass<=3; pass++) {
+	       g_test_message("mode %u, pass %u",mode,pass);
+	       /* Each pass removes 1000 samples from the start */
+	       start = 1000*pass;
+	       document_update(d,chunk_remove_part(d->chunk,0,1000),0,-1000);
+	       g_assert_false(document_save(d,filename,-1,TRUE));
+	       /* The warning for lossy formats */
+	       g_assert_cmpint(stub_message_count,==,(pass>1));
+	       stub_message_count = 0;
+	       free_document(d);
+	       d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       g_assert_true(d->lossy);
+	       g_assert_true(dataformat_equal(&(d->chunk->format),&f));
+	       g_assert_cmpint(d->chunk->length,==,n-start);
+	       ch = chunk_open(d->chunk);
+	       g_assert_cmpint(chunk_read_array_fp(ch,0,n-start,buf,DITHER_NONE,
+						   NULL),==,n-start);
+	       chunk_close(ch);
+	       for (i=0; i<2*(n-start); i++)
+		    g_assert_cmpfloat_with_epsilon(
+			 buf[i],data[2*start+i]/32768.0,0.03);
+	  }
+	  free_document(d);
+	  g_unlink(filename);
+     }
+     inifile_set_guint32("sndfileOggMode",1);
+     g_free(buf);
+     g_free(data);
+     g_free(filename);
+     assert_clean();
+}
 #endif
 
 static void test_convert_empty(void)
@@ -1356,6 +1490,8 @@ int main(int argc, char **argv)
      g_test_add_func("/sndfile/empty",test_sndfile_empty);
      g_test_add_func("/sndfile/8-bit",test_sndfile_8bit);
      g_test_add_func("/sndfile/sds",test_sndfile_sds);
+     g_test_add_func("/sndfile/choice",test_sndfile_choice);
+     g_test_add_func("/sndfile/ogg",test_sndfile_ogg);
 #endif
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);
