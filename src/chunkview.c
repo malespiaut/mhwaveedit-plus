@@ -25,6 +25,7 @@
 
 #include <math.h>
 #include "chunkview.h"
+#include "viewcachedraw.h"
 #include "main.h"
 #include "inifile.h"
 #include "player.h"

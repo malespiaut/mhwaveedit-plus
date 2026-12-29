@@ -53,9 +53,4 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 
 gboolean view_cache_uptodate(ViewCache *cache);
 
-void view_cache_draw(ViewCache *cache, GdkDrawable *d, gint yres, 
-		     GtkWidget *wid, gfloat scale);
-void view_cache_draw_part(ViewCache *cache, GdkDrawable *d, gint xs, gint xe,
-			  gint yres, GtkWidget *wid, gfloat scale);
-
 #endif

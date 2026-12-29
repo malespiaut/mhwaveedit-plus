@@ -50,6 +50,7 @@ src/tempfile.c
 src/um.c
 src/util.c
 src/viewcache.c
+src/viewcachedraw.c
 src/volumedialog.c
 src/vu_meter.c
 src/document.c
