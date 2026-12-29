@@ -21,15 +21,13 @@
 
 #include <config.h>
 
-#include <unistd.h>
 #include <string.h>
-#include <errno.h>
-#include <sys/types.h>
-#include <sys/wait.h>
 #include <gtk/gtk.h>
 
 #include "main.h"
 #include "soxdialog.h"
+#include "sox.h"
+#include "efile.h"
 #include "pipe.h"
 #include "effectbrowser.h"
 #include "inifile.h"
@@ -37,18 +35,6 @@
 #include "gettext.h"
 
 static GtkObjectClass *parent_class;
-
-static gchar *supported_effects[] = { 
-     "echo","echos","reverb","chorus","flanger","phaser",
-     "compand","pitch","stretch",
-     "dcshift","mask","reverse","earwax","vibro",
-     "lowp","highp","band",
-     "lowpass","highpass","bandpass","bandreject","filter",NULL 
-};
-
-static gboolean sox_support_map[22] = { FALSE };
-/* Major version * 100 + minor version */
-static int sox_version = 1404;
 
 static gchar *supported_effect_names[] = { 
      N_("Echo"),
@@ -76,74 +62,7 @@ static gchar *supported_effect_names[] = {
      NULL 
 };
 
-static gchar *samplesize_switch[] = { NULL,"-b","-w",NULL,"-l" };
-static gchar *samplesize_switch_v13[] = { NULL,"-1","-2","-3","-4" };
-
 #define COMPAND_LINES 6
-
-void sox_dialog_format_string(gchar *buf, guint bufsize, Dataformat *fmt)
-{
-     g_assert(fmt->type == DATAFORMAT_PCM && fmt->samplesize != 3 && fmt->packing == 0);
-
-     if (sox_version >= 1402)
-	  g_snprintf(buf,bufsize,"-t raw -r %d -e %s -b %d -c %d",fmt->samplerate,
-		     fmt->sign?"signed":"unsigned",(8 * fmt->samplesize),
-		     fmt->channels);
-     else if (sox_version >= 1300)
-	  g_snprintf(buf,bufsize,"-t raw -r %d %s %s -c %d",fmt->samplerate,
-		     fmt->sign?"-s":"-u",samplesize_switch_v13[fmt->samplesize],
-		     fmt->channels);
-     else
-	  g_snprintf(buf,bufsize,"-t raw -r %d %s %s -c %d",fmt->samplerate,
-		     fmt->sign?"-s":"-u",samplesize_switch[fmt->samplesize],
-		     fmt->channels);
-}
-
-const gchar *sox_dialog_rate_effect(const gchar *name)
-{
-     /* SoX 14.4 removed "resample" and "polyphase" in favour of "rate" */
-     return (sox_version < 1404) ? name : "rate";
-}
-
-/* Get the version number from the first line of the output from 'sox -h'.
- * Unknown versions are treated as version 14.4. */
-static int parse_version(gchar *line)
-{
-     gchar *c;
-     int major=0,minor=0;
-     c = strstr(line,"Version ");
-     if (c != NULL) sscanf(c+8,"%d.%d",&major,&minor);
-     else {
-	  c = strstr(line," v");
-	  if (c != NULL) sscanf(c+2,"%d.%d",&major,&minor);
-     }
-     return (major > 0) ? major*100+minor : 1404;
-}
-
-gboolean sox_dialog_selftest(void)
-{
-     static struct { gchar *line; int version; } tests[] = {
-	  { "sox: Version 12.18.2", 1218 },
-	  { "sox: SoX Version 13.0.0", 1300 },
-	  { "sox: SoX v14.0.1", 1400 },
-	  { "sox:      SoX v14.4.2", 1404 },
-	  { "sox:      SoX_ng v14.8.0.1", 1408 },
-	  { "sox: something else", 1404 },
-	  { "", 1404 }
-     };
-     guint i;
-     int j;
-     gboolean b = FALSE;
-     for (i=0; i<ARRAY_LENGTH(tests); i++) {
-	  j = parse_version(tests[i].line);
-	  if (j != tests[i].version) {
-	       printf("SoX version of '%s': expected %d, got %d\n",
-		      tests[i].line,tests[i].version,j);
-	       b = TRUE;
-	  }
-     }
-     return b;
-}
 
 static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar, 
 					 gpointer user_data)
@@ -771,113 +690,18 @@ GtkType sox_dialog_get_type(void)
 
 gboolean sox_dialog_register_main(gchar source_tag)
 {
-     int fd[2],fd2[2],i,j,lb_pos=0;
-     pid_t p;
-     gchar *c,*d,**s,**sn;
-     gchar linebuf[8192];
+     gchar **s,**sn;
      gboolean *map;
 
      if (!program_exists("sox")) return FALSE;
 
-     /* Run the command 'sox -h' and try to see which effects it
-      * supports. */
-     i = pipe(fd);
-     j = pipe(fd2);
-     if (i == -1 || j == -1) {
-	  console_perror(_("Error creating pipe"));
-	  if (i == 0) { close(fd[0]); close(fd[1]); }
-	  if (j == 0) { close(fd2[0]); close(fd2[1]); }
-	  return TRUE;
-     }
-     p = fork();
-     if (p == -1) {
-	  console_perror(_("Couldn't fork"));
-	  close(fd[0]);
-	  close(fd[1]);
-	  close(fd2[0]);
-	  close(fd2[1]);
-	  return TRUE;
-     }
-     if (p == 0) {
-	  /* Child process - run 'sox -h' and catch stdout/stderr output */
-	  /* Put stdout descriptor in fd[0] */
-	  fd[0] = fd2[1];
-	  close_all_files_except(fd,2);
-	  if (dup2(fd[0],1)==-1 || dup2(fd[1],2)==-1 || 
-	      execlp("sox","sox","-h",NULL)==-1)
-	       
-	       printf(_("Error running 'sox -h': %s\n"),strerror(errno));
-	  else 
-	       puts(_("Should not reach this point"));
-	  _exit(1);
-     } else {
-	  /* Parent process - read data */
-	  close(fd[1]);
-	  close(fd2[1]);
-	  /* Put stdout descriptor in fd array */
-	  fd[1] = fd2[0];
-	  /* Read input */
-	  j = 0;
-	  while (lb_pos < sizeof(linebuf)-1 && j<2) {
-	       i = read(fd[j],linebuf+lb_pos,sizeof(linebuf)-lb_pos-1);
-	       if (i == 0) j++; /* Read from other descriptor */
-	       if (i < 0) {
-		    if (errno == EINTR) continue;
-		    console_perror(_("Error reading sox output"));
-		    return TRUE;
-	       }
-	       lb_pos += i;
-	  }
-	  linebuf[lb_pos] = 0;
-	  if (lb_pos == 0) return TRUE;
-	  /* printf("Sox output: %s\n",linebuf); */
-	  /* Look at first line to see which SoX version it is */
-	  c = strchr(linebuf,'\n');
-	  *c = 0;
-	  sox_version = parse_version(linebuf);
-	  /* printf("SoX version %d detected\n",sox_version); */
-	  *c = '\n';
-	  /* Scan for available effects */
-	  c = strstr(linebuf,"effect: ");
-	  if (c == NULL) {
-	       c = strstr(linebuf,"effects: ");
-	       if (c == NULL) {
-		    c = strstr(linebuf,"SUPPORTED EFFECTS: ");
-	            if (c == NULL) {
-			 c = strstr(linebuf,"\nEFFECTS: ");
-			 if (c == NULL) {
-			      console_message(_("Unable to detect supported "
-						"SoX effects"));
-			      return TRUE;
-			 }
-			 c += 10;
-	       	    } else
-		    c += 19;
-		} else
-		c += 9; 
-	  } else
-	    c += 8;
-
-	  d = strchr(c,'\n');
-	  if (d) *d=0;
-	  for (d=strtok(c," "); d!=NULL; d=strtok(NULL," ")) {
-	       /* printf("SoX supports effect '%s'\n",d); */
-	       for (s=supported_effects,
-			 map=sox_support_map; *s!=NULL && strcmp(*s,d); 
-		    s++,map++) { /*Empty for loop*/ }
-	       if (*s != NULL) *map = TRUE;
-	  }
-	  /* Finished.. */
-	  close(fd[0]);
-	  wait(NULL);
-	  /* Register the effects we found */
-	       for (s=supported_effects,sn=supported_effect_names,
-			 map=sox_support_map; *s!=NULL; s++,sn++,map++)
-		    if (*map) 
-			 effect_register_add_effect(source_tag,*s,_(*sn),
-						    "Chris Bagwell","");
-	  return FALSE;
-     }
+     if (sox_detect()) return TRUE;
+     /* Register the effects we found */
+     for (s=supported_effects,sn=supported_effect_names,map=sox_support_map; 
+	  *s!=NULL; s++,sn++,map++)
+	  if (*map) 
+	       effect_register_add_effect(source_tag,*s,_(*sn),
+					  "Chris Bagwell","");
      return FALSE;
 }
 
@@ -903,14 +727,4 @@ void sox_dialog_register(void)
 {
      effect_register_add_source("SoX",'S',sox_dialog_rebuild_func,NULL,
 				sox_dialog_get_func,NULL);
-}
-
-gchar *sox_dialog_first_effect(void)
-{
-     gboolean *map;
-     gchar **s;
-     s = supported_effects;
-     map = sox_support_map;
-     while (*map == FALSE && *s != NULL) { map++; s++; }
-     return *s;
 }

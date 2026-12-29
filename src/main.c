@@ -39,6 +39,7 @@
 #include "um.h"
 #include "effectbrowser.h"
 #include "soxdialog.h"
+#include "sox.h"
 #include "statusbar.h"
 #include "ladspadialog.h"
 #include "gettext.h"

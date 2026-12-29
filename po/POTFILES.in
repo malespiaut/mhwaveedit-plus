@@ -42,6 +42,7 @@ src/sound.c
 src/sound-dummy.c
 src/sound-jack.c
 src/sound-pulse.c
+src/sox.c
 src/soxdialog.c
 src/speeddialog.c
 src/statusbar.c

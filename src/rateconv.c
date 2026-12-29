@@ -31,7 +31,7 @@
 #endif
 
 #include "rateconv.h"
-#include "soxdialog.h"
+#include "sox.h"
 #include "pipe.h"
 #include "ringbuf.h"
 #include "um.h"
