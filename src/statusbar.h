@@ -30,12 +30,13 @@
 #define STATUSBAR_H_INCLUDED
 
 #include <gtk/gtk.h>
+#include "coreui.h"
 
 #define STATUSBAR(obj) GTK_CHECK_CAST(obj,status_bar_get_type(),StatusBar)
 #define STATUSBAR_CLASS(klass) GTK_CHECK_CLASS_CAST(klass,status_bar_get_type(),StatusBarClass)
 #define IS_STATUSBAR(obj) GTK_CHECK_TYPE(obj,status_bar_get_type())
 
-typedef struct {
+struct _StatusBar {
      GtkFixed fixed;
      GtkWidget *da;
 
@@ -56,7 +57,7 @@ typedef struct {
      GtkLabel *cursor,*view,*sel;
      off_t cur,vs,ve,ss,se,rate,max;
      gboolean rolling;
-} StatusBar;
+};
 
 typedef struct {
      GtkFixedClass fixed_class;
@@ -81,20 +82,6 @@ void status_bar_reset(StatusBar *sb);
 void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
 			 off_t viewstart, off_t viewend, off_t selstart, 
 			 off_t selend, off_t samplerate, off_t maxvalue);
-
-/* Go into progress mode. If called when already in progress mode,
-   description may be NULL. In that case, the old description is kept. */
-void status_bar_begin_progress(StatusBar *sb, off_t progress_length,
-			       gchar *description);
-
-/* When in progress mode, switches the status bar back into regular mode.
- * Otherwise, does nothing. */
-void status_bar_end_progress(StatusBar *sb);
-
-/* Update progress indicator. The status bar must be in progress mode
- * when this is called. Returns TRUE if someone called 
- * status_bar_break_progress */
-gboolean status_bar_progress(StatusBar *sb, off_t progress);
 
 /* Causes future calls to status_bar_progress to return TRUE */
 void status_bar_break_progress(StatusBar *sb);

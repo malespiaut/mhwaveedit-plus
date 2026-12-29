@@ -24,8 +24,6 @@
 #include <unistd.h>
 #include <errno.h>
 
-#include <gtk/gtk.h>
-
 #ifdef HAVE_LIBSAMPLERATE
 #include <samplerate.h>
 #endif
@@ -34,7 +32,7 @@
 #include "sox.h"
 #include "pipe.h"
 #include "ringbuf.h"
-#include "um.h"
+#include "coreui.h"
 #include "gettext.h"
 #include "util.h"
 

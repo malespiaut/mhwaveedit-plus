@@ -26,6 +26,7 @@
 
 #include "main.h"
 #include "pipedialog.h"
+#include "coreui.h"
 #include "pipe.h"
 #include "inifile.h"
 #include "effectbrowser.h"
@@ -109,16 +110,16 @@ GtkType pipe_dialog_get_type(void)
      return id;
 }
 
-void add_error_text(GtkWidget *t,gchar *text)
+void add_error_text(gpointer window, gchar *text)
 {
      GtkTextBuffer *tb;
      GtkTextIter iter;
-     tb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(t));
+     tb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(window));
      gtk_text_buffer_get_end_iter(tb,&iter);
      gtk_text_buffer_insert(tb, &iter, text, -1);
 }
 
-GtkWidget *create_error_window(gchar *command)
+gpointer create_error_window(gchar *command)
 {
      GtkWidget *a,*b,*c;
      GtkWidget *t;

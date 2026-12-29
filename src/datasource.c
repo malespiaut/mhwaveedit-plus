@@ -26,7 +26,7 @@
 #include <fcntl.h>
 #include "efile.h"
 #include "ringbuf.h"
-#include "um.h"
+#include "coreui.h"
 #include "util.h"
 #include "inifile.h"
 

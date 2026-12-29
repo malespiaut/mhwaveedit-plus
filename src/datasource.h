@@ -25,9 +25,9 @@
 #ifndef DATASOURCE_H_INCLUDED
 #define DATASOURCE_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <glib-object.h>
 #include "efile.h"
-#include "statusbar.h"
+#include "coreui.h"
 #include "dataformat.h"
 
 #define DATASOURCE(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,datasource_get_type(),Datasource)

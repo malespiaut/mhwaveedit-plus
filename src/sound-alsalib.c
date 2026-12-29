@@ -19,6 +19,8 @@
  */
 
 #include <alsa/asoundlib.h>
+#include <gtk/gtk.h>
+#include "main.h"
 #include "gettext.h"
 
 /* #define ALSADEBUG */

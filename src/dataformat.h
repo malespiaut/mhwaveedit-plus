@@ -22,7 +22,7 @@
 #ifndef DATAFORMAT_H_INCLUDED
 #define DATAFORMAT_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <glib.h>
 
 /* struct describing the sample format. */
 

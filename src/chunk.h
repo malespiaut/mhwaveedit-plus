@@ -37,14 +37,14 @@
 #define CHUNK_H_INCLUDED
 
 #include <stdio.h>
-#include <gtk/gtk.h>
+#include <glib-object.h>
 
 #ifdef HAVE_LIBSNDFILE
 #include <sndfile.h>
 #endif
 
 #include "datasource.h"
-#include "statusbar.h"
+#include "coreui.h"
 #include "efile.h"
 
 #define CHUNK(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,chunk_get_type(),Chunk)

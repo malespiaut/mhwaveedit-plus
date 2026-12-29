@@ -348,6 +348,11 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress)
      return sb->progress_break;
 }
 
+off_t status_bar_get_progress(StatusBar *sb)
+{
+     return sb->progress_cur;
+}
+
 void status_bar_break_progress(StatusBar *sb)
 {
      sb->progress_break = TRUE;

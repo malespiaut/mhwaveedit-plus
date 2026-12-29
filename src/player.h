@@ -30,7 +30,7 @@
 #ifndef PLAYER_H_INCLUDED
 #define PLAYER_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <glib.h>
 #include "chunk.h"
 
 extern gboolean varispeed_smooth_flag;

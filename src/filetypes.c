@@ -27,10 +27,8 @@
 #include <signal.h>
 #include <unistd.h>
 #include <errno.h>
-#include "um.h"
+#include "coreui.h"
 #include "inifile.h"
-#include "rawdialog.h"
-#include "mp3dialog.h"
 #include "pipe.h"
 #include "mainloop.h"
 #include "filetypes.h"
@@ -1043,7 +1041,7 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar *progname,
 	  /* See how large the file is */
 	  if (!file_exists(tempname)) continue;
 	  o = errdlg_filesize(tempname);	  
-	  if (o > 0 && status_bar_progress(bar,o-bar->progress_cur)) {
+	  if (o > 0 && status_bar_progress(bar,o-status_bar_get_progress(bar))) {
 	       kill(p,SIGKILL);
 	       waitpid(p,NULL,0);
 	       xunlink(tempname);

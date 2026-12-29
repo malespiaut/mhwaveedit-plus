@@ -21,7 +21,7 @@
 #include <config.h>
 
 
-#include "um.h"
+#include "coreui.h"
 #include "document.h"
 #include "filetypes.h"
 #include "player.h"

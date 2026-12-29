@@ -24,6 +24,7 @@
 #include <jack/jack.h>
 #include <jack/ringbuffer.h>
 
+#include <gtk/gtk.h>
 #include "int_box.h"
 #include "gettext.h"
 

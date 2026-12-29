@@ -28,14 +28,12 @@
 #include <errno.h>
 #include <math.h>
 #include <sys/stat.h>
-#include <gtk/gtk.h>
 #include "efile.h"
-#include "um.h"
+#include "coreui.h"
 #include "chunk.h"
 #include "inifile.h"
 #include "util.h"
 #include "ringbuf.h"
-#include "rawdialog.h"
 #include "tempfile.h"
 #include "rateconv.h"
 #include "gettext.h"

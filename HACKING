@@ -107,7 +107,13 @@ rest of the application while recording.
 
 -- Utility modules --
 
-um.h has functions for displaying messages and getting simple input.
+coreui.h declares all functions that the audio core calls to reach the user 
+interface: progress display, messages and questions, file format dialogs and 
+the process output window. The core files must not include GTK or any other 
+header of the user interface. Their only exceptions are the main loop in 
+mainloop.c and the preference dialogs in the sound drivers.
+
+um.h adds functions for getting simple input to the messages in coreui.h.
 
 rateest.h contains code for estimating the true playback sample rate and 
 detect underruns by studying the time and size of writes to the sound 
