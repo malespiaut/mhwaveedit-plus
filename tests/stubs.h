@@ -34,4 +34,11 @@ extern gboolean stub_cancel;
 /* A sound driver that takes this number of bytes. The rest isn't played. */
 extern guint stub_output_space;
 
+/* The player's function for sending more */
+extern GVoidFunc stub_output_ready;
+
+/* What was played since the buffers were last cleared, if it fits */
+extern gchar stub_output_data[65536];
+extern guint stub_output_size;
+
 #endif

@@ -30,6 +30,9 @@ char stub_message[1024];
 int stub_answer = MR_OK;
 gboolean stub_cancel = FALSE;
 guint stub_output_space = 0;
+gchar stub_output_data[65536];
+guint stub_output_size = 0;
+GVoidFunc stub_output_ready = NULL;
 
 /* ---- coreui.h ---- */
 
@@ -86,6 +89,7 @@ void add_error_text(gpointer window, gchar *text) { g_assert_not_reached(); }
 gint output_select_format(Dataformat *format, gboolean silent,
 			  GVoidFunc ready_func)
 {
+     stub_output_ready = ready_func;
      return 0;
 }
 
@@ -100,7 +104,11 @@ guint output_play(gchar *buffer, guint bufsize)
 {
      bufsize = MIN(bufsize,stub_output_space);
      stub_output_space -= bufsize;
+     if (bufsize <= sizeof(stub_output_data)-stub_output_size) {
+	  memcpy(stub_output_data+stub_output_size,buffer,bufsize);
+	  stub_output_size += bufsize;
+     }
      return bufsize;
 }
-void output_clear_buffers(void) { }
+void output_clear_buffers(void) { stub_output_size = 0; }
 

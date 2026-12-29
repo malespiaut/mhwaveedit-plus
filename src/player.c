@@ -257,6 +257,9 @@ static void restart_converter(void)
 					TRUE);
      } else
 	  varispeed_conv = NULL;
+     /* Drop audio from the old position, and read again if the end had been
+      * reached */
+     varispeed_bufsize = varispeed_bufpos = 1; /* Anything >0 */
 }
 
 static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos, 
@@ -348,8 +351,6 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
      loop = lp;
      player_bufsize = 1024; /* Anything >0 */
      player_bufpos = player_bufsize;
-     varispeed_bufsize = 1024;
-     varispeed_bufpos = varispeed_bufsize;
      read_failed = FALSE;
      check_small_loop();
      curpos = spos;
@@ -447,17 +448,14 @@ void player_change_range(off_t start, off_t end)
 
 void player_set_buffer_pos(off_t pos)
 {
-     if (pos != curpos) {
-	  /* if (curpos == loopend && !loop && varispeed_conv != NULL) */
-	  restart_converter();
-	  curpos = pos;
-	  output_clear_buffers();
-	  rateest_init(rateest_real_samplerate());
-	  oldspeed_samples = 0;
-	  realpos_offset = pos;
-	  player_bufsize = player_bufpos = 1;
-	  player_work();
-     }
+     restart_converter();
+     curpos = pos;
+     output_clear_buffers();
+     rateest_init(rateest_real_samplerate());
+     oldspeed_samples = 0;
+     realpos_offset = pos;
+     player_bufsize = player_bufpos = 1;
+     player_work();
 }
 
 void player_switch(Chunk *chunk, off_t movestart, off_t movedist)
