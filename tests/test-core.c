@@ -2781,6 +2781,116 @@ static void test_inifile_plain_file(void)
      g_free(filename);
 }
 
+static void assert_config(const gchar *filename, const gchar *line)
+{
+     gchar *contents;
+     g_assert_true(g_file_get_contents(filename,&contents,NULL,NULL));
+     g_assert_nonnull(strstr(contents,line));
+     g_free(contents);
+}
+
+/* Only the user may read the settings, and a link to them must be kept */
+static void test_inifile_private(void)
+{
+     gchar *filename = config_filename();
+     gchar *real = g_build_filename(g_getenv("HOME"),"real",NULL);
+     gchar *link = g_build_filename(g_getenv("HOME"),"link",NULL);
+     mode_t old = umask(0);
+
+     g_unlink(filename);
+     inifile_set("testPrivate","1");
+     inifile_save();
+     g_assert_cmpuint(file_mode(filename),==,0600);
+
+     /* From an older version */
+     g_assert_no_errno(g_chmod(filename,0666));
+     inifile_set("testPrivate","2");
+     inifile_save();
+     g_assert_cmpuint(file_mode(filename),==,0600);
+     assert_config(filename,"\ntestPrivate = 2\n");
+
+     /* config -> ../link -> real, first without the real file */
+     g_unlink(filename);
+     g_assert_no_errno(symlink("../link",filename));
+     g_assert_no_errno(symlink(real,link));
+     inifile_save();
+     g_assert_cmpuint(file_mode(real),==,0600);
+     g_assert_no_errno(g_chmod(real,0644));
+     inifile_set("testPrivate","3");
+     inifile_save();
+     g_assert_cmpuint(file_mode(real),==,0600);
+     g_assert_false(g_file_test(real,G_FILE_TEST_IS_SYMLINK));
+     g_assert_true(g_file_test(link,G_FILE_TEST_IS_SYMLINK));
+     g_assert_true(g_file_test(filename,G_FILE_TEST_IS_SYMLINK));
+     assert_config(real,"\ntestPrivate = 3\n");
+     g_unlink(filename);
+     g_unlink(link);
+     g_unlink(real);
+
+     /* A device must not be replaced */
+     g_assert_no_errno(symlink("/dev/null",filename));
+     if (geteuid() != 0) {
+	  inifile_save();
+	  g_assert_true(g_file_test(filename,G_FILE_TEST_IS_SYMLINK));
+     }
+     g_unlink(filename);
+
+     umask(old);
+     inifile_set("testPrivate",NULL);
+     g_free(link);
+     g_free(real);
+     g_free(filename);
+     assert_clean();
+}
+
+/* A failed save must keep the old file, and leave no other file */
+static void test_inifile_failed(void)
+{
+     gchar *filename = config_filename();
+     struct rlimit limit,small;
+     guint pass;
+
+     g_unlink(filename);
+     inifile_set("testFailed","1");
+     g_assert_no_errno(getrlimit(RLIMIT_FSIZE,&limit));
+     small = limit;
+     small.rlim_cur = 10;
+     signal(SIGXFSZ,SIG_IGN);
+     for (pass=0; pass<2; pass++) {
+	  g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
+	  inifile_save();
+	  g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
+	  g_assert_cmpint(stub_message_count,==,1);
+	  stub_message_count = 0;
+	  if (pass == 0) {
+	       g_assert_false(g_file_test(filename,G_FILE_TEST_EXISTS));
+	       inifile_save();
+	       inifile_set("testFailed","2");
+	  } else
+	       assert_config(filename,"\ntestFailed = 1\n");
+     }
+     signal(SIGXFSZ,SIG_DFL);
+
+     /* The user doesn't want this file to change */
+     if (geteuid() != 0) {
+	  g_assert_no_errno(g_chmod(filename,0444));
+	  inifile_save();
+	  g_assert_cmpint(stub_message_count,==,1);
+	  stub_message_count = 0;
+	  g_assert_cmpuint(file_mode(filename),==,0444);
+	  assert_config(filename,"\ntestFailed = 1\n");
+	  g_assert_no_errno(g_chmod(filename,0600));
+     }
+
+     /* It is saved again when possible */
+     inifile_quit();
+     assert_config(filename,"\ntestFailed = 2\n");
+     inifile_init();
+     inifile_set("testFailed",NULL);
+     g_free(filename);
+     assert_clean();
+}
+
 /* ---- SoX ---- */
 
 /* sox_detect() is not called here, so no effect is marked as supported.
@@ -2880,6 +2990,8 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/special-values",test_inifile_special_values);
      g_test_add_func("/inifile/old-file",test_inifile_old_file);
      g_test_add_func("/inifile/plain-file",test_inifile_plain_file);
+     g_test_add_func("/inifile/private",test_inifile_private);
+     g_test_add_func("/inifile/failed",test_inifile_failed);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 
