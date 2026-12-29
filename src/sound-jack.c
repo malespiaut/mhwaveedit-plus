@@ -124,12 +124,13 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
      }
      /* Apply settings */
      c = gtk_entry_get_text(dlg->client_name);
-     if (mhjack.myself != NULL && strcmp(c, mhjack.client_name)) {
+     if (strcmp(c, mhjack.client_name)) {
 	  g_free(mhjack.client_name);
 	  mhjack.client_name = g_strdup(c);
 	  inifile_set("jackClientName",(gchar *)c);
-	  user_info(_("The client name change won't take effect until you "
-		    "restart the program."));
+	  if (mhjack.myself != NULL)
+	       user_info(_("The client name change won't take effect until "
+			   "you restart the program."));
      }
      mhjack.maxinports = (guint)dlg->ports[0].maxports->val;
      inifile_set_guint32("jackMaxportsIn",mhjack.maxinports);

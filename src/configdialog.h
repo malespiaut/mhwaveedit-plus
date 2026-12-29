@@ -35,7 +35,6 @@ typedef struct {
      Intbox *disk_threshold;
      Combo *sound_driver;
      GtkButton *sound_driver_prefs;
-     Intbox *sound_buffer_size;
      GtkEntry *mixer_utility;
      GtkToggleButton *time_scale_default,*sound_lock,*roll_cursor,*improve;
      GtkToggleButton *vzoom_default, *hzoom_default,*speed_default,*labels_default;

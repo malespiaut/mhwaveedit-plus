@@ -36,7 +36,6 @@
 #include "util.h"
 
 static int current_id = 0;
-static gchar *current_filename;
 static gchar *session_dir;
 static EFILE *current_file;
 GList *session_list = NULL;
@@ -222,18 +221,18 @@ void session_init(int *argc, char **argv)
 	  }
 	  } */
 
-     current_filename = g_strdup_printf("%s/mhwaveedit-session-%d-%d-r",
-					session_dir,(int)getpid(),current_id);
+     c = g_strdup_printf("%s/mhwaveedit-session-%d-%d-r",session_dir,
+			 (int)getpid(),current_id);
 
      b = report_write_errors;
      report_write_errors = FALSE;
 
-     current_file = e_fopen(current_filename,EFILE_WRITE);
+     current_file = e_fopen(c,EFILE_WRITE);
      if (current_file == NULL)
 	  console_perror(_("Could not create session file"));
 
      report_write_errors = b;
-
+     g_free(c);
 }
 
 gint session_get_id(void)
