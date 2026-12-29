@@ -94,7 +94,7 @@ gboolean inifile_get_gboolean(gchar *setting, gboolean defaultValue);
  * number. 
  */
 
-gfloat inifile_get_gfloat(gchar *setting, gfloat defaultValue);
+gdouble inifile_get_gfloat(gchar *setting, gdouble defaultValue);
 
 /* Changes a setting.
  * setting - Name of the setting.
@@ -107,7 +107,7 @@ gboolean inifile_set(gchar *setting, gchar *value);
 gboolean inifile_set_guint32(gchar *setting, guint32 value);
 gboolean inifile_set_gint32(gchar *setting, gint32 value);
 gboolean inifile_set_gboolean(gchar *setting, gboolean value);
-gboolean inifile_set_gfloat(gchar *setting, gfloat value);
+gboolean inifile_set_gfloat(gchar *setting, gdouble value);
 
 
 /* Save the settings into the config file. */

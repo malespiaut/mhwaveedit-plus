@@ -165,7 +165,7 @@ guint find_timescale_points(guint32 samplerate,
 
 /* Converts a string in the form: [H'][MM:]SS[.mmmm] to a seconds value. 
  * Returns negative value if the input is invalid. */
-gfloat parse_time(gchar *timestr);
+gdouble parse_time(gchar *timestr);
 
 /* Lookup all keys corresponding to a certain value in a hash table. */
 GSList *hash_table_lookup_keys(GHashTable *hash_table, gconstpointer value);

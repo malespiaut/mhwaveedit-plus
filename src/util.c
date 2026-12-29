@@ -188,11 +188,14 @@ gchar *get_time(guint32 samplerate, off_t samples, off_t samplemax,
 		gchar *timebuf, gint mode)
 {
      static gchar static_buf[64];
-     gfloat secs, ffps;
+     /* Whole numbers only, so that the result is exact */
+     off_t total;
      guint mins, msecs, hours, maxhours, frames, ifps, isecs;
      guint fptm;
 
      if (samplemax == 0) samplemax = samples;
+     /* A file with a broken header can have this */
+     if (samplerate == 0) samplerate = 1;
 
      if (!timebuf) 
 	  timebuf = static_buf;
@@ -202,13 +205,12 @@ gchar *get_time(guint32 samplerate, off_t samples, off_t samplemax,
      if (mode == 2) {
 	  g_snprintf(timebuf,50,"%05" OFF_T_FORMAT,(OFF_T_FTYPE)samples);
      } else if (mode < 2) {
-	  secs = (gfloat) samples / (gfloat) samplerate;
-	  mins = (guint) (secs / 60.0);
+	  total = samples * 1000 / samplerate;
+	  mins = total / 60000;
 	  hours = mins / 60;
 	  mins = mins % 60;
-	  msecs = ((guint) (secs  * 1000.0));
-	  msecs %= 60000;
-	  maxhours = samplemax / (samplerate * 3600);
+	  msecs = total % 60000;
+	  maxhours = samplemax / ((off_t)samplerate * 3600);
 	  if (mode == 0) {
 	       if (maxhours > 0)
 		    g_snprintf(timebuf,50,"%d'%02d:%02d.%d",hours,mins,
@@ -231,14 +233,14 @@ gchar *get_time(guint32 samplerate, off_t samples, off_t samplemax,
 		    g_snprintf(timebuf,50,"%02d:%02d",mins,msecs/1000);
 	  }
      } else {
-	  secs = (gfloat) samples / (gfloat) samplerate;
-	  
-	  if (mode == 3) { ffps=24.0; ifps=24; }
-	  else if (mode == 4) { ffps=25.0; ifps=25; }
-	  else if (mode == 5) { ffps=30.0*1.000/1.001; ifps=30; }
-	  else { ffps=30.0; ifps=30; }
+	  if (mode == 3) ifps=24;
+	  else if (mode == 4) ifps=25;
+	  else ifps=30;
 
-	  frames = (guint) (secs * ffps);
+	  if (mode == 5)
+	       total = samples * 30 * 1000 / ((off_t)samplerate * 1001);
+	  else
+	       total = samples * ifps / samplerate;
 
 	  /* Ten-minute units never need to be dropped. */
 	  if (mode == 5) {
@@ -246,8 +248,8 @@ gchar *get_time(guint32 samplerate, off_t samples, off_t samplemax,
 	  } else {
 	       fptm = ifps * 600;
 	  }
-	  mins = 10 * (frames / fptm);
-	  frames = frames % fptm;
+	  mins = 10 * (total / fptm);
+	  frames = total % fptm;
 
 	  /* Translate the remaining frames to mins+isecs+frames */
 	  if (mode != 5) {
@@ -334,7 +336,7 @@ gchar *get_time_tail(guint32 samplerate, off_t samples, off_t samplemax,
 	  g_snprintf(timebuf,50,"[%02d]",i);
 	  return timebuf;
      case TIMEMODE_NTSC:
-	  frameno = (samples * 30 * 1000) / (samplerate * 1001);
+	  frameno = (samples * 30 * 1000) / ((off_t)samplerate * 1001);
 	  /* Remove all 10 minute blocks of 60x30x10-2x9 frames */
 	  i = (guint) (frameno % (60*30*10-2*9));
 	  /* Remove the first minute */
@@ -360,8 +362,8 @@ gchar *get_time_tail(guint32 samplerate, off_t samples, off_t samplemax,
 }
 
 /* This table specify at which intervals big or small lines can be 
- * drawn. */
-static const gint bigsizes[] = { 1, 2, 5, 10, 20, 30, 
+ * drawn. off_t because 36000 * 192000 Hz doesn't fit in 32 bits. */
+static const off_t bigsizes[] = { 1, 2, 5, 10, 20, 30, 
 				 60, 120, 180, 300, 600, 
 				 900, 1800, 3600, 36000 };
 /* This table is TRUE whenever the entry in the table above is
@@ -486,8 +488,8 @@ guint find_timescale_points(guint32 samplerate, off_t start_samp,
      /* This is a special case since NTSC frames are not second-aligned */
      if (timemode == TIMEMODE_NTSC) {
 	  /* Calculate start and end frame count (rounded down) */
-	  q = (start_samp * 30 * 1000) / (samplerate * 1001);
-	  r = (end_samp * 30 * 1000) / (samplerate * 1001);
+	  q = (start_samp * 30 * 1000) / ((off_t)samplerate * 1001);
+	  r = (end_samp * 30 * 1000) / ((off_t)samplerate * 1001);
 	  
 	  if (r-q >= max_minorpoints) {
 	       *nminorpoints = 0;
@@ -565,10 +567,10 @@ guint find_timescale_points(guint32 samplerate, off_t start_samp,
      return 1;
 }
 
-gfloat parse_time(gchar *timestr)
+gdouble parse_time(gchar *timestr)
 {
      gchar *c,*d;
-     gfloat t = 0.0, f;
+     gdouble t = 0.0, f;
      long int l;
      int i;
 
@@ -578,7 +580,7 @@ gfloat parse_time(gchar *timestr)
      if (d != NULL) {
 	  l = strtol(c,&d,10);
 	  if (l < 0 || *d != '\'') return -1.0;
-	  t += (gfloat)l * 3600.0;
+	  t += (gdouble)l * 3600.0;
 	  c = d+1;
      }
      /* Minutes */
@@ -586,14 +588,14 @@ gfloat parse_time(gchar *timestr)
      if (d != NULL) {
 	  l = strtol(c,&d,10);
 	  if (l < 0 || *d != ':') return -1.0;
-	  t += (gfloat)l * 60.0;
+	  t += (gdouble)l * 60.0;
 	  c = d+1;
      }
      /* Seconds */
      if (*c != '.') {
 	  l = strtol(c,&d,10);
 	  if (l < 0 || (*d != '.' && *d != 0)) return -1.0;
-	  t += (gfloat)l;
+	  t += (gdouble)l;
 	  if (*d == 0) return t;
 	  c = d + 1;
      } else
@@ -601,7 +603,7 @@ gfloat parse_time(gchar *timestr)
      /* Millis */
      l = strtol(c,&d,10);
      if (l < 0 || *d != 0) return -1.0;
-     f = (gfloat)l;
+     f = (gdouble)l;
      for (i=0; i<(d-c); i++) f *= 0.1;
      t += f;
      return t;

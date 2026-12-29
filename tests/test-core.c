@@ -1341,12 +1341,104 @@ static void test_get_time(void)
 		     "00:10:00[00]");
 }
 
-/* Sample 30870 is at exactly 0.7 s */
+static const guint32 time_rates[] = { 8000, 11025, 22050, 44100, 48000, 88200,
+				      96000, 192000 };
+
+/* Check that str is shown from the first sample at or after num/den seconds,
+ * and not one sample earlier. */
+static void check_time_start(guint32 rate, off_t num, off_t den, gint mode,
+			     const gchar *str)
+{
+     off_t sample = (num*rate + den-1) / den;
+     gchar buf[64];
+
+     g_assert_cmpstr(get_time(rate,sample,0,buf,mode),==,str);
+     if (sample > 0)
+	  g_assert_cmpstr(get_time(rate,sample-1,sample,buf,mode),!=,str);
+     if (mode != TIMEMODE_REAL && 
+	 get_time_tail(rate,sample,sample,buf,mode) != NULL)
+	  g_assert_cmpstr(buf,==,strpbrk(str,".["));
+}
+
 static void test_get_time_exact(void)
 {
+     static const struct { gint mode, fps; } codes[] = {
+	  { TIMEMODE_24FPS, 24 }, { TIMEMODE_25FPS, 25 }, 
+	  { TIMEMODE_30FPS, 30 } 
+     };
      gchar buf[64];
-     if (strcmp(get_time_l(44100,30870,0,buf),"00:00.700"))
-	  g_test_incomplete("issue #86");
+     guint i,j;
+     off_t n;
+     int h,m,s,f;
+
+     g_assert_cmpstr(get_time_l(44100,30870,0,buf),==,"00:00.700");
+     g_assert_cmpstr(get_time(44100,30870,0,buf,TIMEMODE_REAL),==,"00:00.7");
+     g_assert_cmpstr(get_time(44100,3661.5*44100,0,buf,TIMEMODE_24FPS),==,
+		     "01:01:01[12]");
+
+     /* No division by zero */
+     g_assert_nonnull(get_time(0,100,0,buf,TIMEMODE_REAL));
+     g_assert_nonnull(get_time(0,100,0,buf,TIMEMODE_24FPS));
+
+     for (i=0; i<ARRAY_LENGTH(time_rates); i++) {
+	  /* All of the first 100 seconds, then samples of up to 30 hours */
+	  for (n=0; n<30*3600*1000; n += (n < 100000) ? 1 : 9973) {
+	       h = n / 3600000;
+	       m = n / 60000 % 60;
+	       s = n / 1000 % 60;
+	       if (h > 0) 
+		    g_snprintf(buf,sizeof(buf),"%d'%02d:%02d.%03d",h,m,s,
+			       (int)(n%1000));
+	       else 
+		    g_snprintf(buf,sizeof(buf),"%02d:%02d.%03d",m,s,
+			       (int)(n%1000));
+	       check_time_start(time_rates[i],n,1000,TIMEMODE_REALLONG,buf);
+	       if (n % 100 == 0) {
+		    buf[strlen(buf)-2] = 0;
+		    check_time_start(time_rates[i],n,1000,TIMEMODE_REAL,buf);
+	       }
+	       if (n % 1000 == 0) {
+		    *strchr(buf,'.') = 0;
+		    check_time_start(time_rates[i],n,1000,-1,buf);
+	       }
+	  }
+	  for (j=0; j<ARRAY_LENGTH(codes); j++)
+	       for (n=0; n<30*3600*codes[j].fps; n += (n < 3000) ? 1 : 97) {
+		    s = n / codes[j].fps;
+		    g_snprintf(buf,sizeof(buf),"%02d:%02d:%02d[%02d]",s/3600,
+			       s/60%60,s%60,(int)(n%codes[j].fps));
+		    check_time_start(time_rates[i],n,codes[j].fps,
+				     codes[j].mode,buf);
+	       }
+	  /* Count the NTSC frames the way a clock would do it */
+	  h = m = s = f = 0;
+	  for (n=0; h<3; n++) {
+	       g_snprintf(buf,sizeof(buf),"%02d:%02d:%02d[%02d]",h,m,s,f);
+	       check_time_start(time_rates[i],n*1001,30000,TIMEMODE_NTSC,buf);
+	       if (++f == 30) { f = 0; s++; }
+	       if (s == 60) { s = 0; m++; if (m % 10 != 0) f = 2; }
+	       if (m == 60) { m = 0; h++; }
+	  }
+     }
+}
+
+/* A step of ten hours used to overflow 32 bits at 192 kHz */
+static void test_timescale_long(void)
+{
+     off_t points[12],mid[12],minor[100],end;
+     int npoints,nmid,nminor,i;
+     guint j;
+
+     for (j=0; j<ARRAY_LENGTH(time_rates); j++) {
+	  end = (off_t)time_rates[j] * 3600 * 50;
+	  npoints = nmid = ARRAY_LENGTH(points);
+	  nminor = ARRAY_LENGTH(minor);
+	  find_timescale_points(time_rates[j],0,end,points,&npoints,mid,&nmid,
+				minor,&nminor,TIMEMODE_REAL);
+	  g_assert_cmpint(npoints,==,6);
+	  for (i=0; i<npoints; i++)
+	       g_assert_cmpint(points[i],==,(off_t)time_rates[j]*36000*i);
+     }
 }
 
 static void test_parse_time(void)
@@ -1363,6 +1455,24 @@ static void test_parse_time(void)
      g_assert_cmpfloat(parse_time("1.5x"),<,0.0);
      g_assert_cmpfloat(parse_time("-1"),<,0.0);
      g_assert_cmpfloat(parse_time("1,5"),<,0.0);
+}
+
+/* The record dialog shows the limit that was entered, also after a restart */
+static void test_parse_time_roundtrip(void)
+{
+     gchar buf[64],buf2[64];
+     gdouble t;
+     off_t n;
+
+     for (n=0; n<100*3600*1000; n += (n < 100000) ? 1 : 9973) {
+	  get_time_l(1000,n,0,buf);
+	  t = parse_time(buf);
+	  g_assert_cmpstr(get_time_l(1000,(off_t)(t*1000.0+0.5),0,buf2),==,buf);
+	  inifile_set_gfloat("testFloat",t);
+	  t = inifile_get_gfloat("testFloat",0.0);
+	  g_assert_cmpstr(get_time_l(1000,(off_t)(t*1000.0+0.5),0,buf2),==,buf);
+     }
+     inifile_set("testFloat",NULL);
 }
 
 /* ---- Settings ---- */
@@ -1607,7 +1717,9 @@ int main(int argc, char **argv)
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
      g_test_add_func("/time/get",test_get_time);
      g_test_add_func("/time/exact",test_get_time_exact);
+     g_test_add_func("/time/scale-long",test_timescale_long);
      g_test_add_func("/time/parse",test_parse_time);
+     g_test_add_func("/time/parse-roundtrip",test_parse_time_roundtrip);
      g_test_add_func("/inifile/roundtrip",test_inifile);
      g_test_add_func("/inifile/formats",test_inifile_formats);
      g_test_add_func("/inifile/special-values",test_inifile_special_values);
