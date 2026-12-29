@@ -110,7 +110,8 @@ gboolean inifile_set_gboolean(gchar *setting, gboolean value);
 gboolean inifile_set_gfloat(gchar *setting, gdouble value);
 
 
-/* Save the settings into the config file. */
+/* Save the settings into the config file. If the file couldn't be read, this only
+ * shows an error, since the settings that weren't read would be lost. */
 void inifile_save(void);
 
 /* Free all resources and save the settings if they were changed. */
