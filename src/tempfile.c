@@ -234,7 +234,16 @@ gchar *get_temp_directory(guint num)
 
      if (!tempdirs) {
 	  c = inifile_get("tempDir1",NULL);
-	  if (!c) {
+	  while (c!=NULL) {
+	       if (try_tempdir(c))
+		    tempdirs = g_list_append(tempdirs,g_strdup(c));
+	       i++;
+	       d = g_strdup_printf("tempDir%d",i);
+	       c = inifile_get(d,NULL);
+	       g_free(d);
+	  }
+	  /* No usable directory in the settings */
+	  if (!tempdirs) {
 	       c = getenv("TEMP");
 	       if (c==NULL) c=getenv("TMP");
 	       if (try_tempdir(c)) 
@@ -243,15 +252,6 @@ gchar *get_temp_directory(guint num)
 	       mkdir(c,CONFDIR_PERMISSION);
 	       if (try_tempdir(c))
 		    tempdirs = g_list_append(tempdirs,g_strdup(c));
-	  } else {
-	       do {
-		    if (try_tempdir(c))
-			 tempdirs = g_list_append(tempdirs,g_strdup(c));
-		    i++;
-		    d = g_strdup_printf("tempDir%d",i);
-		    c = inifile_get(d,NULL);
-		    g_free(d);
-	       } while (c!=NULL);
 	  }
      }
      return (gchar *)g_list_nth_data(tempdirs,num);

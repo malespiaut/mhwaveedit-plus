@@ -38,6 +38,7 @@
 #include "filetypes.h"
 #include "inifile.h"
 #include "sox.h"
+#include "tempfile.h"
 #include "util.h"
 #include "viewcache.h"
 #include "stubs.h"
@@ -640,6 +641,48 @@ static void test_view_cache_empty(void)
      view_cache_free(vc);
      g_object_unref(empty);
      g_object_unref(c);
+     assert_clean();
+}
+
+/* All quality settings must work, also those that make no sense. There are
+ * 1000 samples per pixel. */
+static void test_view_cache_quality(void)
+{
+     /* The last column is the number of samples read for each pixel */
+     static const struct { gchar *low,*high; guint used; } tests[] = {
+	  { "0", "0", 1000 }, { "10", "500", 500 }, { "500", "500", 500 },
+	  { "500", "10", 500 }, { "500", "0", 1000 }, { "0", "10", 10 },
+	  { "2000", "10", 10 }, { "10", "2000", 1000 }, { "-1", "10", 10 },
+	  { "10", "-1", 1000 }, { "-1", "-1", 1000 },
+	  { "2147483648", "2147483648", 1000 }
+     };
+     gint16 data[20*1000];
+     Chunk *c;
+     ViewCache *vc;
+     guint i,j;
+
+     /* The samples in each pixel rise from 0 to 999 */
+     for (i=0; i<G_N_ELEMENTS(data); i++) data[i] = i%1000;
+     c = new_chunk(&s16_mono,data,sizeof(data));
+     for (i=0; i<2*G_N_ELEMENTS(tests); i++) {
+	  inifile_set(INI_SETTING_VIEW_QUALITY,tests[i/2].low);
+	  inifile_set(INI_SETTING_VIEW_QUALITY_HIGH,tests[i/2].high);
+	  /* Without drawImprove, only the low value is used */
+	  inifile_set_gboolean("drawImprove",i%2==0);
+	  vc = view_cache_new();
+	  while (view_cache_update(vc,c,0,c->length,20,NULL,NULL)) { }
+	  g_assert_true(view_cache_uptodate(vc));
+	  if (i%2 == 0)
+	       for (j=0; j<20; j++)
+		    g_assert_cmpfloat_with_epsilon(
+			 (vc->values[2*j+1]-vc->values[2*j])*32768.0,
+			 tests[i/2].used-1,0.1);
+	  view_cache_free(vc);
+     }
+     g_object_unref(c);
+     inifile_set(INI_SETTING_VIEW_QUALITY,NULL);
+     inifile_set(INI_SETTING_VIEW_QUALITY_HIGH,NULL);
+     inifile_set("drawImprove",NULL);
      assert_clean();
 }
 
@@ -1594,6 +1637,55 @@ static void test_inifile(void)
      g_assert_cmpuint(inifile_get_guint32("testString",5),==,5);
 }
 
+/* The format given by the caller must stay as it is */
+static void test_inifile_bad_format(void)
+{
+     static const struct { gchar *name,*value,*good; } tests[] = {
+	  { "testBadFormat_SampleSize", "x", "1" },
+	  { "testBadFormat_Channels", "0", "1" },
+	  { "testBadFormat_Channels", "9", "8" },
+	  { "testBadFormat_Channels", "-1", "2" },
+	  { "testBadFormat_SampleRate", "0", "1" }
+     };
+     Dataformat f;
+     guint i;
+
+     for (i=0; i<G_N_ELEMENTS(tests); i++) {
+	  dataformat_save_to_inifile("testBadFormat",&s16_mono,TRUE);
+	  inifile_set(tests[i].name,tests[i].value);
+	  f = s16_stereo;
+	  g_assert_false(dataformat_get_from_inifile("testBadFormat",TRUE,&f));
+	  g_assert_true(dataformat_equal(&f,&s16_stereo));
+	  g_assert_cmpint(f.samplebytes,==,s16_stereo.samplebytes);
+	  inifile_set(tests[i].name,tests[i].good);
+	  g_assert_true(dataformat_get_from_inifile("testBadFormat",TRUE,&f));
+     }
+}
+
+/* If no directory in the settings can be used, use the default */
+static void test_inifile_bad_tempdir(void)
+{
+     gchar *dir = g_build_filename(get_home_directory(),".mhwaveedit",NULL);
+     gchar *bad = g_build_filename(dir,"missing",NULL);
+
+     set_temp_directories(NULL);
+     inifile_set("tempDir1",bad);
+     inifile_set("tempDir2","");
+     g_assert_cmpstr(get_temp_directory(0),==,dir);
+     g_assert_null(get_temp_directory(1));
+
+     set_temp_directories(NULL);
+     inifile_set("tempDir1",bad);
+     inifile_set("tempDir2",(gchar *)g_getenv("HOME"));
+     g_assert_cmpstr(get_temp_directory(0),==,g_getenv("HOME"));
+     g_assert_null(get_temp_directory(1));
+
+     set_temp_directories(NULL);
+     g_assert_null(inifile_get("tempDir1",NULL));
+     g_free(bad);
+     g_free(dir);
+}
+
 static void test_inifile_formats(void)
 {
      Dataformat formats[] = {
@@ -1781,6 +1873,7 @@ int main(int argc, char **argv)
      g_test_add_func("/document/marks",test_document_marks);
      g_test_add_func("/document/selection",test_document_selection);
      g_test_add_func("/view-cache/empty",test_view_cache_empty);
+     g_test_add_func("/view-cache/quality",test_view_cache_quality);
      g_test_add_func("/wav/formats",test_wav);
      g_test_add_func("/wav/overwrite",test_wav_overwrite);
      g_test_add_func("/wav/empty",test_wav_empty);
@@ -1803,6 +1896,8 @@ int main(int argc, char **argv)
      g_test_add_func("/time/parse-roundtrip",test_parse_time_roundtrip);
      g_test_add_func("/inifile/roundtrip",test_inifile);
      g_test_add_func("/inifile/formats",test_inifile_formats);
+     g_test_add_func("/inifile/bad-format",test_inifile_bad_format);
+     g_test_add_func("/inifile/bad-tempdir",test_inifile_bad_tempdir);
      g_test_add_func("/inifile/special-values",test_inifile_special_values);
      g_test_add_func("/inifile/old-file",test_inifile_old_file);
      g_test_add_func("/inifile/plain-file",test_inifile_plain_file);

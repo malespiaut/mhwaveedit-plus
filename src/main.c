@@ -178,7 +178,7 @@ int main(int argc, char **argv)
      if (default_time_mode > 6) default_time_mode = 0;
      default_timescale_mode = 
 	  inifile_get_guint32(INI_SETTING_TIME_DISPLAY_SCALE,1);
-     if (default_timescale_mode > 6) default_time_mode = 0;
+     if (default_timescale_mode > 6) default_timescale_mode = 0;
 
      /* Some color related stuff */
      set_custom_colors(NULL);
