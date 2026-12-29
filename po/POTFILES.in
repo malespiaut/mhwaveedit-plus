@@ -45,6 +45,7 @@ src/soxdialog.c
 src/speeddialog.c
 src/statusbar.c
 src/tempfile.c
+src/textlist.c
 src/um.c
 src/util.c
 src/viewcache.c

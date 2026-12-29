@@ -31,6 +31,7 @@
 #include "um.h"
 #include "int_box.h"
 #include "formatselector.h"
+#include "textlist.h"
 #include "gettext.h"
 #include "mainloop.h"
 
@@ -39,7 +40,7 @@ static struct {
      FormatSelector *fs;
      GtkEntry *name_entry;
      int old_choice;
-     GtkList *preset_list;
+     TextList *preset_list;
      GtkLabel *set_button_label;
      GtkButton *set_button_button;
 } other_dialog;
@@ -448,9 +449,9 @@ static void other_dialog_name_changed(GtkEditable *editable,
      g_free(c);
 }
 
-static GtkWidget *other_dialog_build_preset_list(RecordDialog *rd)
+static int other_dialog_build_preset_list(RecordDialog *rd)
 {
-     GtkWidget *a,*x=NULL;
+     int i=0,x=-1;
      GList *l;
      RecordFormat *rf;
      gchar *n;
@@ -458,20 +459,19 @@ static GtkWidget *other_dialog_build_preset_list(RecordDialog *rd)
      for (l=preset_list->list; l!=NULL; l=l->next) {
 	  rf = (RecordFormat *)(l->data);
 	  if (rf->name == NULL) continue;
-	  a = gtk_list_item_new_with_label(rf->name);
-	  gtk_container_add(GTK_CONTAINER(other_dialog.preset_list),a);
-	  g_object_set_data(G_OBJECT(a),"fmt",rf);
+	  text_list_append(other_dialog.preset_list,rf->name,rf);
 	  if (n != NULL && rf->name != NULL && !strcmp(n,rf->name))
-	       x = a;
+	       x = i;
+	  i++;
      }
      return x;
 }
 
-static void other_dialog_select_child(GtkList *list, GtkWidget *widget, 
-				      gpointer user_data)
+static void other_dialog_select(TextList *list, gpointer user_data)
 {
      RecordFormat *rf;
-     rf = g_object_get_data(G_OBJECT(widget),"fmt");
+     rf = text_list_get_data(list,text_list_selected_index(list));
+     if (rf == NULL) return;
      format_selector_set(other_dialog.fs, &(rf->fmt));
      gtk_entry_set_text(other_dialog.name_entry, rf->name);
 }
@@ -479,34 +479,25 @@ static void other_dialog_select_child(GtkList *list, GtkWidget *widget,
 static void other_dialog_preset_item_added(ListObject *lo, RecordFormat *rf,
 					   gpointer user_data)
 {
-     GtkWidget *a;
-     a = gtk_list_item_new_with_label(rf->name);
-     gtk_container_add(GTK_CONTAINER(other_dialog.preset_list),a);
-     g_object_set_data(G_OBJECT(a),"fmt",rf);
-     gtk_widget_show(a);
+     text_list_append(other_dialog.preset_list,rf->name,rf);
 }
 
 static void other_dialog_preset_item_removed(ListObject *lo, gpointer item,
 					     gpointer user_data)
 {
-     GList *l;
      gpointer p;
-     l = gtk_container_get_children(GTK_CONTAINER(other_dialog.preset_list));
-     for (; l!=NULL; l=l->next) {
-	  p = g_object_get_data(G_OBJECT(l->data),"fmt");
+     int i;
+     for (i=0; (p=text_list_get_data(other_dialog.preset_list,i)) != NULL; i++)
 	  if (p == item) {
-	       gtk_container_remove(GTK_CONTAINER(other_dialog.preset_list),
-				    GTK_WIDGET(l->data));
+	       text_list_remove(other_dialog.preset_list,i);
 	       break;
 	  }
-     }
-     g_list_free(l);
-		    
 }
 
 static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 {
-     GtkWidget *a,*b,*c,*d,*e,*f,*item;
+     GtkWidget *a,*b,*c,*d,*e,*f;
+     int item;
      GtkAccelGroup* ag;
      GtkRequisition req;
      static GtkWindowGroup *wg = NULL;
@@ -524,7 +515,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 
      other_dialog.name_entry = GTK_ENTRY(gtk_entry_new());
 
-     other_dialog.preset_list = GTK_LIST(gtk_list_new());
+     other_dialog.preset_list = TEXT_LIST(text_list_new());
      item = other_dialog_build_preset_list(rd);
      g_signal_connect_object(preset_list,"item_added",
 			     G_CALLBACK(other_dialog_preset_item_added),
@@ -580,8 +571,9 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 				    GTK_POLICY_AUTOMATIC);
      gtk_container_add(GTK_CONTAINER(d),e);
 
+     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(e),GTK_SHADOW_IN);
      f = GTK_WIDGET(other_dialog.preset_list);
-     gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(e),f);
+     gtk_container_add(GTK_CONTAINER(e),f);
 
      c = gtk_hseparator_new();
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
@@ -612,12 +604,12 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 
      g_signal_connect(other_dialog.wnd,"delete_event",
 		      G_CALLBACK(other_dialog_delete),NULL);
-     g_signal_connect(other_dialog.preset_list,"select_child",
-		      G_CALLBACK(other_dialog_select_child),rd);
+     g_signal_connect(other_dialog.preset_list,"selection_changed",
+		      G_CALLBACK(other_dialog_select),rd);
      g_signal_connect(other_dialog.name_entry,"changed",
 		      G_CALLBACK(other_dialog_name_changed),rd);
 
-     if (item != NULL) gtk_list_select_child(other_dialog.preset_list,item);
+     text_list_set_selection(other_dialog.preset_list,item);
 
      g_signal_connect_object(rd,"destroy",G_CALLBACK(gtk_widget_destroy),
 			     other_dialog.wnd,G_CONNECT_SWAPPED);

@@ -42,7 +42,13 @@ G_DEFINE_TYPE(ConfigDialog,config_dialog,GTK_TYPE_WINDOW)
 static void config_dialog_destroy(GtkObject *obj)
 {
      ConfigDialog *cd = CONFIG_DIALOG(obj);
-     cd->selected_tempdir = NULL;
+     gchar *c;
+     int i;
+     if (cd->tempdirs != NULL) {
+	  for (i=0; (c=text_list_get_data(cd->tempdirs,i)) != NULL; i++)
+	       g_free(c);
+	  cd->tempdirs = NULL;
+     }
      GTK_OBJECT_CLASS(config_dialog_parent_class)->destroy(obj);
 }
 
@@ -55,7 +61,7 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
 {
     gchar *c;
     gboolean b = FALSE;
-    GList *la,*lb,*l;
+    GList *l;
     guint i;
     gint driver;
     ConfigDialog *cd = CONFIG_DIALOG(user_data);
@@ -139,18 +145,15 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     autoplay_mark_flag = gtk_toggle_button_get_active(cd->mark_autoplay);
     inifile_set_gboolean("autoPlayMark",autoplay_mark_flag);
 
-    la = gtk_container_children(GTK_CONTAINER(cd->tempdirs));
-    lb = NULL;
+    l = NULL;
     b = FALSE;
-    for (l=la, i=0; l != NULL; l = l->next, i++) {
-	 c = g_object_get_data(G_OBJECT(l->data),"dir");
-	 lb = g_list_append(lb,c);
+    for (i=0; (c=text_list_get_data(cd->tempdirs,i)) != NULL; i++) {
+	 l = g_list_append(l,c);
 	 b = b || g_strcmp0(c,get_configured_temp_directory(i)) != 0;
     }
     /* Don't save the default directories if the list is unchanged */
-    if (b || get_configured_temp_directory(i) != NULL) set_temp_directories(lb);
-    g_list_free(la);
-    g_list_free(lb);
+    if (b || get_configured_temp_directory(i) != NULL) set_temp_directories(l);
+    g_list_free(l);
 
     inifile_set_guint32("recentFiles",cd->recent_files->val);
 
@@ -215,29 +218,12 @@ static void sound_driver_changed(Combo *combo, gpointer user_data)
      g_free(c);
 }
 
-static gboolean color_expose(GtkWidget *widget, GdkEventExpose *event,
-			     gpointer user_data)
-{
-     GdkColor *c = (GdkColor *)user_data;
-     GdkGC *gc;
-     gc = gdk_gc_new(gtk_widget_get_window(widget));     
-     gdk_gc_set_foreground(gc,c);
-     gdk_draw_rectangle(gtk_widget_get_window(widget),gc,TRUE,
-			event->area.x,event->area.y,event->area.width,
-			event->area.height);
-     gdk_gc_unref(gc);
-     return TRUE;
-}
-
-
-static void color_select(GtkList *list, GtkWidget *widget,
-			 gpointer user_data)
+static void color_select(TextList *list, gpointer user_data)
 {
      GtkColorSelection *cs = GTK_COLOR_SELECTION(user_data);
-     GdkColor *c = (GdkColor *)g_object_get_data(G_OBJECT(widget),"user_data");
+     GdkColor *c = text_list_get_data(list,text_list_selected_index(list));
      gdouble color[4];
      
-     g_object_set_data(G_OBJECT(cs),"user_data",widget);
      color[0] = ((gdouble)(c->red))/65535.0;
      color[1] = ((gdouble)(c->green))/65535.0;
      color[2] = ((gdouble)(c->blue))/65535.0;
@@ -248,17 +234,17 @@ gtk_color_selection_set_previous_color(cs, c);
 
 static void color_set(GtkColorSelection *selection, gpointer user_data)
 {
+     TextList *list = TEXT_LIST(user_data);
+     int i = text_list_selected_index(list);
      gdouble color[4];
-     GtkWidget *widget;
      GdkColor *c;
      gtk_color_selection_get_color(selection,color);
-     widget = GTK_WIDGET(g_object_get_data(G_OBJECT(selection),"user_data"));
-     c = g_object_get_data(G_OBJECT(widget),"user_data");
+     c = text_list_get_data(list,i);
      c->red = (guint)(color[0]*65535.0);
      c->green = (guint)(color[1]*65535.0);
      c->blue = (guint)(color[2]*65535.0);
      gdk_colormap_alloc_color(gdk_colormap_get_system(),c,FALSE,TRUE);     
-     gtk_widget_queue_draw(widget);
+     text_list_set_color(list,i,c);
 }
 
 static void color_apply(GtkButton *button, gpointer user_data)
@@ -269,7 +255,7 @@ static void color_apply(GtkButton *button, gpointer user_data)
 
 static void colors_click(GtkButton *button, gpointer user_data)
 {
-     GtkWidget *a,*b,*c,*d,*e,*f,*g;
+     GtkWidget *a,*b,*c,*d;
      GtkWidget *cs;
      gint i;
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
@@ -285,7 +271,6 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_color_selection_set_has_opacity_control (GTK_COLOR_SELECTION(cs), 
 						  FALSE);
      gtk_color_selection_set_has_palette (GTK_COLOR_SELECTION(cs), TRUE);
-     g_signal_connect(cs,"color_changed",G_CALLBACK(color_set),NULL);
 
      a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
@@ -298,27 +283,16 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_container_add(GTK_CONTAINER(a),b);
      c = gtk_hbox_new(FALSE,10);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     d = gtk_list_new();
-     g_signal_connect(d,"select_child",G_CALLBACK(color_select),cs);
-     gtk_list_set_selection_mode(GTK_LIST(d),GTK_SELECTION_BROWSE);
+     d = text_list_new();
+     g_signal_connect(cs,"color_changed",G_CALLBACK(color_set),d);
      gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-     for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++) {
-	  e = gtk_list_item_new();
-	  g_object_set_data(G_OBJECT(e),"user_data",
-			    (gpointer)(&ctable[i-FIRST_CUSTOM_COLOR]));
-	  gtk_container_add(GTK_CONTAINER(d),e);
-	  f = gtk_hbox_new(FALSE,3);
-	  gtk_container_set_border_width(GTK_CONTAINER(f),3);
-	  gtk_container_add(GTK_CONTAINER(e),f);
-	  g = gtk_drawing_area_new();
-	  gtk_drawing_area_size(GTK_DRAWING_AREA(g),20,20);
-	  g_signal_connect(g,"expose_event",G_CALLBACK(color_expose),
-			   (gpointer)(&ctable[i-FIRST_CUSTOM_COLOR]));
-	  gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
-	  g = gtk_label_new(_(color_names[i]));
-	  gtk_misc_set_alignment(GTK_MISC(g),0.0,1.0);
-	  gtk_box_pack_start(GTK_BOX(f),g,TRUE,TRUE,0);
+     for (i=0; i<LAST_COLOR-FIRST_CUSTOM_COLOR; i++) {
+	  text_list_append(TEXT_LIST(d),_(color_names[i+FIRST_CUSTOM_COLOR]),
+			   &ctable[i]);
+	  text_list_set_color(TEXT_LIST(d),i,&ctable[i]);
      }
+     g_signal_connect(d,"selection_changed",G_CALLBACK(color_select),cs);
+     text_list_set_selection(TEXT_LIST(d),0);
      d = cs;
      gtk_box_pack_start(GTK_BOX(c),d,TRUE,TRUE,0);
      c = gtk_hbutton_box_new();
@@ -349,18 +323,14 @@ static void colors_click(GtkButton *button, gpointer user_data)
 
 static void tempdir_list_append(ConfigDialog *cd, gchar *dir)
 {
-     GtkWidget *w;
      gchar *c;
      if (try_tempdir(dir))
-	  w = gtk_list_item_new_with_label(dir);
+	  text_list_append(cd->tempdirs,dir,g_strdup(dir));
      else {
 	  c = g_strdup_printf(_("%s (not available)"),dir);
-	  w = gtk_list_item_new_with_label(c);
+	  text_list_append(cd->tempdirs,c,g_strdup(dir));
 	  g_free(c);
      }
-     g_object_set_data_full(G_OBJECT(w),"dir",g_strdup(dir),g_free);
-     gtk_container_add(GTK_CONTAINER(cd->tempdirs),w);
-     gtk_widget_show(w);
 }
 
 static void tempdir_add_click(GtkButton *button, gpointer user_data)
@@ -376,41 +346,23 @@ static void tempdir_add_click(GtkButton *button, gpointer user_data)
 static void tempdir_remove_click(GtkButton *button, gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
-     gtk_container_remove(GTK_CONTAINER(cd->tempdirs),cd->selected_tempdir);
+     int i = text_list_selected_index(cd->tempdirs);
+     g_free(text_list_get_data(cd->tempdirs,i));
+     text_list_remove(cd->tempdirs,i);
 }
 
 static void tempdir_up_click(GtkButton *button, gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
-     GtkWidget *w;
-     GList *l;
-     gint pos;
-     w = cd->selected_tempdir;
-     pos = gtk_list_child_position(cd->tempdirs,w);
-     if (pos == 0) return;
-     g_object_ref(w);
-     gtk_container_remove(GTK_CONTAINER(cd->tempdirs),w);
-     l = g_list_append(NULL,w);
-     gtk_list_insert_items(cd->tempdirs,l,pos-1);
-     gtk_list_toggle_row(cd->tempdirs,w);
-     g_object_unref(w);
+     int i = text_list_selected_index(cd->tempdirs);
+     text_list_move(cd->tempdirs,i,i-1);
 }
 
 static void tempdir_down_click(GtkButton *button, gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
-     GtkWidget *w;
-     GList *l;
-     gint pos;
-     w = cd->selected_tempdir;
-     pos = gtk_list_child_position(cd->tempdirs,w);
-     /* if (pos == 0) return; */
-     g_object_ref(w);
-     gtk_container_remove(GTK_CONTAINER(cd->tempdirs),w);
-     l = g_list_append(NULL,w);
-     gtk_list_insert_items(cd->tempdirs,l,pos+1);
-     gtk_list_toggle_row(cd->tempdirs,w);
-     g_object_unref(w);
+     int i = text_list_selected_index(cd->tempdirs);
+     text_list_move(cd->tempdirs,i,i+1);
 }
 
 static void tempdir_browse_click(GtkButton *button, gpointer user_data)
@@ -426,26 +378,13 @@ static void tempdir_browse_click(GtkButton *button, gpointer user_data)
 }
 
 
-static void tempdir_select(GtkList *list, GtkWidget *widget, 
-			   gpointer user_data)
+static void tempdir_select(TextList *list, gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
-     cd->selected_tempdir = widget;
-     gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_remove),TRUE);
-     gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_up),TRUE);
-     gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_down),TRUE);
-}
-
-static void tempdir_unselect(GtkList *list, GtkWidget *widget, 
-			     gpointer user_data)
-{
-     ConfigDialog *cd = CONFIG_DIALOG(user_data);
-     if (cd->selected_tempdir == widget) {
-	  cd->selected_tempdir = NULL;
-	  gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_remove),FALSE);
-	  gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_up),FALSE);
-	  gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_down),FALSE);
-     }
+     gboolean b = text_list_selected_index(list) >= 0;
+     gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_remove),b);
+     gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_up),b);
+     gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_down),b);
 }
 
 static void driver_autodetect_toggled(GtkToggleButton *button, 
@@ -648,17 +587,14 @@ static void config_dialog_init(ConfigDialog *cd)
 				 inifile_get_gboolean("drawImprove",TRUE));
 
 
-    w = gtk_list_new();
-    cd->tempdirs = GTK_LIST(w);
-    gtk_list_set_selection_mode(cd->tempdirs,GTK_SELECTION_SINGLE);
+    w = text_list_new();
+    cd->tempdirs = TEXT_LIST(w);
     for (i=0; 1; i++) {
 	 ch = get_configured_temp_directory(i);
 	 if (ch == NULL) break;
 	 tempdir_list_append(cd,ch);
     }
-    g_signal_connect(w,"select_child",G_CALLBACK(tempdir_select),cd);
-    g_signal_connect(w,"unselect_child",G_CALLBACK(tempdir_unselect),cd);
-    cd->selected_tempdir = NULL;
+    g_signal_connect(w,"selection_changed",G_CALLBACK(tempdir_select),cd);
     
 
     w = gtk_entry_new();
@@ -902,8 +838,9 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_table_attach(GTK_TABLE(f),g,0,2,0,4,GTK_EXPAND|GTK_FILL,GTK_FILL,0,0);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(g),GTK_POLICY_NEVER,
 				   GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(g),GTK_SHADOW_IN);
     h = GTK_WIDGET(cd->tempdirs);
-    gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(g),h);
+    gtk_container_add(GTK_CONTAINER(g),h);
     g = GTK_WIDGET(cd->tempdir_up);
     gtk_table_attach(GTK_TABLE(f),g,2,3,0,1,GTK_FILL,0,0,0);
     g = GTK_WIDGET(cd->tempdir_down);

@@ -372,28 +372,23 @@ void effect_browser_invalidate_effect(EffectBrowser *eb, gchar *effect_name,
      if (displayed) effect_browser_set_effect_main(eb,e);
 }
 
-static void effect_browser_select_child(GtkList *list, GtkWidget *widget,
-					gpointer user_data)
+static void effect_browser_select(TextList *list, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);     
      struct effect *effect;
      
-     effect = g_object_get_data(G_OBJECT(widget),"effectptr");
-     g_assert(effect != NULL);
+     effect = text_list_get_data(list,text_list_selected_index(list));
+     if (effect == NULL) return; /* The list is being rebuilt */
      effect_browser_set_effect_main(eb,effect);
-     eb->list_widget_sel = GTK_LIST_ITEM(widget);
 }
 
 static void save_effect_order(EffectBrowser *eb)
 {
-     GList *l;
      gint i;
      gchar *c,*d;
      struct effect *effect;
-     l = gtk_container_get_children(GTK_CONTAINER(eb->list_widget));
-     for (i=0; l!=NULL; l=l->next,i++) {
+     for (i=0; (effect=text_list_get_data(eb->list_widget,i)) != NULL; i++) {
 	  c = g_strdup_printf("effectBrowserOrder%d",i);
-	  effect = g_object_get_data(G_OBJECT(l->data),"effectptr");
 	  d = g_strdup_printf("%c%s",effect->source_tag,effect->name);
 	  inifile_set(c,d);
 	  g_free(c);
@@ -402,53 +397,35 @@ static void save_effect_order(EffectBrowser *eb)
      c = g_strdup_printf("effectBrowserOrder%d",i);
      inifile_set(c,NULL);
      g_free(c);
-     g_list_free(l);
 }
 
-static void moveup_main(EffectBrowser *eb, GtkListItem *item)
+static void moveup_main(EffectBrowser *eb, int i)
 {
-     gint i;
-     GList *l;
-     i = gtk_list_child_position(GTK_LIST(eb->list_widget),
-				 GTK_WIDGET(item));
      if (i <= 0) return;
-     l = g_list_append(NULL, item);
-     gtk_list_remove_items_no_unref(GTK_LIST(eb->list_widget),l);
-     gtk_list_insert_items(GTK_LIST(eb->list_widget),l,i-1);
-     gtk_list_item_select(GTK_LIST_ITEM(eb->list_widget_sel));
+     text_list_move(eb->list_widget,i,i-1);
      save_effect_order(eb);    
 }
 
-static void movedown_main(EffectBrowser *eb, GtkListItem *item)
+static void movedown_main(EffectBrowser *eb, int i)
 {
-     gint i;
-     GList *l;
-     i = gtk_list_child_position(GTK_LIST(eb->list_widget),
-				 GTK_WIDGET(item));
-     l = g_list_append(NULL, item);
-     gtk_list_remove_items_no_unref(GTK_LIST(eb->list_widget),l);
-     gtk_list_insert_items(GTK_LIST(eb->list_widget),l,i+1);
-     gtk_list_item_select(GTK_LIST_ITEM(eb->list_widget_sel));
+     if (i < 0) return;
+     text_list_move(eb->list_widget,i,i+1);
      save_effect_order(eb);    
 }
 
-static void movetop_main(EffectBrowser *eb, GtkListItem *item)
+static void movetop_main(EffectBrowser *eb, int i)
 {
-     GList *l;
-     l = g_list_append(NULL, item);
-     gtk_list_remove_items_no_unref(GTK_LIST(eb->list_widget),l);
-     gtk_list_prepend_items(GTK_LIST(eb->list_widget),l);
-     gtk_list_item_select(GTK_LIST_ITEM(eb->list_widget_sel));
+     if (i < 0) return;
+     text_list_move(eb->list_widget,i,0);
      save_effect_order(eb);    
 }
 
-static void movebot_main(EffectBrowser *eb, GtkListItem *item)
+static void movebot_main(EffectBrowser *eb, int i)
 {
-     GList *l;
-     l = g_list_append(NULL, item);
-     gtk_list_remove_items_no_unref(GTK_LIST(eb->list_widget),l);
-     gtk_list_append_items(GTK_LIST(eb->list_widget),l);
-     gtk_list_item_select(GTK_LIST_ITEM(eb->list_widget_sel));
+     int last = 0;
+     if (i < 0) return;
+     while (text_list_get_data(eb->list_widget,last+1) != NULL) last++;
+     text_list_move(eb->list_widget,i,last);
      save_effect_order(eb);    
 }
 
@@ -456,39 +433,34 @@ static EffectBrowser *clicked_eb;
 
 static void list_item_moveup(GtkMenuItem *menuitem, gpointer user_data)
 {
-     moveup_main(clicked_eb, clicked_eb->list_widget_clicked);
+     moveup_main(clicked_eb, clicked_eb->clicked_index);
 }
 
 static void list_item_movedown(GtkMenuItem *menuitem, gpointer user_data)
 {
-     movedown_main(clicked_eb, clicked_eb->list_widget_clicked);
+     movedown_main(clicked_eb, clicked_eb->clicked_index);
 }
 
 static void list_item_movetotop(GtkMenuItem *menuitem, gpointer user_data)
 {
-     movetop_main(clicked_eb, clicked_eb->list_widget_clicked);
+     movetop_main(clicked_eb, clicked_eb->clicked_index);
 }
 
 static void list_item_movetobottom(GtkMenuItem *menuitem, gpointer user_data)
 {
-     movebot_main(clicked_eb, clicked_eb->list_widget_clicked);
+     movebot_main(clicked_eb, clicked_eb->clicked_index);
 }
 
 static void list_item_sort_main(EffectBrowser *eb, GCompareFunc compfunc)
 {
      /* Not the quickest way, but preserves original order if compfunc 
 	returns >0 when objects are equal */
-     GList *k,*l,*m=NULL;
+     GList *l,*m=NULL;
      gint i;
      struct effect *e;
      gchar *c,*d;
-     k = gtk_container_get_children(GTK_CONTAINER(eb->list_widget));
-     for (l=k; l!=NULL; l=l->next) {
-	  e = g_object_get_data(G_OBJECT(l->data),"effectptr");
-	  g_assert(e != NULL);
+     for (i=0; (e=text_list_get_data(eb->list_widget,i)) != NULL; i++)
 	  m = g_list_insert_sorted(m,e,compfunc);
-     }
-     g_list_free(k);
      for (l=m,i=0; l!=NULL; l=l->next,i++) {
 	  e = (struct effect *)l->data;
 	  c = g_strdup_printf("effectBrowserOrder%d",i);
@@ -573,8 +545,8 @@ static gchar *translate_menu_path(const gchar *path, gpointer func_data)
     return _(path);
 }
 
-static gint list_item_button_press(GtkWidget *widget, GdkEventButton *event,
-				   gpointer user_data)
+static gint list_button_press(GtkWidget *widget, GdkEventButton *event,
+			      gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
      static GtkItemFactory *item_factory = NULL;
@@ -595,6 +567,8 @@ static gint list_item_button_press(GtkWidget *widget, GdkEventButton *event,
      };
 
      if (event->button == 3) {
+	  eb->clicked_index = text_list_event_index(eb->list_widget,event);
+	  if (eb->clicked_index < 0) return FALSE;
 	  if (item_factory == NULL) {
 	       item_factory = gtk_item_factory_new(GTK_TYPE_MENU,"<popup>",NULL);
 #ifdef ENABLE_NLS
@@ -606,65 +580,59 @@ static gint list_item_button_press(GtkWidget *widget, GdkEventButton *event,
 					     menu_items,NULL);
 	  }
 	  clicked_eb = eb;
-	  eb->list_widget_clicked = GTK_LIST_ITEM(widget);
 	  w = gtk_item_factory_get_widget(item_factory,"<popup>");
 	  gtk_menu_popup(GTK_MENU(w),NULL,NULL,NULL,NULL,event->button,
 			 event->time);
+	  return TRUE; /* Don't select the row */
      }
      return FALSE;
 }
 
-static void add_list_item_main(struct effect *e, GtkList *l, EffectBrowser *eb)
+static void add_list_item_main(struct effect *e, EffectBrowser *eb)
 {
      gchar *c,*d;
-     GtkWidget *w;
      c = g_strdup_printf("[%c] %s",e->source_tag,e->title);
 
      /* Translate here for keeping compatibility with old translations */
      /* New translations should translate the title without the prefix */
      if (e->source_tag == 'B' || e->source_tag == 'S') d = _(c); else d = c;
 
-     w = gtk_list_item_new_with_label(d);
+     text_list_append(eb->list_widget,d,e);
      g_free(c);
-     g_object_set_data(G_OBJECT(w),"effectptr",e);
-     g_signal_connect(w,"button_press_event",
-		      G_CALLBACK(list_item_button_press),eb);
-     gtk_container_add(GTK_CONTAINER(l),w);
-     gtk_widget_show(w);
 }
 
 static void add_list_item(gpointer item, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
      struct effect *e = (struct effect *)item;
-     add_list_item_main(e,eb->list_widget,eb);
+     add_list_item_main(e,eb);
 }
 
 static void top_click(GtkButton *button, gpointer user_data)
 {     
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movetop_main(eb,eb->list_widget_sel);
+     movetop_main(eb,text_list_selected_index(eb->list_widget));
 }
 
 static void bottom_click(GtkButton *button, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movebot_main(eb,eb->list_widget_sel);
+     movebot_main(eb,text_list_selected_index(eb->list_widget));
 }
 
 static void up_click(GtkButton *button, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     moveup_main(eb, eb->list_widget_sel);
+     moveup_main(eb, text_list_selected_index(eb->list_widget));
 }
 
 static void down_click(GtkButton *button, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movedown_main(eb, eb->list_widget_sel);
+     movedown_main(eb, text_list_selected_index(eb->list_widget));
 }
 
-static void add_list_widget_items(GtkList *list, EffectBrowser *eb)
+static void add_list_widget_items(EffectBrowser *eb)
 {
      gint i;
      gchar *c,*d;
@@ -686,7 +654,7 @@ static void add_list_widget_items(GtkList *list, EffectBrowser *eb)
 		    e = (struct effect *)l->data;
 		    if (e->process_tag) continue;
 		    if (e->source_tag != d[0] || strcmp(e->name,d+1)) continue;
-		    add_list_item_main(e,list,eb);
+		    add_list_item_main(e,eb);
 		    e->process_tag = TRUE;
 		    break;
 	       }
@@ -694,7 +662,7 @@ static void add_list_widget_items(GtkList *list, EffectBrowser *eb)
 	  for (l=effect_list->list; l!=NULL; l=l->next) {
 	       e = (struct effect *)l->data;
 	       if (!e->process_tag)
-		    add_list_item_main(e,list,eb);
+		    add_list_item_main(e,eb);
 	  }
      }
 }
@@ -702,8 +670,8 @@ static void add_list_widget_items(GtkList *list, EffectBrowser *eb)
 static void list_widget_rebuild(gpointer dummy, gpointer dummy2, 
 				EffectBrowser *eb)
 {
-     gtk_list_clear_items(eb->list_widget,0,-1);
-     add_list_widget_items(eb->list_widget, eb);
+     text_list_clear(eb->list_widget);
+     add_list_widget_items(eb);
 }
 
 static void effect_browser_init(EffectBrowser *eb)
@@ -714,20 +682,19 @@ static void effect_browser_init(EffectBrowser *eb)
      gchar *c,*d;
      gint x;
 
-     eb->list_widget_sel = NULL;
-
      ag = gtk_accel_group_new();
 
      memset(eb->dialogs,0,sizeof(eb->dialogs));
      memset(eb->dialog_effects,0,sizeof(eb->dialog_effects));
      eb->current_dialog = -1;
      
-     b11w = gtk_list_new();
-     eb->list_widget = GTK_LIST(b11w);
-     gtk_list_set_selection_mode(GTK_LIST(b11w),GTK_SELECTION_SINGLE);
+     b11w = text_list_new();
+     eb->list_widget = TEXT_LIST(b11w);
+     g_signal_connect(b11w,"button_press_event",G_CALLBACK(list_button_press),
+		      eb);
 
      effect_register_update_list();
-     add_list_widget_items(eb->list_widget,eb);
+     add_list_widget_items(eb);
 
      g_signal_connect(effect_list,"item-notify",
 		      G_CALLBACK(list_widget_rebuild),eb);
@@ -735,7 +702,9 @@ static void effect_browser_init(EffectBrowser *eb)
      b11 = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b11),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
-     gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(b11),b11w);
+     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(b11),
+					 GTK_SHADOW_IN);
+     gtk_container_add(GTK_CONTAINER(b11),b11w);
      gtk_widget_set_usize(GTK_WIDGET(b11),150,150);
      eb->effect_list_container = GTK_CONTAINER(b11);
 
@@ -837,8 +806,8 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
      GtkWidget *w;
      EffectBrowser *eb = 
 	  EFFECT_BROWSER(g_object_new(effect_browser_get_type(),NULL));
-     g_signal_connect(eb->list_widget,"select_child",
-		      G_CALLBACK(effect_browser_select_child),eb);
+     g_signal_connect(eb->list_widget,"selection_changed",
+		      G_CALLBACK(effect_browser_select),eb);
 
      w = document_list_new(doc);
      gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,TRUE,TRUE,0);
@@ -864,23 +833,19 @@ void effect_browser_set_effect(EffectBrowser *eb, gchar *effect,
 			       gchar source_tag)
 {
      struct effect *e;
-     GList *l,*w;
+     GList *l;
      gpointer p;
+     int i;
      
      for (l=effect_list->list; l!=NULL; l=l->next) {
 	  e = (struct effect *)l->data;
 	  if (e->source_tag == source_tag && !strcmp(e->name, effect)) {
 	       /* Find the list item which points to this effect */
-	       w = gtk_container_get_children(GTK_CONTAINER(eb->list_widget));
-	       for (; w!=NULL; w=w->next) {
-		    p = g_object_get_data(G_OBJECT(w->data),"effectptr");
-		    g_assert(p != NULL);
+	       for (i=0; (p=text_list_get_data(eb->list_widget,i)) != NULL; i++)
 		    if (p == e) {
-			 gtk_list_select_child(eb->list_widget,
-					       GTK_WIDGET(w->data));
+			 text_list_set_selection(eb->list_widget,i);
 			 return;
 		    }
-	       }
 	       /* Effect exists but not in list, shouldn't happen */
 	       g_assert_not_reached();
 	  }	  
