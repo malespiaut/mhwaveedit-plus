@@ -22,6 +22,7 @@
 #include <poll.h>
 #include <pulse/pulseaudio.h>
 
+#include <gtk/gtk.h>
 #include "int_box.h"
 
 #ifndef PA_CHECK_VERSION

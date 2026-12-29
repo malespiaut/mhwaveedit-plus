@@ -23,7 +23,7 @@
 
 #include <string.h>
 #include <gtk/gtk.h>
-#include "mp3dialog.h"
+#include "coreui.h"
 #include "combo.h"
 #include "inifile.h"
 #include "mainloop.h"

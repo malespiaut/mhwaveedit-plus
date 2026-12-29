@@ -32,16 +32,15 @@
 #include <fcntl.h>
 
 #include "pipe.h"
-#include "pipedialog.h"
 #include "efile.h"
-#include "um.h"
+#include "coreui.h"
 #include "tempfile.h"
 #include "gettext.h"
 
 struct pipe_data {
      int fds[3];
      gchar *command;
-     GtkWidget *error_log;
+     gpointer error_log;
 };
 
 extern char **environ;

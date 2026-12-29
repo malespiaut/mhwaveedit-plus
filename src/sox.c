@@ -30,7 +30,7 @@
 
 #include "sox.h"
 #include "efile.h"
-#include "um.h"
+#include "coreui.h"
 #include "util.h"
 #include "gettext.h"
 

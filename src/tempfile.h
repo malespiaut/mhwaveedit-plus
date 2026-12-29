@@ -22,7 +22,7 @@
 #ifndef TEMPFILE_H_INCLUDED
 #define TEMPFILE_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <glib.h>
 #include "chunk.h"
 #include "datasource.h"
 

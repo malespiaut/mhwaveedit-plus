@@ -23,8 +23,7 @@
 
 #include "sound.h"
 #include "inifile.h"
-#include "main.h"
-#include "um.h"
+#include "coreui.h"
 #include "gettext.h"
 #include "mainloop.h"
 
@@ -35,6 +34,7 @@ gboolean sound_lock_driver;
 static gboolean sound_delayed_quit=FALSE;
 static Dataformat playing_format;
 gboolean output_stereo_flag;
+gchar *driver_option = NULL;
 static GVoidFunc output_ready_func=NULL,input_ready_func=NULL;
 static char zerobuf[1024];
 static int output_play_count;

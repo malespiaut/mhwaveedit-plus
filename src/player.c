@@ -26,7 +26,7 @@
 #include "sound.h"
 #include "player.h"
 #include "util.h"
-#include "um.h"
+#include "coreui.h"
 #include "rateest.h"
 #include "rateconv.h"
 #include "gettext.h"

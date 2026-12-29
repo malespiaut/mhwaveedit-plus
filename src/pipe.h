@@ -25,7 +25,7 @@
 #define PIPE_H_INCLUDED
 
 #include "chunk.h"
-#include "statusbar.h"
+#include "coreui.h"
 
 gpointer pipe_dialog_open_pipe(gchar *command, int *fds, gboolean open_out);
 gboolean pipe_dialog_error_check(gpointer handle);

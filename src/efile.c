@@ -29,7 +29,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include "efile.h"
-#include "um.h"
+#include "coreui.h"
 #include "gettext.h"
 
 gboolean report_write_errors = TRUE;

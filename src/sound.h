@@ -22,7 +22,7 @@
 #ifndef OUTPUT_H_INCLUDED
 #define OUTPUT_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <glib.h>
 #include "util.h"
 #include "dataformat.h"
 #include "ringbuf.h"
@@ -50,6 +50,10 @@ extern gboolean output_byteswap_flag;
 /* Flag that will refuse to play mono files and suggest stereo instead */
 
 extern gboolean output_stereo_flag;
+
+/* Sound driver selected on the command line, or NULL */
+
+extern gchar *driver_option;
 
 /* ---------------------------------
    Functions available in all states 

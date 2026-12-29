@@ -49,7 +49,6 @@
 GdkPixmap *icon = NULL;
 gboolean quitflag;
 gboolean quality_mode = TRUE;
-gchar *driver_option = NULL;
 
 const char *strip_context(const char *s)
 {

@@ -24,7 +24,7 @@
 #ifndef INIFILE_H_INCLUDED
 #define INIFILE_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <glib.h>
 
 /* Some keys and default values that are used in different places of the 
  * program */

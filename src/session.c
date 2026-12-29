@@ -30,7 +30,7 @@
 
 #include "session.h"
 #include "efile.h"
-#include "um.h"
+#include "coreui.h"
 #include "tempfile.h"
 #include "gettext.h"
 #include "util.h"

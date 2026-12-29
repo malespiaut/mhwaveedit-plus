@@ -21,7 +21,7 @@
 #ifndef MAINLOOP_H_INCLUDED
 #define MAINLOOP_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <glib.h>
 
 void mainloop(void);
 void mainloop_recurse_on(gpointer *sources, int n_sources);

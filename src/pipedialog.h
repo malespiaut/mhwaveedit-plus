@@ -46,9 +46,4 @@ typedef struct {
 
 GtkType pipe_dialog_get_type(void);
 
-/* Window showing the error output of a process. Returns the text widget to pass
- * to add_error_text. */
-GtkWidget *create_error_window(gchar *command);
-void add_error_text(GtkWidget *t, gchar *text);
-
 #endif

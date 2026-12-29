@@ -27,7 +27,7 @@
 #define FILETYPES_H_INCLUDED
 
 #include "chunk.h"
-#include "statusbar.h"
+#include "coreui.h"
 
 
 /* Returns the number of file formats supported. All numbers below this count 

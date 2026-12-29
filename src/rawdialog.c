@@ -22,7 +22,7 @@
 #include <config.h>
 
 #include <gtk/gtk.h>
-#include "rawdialog.h"
+#include "coreui.h"
 #include "inifile.h"
 #include "formatselector.h"
 #include "int_box.h"
