@@ -280,6 +280,65 @@ static void test_chunk_channels(void)
      assert_clean();
 }
 
+/* The buffers must have room for a frame of any size */
+static void test_chunk_many_channels(void)
+{
+     static const struct { guint channels,frames; } sizes[] = {
+	  { 9,10 }, { 9,8000 }, { 40,8000 }, { 2100,10 }, { 2100,40 }
+     };
+     Dataformat fmt = s16_stereo,half;
+     gint16 *data,*expected;
+     guint i,j,n,size;
+     Chunk *c;
+
+     for (i=0; i<G_N_ELEMENTS(sizes); i++) {
+	  fmt.channels = sizes[i].channels;
+	  fmt.samplebytes = fmt.samplesize * fmt.channels;
+	  n = sizes[i].frames * fmt.channels;
+	  size = n * sizeof(gint16);
+	  data = g_new(gint16,n);
+	  expected = g_new(gint16,n);
+	  for (j=0; j<n; j++) data[j] = 100 + j%fmt.channels;
+	  c = new_chunk(&fmt,data,size);
+
+	  /* Drops every other frame, and all frames are the same */
+	  half = fmt;
+	  half.samplerate = 22050;
+	  assert_chunk(chunk_convert_samplerate(c,22050,"repeat",DITHER_NONE,
+						NULL),&half,data,size/2);
+
+	  /* The first and last frame are the same, so the ramp is constant */
+	  assert_chunk(chunk_interpolate_endpoints(c,TRUE,DITHER_NONE,NULL),
+		       &fmt,data,size);
+
+	  for (j=0; j<n; j++) expected[j] = 2*data[j];
+	  assert_chunk(chunk_amplify(c,2.0,DITHER_NONE,NULL),&fmt,expected,
+		       size);
+	  assert_chunk(chunk_mix(c,c,DITHER_NONE,NULL),&fmt,expected,size);
+	  chunk_filter_use_floating_tempfiles = FALSE;
+	  assert_chunk(chunk_amplify(c,2.0,DITHER_NONE,NULL),&fmt,expected,
+		       size);
+	  chunk_filter_use_floating_tempfiles = TRUE;
+
+	  g_assert_cmpfloat_with_epsilon(chunk_peak_level(c,NULL),
+					 (99+fmt.channels)/32768.0,0.0001);
+
+#ifdef HAVE_LIBSAMPLERATE
+	  /* Zero order hold, the best converters have a channel limit */
+	  Chunk *r = chunk_convert_samplerate(c,22050,"src4",DITHER_NONE,NULL);
+	  g_assert_nonnull(r);
+	  g_assert_cmpint(r->format.channels,==,fmt.channels);
+	  g_assert_cmpint(r->length,>,0);
+	  object_sink(r);
+#endif
+
+	  g_object_unref(c);
+	  g_free(data);
+	  g_free(expected);
+     }
+     assert_clean();
+}
+
 static void test_chunk_sandwich(void)
 {
      static const gint16 a[] = { 1,2,3 }, b[] = { 10,20,30,40 };
@@ -2349,6 +2408,7 @@ int main(int argc, char **argv)
      g_test_add_func("/chunk/mix-at-end",test_chunk_mix_at_end);
      g_test_add_func("/chunk/mix-tempfile",test_chunk_mix_tempfile);
      g_test_add_func("/chunk/channels",test_chunk_channels);
+     g_test_add_func("/chunk/many-channels",test_chunk_many_channels);
      g_test_add_func("/chunk/sandwich",test_chunk_sandwich);
      g_test_add_func("/convert/pcm",test_convert_pcm);
      g_test_add_func("/convert/roundtrip",test_convert_roundtrip);

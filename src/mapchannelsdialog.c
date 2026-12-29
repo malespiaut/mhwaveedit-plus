@@ -31,6 +31,9 @@
 static GtkObjectClass *parent_class;
 static gboolean *map_matrix = NULL;
 
+static const gchar *too_many_channels = 
+     N_("Map channels only supports files with up to 8 channels.");
+
 static Chunk *map_channels_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 					     gpointer user_data)
 {
@@ -49,6 +52,11 @@ static gboolean map_channels_dialog_apply(EffectDialog *ed)
      MapChannelsDialog *mcd = MAP_CHANNELS_DIALOG(ed);
 
      g_assert(mcd->channels_in == d->chunk->format.channels);
+
+     if (mcd->channels_in > 8) {
+	  user_error(_(too_many_channels));
+	  return TRUE;
+     }
 
      if (intbox_check(mcd->outchannels)) return TRUE;
 
@@ -107,6 +115,13 @@ static void map_channels_setup(EffectDialog *ed)
     MapChannelsDialog *mcd = MAP_CHANNELS_DIALOG(ed);
 
     mcd->channels_in = channels_in;
+    if (channels_in > 8) {
+	 a = gtk_label_new(_(too_many_channels));
+	 gtk_box_pack_start(GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
+	 gtk_widget_show(a);
+	 return;
+    }
+
     mcd->channels_out = channels_in;
     mcd->outchannels = INTBOX(intbox_new(8));
 

@@ -50,7 +50,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
      Floatbox *fb;
      GtkToggleButton *tb;
      gchar *c,*d;
-     gboolean output_mapped[8] = { 0 };
+     g_autofree gboolean *output_mapped = g_new0(gboolean,ld->channels);
      gboolean res,is_tb;
      float f,l,u;
      Document *doc = EFFECT_BROWSER(ed->eb)->dl->selected;
