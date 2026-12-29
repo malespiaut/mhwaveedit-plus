@@ -223,6 +223,20 @@ static int csource_func(gpointer csource, gpointer user_data)
      return -1;
 }    
 
+/* A plugin's descriptor can be ready without any event for us, and some plugins
+ * reset it only when asked here. */
+static gboolean alsa_has_event(snd_pcm_t *hand)
+{
+     int n = snd_pcm_poll_descriptors_count(hand);
+     struct pollfd *fds = g_newa(struct pollfd,n);
+     unsigned short revents;
+     n = snd_pcm_poll_descriptors(hand,fds,n);
+     poll(fds,n,0);
+     /* On failure, let the next read or write handle the error */
+     return snd_pcm_poll_descriptors_revents(hand,fds,n,&revents) < 0 || 
+	  revents != 0;
+}
+
 static int iogroup_ready_func(gpointer iogroup, int fd, gushort revents,
 			       gpointer user_data)
 {
@@ -233,6 +247,10 @@ static int iogroup_ready_func(gpointer iogroup, int fd, gushort revents,
      printf("iogroup_ready_func: time=%3d.%06d, fd=%d, revents=%d\n",
 	    (int)(t/1000000),(int)(t%1000000),(int)fd,(int)revents);
 #endif     
+     /* fd is -1 for the watchdog */
+     if (fd >= 0 && !alsa_has_event(alsa_data.whand!=NULL ? alsa_data.whand : 
+				    alsa_data.rhand))
+	  return 1;
      if (alsa_data.whand!=NULL && !alsa_output_want_data()) {
 #ifdef ALSADEBUG
 	  printf("Alsa woke us up but didn't want data\n");
