@@ -52,7 +52,7 @@ static void combo_destroy(GtkObject *obj)
 static void combo_changed(GtkComboBox *combo)
 {
      if (!updating_flag)
-	  gtk_signal_emit(GTK_OBJECT(combo),combo_signals[CHANGED_SIGNAL]);
+	  g_signal_emit(combo,combo_signals[CHANGED_SIGNAL],0);
      if (GTK_COMBO_BOX_CLASS(combo_parent_class)->changed)
 	  GTK_COMBO_BOX_CLASS(combo_parent_class)->changed(combo);
 }
@@ -64,10 +64,10 @@ static void combo_class_init(ComboClass *klass)
      klass->selection_changed = NULL;
      GTK_WIDGET_CLASS(klass)->size_request = combo_size_request;
      combo_signals[CHANGED_SIGNAL] = 
-	  gtk_signal_new("selection_changed",GTK_RUN_LAST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(ComboClass,selection_changed),
-			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
+	  g_signal_new("selection_changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_LAST,
+		       G_STRUCT_OFFSET(ComboClass,selection_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 
@@ -113,7 +113,7 @@ void combo_set_items(Combo *combo, GList *item_strings, int default_index)
      if (default_index >= len || default_index < 0) default_index = 0;
      gtk_combo_box_set_active(GTK_COMBO_BOX(combo),default_index);
      updating_flag = FALSE;
-     gtk_signal_emit(GTK_OBJECT(combo),combo_signals[CHANGED_SIGNAL]);
+     g_signal_emit(combo,combo_signals[CHANGED_SIGNAL],0);
 }
 
 void combo_set_selection(Combo *combo, int item_index)

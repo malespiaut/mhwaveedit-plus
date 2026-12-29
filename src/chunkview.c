@@ -512,8 +512,7 @@ static gint chunk_view_button_press(GtkWidget *widget, GdkEventButton *event)
      if (d == NULL) return FALSE;
      if (event->type == GDK_2BUTTON_PRESS && event->button == 1) {
 	  o = calc_sample(cv,event->x,(gfloat)widget->allocation.width);
-	  gtk_signal_emit(GTK_OBJECT(cv),
-			  chunk_view_signals[DOUBLE_CLICK_SIGNAL],&o);
+	  g_signal_emit(cv,chunk_view_signals[DOUBLE_CLICK_SIGNAL],0,&o);
 	  return FALSE;
      }
      dragstart = dragend = 
@@ -711,10 +710,10 @@ static void chunk_view_class_init(ChunkViewClass *klass)
      klass->double_click = NULL;
 
      chunk_view_signals[DOUBLE_CLICK_SIGNAL] = 
-         gtk_signal_new("double-click", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
-                        GTK_SIGNAL_OFFSET(ChunkViewClass,double_click),
-                        gtk_marshal_NONE__POINTER, GTK_TYPE_NONE, 1,
-			GTK_TYPE_POINTER );
+         g_signal_new("double-click", G_OBJECT_CLASS_TYPE(klass),
+		      G_SIGNAL_RUN_FIRST,
+		      G_STRUCT_OFFSET(ChunkViewClass,double_click),
+		      NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_POINTER);
 }
 
 static void chunk_view_init(ChunkView *cv)

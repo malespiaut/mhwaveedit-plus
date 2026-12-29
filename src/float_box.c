@@ -35,9 +35,6 @@ enum {
      LAST_SIGNAL
 };
 
-#include "float_box_marsh.c"
-#define gtk_marshal_NONE__FLOAT gtk_marshal_VOID__FLOAT
-
 static guint floatbox_signals[LAST_SIGNAL] = { 0 };
 
 static void floatbox_update_text(Floatbox *box)
@@ -82,11 +79,10 @@ static void floatbox_class_init(FloatboxClass *klass)
      klass->numchange=NULL;
 
      floatbox_signals[NUMCHANGED_SIGNAL] = 
-	  gtk_signal_new("numchanged",GTK_RUN_FIRST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(FloatboxClass,numchange),
-			 gtk_marshal_NONE__FLOAT,GTK_TYPE_NONE,1,
-			 GTK_TYPE_FLOAT);
+	  g_signal_new("numchanged", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(FloatboxClass,numchange),
+		       NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_FLOAT);
 }
 
 static void floatbox_init(Floatbox *fbox)
@@ -113,7 +109,7 @@ void floatbox_set(Floatbox *box, float val)
      }
      box->val=val;
      floatbox_update_text(box);
-     gtk_signal_emit(GTK_OBJECT(box),floatbox_signals[NUMCHANGED_SIGNAL],box->val);
+     g_signal_emit(box,floatbox_signals[NUMCHANGED_SIGNAL],0,box->val);
 }
 
 GtkWidget *floatbox_new(float val)
@@ -167,8 +163,7 @@ static void floatbox_adj_changed(GtkAdjustment *adjustment, gpointer user_data)
      Floatbox *box = FLOATBOX(user_data);
      box->val = box->adj->value;
      floatbox_update_text(box);
-     gtk_signal_emit(GTK_OBJECT(box),floatbox_signals[NUMCHANGED_SIGNAL],
-		     box->val);     
+     g_signal_emit(box,floatbox_signals[NUMCHANGED_SIGNAL],0,box->val);     
 }
 
 GtkWidget *floatbox_create_scale(Floatbox *box, float minval, float maxval)
@@ -182,8 +177,8 @@ GtkWidget *floatbox_create_scale(Floatbox *box, float minval, float maxval)
 						       (maxval-minval)/100.0,
 						       (maxval-minval)/4.0,
 						       (maxval-minval)/10.0));
-	  gtk_signal_connect(GTK_OBJECT(box->adj),"value_changed",
-			     GTK_SIGNAL_FUNC(floatbox_adj_changed),box);
+	  g_signal_connect(box->adj,"value_changed",
+			   G_CALLBACK(floatbox_adj_changed),box);
 	  gtk_adjustment_set_value(box->adj,box->val);
      }
      w = gtk_hscale_new(box->adj);

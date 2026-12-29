@@ -626,8 +626,8 @@ static void add_list_item_main(struct effect *e, GtkList *l, EffectBrowser *eb)
      w = gtk_list_item_new_with_label(d);
      g_free(c);
      gtk_object_set_data(GTK_OBJECT(w),"effectptr",e);
-     gtk_signal_connect(GTK_OBJECT(w),"button_press_event",
-			GTK_SIGNAL_FUNC(list_item_button_press),eb);
+     g_signal_connect(w,"button_press_event",
+		      G_CALLBACK(list_item_button_press),eb);
      gtk_container_add(GTK_CONTAINER(l),w);
      gtk_widget_show(w);
 }
@@ -739,17 +739,13 @@ static void effect_browser_init(EffectBrowser *eb)
      eb->effect_list_container = GTK_CONTAINER(b11);
 
      b121 = gtk_button_new_from_stock(GTK_STOCK_GOTO_TOP);
-     gtk_signal_connect(GTK_OBJECT(b121),"clicked",
-			GTK_SIGNAL_FUNC(top_click),eb);
+     g_signal_connect(b121,"clicked",G_CALLBACK(top_click),eb);
      b122 = gtk_button_new_from_stock(GTK_STOCK_GO_UP);
-     gtk_signal_connect(GTK_OBJECT(b122),"clicked",
-			GTK_SIGNAL_FUNC(up_click),eb);
+     g_signal_connect(b122,"clicked",G_CALLBACK(up_click),eb);
      b123 = gtk_button_new_from_stock(GTK_STOCK_GO_DOWN);
-     gtk_signal_connect(GTK_OBJECT(b123),"clicked",
-			GTK_SIGNAL_FUNC(down_click),eb);
+     g_signal_connect(b123,"clicked",G_CALLBACK(down_click),eb);
      b124 = gtk_button_new_from_stock(GTK_STOCK_GOTO_BOTTOM);
-     gtk_signal_connect(GTK_OBJECT(b124),"clicked",
-			GTK_SIGNAL_FUNC(bottom_click),eb);
+     g_signal_connect(b124,"clicked",G_CALLBACK(bottom_click),eb);
 
      b12 = gtk_hbox_new(FALSE,5);
      gtk_box_pack_start(GTK_BOX(b12),b121,FALSE,FALSE,0);
@@ -779,14 +775,12 @@ static void effect_browser_init(EffectBrowser *eb)
      eb->close_after = GTK_TOGGLE_BUTTON(b24);
 
      b251 = gtk_button_new_from_stock(GTK_STOCK_APPLY);
-     gtk_signal_connect(GTK_OBJECT(b251),"clicked",(GtkSignalFunc)apply_click,
-			eb);
+     g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
 
      b252 = gtk_button_new_from_stock(GTK_STOCK_CLOSE);
      gtk_widget_add_accelerator (b252, "clicked", ag, GDK_Escape, 0, (GtkAccelFlags) 0);
-     gtk_signal_connect_object(GTK_OBJECT(b252),"clicked",
-			       (GtkSignalFunc)effect_browser_close,
-			       GTK_OBJECT(eb));
+     g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
+			      eb);
 
      b25 = gtk_hbutton_box_new(); 
      gtk_box_pack_start(GTK_BOX(b25),b251,FALSE,TRUE,3);
@@ -842,8 +836,8 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
      GtkWidget *w;
      EffectBrowser *eb = 
 	  EFFECT_BROWSER(g_object_new(effect_browser_get_type(),NULL));
-     gtk_signal_connect(GTK_OBJECT(eb->list_widget),"select_child",
-			(GtkSignalFunc)effect_browser_select_child,eb);
+     g_signal_connect(eb->list_widget,"select_child",
+		      G_CALLBACK(effect_browser_select_child),eb);
 
      w = document_list_new(doc);
      gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,TRUE,TRUE,0);

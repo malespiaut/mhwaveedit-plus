@@ -64,8 +64,7 @@ static void status_bar_init(StatusBar *sb)
 
      da = gtk_label_new("");
      sb->da = da;
-     gtk_signal_connect(GTK_OBJECT(da),"expose_event",
-			GTK_SIGNAL_FUNC(status_bar_expose),sb);
+     g_signal_connect(da,"expose_event",G_CALLBACK(status_bar_expose),sb);
      gtk_fixed_put(fix,da,0,0);
 
      sb->mode = 2;
@@ -109,13 +108,15 @@ static void status_bar_class_init(StatusBarClass *klass)
      klass->progress_begin = NULL;
      klass->progress_end = NULL;
      status_bar_signals[PROGRESS_BEGIN_SIGNAL] = 
-	  gtk_signal_new("progress-begin", GTK_RUN_FIRST,GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(StatusBarClass,progress_begin),
-			 gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
+	  g_signal_new("progress-begin", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(StatusBarClass,progress_begin),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
      status_bar_signals[PROGRESS_END_SIGNAL] = 
-	  gtk_signal_new("progress-end", GTK_RUN_FIRST, GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(StatusBarClass,progress_end),
-			 gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
+	  g_signal_new("progress-end", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(StatusBarClass,progress_end),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 GtkWidget *status_bar_new(void)
@@ -162,11 +163,9 @@ static void status_bar_set_mode(StatusBar *sb, gint mode)
      }
      sb->mode = mode;
      if (old_mode == 1) 
-	  gtk_signal_emit(GTK_OBJECT(sb),
-			  status_bar_signals[PROGRESS_END_SIGNAL]);
+	  g_signal_emit(sb,status_bar_signals[PROGRESS_END_SIGNAL],0);
      if (mode == 1) 
-	  gtk_signal_emit(GTK_OBJECT(sb),
-			  status_bar_signals[PROGRESS_BEGIN_SIGNAL]);
+	  g_signal_emit(sb,status_bar_signals[PROGRESS_BEGIN_SIGNAL],0);
      gtk_widget_queue_draw(GTK_WIDGET(sb));
 }
 

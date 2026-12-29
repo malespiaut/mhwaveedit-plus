@@ -40,8 +40,7 @@ static void document_list_changed(Combo *combo)
      if (d != dl->selected) {
 	  dl->selected = d;
 	  memcpy(&(dl->format),&(d->chunk->format),sizeof(Dataformat));
-	  gtk_signal_emit(GTK_OBJECT(dl),
-			  document_list_signals[CHANGED_SIGNAL]);
+	  g_signal_emit(dl,document_list_signals[CHANGED_SIGNAL],0);
      }
 
      if (COMBO_CLASS(document_list_parent_class)->selection_changed)
@@ -59,8 +58,7 @@ static void document_list_addnotify(ListObject *lo, gpointer item,
      }
      document_list_setup(dl,dl->selected);     
      if (d == dl->selected) {	  
-	  gtk_signal_emit(GTK_OBJECT(dl),
-			  document_list_signals[CHANGED_SIGNAL]);
+	  g_signal_emit(dl,document_list_signals[CHANGED_SIGNAL],0);
      }
 }
 
@@ -79,8 +77,7 @@ static void document_list_remove(ListObject *lo, gpointer item,
 	  }
 	  mwl->selected = DOCUMENT(list_object_get(document_objects,0));
 	  document_list_setup(mwl,mwl->selected);
-	  gtk_signal_emit(GTK_OBJECT(mwl),
-			  document_list_signals[CHANGED_SIGNAL]);
+	  g_signal_emit(mwl,document_list_signals[CHANGED_SIGNAL],0);
      } else
 	  document_list_setup(mwl,mwl->selected);
 
@@ -105,11 +102,10 @@ static void document_list_class_init(DocumentListClass *klass)
      COMBO_CLASS(klass)->selection_changed = document_list_changed;
 
      document_list_signals[CHANGED_SIGNAL] = 
-	  gtk_signal_new( "document_changed", GTK_RUN_FIRST, 
-			  GTK_CLASS_TYPE(klass),
-			  GTK_SIGNAL_OFFSET(DocumentListClass,
-					    document_changed),
-			  gtk_marshal_NONE__NONE, GTK_TYPE_NONE, 0);
+	  g_signal_new("document_changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(DocumentListClass,document_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 GtkWidget *document_list_new(Document *chosen)

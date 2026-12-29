@@ -135,8 +135,7 @@ static void record_format_set_main(RecordFormatCombo *rfc, int type,
 	  rebuild_strings(rfc);
 	  nosignal_flag = FALSE;
      }
-     gtk_signal_emit(GTK_OBJECT(rfc),
-		     record_format_combo_signals[FORMAT_CHANGED_SIGNAL]);
+     g_signal_emit(rfc,record_format_combo_signals[FORMAT_CHANGED_SIGNAL],0);
 }
 
 static void record_format_combo_selection_changed(Combo *obj)
@@ -150,9 +149,9 @@ static void record_format_combo_selection_changed(Combo *obj)
 
      i = combo_selected_index(obj);
      if (i >= rfc->other_start) {
-	  gtk_signal_emit(GTK_OBJECT(obj),
-			  record_format_combo_signals
-			  [FORMAT_DIALOG_REQUEST_SIGNAL]);
+	  g_signal_emit(obj,
+			record_format_combo_signals[FORMAT_DIALOG_REQUEST_SIGNAL],
+			0);
 	  rebuild_strings(rfc);
      } else if (i >= rfc->custom_start) { 
 	  g_assert(i == rfc->custom_start && rfc->current_selection_type == 3);
@@ -178,17 +177,15 @@ static void record_format_combo_class_init(RecordFormatComboClass *klass)
 	  record_format_combo_selection_changed;
      RECORD_FORMAT_COMBO_CLASS(klass)->format_changed = NULL;
      record_format_combo_signals[FORMAT_CHANGED_SIGNAL] = 
-	  gtk_signal_new("format_changed",GTK_RUN_LAST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(RecordFormatComboClass,
-					   format_changed),
-			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
+	  g_signal_new("format_changed", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_LAST,
+		       G_STRUCT_OFFSET(RecordFormatComboClass,format_changed),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
      record_format_combo_signals[FORMAT_DIALOG_REQUEST_SIGNAL] = 
-	  gtk_signal_new("format_dialog_request",GTK_RUN_LAST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(RecordFormatComboClass,
-					   format_dialog_request),
-			 gtk_marshal_NONE__NONE,GTK_TYPE_NONE,0);
+	  g_signal_new("format_dialog_request", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_LAST,
+		       G_STRUCT_OFFSET(RecordFormatComboClass,format_dialog_request),
+		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 static void record_format_combo_init(RecordFormatCombo *obj)

@@ -35,9 +35,6 @@ enum {
      LAST_SIGNAL
 };
 
-#include "int_box_marsh.c"
-#define gtk_marshal_NONE__LONG gtk_marshal_VOID__LONG
-
 static guint intbox_signals[LAST_SIGNAL] = { 0 };
 
 static void intbox_update_text(Intbox *box)
@@ -80,11 +77,10 @@ static void intbox_class_init(IntboxClass *klass)
      GTK_WIDGET_CLASS(klass)->focus_out_event = intbox_focus_out;
      klass->numchange=NULL;
      intbox_signals[NUMCHANGED_SIGNAL] = 
-	  gtk_signal_new("numchanged",GTK_RUN_FIRST,
-			 GTK_CLASS_TYPE(klass),
-			 GTK_SIGNAL_OFFSET(IntboxClass,numchange),
-			 gtk_marshal_NONE__LONG,GTK_TYPE_NONE,1,
-			 GTK_TYPE_LONG);
+	  g_signal_new("numchanged", G_OBJECT_CLASS_TYPE(klass),
+		       G_SIGNAL_RUN_FIRST,
+		       G_STRUCT_OFFSET(IntboxClass,numchange),
+		       NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_LONG);
 }
 
 static void intbox_init(Intbox *fbox)
@@ -110,7 +106,7 @@ if (box->val == val) {
  } 
 box->val=val;
  intbox_update_text(box); 
-gtk_signal_emit(GTK_OBJECT(box),intbox_signals[NUMCHANGED_SIGNAL],box->val);
+g_signal_emit(box,intbox_signals[NUMCHANGED_SIGNAL],0,box->val);
 }
 
 GtkWidget *intbox_new(long val)
@@ -163,8 +159,7 @@ static void intbox_adj_changed(GtkAdjustment *adjustment, gpointer user_data)
      Intbox *box = INTBOX(user_data);
      box->val = box->adj->value;
      intbox_update_text(box);
-     gtk_signal_emit(GTK_OBJECT(box),intbox_signals[NUMCHANGED_SIGNAL],
-		     box->val);
+     g_signal_emit(box,intbox_signals[NUMCHANGED_SIGNAL],0,box->val);
 }
 
 
@@ -179,8 +174,8 @@ GtkWidget *intbox_create_scale(Intbox *box, long minval, long maxval)
 						       1.0,
 						       10.0,
 						       1.0));
-	  gtk_signal_connect(GTK_OBJECT(box->adj),"value_changed",
-			     GTK_SIGNAL_FUNC(intbox_adj_changed),box);
+	  g_signal_connect(box->adj,"value_changed",
+			   G_CALLBACK(intbox_adj_changed),box);
 	  gtk_adjustment_set_value(box->adj,box->val);
      }
      w = gtk_hscale_new(box->adj);
