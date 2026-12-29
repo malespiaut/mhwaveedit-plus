@@ -2373,10 +2373,10 @@ static void mainwindow_view_changed(Document *d, gpointer user_data)
      max_samp = w->doc->chunk->length;
      min_samp = GTK_WIDGET(w->view)->allocation.width;
      current_samp = w->doc->viewend - w->doc->viewstart;
-     if (current_samp < min_samp) {
+     if (current_samp <= min_samp) {
 	  if (current_samp < w->doc->chunk->length) {
-	       /* We are zoomed in longer than the slider allows, so set it 
-		* to max */
+	       /* We are zoomed in as far as the slider allows, or longer, so 
+		* set it to max */
 	       w->zoom_adj->value = 1.0;
 	       w->zoom_adj->page_size = 0.2;
 	       set_sensitive(w->zoom_items,TRUE);
