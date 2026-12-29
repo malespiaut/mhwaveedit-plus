@@ -22,20 +22,42 @@
 #ifndef SESSION_H_INCLUDED
 #define SESSION_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <time.h>
+#include <sys/types.h>
+#include <glib.h>
 #include "datasource.h"
 #include "chunk.h"
 #include "document.h"
-#include "mainwindow.h"
+
+/* Session states */
+#define SESSION_RUNNING 0   /* Currently running in another process */
+#define SESSION_SUSPENDED 1 /* Suspended by user */
+#define SESSION_CRASHED 2   /* Crash - session file there but process no 
+			     * longer existing */
+#define SESSION_LEFTOVER 3  /* Temporary files found, but no session file */
+#define SESSION_OLD 4       /* Temporary files from version <1.4.8 found */ 
+#define SESSION_UNKNOWN 5   /* Session either still running or crashed */
+
+struct session {
+     int id;
+     int pid;
+     int state;
+     off_t size;     
+     time_t date;
+     gchar *logfile;
+     GList *datafiles;
+};
 
 /* Set up session handling system. */
 void session_init(int *argc, char **argv);
 
-/* If there are old sessions, a dialog will pop up and the user can choose
- * a session to restore/join. Returns TRUE if session was resumed. */
-gboolean session_dialog(void);
-
 gint session_get_id(void);
+
+/* Earlier sessions (struct session *) found by session_init */
+extern GList *session_list;
+
+/* Removes an earlier session and its files. Returns TRUE on failure */
+gboolean session_delete(struct session *s);
 
 /* Called periodically from main loop */
 void session_work(void);
@@ -50,7 +72,6 @@ void session_quit(void);
 gboolean session_log_datasource(Datasource *ds);
 gboolean session_log_chunk(Chunk *c);
 gboolean session_log_document(Document *d);
-gboolean session_log_mainwindow(Mainwindow *w);
 gboolean session_log_clipboard(Chunk *clipboard);
 
 #endif

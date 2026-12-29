@@ -44,6 +44,7 @@
 #include "ladspadialog.h"
 #include "gettext.h"
 #include "session.h"
+#include "sessiondialog.h"
 
 GdkPixmap *icon = NULL;
 gboolean quitflag;
