@@ -322,13 +322,19 @@ static Chunk *sox_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 				    gpointer user_data)
 {
      Chunk *c,*d,*r;
-     Dataformat stype = { DATAFORMAT_PCM, 44100, 4, 1, 4, TRUE, IS_BIGENDIAN };
+     /* chunk_convert_sampletype ignores the sample rate and channels */
+     Dataformat stype = {
+	  .type = DATAFORMAT_PCM, .samplerate = 44100, .samplesize = 4,
+	  .packing = 0, .channels = 1, .samplebytes = 4,
+	  .sign = TRUE, .bigendian = IS_BIGENDIAN
+     };
      if ((chunk->format.type == DATAFORMAT_FLOAT) || 
 	 (chunk->format.type == DATAFORMAT_PCM && 
 	  (chunk->format.samplesize == 3 || chunk->format.packing!=0))) {
 	  c = chunk_convert_sampletype(chunk,&stype);
 	  d = sox_dialog_apply_proc_main(c,bar,user_data);
 	  gtk_object_sink(GTK_OBJECT(c));
+	  if (d == NULL) return NULL; /* SoX failed or the user cancelled */
 	  r = chunk_convert_sampletype(d,&(chunk->format));
 	  gtk_object_sink(GTK_OBJECT(d));
 	  return r;
