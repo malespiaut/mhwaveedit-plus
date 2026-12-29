@@ -45,7 +45,7 @@ static gboolean bitmap_expose(GtkWidget *widget, GdkEventExpose *event)
 	  af = b->alpha;
 	  ab = 256-af;
 	  c.red = (cf.red*af + cb.red*ab) >> 8;
-	  c.green = (cf.green*af + cb.red*ab) >> 8;
+	  c.green = (cf.green*af + cb.green*ab) >> 8;
 	  c.blue = (cf.blue*af + cb.blue*ab) >> 8;
      }
      gtk_widget_get_allocation(widget,&al);

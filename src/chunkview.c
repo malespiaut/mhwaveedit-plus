@@ -808,6 +808,8 @@ void chunk_view_set_timescale(ChunkView *cv, gboolean scale_visible)
 {
      if (cv->timescale == scale_visible) return;
      cv->timescale = scale_visible;
+     if (scale_visible) cv->image_height -= font_height;
+     else cv->image_height += font_height;
      chunk_view_changed(cv->doc,cv);
 }
 
