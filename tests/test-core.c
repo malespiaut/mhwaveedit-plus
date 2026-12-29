@@ -3121,6 +3121,52 @@ static void test_inifile_failed(void)
      assert_clean();
 }
 
+/* Settings that couldn't be read must not be lost by the next save */
+static void test_inifile_read_error(void)
+{
+     gchar *filename = config_filename();
+
+     /* read() fails for a directory, and works again after the replacement */
+     inifile_quit();
+     g_unlink(filename);
+     g_assert_no_errno(g_mkdir(filename,0700));
+     inifile_init();
+     g_assert_cmpint(stub_message_count,==,1);
+     g_assert_no_errno(g_rmdir(filename));
+     g_assert_true(g_file_set_contents(filename,"testOld = 1\n",-1,NULL));
+     inifile_set("testNew","1");
+     inifile_save();
+     g_assert_cmpint(stub_message_count,==,2);
+     assert_config(filename,"testOld = 1\n");
+     inifile_quit();
+     g_assert_cmpint(stub_message_count,==,3);
+     assert_config(filename,"testOld = 1\n");
+     stub_message_count = 0;
+
+     /* The file can be written but not opened for reading */
+     if (geteuid() != 0) {
+	  g_assert_no_errno(g_chmod(filename,0200));
+	  inifile_init();
+	  inifile_set("testNew","1");
+	  inifile_quit();
+	  g_assert_cmpint(stub_message_count,==,2);
+	  stub_message_count = 0;
+	  g_assert_no_errno(g_chmod(filename,0600));
+	  assert_config(filename,"testOld = 1\n");
+     }
+
+     /* It is saved again once it could be read */
+     inifile_init();
+     g_assert_cmpstr(inifile_get("testOld",NULL),==,"1");
+     inifile_set("testOld",NULL);
+     inifile_set("testNew","2");
+     inifile_save();
+     assert_config(filename,"\ntestNew = 2\n");
+     inifile_set("testNew",NULL);
+     g_free(filename);
+     assert_clean();
+}
+
 /* ---- SoX ---- */
 
 /* sox_detect() is not called here, so no effect is marked as supported.
@@ -3227,6 +3273,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/private",test_inifile_private);
      g_test_add_func("/inifile/owner",test_inifile_owner);
      g_test_add_func("/inifile/failed",test_inifile_failed);
+     g_test_add_func("/inifile/read-error",test_inifile_read_error);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 
