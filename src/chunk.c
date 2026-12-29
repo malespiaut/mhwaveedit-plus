@@ -104,6 +104,13 @@ Chunk *chunk_new_silent(Dataformat *format, gfloat seconds)
 	  datasource_new_silent(format, seconds * format->samplerate));
 }
 
+/* shortcut: tempfile.c can't split frames above 64 bytes, so write those
+ * straight to disk, remove when issue #134 is fixed */
+static TempFile chunk_tempfile_init(Dataformat *format)
+{
+     return tempfile_init(format,format->samplebytes > 64);
+}
+
 static void chunk_calc_length(Chunk *c)
 {
      GList *l;
@@ -131,7 +138,8 @@ static gboolean chunk_convert_samplerate_proc(void *in, guint sample_size,
      guint i=0;
      gchar *p = (gchar *)in;
      gint j,k;
-     gchar buf[4096];
+     guint bufsize = MAX(4096,informat->samplebytes);
+     g_autofree gchar *buf = g_malloc(bufsize);
      if (conv == NULL) 
 	  conv = rateconv_new(FALSE,conv_driver,informat,
 			      conv_outrate,conv_dither_mode,FALSE);
@@ -148,8 +156,8 @@ static gboolean chunk_convert_samplerate_proc(void *in, guint sample_size,
 	       if (i == sample_size) return FALSE;
 	  }
 	  /* puts("chunk_convert_samplerate_proc: calling rateconv_read..."); */
-	  k = rateconv_read(conv,buf,sizeof(buf));
-	  /* printf("rateconv_read: tried=%d, got=%d\n",(int)sizeof(buf),k); */
+	  k = rateconv_read(conv,buf,bufsize);
+	  /* printf("rateconv_read: tried=%d, got=%d\n",(int)bufsize,k); */
 	  if (k == -1) return TRUE;
 	  if (k == 0 && sample_size == 0) return FALSE;
 	  if (k>0 && out_func(id,buf,k)) return TRUE;
@@ -339,7 +347,6 @@ Chunk *chunk_filter(Chunk *chunk, chunk_filter_proc proc,
 struct convert_back {
      TempFile tmp;
      Dataformat *tofmt;
-     gchar buf[16384];
      int dither_mode;
      off_t *clipcount;
 };
@@ -347,11 +354,11 @@ struct convert_back {
 static gboolean convert_back_write(WriteoutID id, gpointer data, guint length)
 {
      struct convert_back *cbp = (struct convert_back *)id;
-     guint i;
-     i = length / sizeof(sample_t);
-     convert_array(data,&dataformat_sample_t,cbp->buf,cbp->tofmt,i,
+     guint i = length / sizeof(sample_t);
+     g_autofree gchar *buf = g_malloc(i*cbp->tofmt->samplesize);
+     convert_array(data,&dataformat_sample_t,buf,cbp->tofmt,i,
 		   cbp->dither_mode, cbp->clipcount);
-     return tempfile_write(cbp->tmp,cbp->buf,i*cbp->tofmt->samplesize);
+     return tempfile_write(cbp->tmp,buf,i*cbp->tofmt->samplesize);
 }
 
 Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc, 
@@ -390,8 +397,8 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
       */
 
 
-     guint proc_size,single_size,full_size;
-     gchar buf[8192];
+     guint proc_size,single_size,full_size,bufsize;
+     g_autofree gchar *buf = NULL;
      off_t samplepos=0, samplesleft=chunk->length;
      guint u, x;
      gboolean convert, convert_back;
@@ -423,6 +430,8 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
 
      single_size = informat.samplesize;
      full_size = informat.samplebytes;
+     bufsize = MAX(8192,full_size);
+     buf = g_malloc(bufsize);
 
      if (amount == CHUNK_FILTER_FULL) proc_size = full_size;     
      else if (amount == CHUNK_FILTER_ONE) proc_size = single_size;
@@ -430,7 +439,7 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
 
      ch = chunk_open(chunk);
      if (ch == NULL) return NULL;
-     tmp = tempfile_init(convert_back ? tofmt : &outformat,FALSE);
+     tmp = chunk_tempfile_init(convert_back ? tofmt : &outformat);
      if (convert_back) {
 	  cbp = g_malloc(sizeof(*cbp));
 	  cbp->tmp = tmp;
@@ -443,13 +452,13 @@ Chunk *chunk_filter_tofmt(Chunk *chunk, chunk_filter_tofmt_proc proc,
      while (samplesleft > 0) {
 	  if (convert)
 	       u = chunk_read_array_fp(ch,samplepos,
-				       MIN(sizeof(buf)/full_size,samplesleft),
+				       MIN(bufsize/full_size,samplesleft),
 				       (sample_t *)buf,dither_mode,
 				       &clipcount) *
 		    full_size;
 	  else
 	       u = chunk_read_array(ch,samplepos,
-				    MIN(sizeof(buf),samplesleft*full_size),buf,
+				    MIN(bufsize,samplesleft*full_size),buf,
 				    dither_mode,&clipcount);
 	  if (!u) {
 	       chunk_close(ch);
@@ -520,8 +529,8 @@ gboolean chunk_parse(Chunk *chunk, chunk_parse_proc proc,
 		     gboolean reverse)
 {
 
-     guint single_size,full_size,proc_size;
-     gchar buf[4096],*c=NULL,*d;
+     guint single_size,full_size,proc_size,bufsize;
+     gchar *buf,*d;
      off_t samplesleft;
      off_t readpos;
      off_t readsamples;
@@ -544,13 +553,15 @@ gboolean chunk_parse(Chunk *chunk, chunk_parse_proc proc,
      if (allchannels) proc_size = full_size;
      else proc_size = single_size;
 
-     readsamples = sizeof(buf) / full_size;
+     bufsize = MAX(4096,full_size);
+     readsamples = bufsize / full_size;
      if(samplesleft < readsamples) {
           readsamples = samplesleft;
      }
 
      ch = chunk_open(chunk);
-     if (ch == NULL) { g_free(c); return TRUE; }
+     if (ch == NULL) return TRUE;
+     buf = g_malloc(bufsize);
      status_bar_begin_progress( bar, chunk->length, title);
 
      while (samplesleft > 0) {
@@ -574,7 +585,7 @@ gboolean chunk_parse(Chunk *chunk, chunk_parse_proc proc,
 
 	  if (!u) {
 	       chunk_close(ch);
-	       g_free(c);
+	       g_free(buf);
 	       status_bar_end_progress(bar);
 	       return TRUE;
 	  }
@@ -590,7 +601,7 @@ gboolean chunk_parse(Chunk *chunk, chunk_parse_proc proc,
 	  while((x >= 0) && (x < u)) {
 	       if (proc(d+x,proc_size,chunk)) {
 		    chunk_close(ch);
-		    g_free(c);
+		    g_free(buf);
 		    status_bar_end_progress(bar);
 		    return TRUE;
 	       }
@@ -616,13 +627,13 @@ gboolean chunk_parse(Chunk *chunk, chunk_parse_proc proc,
 	  }
 	  if (status_bar_progress(bar, u / full_size)) {
 	       chunk_close(ch);
-	       g_free(c);
+	       g_free(buf);
 	       status_bar_end_progress(bar);
 	       return TRUE;
 	  }
      }
      chunk_close(ch);
-     g_free(c);
+     g_free(buf);
      status_bar_end_progress(bar);
      clipwarn(clipcount,FALSE);
      return FALSE;
@@ -659,11 +670,10 @@ Chunk *chunk_copy_channel(Chunk *chunk, gint channel, int dither_mode,
 
 Chunk *chunk_mix(Chunk *c1, Chunk *c2, int dither_mode, StatusBar *bar)
 {
-     #define BUFLEN 256
      off_t u,mixlen;
-     guint i,chn,x1,x2,x;
+     guint i,chn,x1,x2,x,buflen;
      off_t clipcount = 0;
-     sample_t buf1[BUFLEN],buf2[BUFLEN],buf3[BUFLEN];
+     g_autofree sample_t *buf1 = NULL,*buf2 = NULL,*buf3 = NULL;
      sample_t s,pmax;
      gchar *str;
      Dataformat format;
@@ -677,6 +687,10 @@ Chunk *chunk_mix(Chunk *c1, Chunk *c2, int dither_mode, StatusBar *bar)
 
      /* Number of channels */
      chn = c1->format.channels;
+     buflen = MAX(256,chn);
+     buf1 = g_new(sample_t,buflen);
+     buf2 = g_new(sample_t,buflen);
+     buf3 = g_new(sample_t,buflen);
      /* Number of multi-channel samples to mix */
      mixlen = MIN(c1->length, c2->length);
 
@@ -691,14 +705,14 @@ Chunk *chunk_mix(Chunk *c1, Chunk *c2, int dither_mode, StatusBar *bar)
      if ( ch1 == NULL ) return NULL;
      ch2 = chunk_open(c2);
      if ( ch2 == NULL ) { chunk_close(ch1); return NULL; }
-     tmp = tempfile_init(&format,FALSE);
+     tmp = chunk_tempfile_init(&format);
      status_bar_begin_progress(bar, mixlen, _("Mixing"));
 
      for (u=0; u<mixlen; u+=x) {
 
-	  x1 = chunk_read_array_fp(ch1,u,BUFLEN/chn,buf1,dither_mode,
+	  x1 = chunk_read_array_fp(ch1,u,buflen/chn,buf1,dither_mode,
 				   &clipcount);
-	  x2 = chunk_read_array_fp(ch2,u,BUFLEN/chn,buf2,dither_mode,
+	  x2 = chunk_read_array_fp(ch2,u,buflen/chn,buf2,dither_mode,
 				   &clipcount);
 	  if (x1 == 0 || x2 == 0) {
 	       tempfile_abort(tmp);
@@ -764,7 +778,6 @@ Chunk *chunk_mix(Chunk *c1, Chunk *c2, int dither_mode, StatusBar *bar)
      object_sink(c);
 
      return d;
-#undef BUFLEN
 }
 
 static void sandwich_copy(char *dest_buf, int dest_offset, int dest_item_size,
@@ -810,7 +823,7 @@ static Chunk *chunk_sandwich_main(Chunk *c1, Chunk *c2, int dither_mode, StatusB
      if ( ch1 == NULL ) return NULL;
      ch2 = chunk_open(c2);
      if ( ch2 == NULL ) { chunk_close(ch1); return NULL; }
-     tmp = tempfile_init(&format,FALSE);
+     tmp = chunk_tempfile_init(&format);
      status_bar_begin_progress(bar, mixlen, _("Combining channels"));
 
      buf1 = g_malloc(BUFLEN*c1->format.samplebytes);
@@ -1664,40 +1677,35 @@ Chunk *chunk_new_with_ramp(Dataformat *format, off_t length,
 			   sample_t *startvals, sample_t *endvals, 
 			   int dither_mode, StatusBar *bar)
 {
-#define BUF_LENGTH 512
      int i,k;
-     sample_t diffval[8], *sbuf;
+     sample_t *sbuf;
      sample_t slength = (sample_t)length;
      TempFile tf;
      off_t ctr = 0;
      int channels = format->channels;
+     int bufsize = MAX(512,channels);
      int bufctr;
      Dataformat fmt;
      Chunk *r,*q;
 
-     g_assert(channels <= 8);
-
-     for (i=0; i<channels; i++)
-	  diffval[i] = endvals[i] - startvals[i];
-     
      memcpy(&fmt,&dataformat_sample_t,sizeof(Dataformat));
      fmt.channels = channels;
      fmt.samplerate = format->samplerate;
      fmt.samplebytes = fmt.channels * fmt.samplesize;
-     tf = tempfile_init(&fmt,FALSE);
+     tf = chunk_tempfile_init(&fmt);
      if (tf == NULL) return NULL;
 
      status_bar_begin_progress(bar,length,NULL);
-     sbuf = g_malloc(BUF_LENGTH*sizeof(sample_t));
+     sbuf = g_new(sample_t,bufsize);
 
      /* Output data */
      while (ctr < length) {
-	  bufctr = BUF_LENGTH / channels;
+	  bufctr = bufsize / channels;
 	  if ((length-ctr) < (off_t)bufctr) bufctr = (guint)(length-ctr);
 	  for (i=0; i<bufctr*channels; i+=channels,ctr++)
 	       for (k=0; k<channels; k++)
 		    sbuf[i+k] = startvals[k] + 
-			 diffval[k]*(((sample_t)ctr)/slength);
+			 (endvals[k]-startvals[k])*(((sample_t)ctr)/slength);
 	  if (tempfile_write(tf,sbuf,bufctr*channels*sizeof(sample_t)) ||
 	      status_bar_progress(bar,bufctr)) {
 	       g_free(sbuf);
@@ -1716,8 +1724,6 @@ Chunk *chunk_new_with_ramp(Dataformat *format, off_t length,
        return q;
      } else 
        return r;
-     
-#undef BUF_LENGTH
 }
 
 Chunk *chunk_interpolate_endpoints(Chunk *chunk, gboolean falldown_mode, 
@@ -1727,7 +1733,10 @@ Chunk *chunk_interpolate_endpoints(Chunk *chunk, gboolean falldown_mode,
      Chunk *start,*mid,*end,*c,*d;
      ChunkHandle *ch;     
 
-     sample_t startval[8],endval[8],zeroval[8];
+     int channels = chunk->format.channels;
+     g_autofree sample_t *startval = g_new0(sample_t,channels);
+     g_autofree sample_t *endval = g_new0(sample_t,channels);
+     g_autofree sample_t *zeroval = g_new0(sample_t,channels);
      off_t length = chunk->length;
 
      /* get the endpoint values */
@@ -1739,7 +1748,6 @@ Chunk *chunk_interpolate_endpoints(Chunk *chunk, gboolean falldown_mode,
 	  return NULL;
      }
      chunk_close(ch);
-     memset(zeroval,0,sizeof(zeroval));
 
      /* Length of 0.1 s in samples */
      i = chunk->format.samplerate / 10;
