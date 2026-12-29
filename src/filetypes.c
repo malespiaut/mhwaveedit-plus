@@ -1149,8 +1149,10 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      ds->data.sndfile.handle = s;
      ds->data.sndfile.pos = 0;
      /* Libsndfile 1.2.2 can't read from a position inside the last block of an
-      * SDS file */
-     if ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_SDS) info.seekable = 0;
+      * SDS file. SD2 files can't be used after opening either, since their
+      * format is in a second file. */
+     if ((info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_SDS ||
+	 (info.format&SF_FORMAT_TYPEMASK) == SF_FORMAT_SD2) info.seekable = 0;
      /* Handle seekable chunks */
      if (info.seekable) {
 	  wrong = sndfile_length_wrong(s,&info);

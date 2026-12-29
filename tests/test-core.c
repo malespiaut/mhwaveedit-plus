@@ -2023,6 +2023,99 @@ static void test_save_link(void)
      assert_clean();
 }
 
+#ifdef HAVE_LIBSNDFILE
+/* SD2 files have their format in a second file. A failed save must leave both
+ * files alone. */
+static void test_save_sd2(void)
+{
+     gchar *home = g_strdup(g_getenv("HOME"));
+     gchar *dir = g_build_filename(home,"d",NULL);
+     gchar *real = g_build_filename(dir,"a.sd2",NULL);
+     gchar *fork = g_build_filename(dir,"._a.sd2",NULL);
+     gchar *link = g_build_filename(home,"link.sd2",NULL);
+     gchar *names[2],*old,*oldfork;
+     gsize oldsize,oldforksize;
+     struct rlimit limit,small;
+     Chunk *c = split_chunk();
+     Document *d,*d2;
+     guint i,j;
+
+     names[0] = real;
+     names[1] = link;
+     g_assert_no_errno(getrlimit(RLIMIT_FSIZE,&limit));
+     small = limit;
+     signal(SIGXFSZ,SIG_IGN);
+     g_assert_no_errno(g_mkdir(dir,0777));
+     g_assert_no_errno(symlink("d/a.sd2",link));
+     for (i=0; i<2; i++) {
+	  g_test_message("%s",names[i]);
+	  g_assert_false(chunk_save(c,real,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_true(g_file_get_contents(real,&old,&oldsize,NULL));
+	  g_assert_true(g_file_get_contents(fork,&oldfork,&oldforksize,NULL));
+	  g_assert_cmpuint(oldforksize,>,oldsize);
+	  d = g_object_ref_sink(document_new_with_file(real,NULL));
+	  d2 = g_object_ref_sink(document_new_with_file(real,NULL));
+	  assert_s16(d->chunk,0,1,2,3,4,5,6,7,8,9);
+	  document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
+
+	  stub_cancel = TRUE;
+	  g_assert_true(document_save(d,names[i],-1,TRUE));
+	  stub_cancel = FALSE;
+	  g_assert_cmpint(stub_message_count,==,0);
+	  assert_file(real,old,oldsize);
+	  assert_file(fork,oldfork,oldforksize);
+	  /* No space for the audio, and then only for the audio but not for the
+	   * second file */
+	  for (j=0; j<2; j++) {
+	       small.rlim_cur = j==0 ? 1 : oldsize;
+	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
+	       g_assert_true(document_save(d,names[i],-1,TRUE));
+	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
+	       g_assert_cmpint(stub_message_count,>,0);
+	       stub_message_count = 0;
+	       assert_file(real,old,oldsize);
+	       assert_file(fork,oldfork,oldforksize);
+	  }
+	  document_undo(d);
+
+	  for (j=0; j<3; j++) {
+	       document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
+	       document_update(d,chunk_remove_part(d->chunk,0,3),0,-3);
+	       document_undo(d);
+	       g_assert_false(document_save(d,names[i],-1,TRUE));
+	       g_assert_cmpint(stub_message_count,==,0);
+	  }
+	  assert_s16(chunk_load(real,DITHER_NONE,NULL),3,4,5,6,7,8,9);
+	  assert_s16(d->chunk,3,4,5,6,7,8,9);
+	  assert_s16(d2->chunk,0,1,2,3,4,5,6,7,8,9);
+	  /* Undo the changes since the last save */
+	  document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
+	  document_update(d,chunk_remove_part(d->chunk,0,3),0,-3);
+	  document_undo(d);
+	  document_undo(d);
+	  assert_s16(d->chunk,3,4,5,6,7,8,9);
+	  g_assert_true(g_file_test(link,G_FILE_TEST_IS_SYMLINK));
+	  g_object_unref(d);
+	  g_object_unref(d2);
+	  g_free(old);
+	  g_free(oldfork);
+     }
+     signal(SIGXFSZ,SIG_DFL);
+     g_object_unref(c);
+     g_unlink(link);
+     g_unlink(real);
+     g_unlink(fork);
+     /* This fails if a temporary folder is left */
+     g_assert_no_errno(g_rmdir(dir));
+     g_free(link);
+     g_free(fork);
+     g_free(real);
+     g_free(dir);
+     g_free(home);
+     assert_clean();
+}
+#endif
+
 static guint file_mode(const gchar *filename)
 {
      GStatBuf s;
@@ -3455,6 +3548,9 @@ int main(int argc, char **argv)
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
+#ifdef HAVE_LIBSNDFILE
+     g_test_add_func("/save/sd2",test_save_sd2);
+#endif
      g_test_add_func("/save/permissions",test_save_permissions);
      g_test_add_func("/save/shared",test_save_shared);
 #ifdef __linux__
