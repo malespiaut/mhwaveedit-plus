@@ -11,9 +11,9 @@ mhWaveEdit is written completely in C, and tries to be as portable as
 possible. There's no point in being more portable than GTK though, 
 since we depend on it. 
 
-The only hard dependency is GTK, version 4.24 or newer. All other 
-dependencies should be autodetected by Meson or at 
-runtime. In general I prefer calling separate programs, such as 
+The only hard dependencies are GTK, version 4.24 or newer, and libadwaita, 
+version 1.10 or newer. All other dependencies should be autodetected by 
+Meson or at runtime. In general I prefer calling separate programs, such as 
 Lame and SoX, rather than using libraries, because programs can be 
 portably detected at runtime so the user can install these programs 
 after installing mhWaveEdit. 
@@ -41,7 +41,7 @@ calls, and/or clever coding. Some sound drivers use threads though.
 
 The timers, sound driver events and background work in mainloop.h are GSources 
 in the default GLib main context, next to the events of GTK. Their priorities 
-decide which activity runs first. The GtkApplication in main.c runs the context 
+decide which activity runs first. The AdwApplication in main.c runs the context 
 until g_application_quit() is called. mainloop() runs one iteration of the context 
 and is used to wait inside a function, for example for the answer to a dialog.
 
