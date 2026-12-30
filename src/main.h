@@ -37,6 +37,12 @@ void launch_mixer(void);
 
 GtkLabel *attach_label(gchar *text, GtkWidget *table, guint y, guint x);
 
+/* Space at the left and right (x) and above and below (y) of a widget */
+void set_margins(GtkWidget *w, gint x, gint y);
+
+/* Box for the buttons at the bottom of a dialog. They get the same width. */
+GtkWidget *button_row_new(void);
+
 enum Color { 
      BLACK=0, WHITE, BACKGROUND, WAVE1, WAVE2, CURSOR, MARK, SELECTION, 
      PROGRESS, BARS, BUFPOS, LAST_COLOR

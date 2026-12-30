@@ -390,6 +390,22 @@ GtkLabel *attach_label(gchar *text, GtkWidget *table, guint y, guint x)
      return GTK_LABEL(l);
 }
 
+void set_margins(GtkWidget *w, gint x, gint y)
+{
+     gtk_widget_set_margin_start(w,x);
+     gtk_widget_set_margin_end(w,x);
+     gtk_widget_set_margin_top(w,y);
+     gtk_widget_set_margin_bottom(w,y);
+}
+
+GtkWidget *button_row_new(void)
+{
+     GtkWidget *b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
+     gtk_box_set_homogeneous(GTK_BOX(b),TRUE);
+     gtk_widget_set_halign(b,GTK_ALIGN_END);
+     return b;
+}
+
 struct geometry_stack_item {
      gint x,y;
      gint width, height;
