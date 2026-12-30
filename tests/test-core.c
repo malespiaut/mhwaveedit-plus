@@ -2225,6 +2225,7 @@ static void test_pipe_read_error(void)
      g_assert_no_errno(dup2(null,fds[2]));
      close(null);
      g_assert_false(pipe_dialog_error_check(handle));
+     g_assert_cmpstr(stub_program_errors,==,"");
      g_assert_false(pipe_dialog_close(handle));
      assert_clean();
 }

@@ -44,6 +44,11 @@ struct pipe_data {
      gpointer error_log;
 };
 
+void pipe_new_session(gpointer unused)
+{
+     setsid();
+}
+
 gpointer pipe_dialog_open_pipe(gchar *command, gchar **envp, int *fds, 
 			       gboolean open_out)
 {
@@ -59,7 +64,8 @@ gpointer pipe_dialog_open_pipe(gchar *command, gchar **envp, int *fds,
 
      fds[1] = 0;
      if (!g_spawn_async_with_pipes(NULL,argv,envp,G_SPAWN_FILE_AND_ARGV_ZERO |
-				   G_SPAWN_DO_NOT_REAP_CHILD,NULL,NULL,&p,
+				   G_SPAWN_DO_NOT_REAP_CHILD,
+				   pipe_new_session,NULL,&p,
 				   &fds[0],open_out ? &fds[1] : NULL,&fds[2],
 				   &err)) {
 	  user_error(err->message);
@@ -75,14 +81,29 @@ gpointer pipe_dialog_open_pipe(gchar *command, gchar **envp, int *fds,
      return (gpointer)pd;
 }
 
+static void close_pipes(struct pipe_data *pd)
+{
+     int i;
+     for (i=0; i<3; i++) {
+	  if (pd->fds[i] != 0) close(pd->fds[i]);
+	  pd->fds[i] = 0;
+     }
+}
+
+/* Doesn't collect the process, so pid stays valid */
+static gboolean has_ended(struct pipe_data *pd)
+{
+     siginfo_t info = {};
+     return waitid(P_PID,pd->pid,&info,WEXITED|WNOHANG|WNOWAIT) == -1 || 
+	  info.si_pid != 0;
+}
+
 gboolean pipe_dialog_close(gpointer handle)
 {
      int status;
      pid_t p;
      struct pipe_data *pd = (struct pipe_data *)handle;
-     if (pd->fds[0] != 0) close(pd->fds[0]);
-     if (pd->fds[1] != 0) close(pd->fds[1]);
-     close(pd->fds[2]);
+     close_pipes(pd);
      do p = waitpid(pd->pid,&status,0); while (p == -1 && errno == EINTR);
      g_free(pd->command);
      g_free(pd);
@@ -120,7 +141,28 @@ void pipe_dialog_close_input(gpointer handle)
 void pipe_dialog_kill(gpointer handle)
 {
      struct pipe_data *pd = (struct pipe_data *)handle;
-     kill(pd->pid,SIGKILL);
+     kill(-pd->pid,SIGKILL);
+}
+
+void pipe_dialog_stop(gpointer handle)
+{
+     struct pipe_data *pd = (struct pipe_data *)handle;
+     int i;
+     close_pipes(pd);
+     for (i=0; i<10 && !has_ended(pd); i++) g_usleep(10000);
+     /* Also when the shell has ended, because its programs may still run */
+     pipe_dialog_kill(handle);
+     pipe_dialog_close(handle);
+}
+
+/* Returns TRUE if the user has cancelled. This runs the main loop, so it only
+ * looks now and then. */
+static gboolean cancelled(StatusBar *bar, gint64 *next_check)
+{
+     if (g_get_monotonic_time() < *next_check) return FALSE;
+     if (status_bar_progress(bar,0)) return TRUE;
+     *next_check = g_get_monotonic_time() + PIPE_WAIT_US;
+     return FALSE;
 }
 
 static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command, 
@@ -130,13 +172,16 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
 					  off_t *clipcount)
 {
      int fds[3],bs,bp,i;
-     gboolean writing=TRUE,failed=FALSE;
+     gboolean writing=TRUE,failed=FALSE,read_errors=TRUE;
      gboolean send_header = sendwav;
      off_t ui,read_bytes=0;
      gchar *inbuf=NULL,*outbuf,*c;
      ChunkHandle *ch=NULL;
      TempFile ct=0;
      fd_set rset,wset;
+     struct timeval tv;
+     gint64 next_check=0;
+     gulong us;
      gpointer pipehandle;
 
      /*
@@ -153,14 +198,14 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
      /* Open chunk and create buffer */
      ch = chunk_open(chunk);
      if (!ch) {
-	  pipe_dialog_close(pipehandle);
+	  pipe_dialog_stop(pipehandle);
 	  return NULL;
      }
      if (do_read) {
 	  ct = tempfile_init(&(chunk->format),FALSE);
 	  if (!ct) {
 	       chunk_close(ch);
-	       pipe_dialog_close(pipehandle);
+	       pipe_dialog_stop(pipehandle);
 	       return NULL;
 	  }
      }
@@ -178,17 +223,23 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
 	  /* Wait for IO */
 	  FD_ZERO(&rset);
 	  if (do_read) FD_SET(fds[1],&rset);
-	  FD_SET(fds[2],&rset);
+	  if (read_errors) FD_SET(fds[2],&rset);
 	  FD_ZERO(&wset);
 	  if (writing) FD_SET(fds[0],&wset);
 	  /* printf("Waiting (writing=%d)\n",writing); */
-	  i = select(FD_SETSIZE,&rset,&wset,NULL,NULL);
+	  tv = (struct timeval){ .tv_usec = PIPE_WAIT_US };
+	  i = select(FD_SETSIZE,&rset,&wset,NULL,&tv);
 	  /* printf("Wait finished.\n"); */
 	  if (i == -1) {
 	       if (errno == EINTR) continue;
 	       goto errno_error_exit;
 	  } 
 	  
+	  /* The progress is the amount of data sent, since nobody knows how much
+	   * will come back. While nothing can be sent, it stands still. */
+	  if (!(writing && FD_ISSET(fds[0],&wset)) && 
+	      cancelled(bar,&next_check)) goto error_exit;
+
 	  /* Read data from standard output */
 	  if (FD_ISSET(fds[1],&rset)) {
 	       /* printf("Reading from stdin..\n"); */
@@ -196,14 +247,15 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
 	       /* printf("Read finished\n"); */
 	       if (i == -1) { if (errno != EINTR) goto errno_error_exit; }
 	       else if (i == 0) { break; }
-	       else { if (tempfile_write(ct,inbuf,i)) goto error_exit; }
-	       read_bytes += i;
-	       continue;
+	       else {
+		    if (tempfile_write(ct,inbuf,i)) goto error_exit;
+		    read_bytes += i;
+	       }
 	  }
 
-	  /* Read data from standard error... */
+	  /* Read data from standard error, until the program closes it */
 	  if (FD_ISSET(fds[2],&rset))
-	       pipe_dialog_error_check(pipehandle);
+	       read_errors = pipe_dialog_error_check(pipehandle);
 	  
 
 	  /* Send data to process's stdin */
@@ -258,18 +310,25 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
 	  }
      }
      
-     /* Without this, the program could lose its standard error and fail while
-      * it is finishing the output file. */
-     while (!do_read) {
+     /* Check for any remaining data sent to standard error. If do_read is FALSE,
+      * wait until it's closed. Without this, the program could lose its standard
+      * error and fail while it is finishing the output file. */
+     while (read_errors) {
+	  if (cancelled(bar,&next_check)) goto error_exit;
 	  FD_ZERO(&rset);
 	  FD_SET(fds[2],&rset);
-	  i = select(fds[2]+1,&rset,NULL,NULL,NULL);
-	  if (i == -1 && errno == EINTR) continue;
-	  if (!pipe_dialog_error_check(pipehandle)) break;
+	  tv = (struct timeval){ .tv_usec = do_read ? 0 : PIPE_WAIT_US };
+	  i = select(fds[2]+1,&rset,NULL,NULL,&tv);
+	  if (i > 0) read_errors = pipe_dialog_error_check(pipehandle);
+	  else if (i == 0 && do_read) break;
      }
 
-     /* Check for any remaining data sent to standard error */
-     while (pipe_dialog_error_check(pipehandle)) { }
+     /* The program can go on after it has closed its output */
+     close_pipes(pipehandle);
+     for (us=100; !has_ended(pipehandle); us=MIN(us*2,PIPE_WAIT_US)) {
+	  if (cancelled(bar,&next_check)) goto error_exit;
+	  g_usleep(us);
+     }
      
      /* Finish */
      g_free(inbuf);
@@ -297,7 +356,7 @@ error_exit:
      g_free(outbuf);
      chunk_close(ch);
      if (do_read) tempfile_abort(ct);
-     pipe_dialog_close(pipehandle);
+     pipe_dialog_stop(pipehandle);
      status_bar_end_progress(bar);
      return NULL;
 }

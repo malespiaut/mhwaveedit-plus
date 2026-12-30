@@ -38,7 +38,6 @@
 #include "coreui.h"
 #include "inifile.h"
 #include "pipe.h"
-#include "mainloop.h"
 #include "filetypes.h"
 #include "tempfile.h"
 #include "gettext.h"
@@ -245,6 +244,8 @@ static Chunk *chunk_load_main(gchar *filename, int dither_mode, StatusBar *bar,
 	  *format = mplayer_type;
 	  return chunk;
      }
+     /* Don't ask for a raw format after Cancel */
+     if (status_bar_progress(bar,0)) return NULL;
      /* Use the raw loader */
      *format = raw_type;
      return raw_load(filename,dither_mode,bar);
@@ -1627,11 +1628,6 @@ gboolean sndfile_ogg_supported(void)
 
 /* OGG and MP3 */
 
-int run_decoder_cs(gpointer csource, gpointer user_data)
-{
-     return 0;
-}
-
 static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv, 
 			  gchar **envp, int dither_mode, StatusBar *bar)
 {
@@ -1641,13 +1637,14 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
      pid_t p,q;
      gboolean b;
      off_t o;     
-     gpointer cs;
+     gulong us;
      /* Using oggdec in raw mode to decode to stdout, it seems there is no
       * way to determine the sample rate of the output, so we decode it to a
       * temporary wave file instead */
      if (!g_spawn_async(NULL,argv,envp,G_SPAWN_SEARCH_PATH | 
 			G_SPAWN_DO_NOT_REAP_CHILD | 
-			G_SPAWN_CHILD_INHERITS_STDIN,NULL,NULL,&p,&err)) {
+			G_SPAWN_CHILD_INHERITS_STDIN,pipe_new_session,NULL,
+			&p,&err)) {
 	  console_message(err->message);
 	  g_error_free(err);
 	  return NULL;
@@ -1660,13 +1657,8 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
      else o *= 20;
      status_bar_begin_progress(bar,o,_("Decoding"));
 
-     /* Hack: To avoid the potential race condition between mainloop and waitpid
-      * in this loop, we add a constant event source to make sure the mainloop
-      * never waits indefinitely. */
-     cs = mainloop_constant_source_add(run_decoder_cs,NULL,TRUE);
-
-     while (1) {
-	  mainloop();
+     for (us=100; 1; us=MIN(us*2,PIPE_WAIT_US)) {
+	  g_usleep(us);
 	  /* See if the child has exited */
 	  q = waitpid(p,NULL,WNOHANG);
 	  if (q == p) break;
@@ -1675,10 +1667,10 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
 	       break;
 	  }
 	  /* See how large the file is */
-	  if (!file_exists(tempname)) continue;
-	  o = errdlg_filesize(tempname);	  
-	  if (o > 0 && status_bar_progress(bar,o-status_bar_get_progress(bar))) {
-	       kill(p,SIGKILL);
+	  o = file_exists(tempname) ? errdlg_filesize(tempname) : 0;
+	  if (o > 0) o -= status_bar_get_progress(bar);
+	  if (status_bar_progress(bar,MAX(o,0))) {
+	       kill(-p,SIGKILL);
 	       waitpid(p,NULL,0);
 	       xunlink(tempname);
 	       break;
@@ -1696,7 +1688,6 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
 	  }
      }
      status_bar_end_progress(bar);
-     mainloop_constant_source_free(cs);
      return r;
 }
 
@@ -1710,36 +1701,47 @@ static Chunk *ogg_load(gchar *filename, int dither_mode, StatusBar *bar)
      return c;
 }
 
+/* Returns the chunk in a format that lame and oggenc can read: little-endian
+ * PCM, which is unsigned with 8 bits and signed with more. Free it with
+ * g_object_unref. */
+static Chunk *convert_for_encoder(Chunk *chunk, guint max_samplesize)
+{
+     Dataformat fmt = chunk->format;
+     if (fmt.type == DATAFORMAT_FLOAT || fmt.packing != 0 || 
+	 fmt.samplesize > max_samplesize)
+	  fmt.samplesize = max_samplesize;
+     fmt.type = DATAFORMAT_PCM;
+     fmt.packing = 0;
+     fmt.sign = (fmt.samplesize > 1);
+     fmt.bigendian = FALSE;
+     fmt.samplebytes = fmt.samplesize * fmt.channels;
+     /* A chunk with 8 bits can be marked as big-endian. The clone isn't. */
+     return g_object_ref_sink(dataformat_samples_equal(&fmt,&(chunk->format)) ?
+			      chunk_clone_df(chunk,&fmt) :
+			      chunk_convert_sampletype(chunk,&fmt));
+}
+
 static gboolean ogg_save(Chunk *chunk, gchar *filename, gpointer settings,
 			 struct file_type *type,
 			 int dither_mode, StatusBar *bar, gboolean *fatal)
 {
-     Chunk *x=NULL,*y;
-     Dataformat fmt;
+     Chunk *x;
      gchar *c,**envp;
      gboolean b;
      off_t clipcount = 0;
      xunlink(filename);
-     if (chunk->format.type == DATAFORMAT_FLOAT) {
-	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
-	  fmt.type = DATAFORMAT_PCM;
-	  fmt.samplesize = 4;
-	  fmt.packing = 0;
-	  fmt.samplebytes = fmt.samplesize * fmt.channels;
-	  x = chunk_convert_sampletype(chunk,&fmt);
-	  g_assert(x != NULL);
-     }
-     y = (x==NULL) ? chunk : x;
-     c = g_strdup_printf("oggenc --raw -B %d -C %d -R %d --raw-endianness %d "
+     /* Oggenc 1.4.3 can't read more than 24 bits. It gives a warning for 24 bits,
+      * but reads them correctly. */
+     x = convert_for_encoder(chunk,3);
+     c = g_strdup_printf("oggenc --raw -B %d -C %d -R %d --raw-endianness 0 "
 			 "--quiet -o \"$OUTFILE\" -", 
-			 y->format.samplesize*8, 
-			 y->format.channels, y->format.samplerate,
-			 y->format.bigendian?1:0);
+			 x->format.samplesize*8, 
+			 x->format.channels, x->format.samplerate);
      envp = g_environ_setenv(g_get_environ(),"OUTFILE",filename,TRUE);
-     b = pipe_dialog_send_chunk(y,c,envp,FALSE,dither_mode,bar,&clipcount);
+     b = pipe_dialog_send_chunk(x,c,envp,FALSE,dither_mode,bar,&clipcount);
      g_strfreev(envp);
      g_free(c);     
-     if (x != NULL) object_sink(x);
+     g_object_unref(x);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;
 	  return -1;
@@ -1758,18 +1760,11 @@ static Chunk *mp3_load(gchar *filename, int dither_mode, StatusBar *bar)
      return c;
 }
 
-static gboolean wav_regular_format(Dataformat *fmt)
-{
-     if (fmt->type == DATAFORMAT_FLOAT) return FALSE;
-     return (XOR(fmt->samplesize == 1, fmt->sign) && fmt->packing == 0);
-}
-
 static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 		     struct file_type *type,
 		     int dither_mode, StatusBar *bar, gboolean *fatal)
 {
      Chunk *x;
-     Dataformat fmt;
      gchar **envp;
      gboolean b;
      off_t clipcount = 0;
@@ -1777,31 +1772,10 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
      envp = g_environ_setenv(g_get_environ(),"OUTFILE",filename,TRUE);
      envp = g_environ_setenv(envp,"LAMEFLAGS",(settings == NULL) ? 
 			     "--preset standard" : (gchar *)settings,TRUE);
-     if (wav_regular_format(&(chunk->format)))
-	 b = pipe_dialog_send_chunk(chunk,
-				    "lame --silent $LAMEFLAGS - "
-				    "\"$OUTFILE\"",envp,TRUE,dither_mode,
-				    bar,&clipcount);
-     else {
-	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
-	  if (fmt.type == DATAFORMAT_FLOAT || fmt.samplesize == 3 || fmt.packing!=0) {
-	       fmt.type = DATAFORMAT_PCM;
-	       fmt.samplesize = 4;
-	       fmt.packing = 0;
-	  }
-	  fmt.sign = (fmt.samplesize > 1);
-	  fmt.bigendian = FALSE;
-	  fmt.samplebytes = fmt.samplesize * fmt.channels;
-	  x = chunk_convert_sampletype(chunk,&fmt);
-	  if (x == NULL) b=TRUE;
-	  else {
-	       b = pipe_dialog_send_chunk(x,
-					  "lame --silent --preset standard - "
-					  "\"$OUTFILE\"",envp,TRUE,dither_mode,
-					  bar,&clipcount);
-	       object_sink(x);
-	  }
-     }
+     x = convert_for_encoder(chunk,4);
+     b = pipe_dialog_send_chunk(x,"lame --silent $LAMEFLAGS - \"$OUTFILE\"",
+				envp,TRUE,dither_mode,bar,&clipcount);
+     g_object_unref(x);
      g_strfreev(envp);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;

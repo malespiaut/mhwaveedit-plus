@@ -510,7 +510,7 @@ static gint sox_read_main(struct convdata_sox *cd, gpointer buf, guint bufsize)
 	       return -1;
 	  } else {
 	       cd->close_status = 3;
-	       pipe_dialog_close(cd->pipehandle);
+	       pipe_dialog_stop(cd->pipehandle);
 	       cd->pipehandle = NULL;
 	       return 0;
 	  }
