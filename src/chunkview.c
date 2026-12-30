@@ -26,6 +26,7 @@
 #include <math.h>
 #include "chunkview.h"
 #include "viewcachedraw.h"
+#include "um.h"
 #include "main.h"
 #include "inifile.h"
 #include "player.h"
@@ -125,9 +126,19 @@ static void chunk_view_cursor_changed(Document *d, gboolean rolling,
      }
 }
 
+static void stop_drag(ChunkView *cv)
+{
+     cv->drag = NULL;
+     cv->autoscroll = FALSE;
+}
+
 static void chunk_view_destroy (GtkWidget *widget)
 {
      ChunkView *cv = CHUNKVIEW(widget);
+     stop_drag(cv);
+     if (cv->autoscroll_source != NULL) 
+	  mainloop_time_source_free(cv->autoscroll_source);
+     cv->autoscroll_source = NULL;
      if (cv->doc != NULL) {
 	  g_signal_handlers_disconnect_by_data(cv->doc,cv);
 	  g_object_unref(cv->doc);
@@ -473,40 +484,30 @@ static off_t calc_sample(ChunkView *cv, gfloat x, gfloat xmax)
 	  (cv->doc->viewend-cv->doc->viewstart);
 }
 
-static gboolean dragmode = FALSE;
-static off_t dragstart;
-static off_t dragend;
-static gboolean autoscroll = FALSE;
-static gpointer autoscroll_source = NULL;
-static ChunkView *autoscroll_view;
-static gfloat autoscroll_amount;
-static gint64 autoscroll_start;
-
-static gint scroll_wheel(GtkWidget *widget, gdouble mouse_x, int direction)
+static void scroll_wheel(ChunkView *cv, gdouble mouse_x, int direction)
 {
-     ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
      GtkAllocation al;
      gfloat zf;
      off_t ui1,ui2;
-     if (d == NULL) return FALSE;
-     gtk_widget_get_allocation(widget,&al);
-     dragstart = dragend = 
+     if (d == NULL) return;
+     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
+     cv->dragstart = cv->dragend = 
 	  calc_sample( cv, mouse_x, (gfloat)al.width);
 	
      if (direction == -1)	// Scroll wheel down
      {
        if (d->viewend - d->viewstart == al.width)
-	    return FALSE;
+	    return;
        zf = 1.0/1.4;
      }
      else if (d->viewend - d->viewstart < 2)
 	  zf = 4.0;             // Special case to avoid locking in maximum zoom
      else zf = 1.4;		// Scroll wheel up
-     ui1 = dragstart-(off_t)((gfloat)(dragstart-d->viewstart))*zf;
-     ui2 = dragstart+(off_t)((gfloat)(d->viewend-dragstart))*zf;
+     ui1 = cv->dragstart-(off_t)((gfloat)(cv->dragstart-d->viewstart))*zf;
+     ui2 = cv->dragstart+(off_t)((gfloat)(d->viewend-cv->dragstart))*zf;
      if (ui1 < 0) ui1 = 0;
-     if (ui2 < dragstart || ui2 > d->chunk->length) ui2 = d->chunk->length;
+     if (ui2 < cv->dragstart || ui2 > d->chunk->length) ui2 = d->chunk->length;
      if (ui2 == ui1) {
 	  if (ui2 < d->chunk->length)
 	       ui2++;
@@ -514,43 +515,53 @@ static gint scroll_wheel(GtkWidget *widget, gdouble mouse_x, int direction)
 	       ui1--;
      }
      document_set_view(d,ui1,ui2);
-     return FALSE;
 }
 
-static gint chunk_view_scrollwheel(GtkWidget *widget, GdkEventScroll *event)
+static void chunk_view_scroll(GtkEventControllerScroll *controller, 
+			      gdouble dx, gdouble dy, ChunkView *cv)
 {
-     if (event->direction == GDK_SCROLL_DOWN) return scroll_wheel(widget, event->x, -1);
-     else return scroll_wheel(widget, event->x, 1);
+     GdkEvent *event = gtk_get_current_event();
+     GdkDevice *device = gdk_event_get_source_device(event);
+     gdouble x,y;
+     int step;
+     gdk_event_get_coords(event,&x,&y);
+     /* Under Wayland, one step of a mouse wheel can be more than 1.0 */
+     if (fabs(dy) >= 1.0 && gdk_device_get_source(device) == GDK_SOURCE_MOUSE) {
+	  cv->scroll = 0.0;
+	  dy = trunc(dy);
+     }
+     gdk_event_free(event);
+     /* Not 1.0, because the sum of ten times 0.1 is slightly less */
+     for (cv->scroll += dy; fabs(cv->scroll) > 0.999; cv->scroll -= step) {
+	  step = cv->scroll > 0.0 ? 1 : -1;
+	  scroll_wheel(cv,x,-step);
+     }
 }
 
-static gint chunk_view_button_press(GtkWidget *widget, GdkEventButton *event)
+static void button_press(ChunkView *cv, GtkGesture *gesture, gdouble x)
 {     
-     ChunkView *cv = CHUNKVIEW(widget);
+     guint button = 
+	  gtk_gesture_single_get_button(GTK_GESTURE_SINGLE(gesture));
+     GdkModifierType state = 0;
      gdouble sp,ep;
-     off_t o;
      GtkAllocation al;
      Document *d = cv->doc;
-     if (d == NULL) return FALSE;
-     gtk_widget_get_allocation(widget,&al);
-     if (event->type == GDK_2BUTTON_PRESS && event->button == 1) {
-	  o = calc_sample(cv,event->x,(gfloat)al.width);
-	  g_signal_emit(cv,chunk_view_signals[DOUBLE_CLICK_SIGNAL],0,&o);
-	  return FALSE;
-     }
-     dragstart = dragend = 
-	  calc_sample( cv, event->x, (gfloat)al.width);
+     gtk_get_current_event_state(&state);
+     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
+     cv->dragstart = cv->dragend = 
+	  calc_sample( cv, x, (gfloat)al.width);
 
      /* Snap to sel start/end */
      sp = (gdouble)calc_x(cv,d->selstart,al.width);
      ep = (gdouble)calc_x(cv,d->selend,al.width);
-     if (fabs(event->x - sp) < 3.0)
-	  dragstart = dragend = d->selstart;
-     else if (fabs(event->x - ep) < 3.0)
-	  dragstart = dragend = d->selend;
+     if (fabs(x - sp) < 3.0)
+	  cv->dragstart = cv->dragend = d->selstart;
+     else if (fabs(x - ep) < 3.0)
+	  cv->dragstart = cv->dragend = d->selend;
 
-     if ((event->state & GDK_SHIFT_MASK) != 0 && d->selend != d->selstart) {
+     if ((state & GDK_SHIFT_MASK) != 0 && d->selend != d->selstart) {
 
-	  dragmode = TRUE;
+	  cv->drag = gesture;
 	  
 	  /* The right selection endpoint is nearest to dragstart
 	   * <=> dragstart > (selstart+selend)/2
@@ -559,90 +570,115 @@ static gint chunk_view_button_press(GtkWidget *widget, GdkEventButton *event)
 	   * <=> dragstart-selend > selstart-dragstart
 	   * This should be overflow-safe for large values 
 	   */
-	  if ((event->button == 1 && 
-	       dragstart-d->selend > d->selstart-dragstart) ||
-	      (event->button != 1 &&
-	       dragstart-d->selend < d->selstart-dragstart) ) {
+	  if ((button == 1 && 
+	       cv->dragstart-d->selend > d->selstart-cv->dragstart) ||
+	      (button != 1 &&
+	       cv->dragstart-d->selend < d->selstart-cv->dragstart) ) {
 	       /* Drag right endpoint */
-	       dragstart = d->selstart;
+	       cv->dragstart = d->selstart;
 	  } else {
 	       /* Drag left endpoint */
-	       dragstart = d->selend;
+	       cv->dragstart = d->selend;
 	  }
-	  document_set_selection( d, dragstart, dragend );
+	  document_set_selection( d, cv->dragstart, cv->dragend );
 
-     } else if (event->button == 1 || event->button == 2) {
-	  dragmode = TRUE;
+     } else if (button == 1 || button == 2) {
+	  cv->drag = gesture;
 	  if (d->selend != d->selstart) {
 	       if (d->selstart >= d->viewstart && 
-		   dragstart == d->selstart){
-		    dragstart = d->selend;
-		    dragend = d->selstart;
-		    return FALSE;
+		   cv->dragstart == d->selstart){
+		    cv->dragstart = d->selend;
+		    cv->dragend = d->selstart;
+		    return;
 	       } else if (d->selend <= d->viewend &&
-			  dragstart == d->selend) {
-		    dragstart = d->selstart;
-		    dragend = d->selend;
-		    return FALSE;
+			  cv->dragstart == d->selend) {
+		    cv->dragstart = d->selstart;
+		    cv->dragend = d->selend;
+		    return;
 	       }
 	  }
-	  document_set_selection( d, dragstart, dragend );
-     } else if (event->button == 3) {
-	  document_set_cursor(d,dragstart);
-     } else if (event->button == 4 || event->button == 5) {
-	  if (event->button == 5) scroll_wheel(widget, event->x, -1);
-	  else scroll_wheel(widget, event->x, 1);
+	  document_set_selection( d, cv->dragstart, cv->dragend );
+     } else {
+	  /* A right click during a drag takes the drag over */
+	  if (cv->drag != NULL) cv->drag = gesture;
+	  document_set_cursor(d,cv->dragstart);
      }
-     return FALSE;
 }
 
-static gint chunk_view_motion_notify(GtkWidget *widget, GdkEventMotion *event)
+static void chunk_view_pressed(GtkGestureMultiPress *gesture, gint n_press,
+			       gdouble x, gdouble y, ChunkView *cv)
+{
+     off_t o;
+     if (cv->doc == NULL) return;
+     button_press(cv,GTK_GESTURE(gesture),x);
+     /* Like GDK, start over after a triple click */
+     if (gtk_gesture_single_get_button(GTK_GESTURE_SINGLE(gesture)) == 1 && 
+	 n_press % 3 == 2) {
+	  o = calc_sample(cv,x,(gfloat)gtk_widget_get_allocated_width
+			  (GTK_WIDGET(cv)));
+	  g_signal_emit(cv,chunk_view_signals[DOUBLE_CLICK_SIGNAL],0,&o);
+     }
+}
+
+static void chunk_view_drag_update(GtkGesture *gesture, 
+				   GdkEventSequence *sequence, ChunkView *cv)
+{
+     Document *d = cv->doc;
+     GtkAllocation al;
+     gdouble x,y;
+     if (gesture != cv->drag) return;
+     gtk_gesture_get_point(gesture,sequence,&x,&y);
+     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
+     if (x < al.width)
+	  cv->dragend = calc_sample ( cv, (x > 0.0) ? x : 0.0, 
+				      (gfloat)al.width );
+     else
+	  cv->dragend = d->viewend;
+     document_set_selection ( d, cv->dragstart, cv->dragend );
+     if (x < 0.0 || x > al.width) {
+	  if (!cv->autoscroll) {
+	       cv->autoscroll = TRUE;
+	       cv->autoscroll_start = g_get_monotonic_time();
+	  }
+	  if (x < 0.0) cv->autoscroll_amount = x;
+	  else cv->autoscroll_amount = x - al.width;
+	  chunk_view_autoscroll(NULL,cv->autoscroll_start,cv);
+     } else {
+	  cv->autoscroll = FALSE;
+     }
+}
+
+static void chunk_view_drag_end(GtkGesture *gesture, 
+				GdkEventSequence *sequence, ChunkView *cv)
+{
+     if (gesture == cv->drag) stop_drag(cv);
+}
+
+static void chunk_view_motion(GtkEventControllerMotion *controller, 
+			      gdouble x, gdouble y, ChunkView *cv)
 {
      gint x1,x2;
      static GdkCursor *arrows=NULL;
-     ChunkView *cv = CHUNKVIEW(widget);
+     GtkWidget *widget = GTK_WIDGET(cv);
      Document *d = cv->doc;
      GtkAllocation al;
-     if (d == NULL) return FALSE;
+     if (d == NULL || cv->drag != NULL || d->selstart == d->selend) return;
      gtk_widget_get_allocation(widget,&al);
-     if (dragmode) {
-	  if (event->x < al.width)
-	       dragend = calc_sample ( cv, (event->x > 0.0) ? event->x : 0.0, 
-				       (gfloat)al.width );
-	  else
-	       dragend = d->viewend;
-	  document_set_selection ( d, dragstart, dragend );
-	  if (event->x < 0.0 || event->x > al.width) {
-	       if (!autoscroll) {
-		    autoscroll = TRUE;
-		    autoscroll_view = cv;
-		    autoscroll_start = g_get_monotonic_time();
-	       }
-	       if (event->x < 0.0) autoscroll_amount = event->x;
-	       else autoscroll_amount = event->x - al.width;
-	       chunk_view_autoscroll(NULL,autoscroll_start,NULL);
-	  } else {
-	       autoscroll = FALSE;
-	  }
-     } else if (d->selstart != d->selend) {
-	  if (d->selstart >= d->viewstart) 
-	       x1 = calc_x(cv,d->selstart,al.width);
-	  else
-	       x1 = -500;
-	  if (d->selend <= d->viewend)
-	       x2 = calc_x(cv,d->selend,al.width);
-	  else
-	       x2 = -500;
-	  if (fabs(event->x-(double)x1)<3.0 ||
-	      fabs(event->x-(double)x2)<3.0) {
-	       if (arrows == NULL)
-		    arrows = gdk_cursor_new(GDK_SB_H_DOUBLE_ARROW);
-	       gdk_window_set_cursor(gtk_widget_get_window(widget),arrows);
-	  } else {
-	       gdk_window_set_cursor(gtk_widget_get_window(widget),NULL);
-	  }
+     if (d->selstart >= d->viewstart) 
+	  x1 = calc_x(cv,d->selstart,al.width);
+     else
+	  x1 = -500;
+     if (d->selend <= d->viewend)
+	  x2 = calc_x(cv,d->selend,al.width);
+     else
+	  x2 = -500;
+     if (fabs(x-(double)x1)<3.0 || fabs(x-(double)x2)<3.0) {
+	  if (arrows == NULL)
+	       arrows = gdk_cursor_new(GDK_SB_H_DOUBLE_ARROW);
+	  gdk_window_set_cursor(gtk_widget_get_window(widget),arrows);
+     } else {
+	  gdk_window_set_cursor(gtk_widget_get_window(widget),NULL);
      }
-     return FALSE;
 }
 
 #define FLOAT(x) ((gfloat)(x))
@@ -650,6 +686,7 @@ static gint chunk_view_motion_notify(GtkWidget *widget, GdkEventMotion *event)
 static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
 				 gpointer user_data)
 {
+     ChunkView *cv = CHUNKVIEW(user_data);
      gint64 diff,new_time;
      gfloat smp;
      off_t ismp;
@@ -657,69 +694,65 @@ static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
 
      /* puts("chunk_view_autoscroll"); */
 
-     g_assert(timesource == NULL || timesource == autoscroll_source);
+     g_assert(timesource == NULL || timesource == cv->autoscroll_source);
 
-     if (!autoscroll) return 0;
-     diff = current_time - autoscroll_start;
+     if (!cv->autoscroll) return 0;
+     diff = current_time - cv->autoscroll_start;
 
      /* printf("diff: %d\n",(int)diff); */
      if (diff > 10000) {
 
-	  autoscroll_start = current_time;
+	  cv->autoscroll_start = current_time;
 	  
 	  /* Convert diff -> smp */
-	  gtk_widget_get_allocation(GTK_WIDGET(autoscroll_view),&al);
+	  gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
 	  smp = 0.2 * FLOAT(diff/10000) * 
-	       autoscroll_amount *
-	       FLOAT(autoscroll_view->doc->viewend-autoscroll_view->doc->viewstart)/
+	       cv->autoscroll_amount *
+	       FLOAT(cv->doc->viewend-cv->doc->viewstart)/
 	       FLOAT(al.width);
 	  /* Convert smp->ismp, update view and selection */
 	  if (smp < 0.0) {
 	       ismp = (off_t)(-smp);
-	       if (ismp > dragend) {
-		    ismp = dragend;
-		    autoscroll = FALSE;
+	       if (ismp > cv->dragend) {
+		    ismp = cv->dragend;
+		    cv->autoscroll = FALSE;
 	       }
-	       dragend -= ismp;
-	       document_set_selection(autoscroll_view->doc,dragend,dragstart);
-	       document_set_view(autoscroll_view->doc, dragend,
-				 autoscroll_view->doc->viewend-ismp);
+	       cv->dragend -= ismp;
+	       document_set_selection(cv->doc,cv->dragend,cv->dragstart);
+	       document_set_view(cv->doc, cv->dragend,
+				 cv->doc->viewend-ismp);
 	  } else {
 	       ismp = (off_t)smp;
-	       if (dragend+ismp > autoscroll_view->doc->chunk->length) {
-		    ismp = autoscroll_view->doc->chunk->length - dragend;
-		    autoscroll = FALSE;
+	       if (cv->dragend+ismp > cv->doc->chunk->length) {
+		    ismp = cv->doc->chunk->length - cv->dragend;
+		    cv->autoscroll = FALSE;
 	       }
-	       dragend += ismp;
-	       document_set_selection(autoscroll_view->doc,dragstart,dragend);
-	       document_set_view(autoscroll_view->doc,
-				 autoscroll_view->doc->viewstart+ismp,
-				 dragend);
+	       cv->dragend += ismp;
+	       document_set_selection(cv->doc,cv->dragstart,cv->dragend);
+	       document_set_view(cv->doc,
+				 cv->doc->viewstart+ismp,
+				 cv->dragend);
 	  }
      } 
      
-     if (autoscroll) {
+     if (cv->autoscroll) {
 	  new_time = ((current_time / 25000) + 1) * 25000;
-	  if (autoscroll_source == NULL)
-	       autoscroll_source = 
+	  if (cv->autoscroll_source == NULL)
+	       cv->autoscroll_source = 
 		    mainloop_time_source_add(new_time,chunk_view_autoscroll,
-					     NULL);
+					     cv);
 	  else
-	       mainloop_time_source_restart(autoscroll_source,new_time);
+	       mainloop_time_source_restart(cv->autoscroll_source,new_time);
      }
 
      return 0;
 }
 
-static gint chunk_view_button_release(GtkWidget *widget, GdkEventButton *event)
+static void chunk_view_middle_released(GtkGestureMultiPress *gesture, 
+				       gint n_press, gdouble x, gdouble y, 
+				       ChunkView *cv)
 {
-     ChunkView *cv = CHUNKVIEW(widget);
-     if (event->button == 2 && cv->doc != NULL) {
-	  document_play_selection(cv->doc,FALSE,1.0);
-     }
-     autoscroll = FALSE;
-     dragmode = FALSE;
-     return FALSE;
+     if (cv->doc != NULL) document_play_selection(cv->doc,FALSE,1.0);
 }
 
 static void chunk_view_class_init(ChunkViewClass *klass)
@@ -730,10 +763,6 @@ static void chunk_view_class_init(ChunkViewClass *klass)
      wc->get_preferred_width = chunk_view_get_preferred_width;
      wc->get_preferred_height = chunk_view_get_preferred_height;
      wc->size_allocate = chunk_view_size_allocate;
-     wc->button_press_event = chunk_view_button_press;
-     wc->motion_notify_event = chunk_view_motion_notify;
-     wc->button_release_event = chunk_view_button_release;
-     wc->scroll_event = chunk_view_scrollwheel;
      klass->double_click = NULL;
 
      chunk_view_signals[DOUBLE_CLICK_SIGNAL] = 
@@ -745,13 +774,38 @@ static void chunk_view_class_init(ChunkViewClass *klass)
 
 static void chunk_view_init(ChunkView *cv)
 {
+     GtkWidget *w = GTK_WIDGET(cv);
+     GtkGesture *gesture;
+     GtkEventController *c;
+     int i;
      cv->doc = NULL;
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
-     gtk_widget_add_events( GTK_WIDGET(cv), GDK_BUTTON_MOTION_MASK | 
-			    GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
-			    GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK );
+     /* The last one gets the events first. When a second button is pressed, 
+      * the right button must come before the others give up. */
+     for (i=1; i<=3; i++) {
+	  gesture = gtk_gesture_multi_press_new(w);
+	  gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),i);
+	  g_signal_connect(gesture,"pressed",G_CALLBACK(chunk_view_pressed),
+			   cv);
+	  if (i == 2)
+	       g_signal_connect(gesture,"released",
+				G_CALLBACK(chunk_view_middle_released),cv);
+	  g_signal_connect(gesture,"update",
+			   G_CALLBACK(chunk_view_drag_update),cv);
+	  g_signal_connect(gesture,"end",G_CALLBACK(chunk_view_drag_end),cv);
+	  give_controller(w,gesture);
+     }
+     c = gtk_event_controller_scroll_new
+	  (w,GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
+     g_signal_connect(c,"scroll",G_CALLBACK(chunk_view_scroll),cv);
+     give_controller(w,c);
+     /* In GTK 3, the motion controller doesn't ask for the events */
+     gtk_widget_add_events(w,GDK_POINTER_MOTION_MASK);
+     c = gtk_event_controller_motion_new(w);
+     g_signal_connect(c,"motion",G_CALLBACK(chunk_view_motion),cv);
+     give_controller(w,c);
      if (!font_height) {
 	  PangoLayout *pl;
 	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );
@@ -769,6 +823,7 @@ GtkWidget *chunk_view_new(void)
 void chunk_view_set_document(ChunkView *cv, Document *doc)
 {
      if (cv->doc == doc) return;
+     stop_drag(cv);
      if (cv->doc != NULL) {
 	  g_signal_handlers_disconnect_by_data(cv->doc,cv);
 	  g_object_unref(cv->doc);

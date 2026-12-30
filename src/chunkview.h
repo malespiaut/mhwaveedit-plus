@@ -51,6 +51,14 @@ typedef struct _ChunkView {
 
      gfloat scale_factor; /* Vertical scaling factor (default: 1.0) */
 
+     GtkGesture *drag;          /* Dragging a selection, or NULL */
+     off_t dragstart,dragend;
+     gboolean autoscroll;
+     gpointer autoscroll_source;
+     gfloat autoscroll_amount;
+     gint64 autoscroll_start;
+     gdouble scroll;            /* Part of a step of the scroll wheel */
+
      /* READ-ONLY PUBLIC MEMBERS */
      /* To change these, use the public functions below. */
 
