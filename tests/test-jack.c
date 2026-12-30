@@ -200,6 +200,62 @@ static void test_play_during_write(void)
      teardown();
 }
 
+/* A channel without a port is silent, and doesn't change the others. A mono
+ * file with a missing port has no port at all. */
+static void test_record_missing_port(void)
+{
+     guint channels, missing, i, j;
+     float f[2*BLOCK];
+     for (channels=1; channels<=2; channels++)
+	  for (missing=0; missing<channels; missing++) {
+	       setup(MHJACK_REC);
+	       mhjack.current_format.channels = channels;
+	       mhjack.current_format.samplebytes = channels*sizeof(float);
+	       mhjack.inports[missing] = NULL;
+	       for (j=0; j<5; j++) {
+		    send_block();
+		    mhjack_input_store(recorded);
+		    g_assert_cmpint(ringbuf_dequeue(recorded,f,sizeof(f)),==,
+				    BLOCK*channels*sizeof(float));
+		    for (i=0; i<BLOCK*channels; i++)
+			 g_assert_cmpfloat(f[i],==,i%channels == missing ? 0 :
+					   in_data[i%channels][i/channels]);
+	       }
+	       teardown();
+	  }
+}
+
+/* Moving the position, playing to the end and stopping */
+static void test_play_missing_port(void)
+{
+     guint channels, missing, i, j;
+     float f[2*BLOCK];
+     for (channels=1; channels<=2; channels++)
+	  for (missing=0; missing<channels; missing++) {
+	       setup(MHJACK_PLAY);
+	       mhjack.current_format.channels = channels;
+	       mhjack.current_format.samplebytes = channels*sizeof(float);
+	       mhjack.outports[missing] = NULL;
+	       for (j=1; j<=2; j++) {
+		    for (i=0; i<BLOCK*channels; i++) f[i] = j;
+		    mhjack_clear_buffers();
+		    g_assert_cmpint(mhjack_output_play(
+					 (gchar *)f,BLOCK*channels*sizeof(float)),
+				    ==,BLOCK*channels*sizeof(float));
+	       }
+	       g_assert_cmpint(mhjack_output_play(NULL,0),>,0);
+	       /* Only the second block is played */
+	       mhjack_process_callback(BLOCK,NULL);
+	       if (channels == 2)
+		    for (i=0; i<BLOCK; i++)
+			 g_assert_cmpfloat(out_data[!missing][i],==,2);
+	       g_assert_cmpint(mhjack_output_play(NULL,0),==,0);
+	       /* Hangs if it isn't empty */
+	       mhjack_output_stop(TRUE);
+	       teardown();
+	  }
+}
+
 int main(int argc, char **argv)
 {
      g_test_init(&argc,&argv,NULL);
@@ -207,5 +263,7 @@ int main(int argc, char **argv)
      g_test_add_func("/jack/record-overrun",test_record_overrun);
      g_test_add_func("/jack/record-during-read",test_record_during_read);
      g_test_add_func("/jack/play-during-write",test_play_during_write);
+     g_test_add_func("/jack/record-missing-port",test_record_missing_port);
+     g_test_add_func("/jack/play-missing-port",test_play_missing_port);
      return g_test_run();
 }
