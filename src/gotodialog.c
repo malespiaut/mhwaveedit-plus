@@ -22,7 +22,6 @@
 #include <config.h>
 #include <math.h>
 #include <stdlib.h>
-#include <gdk/gdkkeysyms.h>
 
 #include "gotodialog.h"
 #include "inifile.h"

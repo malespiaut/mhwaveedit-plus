@@ -20,7 +20,6 @@
 
 
 #include <config.h>
-#include <gdk/gdkkeysyms.h>
 
 #include <math.h>
 
