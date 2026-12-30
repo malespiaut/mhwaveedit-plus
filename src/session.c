@@ -65,6 +65,11 @@ static gboolean recovering = FALSE;
 
 #define SESSION_HEADER "mhwaveedit-session 1 "
 
+/* The functions that read audio from a source call themselves for the one it 
+ * refers to, and so do those that open, close and free it. That takes up to 250 
+ * bytes of the stack for each level. */
+#define MAX_DEPTH 1000
+
 static void describe_format(GString *s, Dataformat *f)
 {
      g_string_append_printf(s," %d %u %u %d %d %d %d",f->type,f->samplerate,
@@ -94,8 +99,8 @@ static gboolean make_backup(Datasource *ds, GError **err)
      return !b;
 }
 
-/* Adds ds, and those it refers to, unless they are in ids already. Returns its 
- * number or -1 on error. */
+/* Adds ds, and those it refers to, unless they are in ids already. Sets the tag to
+ * the number of levels below it. Returns its number or -1 on error. */
 static gint describe_source(Datasource *ds, GHashTable *ids, GString *s,
 			    GError **err)
 {
@@ -110,6 +115,7 @@ static gint describe_source(Datasource *ds, GHashTable *ids, GString *s,
 	  return GPOINTER_TO_INT(p);
      datasource_lock(ds);
      type = ds->type;
+     ds->tag = 0;
      switch (type) {
      case DATASOURCE_REAL:
 	  if (ds->backup == NULL) {
@@ -132,16 +138,19 @@ static gint describe_source(Datasource *ds, GHashTable *ids, GString *s,
      case DATASOURCE_REF:
 	  /* The same as the other one */
 	  r = describe_source(ds->data.clone,ids,s,err);
+	  ds->tag = ds->data.clone->tag;
 	  goto done;
      case DATASOURCE_CLONE:
      case DATASOURCE_BYTESWAP:
      case DATASOURCE_CONVERT:
 	  ref = describe_source(ds->data.clone,ids,s,err);
 	  if (ref < 0) goto done;
+	  ds->tag = ds->data.clone->tag+1;
 	  break;
      case DATASOURCE_CHANMAP:
 	  ref = describe_source(ds->data.chanmap.clone,ids,s,err);
 	  if (ref < 0) goto done;
+	  ds->tag = ds->data.chanmap.clone->tag+1;
 	  map = g_string_new(NULL);
 	  for (i=0; i<ds->format.channels; i++)
 	       g_string_append_printf(map,"%d ",ds->data.chanmap.map[i]);
@@ -178,6 +187,12 @@ static gboolean describe_document(Document *d, GHashTable *ids, GString *s,
 	  dp = (DataPart *)l->data;
 	  i = describe_source(dp->ds,ids,s,err);
 	  if (i < 0) return TRUE;
+	  if (dp->ds->tag > MAX_DEPTH) {
+	       g_set_error(err,G_FILE_ERROR,G_FILE_ERROR_FAILED,
+			   _("%s has been converted too many times. Save it, "
+			     "close it and open it again."),d->titlename);
+	       return TRUE;
+	  }
 	  g_string_append_printf(t,"p %d %" G_GINT64_FORMAT " %" 
 				 G_GINT64_FORMAT "\n",i,(gint64)dp->position,
 				 (gint64)dp->length);
@@ -597,10 +612,6 @@ gboolean session_delete(struct session *s)
 }
 
 /* ---- Recovery ---- */
-
-/* The functions that read audio from a source call themselves for the one it 
- * refers to */
-#define MAX_DEPTH 100
 
 /* With larger frames, the buffer sizes in datasource.c could overflow */
 #define MAX_MAPPED_BYTES 16384

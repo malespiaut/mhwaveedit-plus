@@ -570,6 +570,82 @@ static void test_partly_recovered(void)
      finish(NULL);
 }
 
+/* The most levels that session.c allows (MAX_DEPTH) */
+#define LEVELS 1000
+
+#ifdef __SANITIZE_THREAD__
+/* Each level is a lock, and the deadlock detector of GCC 16 can only follow 128 at
+ * once. Data races are still found. */
+const char *__tsan_default_options(void)
+{
+     return "detect_deadlocks=0";
+}
+#endif
+
+/* Each byte swap from the menu adds two */
+static void swap_many(Document *d, guint times)
+{
+     Chunk *c = g_object_ref_sink(chunk_byteswap(d->chunk)),*e;
+     while (--times > 0) {
+	  e = g_object_ref_sink(chunk_byteswap(c));
+	  g_object_unref(c);
+	  c = e;
+     }
+     document_update(d,c,0,0);
+     g_object_unref(c);
+}
+
+static void long_chain_child(void)
+{
+     session_init();
+     swap_many(open_document(home_file("small.wav")),LEVELS/2);
+     die();
+}
+
+static void too_long_chain_child(void)
+{
+     Document *d,*e;
+     Chunk *clip;
+     session_init();
+     d = open_document(home_file("small.wav"));
+     swap_many(d,LEVELS/2);
+     store_expected();
+     swap_many(d,1);
+     g_assert_cmpint(stub_message_count,==,1);
+     g_assert_nonnull(strstr(stub_message,
+			     "small.wav has been converted too many times"));
+     stub_message_count = 0;
+     if (!g_file_test(home_file("save"),G_FILE_TEST_EXISTS)) 
+	  kill(getpid(),SIGKILL);
+     /* Do what the message says */
+     g_assert_false(document_save(d,home_file("saved.wav"),-1,TRUE));
+     g_object_unref(d);
+     e = open_document(home_file("saved.wav"));
+     do_cut(e,1,1,&clip);
+     die();
+}
+
+/* A document that was written to the session file can always be opened */
+static void test_long_chain(void)
+{
+     GList *docs;
+     make_wav("small.wav",SMALL,3);
+     crash(long_chain_child);
+     docs = recover(1);
+     assert_recovered(docs);
+     finish(docs);
+     /* The last state that could be written stays */
+     crash(too_long_chain_child);
+     docs = recover(1);
+     assert_recovered(docs);
+     finish(docs);
+     g_assert_true(g_file_set_contents(home_file("save"),"",0,NULL));
+     crash(too_long_chain_child);
+     docs = recover(1);
+     assert_recovered(docs);
+     finish(docs);
+}
+
 /* The moment when chunk_save has moved the old file away, but the new one doesn't
  * have its name yet */
 static void moved_child(void)
@@ -997,9 +1073,9 @@ static void test_hostile(void)
      g_string_printf(g,"s 1" FMT "1000 -1 44 %s\ns 2" FMT "1000 -1 44 %s\n"
 		     "u %s\nd" FMT "a\np 0 0 1000\nm 1001 x\nm 5 \\377\n"
 		     "m 1000 y\nd" FMT "b\np 1 0 1000\n",info,info,file);
-     for (i=2; i<300; i++) {
-	  if (i == 100) 
-	       g_string_append(g,"d" FMT "long\np 99 0 1000\n");
+     for (i=2; i<3*LEVELS; i++) {
+	  if (i == LEVELS+1) 
+	       g_string_append_printf(g,"d" FMT "long\np %u 0 1000\n",i-1);
 	  g_string_append_printf(g,"s 7" FMT "1000 %u 0 0 0 \n",i-1);
      }
      g_string_append_printf(g,"d" FMT "c\np %u 0 1000\n",i-1);
@@ -1178,6 +1254,7 @@ int main(int argc, char **argv)
      g_test_add_func("/session/names",test_names);
      g_test_add_func("/session/changed-file",test_changed_file);
      g_test_add_func("/session/partly-recovered",test_partly_recovered);
+     g_test_add_func("/session/long-chain",test_long_chain);
      g_test_add_func("/session/saving",test_saving);
      g_test_add_func("/session/nothing-to-recover",test_nothing_to_recover);
      g_test_add_func("/session/leftover-files",test_leftover_files);
