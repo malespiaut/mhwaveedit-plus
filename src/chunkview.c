@@ -489,9 +489,10 @@ static void chunk_view_size_allocate(GtkWidget *widget, GtkAllocation *all)
 		       all->width,NULL,NULL);
 }
 
-static off_t calc_sample(ChunkView *cv, gfloat x, gfloat xmax)
+static off_t calc_sample(ChunkView *cv, gdouble x, gdouble xmax)
 {
-     return cv->doc->viewstart + (x/xmax) * 
+     /* During a drag, the pointer can be outside the view */
+     return cv->doc->viewstart + (CLAMP(x,0.0,xmax)/xmax) * 
 	  (cv->doc->viewend-cv->doc->viewstart);
 }
 
@@ -499,13 +500,11 @@ static void scroll_wheel(ChunkView *cv, gdouble mouse_x, int direction)
 {
      Document *d = cv->doc;
      GtkAllocation al;
-     gfloat zf;
+     gdouble zf;
      off_t ui1,ui2;
      if (d == NULL) return;
      gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
-     /* During a drag, the pointer can be outside the view */
-     cv->dragstart = cv->dragend = 
-	  calc_sample( cv, CLAMP(mouse_x,0.0,al.width), (gfloat)al.width);
+     cv->dragstart = cv->dragend = calc_sample(cv,mouse_x,al.width);
 	
      if (direction == -1)	// Scroll wheel down
      {
@@ -516,8 +515,8 @@ static void scroll_wheel(ChunkView *cv, gdouble mouse_x, int direction)
      else if (d->viewend - d->viewstart < 2)
 	  zf = 4.0;             // Special case to avoid locking in maximum zoom
      else zf = 1.4;		// Scroll wheel up
-     ui1 = cv->dragstart-(off_t)((gfloat)(cv->dragstart-d->viewstart))*zf;
-     ui2 = cv->dragstart+(off_t)((gfloat)(d->viewend-cv->dragstart))*zf;
+     ui1 = cv->dragstart-(cv->dragstart-d->viewstart)*zf;
+     ui2 = cv->dragstart+(d->viewend-cv->dragstart)*zf;
      if (ui1 < 0) ui1 = 0;
      if (ui2 < cv->dragstart || ui2 > d->chunk->length) ui2 = d->chunk->length;
      if (ui2 == ui1) {
@@ -577,8 +576,7 @@ static void button_press(ChunkView *cv, GtkGesture *gesture, gdouble x)
      Document *d = cv->doc;
      gtk_get_current_event_state(&state);
      gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
-     cv->dragstart = cv->dragend = 
-	  calc_sample( cv, x, (gfloat)al.width);
+     cv->dragstart = cv->dragend = calc_sample(cv,x,al.width);
 
      /* Snap to sel start/end */
      sp = (gdouble)calc_x(cv,d->selstart,al.width);
@@ -643,7 +641,7 @@ static void chunk_view_pressed(GtkGestureMultiPress *gesture, gint n_press,
      /* Like GDK, start over after a triple click */
      if (gtk_gesture_single_get_button(GTK_GESTURE_SINGLE(gesture)) == 1 && 
 	 n_press % 3 == 2) {
-	  o = calc_sample(cv,x,(gfloat)gtk_widget_get_allocated_width
+	  o = calc_sample(cv,x,gtk_widget_get_allocated_width
 			  (GTK_WIDGET(cv)));
 	  g_signal_emit(cv,chunk_view_signals[DOUBLE_CLICK_SIGNAL],0,&o);
      }
@@ -658,11 +656,7 @@ static void chunk_view_drag_update(GtkGesture *gesture,
      if (gesture != cv->drag) return;
      gtk_gesture_get_point(gesture,sequence,&x,&y);
      gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
-     if (x < al.width)
-	  cv->dragend = calc_sample ( cv, (x > 0.0) ? x : 0.0, 
-				      (gfloat)al.width );
-     else
-	  cv->dragend = d->viewend;
+     cv->dragend = calc_sample(cv,x,al.width);
      document_set_selection ( d, cv->dragstart, cv->dragend );
      if (x < 0.0 || x > al.width) {
 	  if (!cv->autoscroll) {
