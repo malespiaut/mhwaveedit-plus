@@ -47,6 +47,7 @@ static struct {
      jack_port_t *inports[8],*outports[8];
      volatile guint32 procctrl;
      volatile unsigned int xrun_count;
+     volatile gboolean xrun_unreported; /* Set by the callback */
      /* The JACK time after the last frame taken from the ring buffers */
      volatile jack_nframes_t next_frame;
      int cb_skipcount;
@@ -351,10 +352,35 @@ static void mhjack_jrb_skipto(jack_ringbuffer_t *rb, size_t pos)
      }
 }
 
+static guint mhjack_ringbuffer_space(gboolean input, gboolean readspace)
+{ 
+     guint i,j;
+     guint w = 1024*1024; /* Just a very high number */
+
+     for (i=0; i<mhjack.current_format.channels; i++)
+	  if ((!input && mhjack.outports[i] != NULL) || 
+	      (input && mhjack.inports[i] != NULL)) {
+	       if (readspace)
+		    j = jack_ringbuffer_read_space(mhjack.buffers[i]);
+	       else
+		    j = jack_ringbuffer_write_space(mhjack.buffers[i]);
+	       if (w > j) w=j;
+	  }
+     return w;
+}
+
+/* The callback runs in a real-time thread and must not print anything itself */
+static void mhjack_report_xrun(void)
+{
+     if (!mhjack.xrun_unreported) return;
+     mhjack.xrun_unreported = FALSE;
+     console_message(_("Over/underrun in JACK driver"));
+}
+
 static int mhjack_process_callback(jack_nframes_t nframes, void *arg)
 {     
-     guint i,first_silent_port=0,skippos;
-     gboolean xrun = FALSE, first = TRUE, do_skip=FALSE;
+     guint i,first_silent_port=0;
+     gboolean xrun = FALSE;
      size_t sz = nframes * sizeof(float), sz2;
      gchar *p;
      int pctrl;
@@ -363,24 +389,23 @@ static int mhjack_process_callback(jack_nframes_t nframes, void *arg)
 	  i = MHJACK_SKIPREQ(pctrl);
 	  if (i != mhjack.cb_skipcount) {
 	       mhjack.cb_skipcount = i;
-	       do_skip = TRUE;
-	       skippos = MHJACK_SKIPPOS(pctrl);
+	       for (i=0; i<mhjack.current_format.channels; i++)
+		    if (mhjack.outports[i] != NULL)
+			 mhjack_jrb_skipto(mhjack.buffers[i],
+					   MHJACK_SKIPPOS(pctrl));
 	  }
+	  /* Take the same amount from every channel, also if the program has
+	   * only written to some of them yet. */
+	  sz2 = mhjack_ringbuffer_space(FALSE,TRUE);
+	  if (sz2 > sz) sz2 = sz;
+	  /* This must be set before reading, see mhjack_output_delay. */
+	  if (sz2 > 0)
+	       mhjack.next_frame = jack_last_frame_time(mhjack.myself) +
+		    sz2/sizeof(float);
 	  for (i=0; i<mhjack.current_format.channels; i++) {
 	       if (mhjack.outports[i] == NULL) continue;
-	       if (do_skip) {
-		    mhjack_jrb_skipto(mhjack.buffers[i],skippos);
-	       }
-	       /* Always follow the same port. For simplicity, we use the first
-		* one. This must be set before reading, see
-		* mhjack_output_delay. */
-	       sz2 = MIN(jack_ringbuffer_read_space(mhjack.buffers[i]),sz);
-	       if (first && sz2 > 0)
-		    mhjack.next_frame = jack_last_frame_time(mhjack.myself) +
-			 sz2/sizeof(float);
-	       first = FALSE;
 	       p = jack_port_get_buffer(mhjack.outports[i],nframes);
-	       sz2 = jack_ringbuffer_read(mhjack.buffers[i],p,sz);
+	       jack_ringbuffer_read(mhjack.buffers[i],p,sz2);
 	       if (sz2 < sz) {
 		    xrun = TRUE;
 		    memset(p+sz2,0,sz-sz2);		    
@@ -396,16 +421,20 @@ static int mhjack_process_callback(jack_nframes_t nframes, void *arg)
      }
 
      if ((pctrl & MHJACK_REC) != 0) {
+	  /* Write the same number of whole samples to every channel. The free
+	   * space of a ring buffer is not a multiple of the sample size. */
+	  sz2 = mhjack_ringbuffer_space(TRUE,FALSE);
+	  sz2 -= sz2 % sizeof(float);
+	  if (sz2 > sz) sz2 = sz;
+	  if (sz2 < sz) xrun = TRUE;
 	  for (i=0; i<mhjack.current_format.channels; i++) {
 	       if (mhjack.inports[i] == NULL) continue;
 	       p = jack_port_get_buffer(mhjack.inports[i],nframes);
-	       sz2 = jack_ringbuffer_write(mhjack.buffers[i],p,sz);
-	       if (sz2 < sz) 
-		    xrun = TRUE;
+	       jack_ringbuffer_write(mhjack.buffers[i],p,sz2);
 	  }
      }
      if (xrun && ((pctrl&MHJACK_REC) != 0 || (pctrl&MHJACK_STOP) == 0)) {
-	  console_message(_("Over/underrun in JACK driver"));
+	  mhjack.xrun_unreported = TRUE;
 	  mhjack.xrun_count ++;
      }
      return 0;
@@ -510,23 +539,6 @@ static void mhjack_connect(gboolean silent)
      }
 }
 
-static guint mhjack_ringbuffer_space(gboolean input, gboolean readspace)
-{ 
-     guint i,j;
-     guint w = 1024*1024; /* Just a very high number */
-
-     for (i=0; i<mhjack.current_format.channels; i++)
-	  if ((!input && mhjack.outports[i] != NULL) || 
-	      (input && mhjack.inports[i] != NULL)) {
-	       if (readspace)
-		    j = jack_ringbuffer_read_space(mhjack.buffers[i]);
-	       else
-		    j = jack_ringbuffer_write_space(mhjack.buffers[i]);
-	       if (w > j) w=j;
-	  }
-     return w;
-}
-
 static gboolean mhjack_init(gboolean silent)
 {
      mhjack_read_config();
@@ -563,6 +575,7 @@ static gint mhjack_output_select_format(Dataformat *format, gboolean silent,
 
      memcpy(&(mhjack.current_format),format,sizeof(Dataformat));
      mhjack.xrun_count = 0;
+     mhjack.xrun_unreported = FALSE;
 
      mhjack_setup_buffers();     
 
@@ -637,6 +650,8 @@ static guint mhjack_output_play(gchar *buffer, guint bufsize)
      guint writable,frames,i,j;
      float fbuf[1024],fbuf2[512];
      int pctrl = mhjack.procctrl;
+
+     mhjack_report_xrun();
 
      if (bufsize == 0) {
 	  if ((pctrl&MHJACK_PLAY) == 0 && mhjack_ringbuffer_space(FALSE,TRUE)==0)
@@ -769,6 +784,8 @@ static void mhjack_input_store(Ringbuf *buffer)
      float fbuf[512],fbuf2[1024];
      gchar sbuf[4096];
      size_t s;
+
+     mhjack_report_xrun();
      
      readable = mhjack_ringbuffer_space(TRUE,TRUE) / sizeof(float);     
      if (readable == 0) return;

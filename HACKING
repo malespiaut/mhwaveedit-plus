@@ -188,7 +188,9 @@ links it must supply them:
 tests/test-*.c test the library, with replacements for those functions in 
 tests/stubs.c. Run it with "meson test". The tests need no display and no 
 sound, and they use a temporary home directory. test-programs.c puts its own 
-scripts in PATH instead of the external programs. ThreadSanitizer makes 
+scripts in PATH instead of the external programs. test-jack.c includes the JACK 
+driver and calls its process callback without a server, so it is the only one 
+that needs GTK. ThreadSanitizer makes 
 test-threads more useful:
   meson setup -Db_sanitize=thread -Db_lundef=false build-tsan
   meson test -C build-tsan
