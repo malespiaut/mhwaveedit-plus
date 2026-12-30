@@ -213,10 +213,8 @@ void text_list_set_selection(TextList *list, int index)
      scroll_to_selected(list);
 }
 
-int text_list_event_index(TextList *list, GdkEventButton *event)
+int text_list_index_at_y(TextList *list, gint y)
 {
-     /* The rows have no windows of their own */
-     GtkListBoxRow *row =
-	  gtk_list_box_get_row_at_y(GTK_LIST_BOX(list),event->y);
+     GtkListBoxRow *row = gtk_list_box_get_row_at_y(GTK_LIST_BOX(list),y);
      return row != NULL ? gtk_list_box_row_get_index(row) : -1;
 }

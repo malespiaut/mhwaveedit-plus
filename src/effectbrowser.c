@@ -594,18 +594,13 @@ static void create_popup(EffectBrowser *eb)
      gtk_menu_attach_to_widget(GTK_MENU(eb->popup),GTK_WIDGET(eb),NULL);
 }
 
-static gint list_button_press(GtkWidget *widget, GdkEventButton *event,
-			      gpointer user_data)
+static void list_right_click(GtkGestureMultiPress *gesture, gint n_press, 
+			     gdouble x, gdouble y, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-
-     if (event->button == 3) {
-	  eb->clicked_index = text_list_event_index(eb->list_widget,event);
-	  if (eb->clicked_index < 0) return FALSE;
-	  gtk_menu_popup_at_pointer(GTK_MENU(eb->popup),(GdkEvent *)event);
-	  return TRUE; /* Don't select the row */
-     }
-     return FALSE;
+     eb->clicked_index = text_list_index_at_y(eb->list_widget,y);
+     if (eb->clicked_index < 0) return;
+     gtk_menu_popup_at_pointer(GTK_MENU(eb->popup),NULL);
 }
 
 static void add_list_item_main(struct effect *e, EffectBrowser *eb)
@@ -709,6 +704,7 @@ static void effect_browser_init(EffectBrowser *eb)
      GtkWidget *b,*b1,*b11,*b11w,*b12,*b121,*b122,*b123,*b124,*b2,*b21;
      GtkWidget *b21w,*b22,*b23,*b24,*b25,*b251,*b252;
      GtkAccelGroup* ag;
+     GtkGesture *gesture;
      gchar *c,*d;
      gint x;
 
@@ -721,8 +717,10 @@ static void effect_browser_init(EffectBrowser *eb)
      b11w = text_list_new();
      eb->list_widget = TEXT_LIST(b11w);
      create_popup(eb);
-     g_signal_connect(b11w,"button_press_event",G_CALLBACK(list_button_press),
-		      eb);
+     gesture = gtk_gesture_multi_press_new(b11w);
+     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),3);
+     g_signal_connect(gesture,"pressed",G_CALLBACK(list_right_click),eb);
+     give_controller(b11w,gesture);
 
      effect_register_update_list();
      add_list_widget_items(eb);
