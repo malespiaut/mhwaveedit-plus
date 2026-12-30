@@ -738,7 +738,7 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(b11),
 					 GTK_SHADOW_IN);
      gtk_container_add(GTK_CONTAINER(b11),b11w);
-     gtk_widget_set_usize(GTK_WIDGET(b11),150,150);
+     gtk_widget_set_size_request(GTK_WIDGET(b11),150,150);
      eb->effect_list_container = GTK_CONTAINER(b11);
 
      b121 = gtk_button_new_from_stock(GTK_STOCK_GOTO_TOP);
@@ -802,7 +802,6 @@ static void effect_browser_init(EffectBrowser *eb)
 
      gtk_window_set_title(GTK_WINDOW(eb),_("Effects"));
      gtk_window_add_accel_group(GTK_WINDOW (eb), ag);
-     gtk_window_set_policy(GTK_WINDOW(eb),FALSE,TRUE,FALSE);
 
      if (!geometry_stack_inited) {
 	  if (inifile_get_gboolean("useGeometry",FALSE))

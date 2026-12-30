@@ -402,7 +402,8 @@ static gchar *get_geom_x(GtkWindow *window, gchar *extra)
 {
      gint x,y,width,height;
      GdkWindow *gw = gtk_widget_get_window(GTK_WIDGET(window));
-     gdk_window_get_size(gw,&width,&height);
+     width = gdk_window_get_width(gw);
+     height = gdk_window_get_height(gw);
      gdk_window_get_root_origin(gw,&x,&y);
      if (extra == NULL)
 	  return g_strdup_printf("%d_%d_%d_%d",x,y,width,height);
@@ -484,7 +485,8 @@ gboolean geometry_stack_pop(GSList **stackp, gchar **extra, GtkWindow *wnd)
 	  return geometry_stack_pop(stackp,extra,wnd);
      }
      gtk_window_set_default_size(GTK_WINDOW(wnd),ap->width,ap->height);
-     gtk_widget_set_uposition(GTK_WIDGET(wnd),ap->x,ap->y);
+     /* Negative positions are left to the window manager */
+     if (ap->x >= 0 && ap->y >= 0) gtk_window_move(wnd,ap->x,ap->y);
      if (extra) *extra = ap->extra;
      g_free(ap);
 
@@ -497,7 +499,8 @@ void geometry_stack_push(GtkWindow *w, gchar *extra, GSList **stackp)
      GdkWindow *gw = gtk_widget_get_window(GTK_WIDGET(w));
      gint x,y,width,height;
      all = g_malloc(sizeof(*all));
-     gdk_window_get_size(gw,&width,&height);
+     width = gdk_window_get_width(gw);
+     height = gdk_window_get_height(gw);
      gdk_window_get_root_origin(gw,&x,&y);
      all->x = x;
      all->y = y;
