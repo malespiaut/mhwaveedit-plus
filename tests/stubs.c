@@ -109,7 +109,9 @@ guint output_play(gchar *buffer, guint bufsize)
 {
      bufsize = MIN(bufsize,stub_output_space);
      stub_output_space -= bufsize;
-     if (bufsize <= sizeof(stub_output_data)-stub_output_size) {
+     /* The buffer is NULL when the player has nothing more to send */
+     if (bufsize > 0 && 
+	 bufsize <= sizeof(stub_output_data)-stub_output_size) {
 	  memcpy(stub_output_data+stub_output_size,buffer,bufsize);
 	  stub_output_size += bufsize;
      }
