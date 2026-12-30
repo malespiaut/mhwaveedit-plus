@@ -40,7 +40,7 @@ G_DEFINE_TYPE(ChunkView,chunk_view,GTK_TYPE_WIDGET)
 /* A part of the waveform of one channel */
 typedef struct _Tile {
      GdkTexture *texture;       /* NULL if it must be drawn again */
-     gint64 column;             /* First column, see viewcache.h */
+     ViewCacheLine lines[TILE_WIDTH]; /* What the texture shows */
      gint y;                    /* First row in device pixels */
 } Tile;
 
@@ -54,25 +54,21 @@ static gint calc_x(ChunkView *cv, off_t sample, off_t width);
 static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
 				 gpointer user_data);
 
-static void clear_tiles(ChunkView *cv, gint64 first, gint64 last)
+static void clear_tiles(ChunkView *cv)
 {
      guint i;
-     for (i=0; i<cv->ntiles; i++)
-	  if (cv->tiles[i].column <= last && 
-	      cv->tiles[i].column+TILE_WIDTH > first)
-	       g_clear_object(&cv->tiles[i].texture);
+     for (i=0; i<cv->ntiles; i++) g_clear_object(&cv->tiles[i].texture);
 }
 
 /* Draws everything again, also the waveform */
 static void chunk_view_changed(Document *d, gpointer user_data)
 {
      ChunkView *cv = CHUNKVIEW(user_data);
-     clear_tiles(cv,0,G_MAXINT64);
+     clear_tiles(cv);
      gtk_widget_queue_draw(GTK_WIDGET(cv));
 }
 
-/* The tiles stay valid. If the view moved, chunk_view_update_cache clears the 
- * ones with new columns. */
+/* The tiles stay. Those with changed lines are drawn again. */
 static void chunk_view_queue_draw(Document *d, gpointer user_data)
 {
      gtk_widget_queue_draw(GTK_WIDGET(user_data));
@@ -128,7 +124,7 @@ static void chunk_view_dispose(GObject *widget)
      G_OBJECT_CLASS(chunk_view_parent_class)->dispose(widget);
      if (cv->cache) view_cache_free(cv->cache);
      cv->cache = NULL;
-     clear_tiles(cv,0,G_MAXINT64);
+     clear_tiles(cv);
      g_clear_pointer(&cv->tiles,g_free);
      cv->ntiles = 0;
 }
@@ -190,19 +186,15 @@ static gint get_columns(ChunkView *cv)
      return ceil(gtk_widget_get_width(GTK_WIDGET(cv)) * get_surface_scale(cv));
 }
 
-/* Draws one channel in the columns from xs, without the empty rows above and 
- * below */
-static void draw_tile(ChunkView *cv, Tile *tile, guint channel, gint xs, 
-		      gint h, gdouble scale)
+/* Draws the lines without the empty rows above and below */
+static void draw_tile(Tile *tile, guint channel, const ViewCacheLine *lines)
 {
-     ViewCacheLine lines[TILE_WIDTH];
      cairo_surface_t *surface;
      cairo_t *cr;
      GBytes *bytes;
      gint i,stride,rows,y1=G_MAXINT,y2=0;
 
-     view_cache_get_lines(cv->cache,channel,xs,TILE_WIDTH,h,cv->scale_factor,
-			  scale,lines);
+     memcpy(tile->lines,lines,sizeof(tile->lines));
      for (i=0; i<TILE_WIDTH; i++) {
 	  if (lines[i].height == 0) continue;
 	  y1 = MIN(y1,lines[i].y);
@@ -237,16 +229,22 @@ static void draw_waveform(ChunkView *cv, GtkSnapshot *snapshot, gint h)
      GtkNative *native = gtk_widget_get_native(GTK_WIDGET(cv));
      gdouble scale = get_surface_scale(cv),x0,y0;
      graphene_point_t p;
-     gint64 col;
+     gint64 first,col;
+     gint xs,xe;
      guint i,j,channels;
      Tile *tile;
+     ViewCacheLine *lines,*l;
 
+     /* The scale can change without a new size */
+     if (cache->calced != NULL && cache->xres != get_columns(cv))
+	  view_cache_update(cache,cv->doc->chunk,cv->doc->viewstart,
+			    cv->doc->viewend,get_columns(cv),NULL,NULL);
      if (cache->calced == NULL || h <= 0) return;
 
      channels = cache->chunk->format.channels;
      i = (cache->xres/TILE_WIDTH + 2) * channels;
      if (cv->ntiles != i) {
-	  clear_tiles(cv,0,G_MAXINT64);
+	  clear_tiles(cv);
 	  g_free(cv->tiles);
 	  cv->tiles = g_malloc0(i * sizeof(*cv->tiles));
 	  cv->ntiles = i;
@@ -263,15 +261,23 @@ static void draw_waveform(ChunkView *cv, GtkSnapshot *snapshot, gint h)
      x0 = round(x0*scale)/scale - x0;
      y0 = round(y0*scale)/scale - y0;
 
-     for (col = cache->column - cache->column%TILE_WIDTH;
-	  col < cache->column + cache->xres; col += TILE_WIDTH) {
-	  i = (col/TILE_WIDTH) % (cv->ntiles/channels);
-	  for (j=0; j<channels; j++) {
-	       tile = &cv->tiles[i*channels+j];
-	       if (tile->texture == NULL || tile->column != col) {
+     /* A changed column can also change the lines after it, because they are 
+      * joined. Compare the visible lines to find the tiles that changed. */
+     first = cache->column - cache->column%TILE_WIDTH;
+     i = cv->ntiles/channels;
+     lines = g_new(ViewCacheLine,i*TILE_WIDTH);
+     for (j=0; j<channels; j++) {
+	  view_cache_get_lines(cache,j,first-cache->column,i*TILE_WIDTH,h,
+			       cv->scale_factor,scale,lines);
+	  for (col=first; col<cache->column+cache->xres; col+=TILE_WIDTH) {
+	       tile = &cv->tiles[(col/TILE_WIDTH)%i*channels+j];
+	       l = lines + (col-first);
+	       xs = MAX(cache->column-col,0);
+	       xe = MIN(cache->column+cache->xres-col,TILE_WIDTH);
+	       if (tile->texture == NULL || 
+		   memcmp(tile->lines+xs,l+xs,(xe-xs)*sizeof(*l)) != 0) {
 		    g_clear_object(&tile->texture);
-		    draw_tile(cv,tile,j,col-cache->column,h,scale);
-		    tile->column = col;
+		    draw_tile(tile,j,l);
 	       }
 	       gtk_snapshot_append_texture
 		    (snapshot,tile->texture,&GRAPHENE_RECT_INIT
@@ -280,6 +286,7 @@ static void draw_waveform(ChunkView *cv, GtkSnapshot *snapshot, gint h)
 		      gdk_texture_get_height(tile->texture)/scale));
 	  }
      }
+     g_free(lines);
 }
 
 static void chunk_view_update_image_main(ChunkView *cv, GtkSnapshot *snapshot,
@@ -891,9 +898,6 @@ gboolean chunk_view_update_cache(ChunkView *view)
      b = view_cache_update(view->cache, view->doc->chunk, view->doc->viewstart,
 			   view->doc->viewend, get_columns(view), &i, &j);
 
-     /* The column after the updated ones is joined to them */
-     if (b && i!=j) 
-	  clear_tiles(view,view->cache->column+i,view->cache->column+j+1);
      /* Move the tiles */
      if (view->cache->column != col) gtk_widget_queue_draw(GTK_WIDGET(view));
 
