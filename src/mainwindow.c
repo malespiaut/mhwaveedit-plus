@@ -26,6 +26,10 @@
 #include <math.h>
 #include <sys/time.h>
 #include <gtk/gtk.h>
+#ifdef HAVE_GTK_X11
+#include <gdk/x11/gdkx.h>
+#include <X11/Xatom.h>
+#endif
 #include "gtkfiles.h"
 #include "filetypes.h"
 #include "chunkview.h"
@@ -705,35 +709,96 @@ static gboolean mainwindow_keypress(GtkEventControllerKey *controller,
 
 struct drop {
      Mainwindow *w;
-     GSList *files;
+     GdkDrop *drop;
+     gchar **uris;
 };
 
 static gboolean open_dropped(gpointer user_data)
 {
      struct drop *drop = user_data;
-     GSList *l;
-     gchar *c,*d;
-     /* A busy window can't use its status bar for loading a file */
-     for (l=drop->files; l!=NULL && drop->w->sensitive; l=l->next) {
-	  c = g_file_get_path(l->data);
-	  if (c == NULL) continue;
-	  if (file_exists(c)) 
+     GFile *file;
+     gchar **u,*c,*d;
+     /* A busy window can't use its status bar for loading a file, and the window
+      * may have been closed since the drop */
+     for (u=drop->uris; *u!=NULL && drop->w->sensitive && 
+	       gtk_widget_get_realized(GTK_WIDGET(drop->w)); u++) {
+	  file = g_file_new_for_uri(*u);
+	  c = g_file_get_path(file);
+	  if (c != NULL) 
 	       mainwindow_open(drop->w,c);
 	  else {
-	       d = g_strdup_printf("Silently ignoring non-esisting "
-				   "file: %s\n",c);
-	       console_message(d);
+	       c = g_file_get_parse_name(file);
+	       d = g_strdup_printf(_("The file %s can't be opened because it "
+				     "is not in a local folder. Copy it to a "
+				     "local folder first."),c);
+	       user_error(d);
 	       g_free(d);
 	  }
 	  g_free(c);
+	  g_object_unref(file);
      }
-     g_slist_free_full(drop->files,g_object_unref);
+     g_strfreev(drop->uris);
      g_object_unref(drop->w);
      g_free(drop);
      return FALSE;
 }
 
-static gboolean mainwindow_drop(GtkDropTarget *target, const GValue *value,
+static void drop_done(struct drop *drop, GError *error)
+{
+     gdk_drop_finish(drop->drop,error ? GDK_ACTION_NONE : GDK_ACTION_COPY);
+     g_object_unref(drop->drop);
+     if (error != NULL) {
+	  g_warning("Failed to read the dropped files: %s",error->message);
+	  g_error_free(error);
+	  drop->uris = g_new0(gchar *,1);
+     }
+     /* Loading can take long, and the other program waits for the end of the 
+      * drop. */
+     g_idle_add(open_dropped,drop);
+}
+
+static void drop_got_data(GObject *source, GAsyncResult *res, 
+			  gpointer user_data)
+{
+     GMemoryOutputStream *mem = G_MEMORY_OUTPUT_STREAM(source);
+     struct drop *drop = user_data;
+     GError *error = NULL;
+     gchar *c;
+     if (g_output_stream_splice_finish(G_OUTPUT_STREAM(mem),res,&error) >= 0) {
+	  c = g_strndup(g_memory_output_stream_get_data(mem),
+			g_memory_output_stream_get_data_size(mem));
+	  drop->uris = g_uri_list_extract_uris(c ? c : "");
+	  g_free(c);
+     }
+     drop_done(drop,error);
+}
+
+static void drop_got_stream(GObject *source, GAsyncResult *res, 
+			    gpointer user_data)
+{
+     GInputStream *in;
+     GOutputStream *mem;
+     GError *error = NULL;
+     in = gdk_drop_read_finish(GDK_DROP(source),res,NULL,&error);
+     if (in == NULL) {
+	  drop_done(user_data,error);
+	  return;
+     }
+     mem = g_memory_output_stream_new_resizable();
+     g_output_stream_splice_async(mem,in,G_OUTPUT_STREAM_SPLICE_CLOSE_SOURCE |
+				  G_OUTPUT_STREAM_SPLICE_CLOSE_TARGET,
+				  G_PRIORITY_DEFAULT,NULL,drop_got_data,
+				  user_data);
+     g_object_unref(mem);
+     g_object_unref(in);
+}
+
+/* GtkDropTarget with GDK_TYPE_FILE_LIST asks for the portal format first, even
+ * if it isn't offered. Qt programs refuse in a way that GTK doesn't notice, so
+ * the drop would never arrive (GTK 4.24, GNOME/gtk#8201). */
+static const char *drop_types[] = { "text/uri-list", NULL };
+
+static gboolean mainwindow_drop(GtkDropTargetAsync *target, GdkDrop *gdkdrop,
 				gdouble x, gdouble y, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
@@ -741,12 +806,40 @@ static gboolean mainwindow_drop(GtkDropTarget *target, const GValue *value,
      if (!w->sensitive) return FALSE;
      drop = g_malloc(sizeof(*drop));
      drop->w = g_object_ref(w);
-     drop->files = g_value_dup_boxed(value);
-     /* Loading can take long, and the other program waits for the end of the 
-      * drop. */
-     g_idle_add(open_dropped,drop);
+     drop->drop = g_object_ref(gdkdrop);
+     gdk_drop_read_async(gdkdrop,drop_types,G_PRIORITY_DEFAULT,NULL,
+			 drop_got_stream,drop);
      return TRUE;
 }
+
+#ifdef HAVE_GTK_X11
+/* Qt programs give the dropped data only to the window that got the drop or to
+ * its XdndProxy, but GTK asks for it from its hidden leader window
+ * (GNOME/gtk#8201). So make the leader window the proxy. GTK has no newer
+ * functions for this. */
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+static void mainwindow_realize(GtkWidget *widget, gpointer user_data)
+{
+     GdkDisplay *display = gtk_widget_get_display(widget);
+     Display *xd;
+     Window leader, win;
+     Atom proxy, version = 5;
+     if (!GDK_IS_X11_DISPLAY(display)) return;
+     xd = gdk_x11_display_get_xdisplay(display);
+     leader = gdk_x11_surface_get_xid(
+	  gdk_x11_display_get_default_group(display));
+     win = gdk_x11_surface_get_xid(
+	  gtk_native_get_surface(GTK_NATIVE(widget)));
+     proxy = XInternAtom(xd,"XdndProxy",False);
+     XChangeProperty(xd,leader,XInternAtom(xd,"XdndAware",False),XA_ATOM,32,
+		     PropModeReplace,(guchar *)&version,1);
+     XChangeProperty(xd,leader,proxy,XA_WINDOW,32,PropModeReplace,
+		     (guchar *)&leader,1);
+     XChangeProperty(xd,win,proxy,XA_WINDOW,32,PropModeReplace,
+		     (guchar *)&leader,1);
+}
+G_GNUC_END_IGNORE_DEPRECATIONS
+#endif
 
 static void mainwindow_class_init(MainwindowClass *klass)
 {
@@ -2564,7 +2657,7 @@ static void mainwindow_init(Mainwindow *obj)
      GtkWidget *a,*b,*c;
      GtkRequisition req;
      GtkEventController *keys;
-     GtkDropTarget *target;
+     GtkDropTargetAsync *target;
      guint32 vzoom_max;
 
      if (!window_geometry_stack_inited) {
@@ -2745,9 +2838,13 @@ static void mainwindow_init(Mainwindow *obj)
 	  gtk_window_set_default_size(GTK_WINDOW(obj),920,230);
 
      /* Setup drag'n'drop target */
-     target = gtk_drop_target_new(GDK_TYPE_FILE_LIST,GDK_ACTION_COPY);
+     target = gtk_drop_target_async_new(gdk_content_formats_new(drop_types,1),
+					GDK_ACTION_COPY);
      g_signal_connect(target,"drop",G_CALLBACK(mainwindow_drop),obj);
      gtk_widget_add_controller(GTK_WIDGET(obj),GTK_EVENT_CONTROLLER(target));
+#ifdef HAVE_GTK_X11
+     g_signal_connect(obj,"realize",G_CALLBACK(mainwindow_realize),NULL);
+#endif
 }
 
 GtkWidget *mainwindow_new(void)
