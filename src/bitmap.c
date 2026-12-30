@@ -28,49 +28,36 @@
 
 G_DEFINE_TYPE(Bitmap,bitmap,GTK_TYPE_WIDGET)
 
-static gboolean bitmap_expose(GtkWidget *widget, GdkEventExpose *event)
+static gboolean bitmap_draw(GtkWidget *widget, cairo_t *cr)
 {
      Bitmap *b = BITMAP(widget);
-     GtkStyle *style = gtk_widget_get_style(widget);
-     GtkAllocation al;
-     GdkColor cb,cf,c;
-     cairo_t *cr;
-     gint af,ab;
+     GdkRGBA c;
      gint ox,oy,x,y;
-     if (b->color_mode == 0) {
-	  c = b->clr;
-     } else {
-	  cb = style->bg[0];
-	  cf = style->fg[0];
-	  af = b->alpha;
-	  ab = 256-af;
-	  c.red = (cf.red*af + cb.red*ab) >> 8;
-	  c.green = (cf.green*af + cb.green*ab) >> 8;
-	  c.blue = (cf.blue*af + cb.blue*ab) >> 8;
+     if (b->color_mode == 0)
+	  gdk_cairo_set_source_color(cr,&b->clr);
+     else {
+	  /* The background shows through the rest */
+	  gtk_style_context_get_color(gtk_widget_get_style_context(widget),
+				      GTK_STATE_FLAG_NORMAL,&c);
+	  c.alpha *= b->alpha / 256.0;
+	  gdk_cairo_set_source_rgba(cr,&c);
      }
-     gtk_widget_get_allocation(widget,&al);
-     ox = al.x + (al.width-b->bmpw) / 2;
-     oy = al.y + (al.height-b->bmph) / 2;
+     ox = (gtk_widget_get_allocated_width(widget)-b->bmpw) / 2;
+     oy = (gtk_widget_get_allocated_height(widget)-b->bmph) / 2;
 
-     cr = gdk_cairo_create(gtk_widget_get_window(widget));
-     gdk_cairo_set_source_color(cr,&c);
      /* Each row starts at a new byte, with the leftmost pixel in bit 0 */
      for (y=0; y<b->bmph; y++)
 	  for (x=0; x<b->bmpw; x++)
 	       if (b->data[y*((b->bmpw+7)/8) + x/8] & (1 << (x%8)))
 		    cairo_rectangle(cr,ox+x,oy+y,1,1);
      cairo_fill(cr);
-     cairo_destroy(cr);
-
-     if (GTK_WIDGET_CLASS(bitmap_parent_class)->expose_event != NULL)
-	  return GTK_WIDGET_CLASS(bitmap_parent_class)->expose_event(widget,event);
      return FALSE;
 }
 
 static void bitmap_class_init(BitmapClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     wc->expose_event = bitmap_expose;
+     wc->draw = bitmap_draw;
 }
 
 static void bitmap_init(Bitmap *b)

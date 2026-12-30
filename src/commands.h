@@ -43,6 +43,8 @@ void commands_add_actions(GActionMap *map, const Command *commands, guint n,
 void commands_set_enabled(GActionMap *map, const Command *commands, guint n,
 			  guint available);
 
+/* The actions must be in the group "win" of a widget around the menu. The
+ * shortcuts are only shown. */
 GMenu *commands_menu_new(const Command *commands, guint n);
 
 #endif

@@ -37,7 +37,6 @@
 #include "mapchannelsdialog.h"
 #include "sandwichdialog.h"
 #include "commands.h"
-#include "gtk2menu.h"
 
 struct source {
      gchar tag;
@@ -212,13 +211,13 @@ static void effect_browser_clear_cache(EffectBrowser *eb)
      }
 }
 
-static void effect_browser_destroy(GtkObject *obj)
+static void effect_browser_destroy(GtkWidget *obj)
 {
      EffectBrowser *eb = EFFECT_BROWSER(obj);
      effect_browser_clear_cache(eb);
      g_clear_pointer(&(eb->popup),gtk_widget_destroy);
-     if (GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy)
-	  GTK_OBJECT_CLASS(effect_browser_parent_class)->destroy(obj);
+     if (GTK_WIDGET_CLASS(effect_browser_parent_class)->destroy)
+	  GTK_WIDGET_CLASS(effect_browser_parent_class)->destroy(obj);
 }
 
 static void geom_push(EffectBrowser *eb)
@@ -245,7 +244,7 @@ static gint effect_browser_delete_event(GtkWidget *widget, GdkEventAny *event)
 
 static void effect_browser_class_init(EffectBrowserClass *klass)
 {
-     GTK_OBJECT_CLASS(klass)->destroy = effect_browser_destroy;
+     GTK_WIDGET_CLASS(klass)->destroy = effect_browser_destroy;
      GTK_WIDGET_CLASS(klass)->delete_event = effect_browser_delete_event;
 }
 
@@ -587,11 +586,11 @@ static void create_popup(EffectBrowser *eb)
 				     ARRAY_LENGTH(popup_commands));
      commands_add_actions(G_ACTION_MAP(actions),popup_commands,
 			  ARRAY_LENGTH(popup_commands),eb);
-     eb->popup = gtk_menu_new();
-     gtk2_menu_shell_bind_model(GTK_MENU_SHELL(eb->popup),G_MENU_MODEL(menu),
-				G_ACTION_GROUP(actions),NULL);
+     gtk_widget_insert_action_group(GTK_WIDGET(eb),"win",
+				    G_ACTION_GROUP(actions));
+     g_object_unref(actions);
+     eb->popup = gtk_menu_new_from_model(G_MENU_MODEL(menu));
      g_object_unref(menu);
-     g_object_set_data_full(G_OBJECT(eb),"actions",actions,g_object_unref);
      gtk_menu_attach_to_widget(GTK_MENU(eb->popup),GTK_WIDGET(eb),NULL);
 }
 
@@ -603,8 +602,7 @@ static gint list_button_press(GtkWidget *widget, GdkEventButton *event,
      if (event->button == 3) {
 	  eb->clicked_index = text_list_event_index(eb->list_widget,event);
 	  if (eb->clicked_index < 0) return FALSE;
-	  gtk_menu_popup(GTK_MENU(eb->popup),NULL,NULL,NULL,NULL,
-			 event->button,event->time);
+	  gtk_menu_popup_at_pointer(GTK_MENU(eb->popup),(GdkEvent *)event);
 	  return TRUE; /* Don't select the row */
      }
      return FALSE;
@@ -798,8 +796,10 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_box_pack_end(GTK_BOX(b2),b22,FALSE,TRUE,0);
 
      b = gtk_hpaned_new();
-     gtk_paned_pack1(GTK_PANED(b),b1,FALSE,TRUE);
-     gtk_paned_pack2(GTK_PANED(b),b2,TRUE,TRUE);
+     /* A pane that is smaller than its contents is cut off, and geom_push would
+      * save the size of the contents */
+     gtk_paned_pack1(GTK_PANED(b),b1,FALSE,FALSE);
+     gtk_paned_pack2(GTK_PANED(b),b2,TRUE,FALSE);
 
      gtk_window_set_title(GTK_WINDOW(eb),_("Effects"));
      gtk_window_add_accel_group(GTK_WINDOW (eb), ag);
@@ -811,7 +811,7 @@ static void effect_browser_init(EffectBrowser *eb)
      }
      if (!geometry_stack_pop(&geometry_stack,&c,GTK_WINDOW(eb))) {
 	 gtk_window_set_position (GTK_WINDOW (eb), GTK_WIN_POS_CENTER);
-	 gtk_window_set_default_size(GTK_WINDOW(eb),600,300);	 
+	 gtk_window_set_default_size(GTK_WINDOW(eb),700,350);	 
      } else {
 	  if (c != NULL) {
 	       x = strtoul(c,&d,10);

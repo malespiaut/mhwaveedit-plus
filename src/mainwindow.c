@@ -47,7 +47,6 @@
 #include "gettext.h"
 #include "bitmap.h"
 #include "commands.h"
-#include "gtk2menu.h"
 
 #include "button_open.xpm"
 #include "button_save.xpm"
@@ -157,7 +156,7 @@ static void update_recent_menu(void)
 	  g_free(d);
 	  item = g_menu_item_new(c,NULL);
 	  g_free(c);
-	  g_menu_item_set_action_and_target(item,"open-recent","i",i);
+	  g_menu_item_set_action_and_target(item,"win.open-recent","i",i);
 	  g_menu_append_item(recent_menu,item);
 	  g_object_unref(item);
      }
@@ -410,7 +409,7 @@ static gboolean change_check ( Mainwindow *w )
      return b;
 }
 
-static void mainwindow_destroy(GtkObject *obj)
+static void mainwindow_destroy(GtkWidget *obj)
 {
      Mainwindow *w = MAINWINDOW(obj);
 
@@ -430,7 +429,7 @@ static void mainwindow_destroy(GtkObject *obj)
 					 window_geometry_stack);
      }
 
-     GTK_OBJECT_CLASS(mainwindow_parent_class)->destroy(obj);
+     GTK_WIDGET_CLASS(mainwindow_parent_class)->destroy(obj);
 }
 
 static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
@@ -728,7 +727,7 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 
 static void mainwindow_class_init(MainwindowClass *klass)
 {
-     GTK_OBJECT_CLASS(klass)->destroy = mainwindow_destroy;
+     GTK_WIDGET_CLASS(klass)->destroy = mainwindow_destroy;
      GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
      GTK_WIDGET_CLASS(klass)->key_press_event = mainwindow_keypress;     
      GTK_WIDGET_CLASS(klass)->drag_data_received = 
@@ -1385,7 +1384,7 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
 
      gtk_container_set_border_width (GTK_CONTAINER (window), 10);
      gtk_window_set_position (GTK_WINDOW (window), GTK_WIN_POS_CENTER);	// Centre the window
-     gtk_window_set_default_size (GTK_WINDOW (window), -1, 400);	// Make readable
+     gtk_window_set_default_size (GTK_WINDOW (window), 700, 400);	// Make readable
      gtk_window_set_title (GTK_WINDOW (window), _("mhWaveEdit Help"));
 
      box1 = gtk_vbox_new (FALSE, 0);
@@ -2208,8 +2207,9 @@ static void create_actions(Mainwindow *w)
      GAction *a;
 
      w->actions = g_simple_action_group_new();
-     /* The widgets don't keep the actions, so keep them with the window */
-     g_object_set_data_full(G_OBJECT(w),"actions",w->actions,g_object_unref);
+     gtk_widget_insert_action_group(GTK_WIDGET(w),"win",
+				    G_ACTION_GROUP(w->actions));
+     g_object_unref(w->actions); /* Still in the window */
      commands_add_actions(G_ACTION_MAP(w->actions),commands,
 			  ARRAY_LENGTH(commands),w);
 
@@ -2242,10 +2242,43 @@ static void create_actions(Mainwindow *w)
      g_simple_action_set_enabled(G_SIMPLE_ACTION(a),input_supported());
 }
 
+static gboolean shortcut_pressed(GtkAccelGroup *ag, GObject *window,
+				 guint key, GdkModifierType mods,
+				 const Command *command)
+{
+     GActionGroup *actions = G_ACTION_GROUP(MAINWINDOW(window)->actions);
+     /* Other widgets can use the key if the command is disabled */
+     if (!g_action_group_get_action_enabled(actions,command->entry.name))
+	  return FALSE;
+     g_action_group_activate_action(actions,command->entry.name,NULL);
+     return TRUE;
+}
+
+static void create_shortcuts(Mainwindow *w)
+{
+     GtkAccelGroup *ag = gtk_accel_group_new();
+     GdkModifierType mods;
+     gchar **v;
+     guint i,j,key;
+
+     for (i=0; i<ARRAY_LENGTH(commands); i++) {
+	  if (commands[i].accels == NULL) continue;
+	  v = g_strsplit(commands[i].accels," ",0);
+	  for (j=0; v[j]!=NULL; j++) {
+	       gtk_accelerator_parse(v[j],&key,&mods);
+	       gtk_accel_group_connect(
+		    ag,key,mods,0,g_cclosure_new(G_CALLBACK(shortcut_pressed),
+						 (gpointer)&commands[i],NULL));
+	  }
+	  g_strfreev(v);
+     }
+     gtk_window_add_accel_group(GTK_WINDOW(w),ag);
+     g_object_unref(ag);
+}
+
 static GtkWidget *create_menu(Mainwindow *w)
 {
-     GtkWidget *bar = gtk_menu_bar_new();
-     GtkAccelGroup *ag = gtk_accel_group_new();
+     GtkWidget *bar;
      GMenu *menu = commands_menu_new(commands,ARRAY_LENGTH(commands));
      GMenuModel *file;
 
@@ -2256,18 +2289,15 @@ static GtkWidget *create_menu(Mainwindow *w)
      g_menu_insert_section(G_MENU(file),1,NULL,G_MENU_MODEL(recent_menu));
      g_object_unref(file);
 
-     gtk2_menu_shell_bind_model(GTK_MENU_SHELL(bar),G_MENU_MODEL(menu),
-				G_ACTION_GROUP(w->actions),ag);
+     bar = gtk_menu_bar_new_from_model(G_MENU_MODEL(menu));
      g_object_unref(menu);
-     gtk_window_add_accel_group(GTK_WINDOW(w),ag);
-     g_object_unref(ag);
      return bar;
 }
 
 static GdkPixbuf *load_xpm(char **xpm)
 {
-     /* GTK 2 also uses this deprecated function for its own XPM loading. The
-      * replacement depends on an image loader that may not be installed. */
+     /* The replacement for this deprecated function depends on an image loader
+      * that may not be installed. */
      G_GNUC_BEGIN_IGNORE_DEPRECATIONS
      return gdk_pixbuf_new_from_xpm_data((const char **)xpm);
      G_GNUC_END_IGNORE_DEPRECATIONS
@@ -2275,94 +2305,98 @@ static GdkPixbuf *load_xpm(char **xpm)
 
 static void append_button(GtkWidget *toolbar, gboolean toggle,
 			  char **xpm, const gchar *tooltip,
-			  Mainwindow *w, const gchar *action)
+			  const gchar *action)
 {
      GdkPixbuf *p = load_xpm(xpm);
+     gchar *c = g_strconcat("win.",action,NULL);
      GtkToolItem *b = toggle ? gtk_toggle_tool_button_new() :
 	  gtk_tool_button_new(NULL,NULL);
+     /* Shown behind the arrow if the window is too narrow */
+     GtkWidget *item = toggle ? gtk_check_menu_item_new_with_label(tooltip) :
+	  gtk_menu_item_new_with_label(tooltip);
      gtk_tool_button_set_icon_widget(GTK_TOOL_BUTTON(b),
 				     gtk_image_new_from_pixbuf(p));
      g_object_unref(p);
      gtk_tool_item_set_tooltip_text(b,tooltip);
      gtk_toolbar_insert(GTK_TOOLBAR(toolbar),b,-1);
-     gtk2_widget_set_action(GTK_WIDGET(b),G_ACTION_GROUP(w->actions),action,
-			    NULL);
+     gtk_actionable_set_action_name(GTK_ACTIONABLE(b),c);
+     gtk_actionable_set_action_name(GTK_ACTIONABLE(item),c);
+     gtk_tool_item_set_proxy_menu_item(b,action,item);
+     /* Without this, the button replaces the menu item with its own */
+     g_signal_connect(b,"create-menu-proxy",G_CALLBACK(gtk_true),NULL);
+     g_free(c);
 }
 
-static GtkWidget *create_toolbar(Mainwindow *w)
+static GtkWidget *create_toolbar(void)
 {
      GtkWidget *t;
      t = gtk_toolbar_new();
-     /* The buttons have no text to show under the icon or in a menu */
      gtk_toolbar_set_style(GTK_TOOLBAR(t),GTK_TOOLBAR_ICONS);
-     gtk_toolbar_set_show_arrow(GTK_TOOLBAR(t),FALSE);
      append_button(t,FALSE,button_open_xpm,
 		   _("Load a file from disk"),
-		   w,"open");
+		   "open");
      append_button(t,FALSE,button_save_xpm,
 		   _("Save the current file to disk"),
-		   w,"save");
+		   "save");
      gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_undo_xpm,
 		   _("Undo the last change"),
-		   w,"undo");
+		   "undo");
      append_button(t,FALSE,button_redo_xpm,
 		   _("Redo the last undo operation"),
-		   w,"redo");
+		   "redo");
      gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_cut_xpm,
 		   _("Cut out the current selection"),
-		   w,"cut");
+		   "cut");
      append_button(t,FALSE,button_copy_xpm,
 		   _("Copy the current selection"),
-		   w,"copy");
+		   "copy");
      append_button(t,FALSE,button_paste_xpm,
 		   _("Paste at cursor position"),
-		   w,"paste");
+		   "paste");
      append_button(t,FALSE,button_pasteover_xpm,
 		   _("Paste, overwriting the data after the cursor position"),
-		   w,"paste-over");
+		   "paste-over");
      append_button(t,FALSE,button_delete_xpm,
 		   _("Delete the selection"),
-		   w,"delete");
+		   "delete");
      gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_cursorstart_xpm,
 		   _("Set selection start to cursor position"),
-		   w,"set-selection-start");
+		   "set-selection-start");
      append_button(t,FALSE,button_cursorend_xpm,
 		   _("Set selection end to cursor position"),
-		   w,"set-selection-end");
+		   "set-selection-end");
      gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_play_xpm,
 		   _("Play from cursor position"),
-		   w,"play");
+		   "play");
      append_button(t,FALSE,button_playselection_xpm,
 		   _("Play selected area"),
-		   w,"play-selection-or-all");
+		   "play-selection-or-all");
      append_button(t,FALSE,button_stop_xpm,
 		   _("Stop playing"),
-		   w,"stop");
+		   "stop");
      gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,TRUE,button_loop_xpm,
 		   _("Loop mode (play over and over)"),
-		   w,"loop");
+		   "loop");
      append_button(t,TRUE,button_follow_xpm,
 		   _("Keep view and playback together"),
-		   w,"follow");
+		   "follow");
      append_button(t,TRUE,button_bounce_xpm,
 		   _("Auto return to playback start"),
-		   w,"auto-return");
+		   "auto-return");
      
      gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_record_xpm,
 		   _("Record"),
-		   w,"record");
+		   "record");
      gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_mixer_xpm,
 		   _("Launch mixer"),
-		   w,"mixer");
-     /* mainwindow_init measures the toolbar before the window is shown */
-     gtk_widget_show_all(t);
+		   "mixer");
      return t;
 }
 
@@ -2590,11 +2624,14 @@ static void mainwindow_init(Mainwindow *obj)
      obj->speed_icon = obj->speed_slider = NULL;
      obj->speed_label = GTK_LABEL(gtk_label_new("S: 500%"));
      gtk_misc_set_alignment(GTK_MISC(obj->speed_label),0.0,0.0);
+     /* The size of a hidden widget is 0 */
+     gtk_widget_show(GTK_WIDGET(obj->speed_label));
      gtk_widget_size_request(GTK_WIDGET(obj->speed_label),&req);
      gtk_widget_set_size_request(GTK_WIDGET(obj->speed_label),
 				  req.width,req.height);
      obj->vzoom_label = GTK_LABEL(gtk_label_new("V: 1.000"));
      gtk_misc_set_alignment(GTK_MISC(obj->vzoom_label),0.0,0.0);
+     gtk_widget_show(GTK_WIDGET(obj->vzoom_label));
      gtk_widget_size_request(GTK_WIDGET(obj->vzoom_label),&req);
      gtk_widget_set_size_request(GTK_WIDGET(obj->vzoom_label),
 				  req.width,req.height);
@@ -2609,19 +2646,15 @@ static void mainwindow_init(Mainwindow *obj)
      a = gtk_vbox_new( FALSE, 0 );
      gtk_container_add(GTK_CONTAINER(obj),a);
      create_actions( obj );
+     create_shortcuts( obj );
      b = create_menu( obj );
      obj->menubar = b;
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      b = gtk_table_new(3,4,FALSE);
      gtk_box_pack_start(GTK_BOX(a),b,TRUE,TRUE,0);
 
-     c = create_toolbar( obj );
+     c = create_toolbar();
      obj->toolbar = c;
-
-     c = gtk_event_box_new();
-     gtk_container_add(GTK_CONTAINER(c),GTK_WIDGET(obj->toolbar));
-     gtk_widget_size_request(c,&req);
-     gtk_widget_set_size_request(c,10,req.height);
 
      gtk_table_attach(GTK_TABLE(b),c,0,1,0,1,GTK_SHRINK|GTK_FILL,GTK_FILL,0,0);
 
@@ -2710,7 +2743,9 @@ static void mainwindow_init(Mainwindow *obj)
      update_actions(obj);
 
      if (!geometry_stack_pop(&window_geometry_stack,NULL,GTK_WINDOW(obj)))
-	  gtk_window_set_default_size(GTK_WINDOW(obj),540,230);
+	  /* The whole toolbar fits, if the theme's buttons aren't larger than in
+	   * the default theme */
+	  gtk_window_set_default_size(GTK_WINDOW(obj),920,230);
 
      /* Setup drag'n'drop target */
      gte.target = "text/uri-list";

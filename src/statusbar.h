@@ -38,7 +38,6 @@
 
 struct _StatusBar {
      GtkFixed fixed;
-     GtkWidget *da;
 
      /* This flag decides whether we're in regular mode (0),  progress
       * mode (1), or newly started (2). */

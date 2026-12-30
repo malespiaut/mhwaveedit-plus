@@ -28,16 +28,21 @@
 
 G_DEFINE_TYPE(VuMeter,vu_meter,GTK_TYPE_DRAWING_AREA)
 
-static void vu_meter_size_request(GtkWidget *widget, GtkRequisition *req)
+static void vu_meter_get_preferred_width(GtkWidget *widget, gint *minimum,
+					 gint *natural)
 {
-     req->width = 80;
-     req->height = 60;
+     *minimum = *natural = 80;
 }
 
-static gint vu_meter_expose(GtkWidget *widget, GdkEventExpose *event)
+static void vu_meter_get_preferred_height(GtkWidget *widget, gint *minimum,
+					  gint *natural)
+{
+     *minimum = *natural = 60;
+}
+
+static gboolean vu_meter_draw(GtkWidget *widget, cairo_t *cr)
 {
      VuMeter *v = VU_METER(widget);
-     cairo_t *cr;
      GtkAllocation al;
      gint w,h,i;
      gfloat len,ang;
@@ -48,7 +53,6 @@ static gint vu_meter_expose(GtkWidget *widget, GdkEventExpose *event)
      len = ((gfloat)h)*0.8;
      ang = (0.75-0.5*v->value)*G_PI;
 
-     cr = gdk_cairo_create(gtk_widget_get_window(widget));
      cairo_set_line_width(cr,1.0);
      /* The scale */
      set_source_color(cr,WHITE);
@@ -66,14 +70,15 @@ static gint vu_meter_expose(GtkWidget *widget, GdkEventExpose *event)
      cairo_move_to(cr,w/2+0.5,h);
      cairo_line_to(cr,w/2+0.5+len*cos(ang),h-len*sin(ang));
      cairo_stroke(cr);
-     cairo_destroy(cr);
      return TRUE;
 }
 
 static void vu_meter_class_init(VuMeterClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->size_request = vu_meter_size_request;
-     GTK_WIDGET_CLASS(klass)->expose_event = vu_meter_expose;
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     wc->get_preferred_width = vu_meter_get_preferred_width;
+     wc->get_preferred_height = vu_meter_get_preferred_height;
+     wc->draw = vu_meter_draw;
 }
 
 static void vu_meter_init(VuMeter *v)

@@ -541,6 +541,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 		       "defaults, but should be changed if you're unable to "
 		       "record or get bad sound."));
      gtk_label_set_line_wrap(GTK_LABEL(e),TRUE);
+     gtk_label_set_max_width_chars(GTK_LABEL(e),60);
      gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
 
      /*
@@ -589,6 +590,8 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      g_signal_connect(d,"clicked",G_CALLBACK(other_dialog_ok),rd);
      d = gtk_button_new_with_label(_("Add/Update preset"));
      gtk_widget_set_sensitive(d,FALSE);
+     /* The size of a hidden widget is 0 */
+     gtk_widget_show(d);
      gtk_widget_size_request(d,&req);
      gtk_widget_set_size_request(d,req.width,req.height);
      gtk_container_add(GTK_CONTAINER(c),d);
@@ -935,6 +938,8 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_misc_set_alignment(GTK_MISC(obj->status_label),0.0,0.5);
      attach_label(_("Time recorded: "),b,1,0);
      obj->time_label = attach_label(_("N/A"),b,1,1);
+     /* The size of a hidden widget is 0 */
+     gtk_widget_show(GTK_WIDGET(obj->time_label));
      gtk_widget_size_request(GTK_WIDGET(obj->time_label),&req);
      /* Stops wobble during recording */
      gtk_widget_set_size_request(GTK_WIDGET(obj->time_label),150,req.height);	
@@ -996,7 +1001,7 @@ static void record_dialog_init(RecordDialog *obj)
      }
 }
 
-static void record_dialog_destroy(GtkObject *obj)
+static void record_dialog_destroy(GtkWidget *obj)
 {
      RecordDialog *rd = RECORD_DIALOG(obj);
      if (rd->databuf) ringbuf_free(rd->databuf);
@@ -1007,7 +1012,7 @@ static void record_dialog_destroy(GtkObject *obj)
      rd->analysis_sbuf = NULL;
      g_free(rd->maxpeak_values);
      rd->maxpeak_values = NULL;
-     GTK_OBJECT_CLASS(record_dialog_parent_class)->destroy(obj);
+     GTK_WIDGET_CLASS(record_dialog_parent_class)->destroy(obj);
      if (rd->driver_presets != NULL) {
 	  list_object_foreach(rd->driver_presets, (GFunc)g_free, NULL);
 	  list_object_clear(rd->driver_presets, FALSE);
@@ -1018,7 +1023,7 @@ static void record_dialog_destroy(GtkObject *obj)
 
 static void record_dialog_class_init(RecordDialogClass *klass)
 {
-     GTK_OBJECT_CLASS(klass)->destroy = record_dialog_destroy;
+     GTK_WIDGET_CLASS(klass)->destroy = record_dialog_destroy;
 }
 
 Chunk *record_dialog_execute(int *noverruns, off_t overrun_locs[10])

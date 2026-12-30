@@ -125,15 +125,15 @@ static void chunk_view_cursor_changed(Document *d, gboolean rolling,
      }
 }
 
-static void chunk_view_destroy (GtkObject *object)
+static void chunk_view_destroy (GtkWidget *widget)
 {
-     ChunkView *cv = CHUNKVIEW(object);
+     ChunkView *cv = CHUNKVIEW(widget);
      if (cv->doc != NULL) {
 	  g_signal_handlers_disconnect_by_data(cv->doc,cv);
 	  g_object_unref(cv->doc);
      }
      cv->doc = NULL;
-     GTK_OBJECT_CLASS(chunk_view_parent_class)->destroy(object);
+     GTK_WIDGET_CLASS(chunk_view_parent_class)->destroy(widget);
      if (cv->cache) view_cache_free(cv->cache);
      cv->cache = NULL;
 }
@@ -223,7 +223,7 @@ static void chunk_view_update_image_main(ChunkView *cv, cairo_t *cr,
 
 struct draw_mark_data {
      ChunkView *view;
-     GdkEventExpose *event;
+     const GdkRectangle *area;
      cairo_t *cr;
      gint height;
 };
@@ -232,7 +232,7 @@ static void draw_mark(gchar *label, off_t position, gpointer user_data)
 {
      struct draw_mark_data *dd = (struct draw_mark_data *)user_data;
      ChunkView *cv = dd->view;
-     GdkEventExpose *event = dd->event;
+     const GdkRectangle *area = dd->area;
      GtkWidget *widget = GTK_WIDGET(cv);
      PangoLayout *pl;
      GtkAllocation al;
@@ -243,8 +243,7 @@ static void draw_mark(gchar *label, off_t position, gpointer user_data)
      if ( position >= d->viewstart && position <= d->viewend ) {
 	  i = calc_x( cv, position, al.width );
 	  /* The label is one digit, font_width is the width of ten */
-	  if (event->area.x <= i+2+font_width/10 && 
-	      event->area.x+event->area.width > i) {
+	  if (area->x <= i+2+font_width/10 && area->x+area->width > i) {
 	       fill_rect(dd->cr,MARK,i,0,1,dd->height);
 	       /* Render the text */
 	       pl = gtk_widget_create_pango_layout( widget, label );
@@ -310,8 +309,8 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
      } 
 }
 
-static void draw_timescale(ChunkView *view, GdkEventExpose *event, cairo_t *cr,
-			   gboolean text)
+static void draw_timescale(ChunkView *view, const GdkRectangle *area,
+			   cairo_t *cr, gboolean text)
 {
      GtkWidget *widget = GTK_WIDGET(view);
      GtkAllocation al;
@@ -325,8 +324,7 @@ static void draw_timescale(ChunkView *view, GdkEventExpose *event, cairo_t *cr,
      gtk_widget_get_allocation(widget,&al);
 
      /* Draw the horizontal line */
-     fill_rect(cr,WHITE,event->area.x,al.height-font_height,
-	       event->area.width,1);
+     fill_rect(cr,WHITE,area->x,al.height-font_height,area->width,1);
      if (d->viewstart == d->viewend) return;
      /* pixels/sec */
 
@@ -381,36 +379,34 @@ static void draw_timescale(ChunkView *view, GdkEventExpose *event, cairo_t *cr,
      g_free(minorpoints);
 }
 
-static gint chunk_view_expose(GtkWidget *widget, GdkEventExpose *event)
+static gboolean chunk_view_draw(GtkWidget *widget, cairo_t *cr)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
-     cairo_t *cr;
      GtkAllocation al;
+     GdkRectangle area;
      guint i;
      gint h;
      struct draw_mark_data dd;
-     gboolean expose_timescale=FALSE, expose_text=FALSE;
+     gboolean redraw_timescale=FALSE, redraw_text=FALSE;
+
+     /* Only a part of the view may need redrawing */
+     if (!gdk_cairo_get_clip_rectangle(cr,&area)) return FALSE;
 
      gtk_widget_get_allocation(widget,&al);
-     /* printf("Expose: (%d,%d)+(%d,%d)\n",event->area.x,event->area.y,
-	event->area.width,event->area.height); */
-     cr = gdk_cairo_create(gtk_widget_get_window(widget));
-     chunk_view_update_image_main( cv, cr, event->area.x, 
-				   event->area.x + event->area.width - 1 );
+     /* printf("Draw: (%d,%d)+(%d,%d)\n",area.x,area.y,area.width,
+	area.height); */
+     chunk_view_update_image_main( cv, cr, area.x, area.x + area.width - 1 );
 
-     if (d == NULL) {
-	  cairo_destroy(cr);
-	  return FALSE;
-     }
+     if (d == NULL) return FALSE;
 
      /* Determine if the time scale or text/bars at the bottom needs
       * redrawing */
      if (cv->timescale) 
-	  if (event->area.y+event->area.height > cv->image_height-7) {
-	       expose_timescale=TRUE;
-	       if (event->area.y+event->area.height > cv->image_height)
-		    expose_text = TRUE;
+	  if (area.y+area.height > cv->image_height-7) {
+	       redraw_timescale=TRUE;
+	       if (area.y+area.height > cv->image_height)
+		    redraw_text = TRUE;
 	  }
 
      /* The lines end above the time scale */
@@ -421,12 +417,12 @@ static gint chunk_view_expose(GtkWidget *widget, GdkEventExpose *event)
      if ( (cv->show_bufpos) &&
 	  d->playbufpos >= d->viewstart && d->playbufpos <= d->viewend ) {
 	  i = calc_x( cv, d->playbufpos, al.width );
-	  if (event->area.x <= i && event->area.x+event->area.width > i)
+	  if (area.x <= i && area.x+area.width > i)
 	       fill_rect(cr,BUFPOS,i,0,1,h);
      }
      /* Draw the marks */
      dd.view = cv;
-     dd.event = event;
+     dd.area = &area;
      dd.cr = cr;
      dd.height = h;
      document_foreach_mark( d, draw_mark, &dd );
@@ -434,21 +430,26 @@ static gint chunk_view_expose(GtkWidget *widget, GdkEventExpose *event)
      if ( d->cursorpos >= d->viewstart && 
 	  d->cursorpos <= d->viewend ) {
 	  i = calc_x( cv, d->cursorpos, al.width );
-	  if (event->area.x <= i && event->area.x+event->area.width > i)
+	  if (area.x <= i && area.x+area.width > i)
 	       fill_rect(cr,CURSOR,i,0,1,h);
      }
      /* Draw the time scale */
-     if (d->chunk && cv->timescale && expose_timescale) 
-	  draw_timescale( cv, event, cr, expose_text );
-     cairo_destroy(cr);
+     if (d->chunk && cv->timescale && redraw_timescale) 
+	  draw_timescale( cv, &area, cr, redraw_text );
      return FALSE;
 }
 
 
-static void chunk_view_size_request(GtkWidget *widget, GtkRequisition *req)
+static void chunk_view_get_preferred_width(GtkWidget *widget, gint *minimum,
+					   gint *natural)
 {
-     req->width = 300;
-     req->height = 50;
+     *minimum = *natural = 300;
+}
+
+static void chunk_view_get_preferred_height(GtkWidget *widget, gint *minimum,
+					    gint *natural)
+{
+     *minimum = *natural = 50;
 }
 
 static void chunk_view_size_allocate(GtkWidget *widget, GtkAllocation *all)
@@ -724,9 +725,10 @@ static gint chunk_view_button_release(GtkWidget *widget, GdkEventButton *event)
 static void chunk_view_class_init(ChunkViewClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     GTK_OBJECT_CLASS(klass)->destroy = chunk_view_destroy;
-     wc->expose_event = chunk_view_expose;
-     wc->size_request = chunk_view_size_request;
+     wc->destroy = chunk_view_destroy;
+     wc->draw = chunk_view_draw;
+     wc->get_preferred_width = chunk_view_get_preferred_width;
+     wc->get_preferred_height = chunk_view_get_preferred_height;
      wc->size_allocate = chunk_view_size_allocate;
      wc->button_press_event = chunk_view_button_press;
      wc->motion_notify_event = chunk_view_motion_notify;
@@ -749,7 +751,7 @@ static void chunk_view_init(ChunkView *cv)
      cv->cache = view_cache_new();
      gtk_widget_add_events( GTK_WIDGET(cv), GDK_BUTTON_MOTION_MASK | 
 			    GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
-			    GDK_POINTER_MOTION_MASK );
+			    GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK );
      if (!font_height) {
 	  PangoLayout *pl;
 	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );

@@ -35,7 +35,7 @@ static void activate(GSimpleAction *action, GVariant *parameter,
 
 static const Command table[] = {
      { "/_File" },
-     { "/File/_Open...", "<control>O", 0, { "open", activate } },
+     { "/File/_Open...", "<control>O Insert", 0, { "open", activate } },
      { "/File/sep1" },
      { "/File/_Close", NULL, 1, { "close", activate } },
      { "/_Cursor" },
@@ -77,10 +77,10 @@ static void test_menu(void)
      m = get_link(file,0,G_MENU_LINK_SECTION);
      g_assert_cmpint(g_menu_model_get_n_items(m),==,1);
      check_item(m,0,"label","_Open...");
-     check_item(m,0,"action","open");
+     check_item(m,0,"action","win.open");
      check_item(m,0,"accel","<control>O");
      m = get_link(file,1,G_MENU_LINK_SECTION);
-     check_item(m,0,"action","close");
+     check_item(m,0,"action","win.close");
      check_item(m,0,"accel",NULL);
 
      /* An item after a submenu belongs to the menu above */
@@ -88,9 +88,9 @@ static void test_menu(void)
      m = get_link(cursor,1,G_MENU_LINK_SECTION);
      g_assert_cmpint(g_menu_model_get_n_items(m),==,2);
      check_item(m,0,"label","Move to");
-     check_item(m,1,"action","top");
+     check_item(m,1,"action","win.top");
      m = get_link(get_link(m,0,G_MENU_LINK_SUBMENU),0,G_MENU_LINK_SECTION);
-     check_item(m,0,"action","end");
+     check_item(m,0,"action","win.end");
 
      g_object_unref(menu);
 }
