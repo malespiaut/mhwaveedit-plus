@@ -146,9 +146,8 @@ doesn't support the file's sample type. Sample rate conversion is done
 at the same time when applying varispeed.
 
 Recording is done through the recorddialog.h module, which is above the 
-sound.h layer. This contains both the recording dialog component and a 
-recording function. This module has it's own main loop and blocks the 
-rest of the application while recording.
+sound.h layer. The recording window is modal, so nothing can be played while 
+recording. It gives the recording to a callback when it is closed, no matter how.
 
 -- Dialogs --
 

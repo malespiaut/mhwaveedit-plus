@@ -36,12 +36,16 @@
 #define IS_RECORD_DIALOG(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj, record_dialog_get_type())
 
 
+/* Gets the recording, or NULL if there is none. overrun_locs has the byte 
+ * positions of the first 10 overruns. */
+typedef void (*RecordingDone)(Chunk *chunk, int noverruns, off_t *overrun_locs,
+			      gpointer user_data);
+
 typedef struct {
 
      GtkWindow window;
 
      RecordFormatCombo *format_combo;
-     gboolean format_changed;
      GtkFrame *vu_frame;
      GtkLabel *status_label,*time_label,*overruns_label,*overruns_title;
      GtkLabel *bytes_label,*bytes_text_label,*limit_label,*limit_text_label;
@@ -69,6 +73,9 @@ typedef struct {
      sample_t *analysis_sbuf;
      guint overruns_before_start, overruns;
      off_t overrun_locs[10];
+     gboolean stopping;
+     RecordingDone done;
+     gpointer user_data;
 } RecordDialog;
 
 typedef struct {
@@ -76,6 +83,12 @@ typedef struct {
 } RecordDialogClass;
 
 GType record_dialog_get_type(void);
-Chunk *record_dialog_execute(int *noverruns, off_t overrun_locs[10]);
+
+/* Returns at once. Calls done exactly once, after the window was closed. If the 
+ * window is already open, there is no second one and done gets NULL. */
+void record_dialog_open(RecordingDone done, gpointer user_data);
+
+/* Called when the window has been closed */
+void record_dialog_finish(RecordDialog *rd);
 
 #endif

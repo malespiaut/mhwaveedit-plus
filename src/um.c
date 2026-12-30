@@ -76,10 +76,8 @@ static GtkWindow *current_window(void)
 	  if (gtk_window_get_modal(w)) modal = w;
 	  if (r == NULL || !gtk_window_is_active(r)) r = w;
      }
-     /* A modal window or a busy main window comes first. It doesn't block 
-      * windows that have a group of their own. */
-     if (modal == NULL || r == NULL || gtk_window_has_group(r)) return r;
-     return modal;
+     /* A modal window or a busy main window comes first */
+     return modal != NULL ? modal : r;
 }
 
 void set_dialog_parent(GtkWindow *dialog)
