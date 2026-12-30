@@ -1204,89 +1204,87 @@ static void edit_copy(GSimpleAction *action, GVariant *parameter,
      list_object_foreach(mainwindow_objects, (GFunc)update_actions, NULL);
 }
 
-static void edit_paste(GSimpleAction *action, GVariant *parameter,
-		       gpointer user_data)
+struct paste {
+     Document *doc;
+     Chunk *chunk,*clip; /* The file and the clipboard at the start */
+     off_t cursorpos,length;
+     gboolean insert,mix;
+};
+
+/* Returns the whole file with the clipboard in it */
+static Chunk *paste_proc(StatusBar *bar, gpointer user_data)
 {
-     Chunk *c = clipboard, *nc;
-     Mainwindow *w = MAINWINDOW(user_data);
-     off_t cp,cl;
+     struct paste *p = user_data;
+     Chunk *c = p->clip, *part, *y, *r = NULL;
+     off_t partlen;
+     if (!dataformat_equal(&(p->chunk->format),&(c->format))) {
+	  c = chunk_convert(c,&(p->chunk->format),dither_editing,bar);
+	  if (c == NULL) return NULL;
+     }
+     p->length = c->length;
+     partlen = MIN(p->chunk->length-p->cursorpos,c->length);
+     if (p->insert)
+	  r = chunk_insert(p->chunk,c,p->cursorpos);
+     else if (p->mix) {
+	  part = chunk_get_part(p->chunk,p->cursorpos,partlen);
+	  y = chunk_mix(part,c,dither_editing,bar);
+	  object_sink(part);
+	  if (y != NULL) {
+	       r = chunk_replace_part(p->chunk,p->cursorpos,partlen,y);
+	       object_sink(y);
+	  }
+     } else
+	  r = chunk_replace_part(p->chunk,p->cursorpos,partlen,c);
+     object_sink(c);
+     return r;
+}
+
+static void paste_done(Chunk *result, gpointer user_data)
+{
+     struct paste *p = user_data;
+     document_update_select(p->doc,result,p->insert ? p->cursorpos : 0,
+			    p->insert ? p->length : 0,p->cursorpos,
+			    p->cursorpos+p->length);
+     g_object_unref(p->doc);
+     g_object_unref(p->chunk);
+     g_object_unref(p->clip);
+     g_free(p);
+}
+
+static void paste(Mainwindow *w, gboolean insert, gboolean mix)
+{
+     struct paste *p;
      if (w->doc == NULL) {
 	  mainwindow_set_chunk(w,clipboard,NULL);
 	  return;
      }
-     /* Playback moves the cursor while the clipboard is converted */
-     cp = w->doc->cursorpos;
-     
-     if (!dataformat_equal(&(w->doc->chunk->format),&(c->format))) {
-	  c = chunk_convert(c,&(w->doc->chunk->format),dither_editing,
-			    w->statusbar);
-	  if (c == NULL) return;	  
-     }
-     cl = c->length;
-     nc = chunk_insert(w->doc->chunk,c,cp);     
-     object_sink(c);
+     p = g_new(struct paste,1);
+     /* Playback moves the cursor during the operation */
+     *p = (struct paste){ g_object_ref(w->doc), g_object_ref(w->doc->chunk),
+			  g_object_ref(clipboard), w->doc->cursorpos, 0, 
+			  insert, mix };
+     if (!mix && dataformat_equal(&(w->doc->chunk->format),&(clipboard->format)))
+	  paste_done(paste_proc(NULL,p),p); /* No audio is read */
+     else
+	  worker_run(w->statusbar,paste_proc,paste_done,p);
+}
 
-     document_update_select(w->doc, nc, cp, cl, cp, cp + cl);
+static void edit_paste(GSimpleAction *action, GVariant *parameter,
+		       gpointer user_data)
+{
+     paste(MAINWINDOW(user_data),TRUE,FALSE);
 }
 
 static void edit_pasteover(GSimpleAction *action, GVariant *parameter,
 			   gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     Chunk *c,*d=clipboard;
-     off_t orig_len,dl,cp;
-     if (w->doc == NULL) {
-	  mainwindow_set_chunk(w,clipboard,NULL);
-	  return;
-     }
-     /* Playback moves the cursor while the clipboard is converted */
-     cp = w->doc->cursorpos;
-
-     if (!dataformat_equal(&(w->doc->chunk->format),&(d->format))) {
-	  d = chunk_convert(d,&(w->doc->chunk->format),dither_editing,
-			    w->statusbar);
-	  if (d == NULL) return;
-     }
-     dl = d->length;
-
-     orig_len = MIN(w->doc->chunk->length-cp, dl);
-     c = chunk_replace_part(w->doc->chunk, cp, orig_len, d);
-     object_sink(d);
-
-     document_update_select(w->doc, c, 0, 0, cp, cp + dl);
+     paste(MAINWINDOW(user_data),FALSE,FALSE);
 }
 
 static void edit_mixpaste(GSimpleAction *action, GVariant *parameter,
 			  gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     Chunk *c,*p,*y,*d=clipboard;
-     off_t partlen,cp;
-     if (w->doc == NULL) {
-	  mainwindow_set_chunk(w,clipboard,NULL);
-	  return;
-     }
-     /* Playback moves the cursor during the conversion and the mix */
-     cp = w->doc->cursorpos;
-
-     if (!dataformat_equal(&(w->doc->chunk->format),&(d->format))) {
-	  d = chunk_convert(d,&(w->doc->chunk->format),dither_editing,
-			    w->statusbar);
-	  if (d == NULL) return;
-     }
-
-     p = chunk_get_part(w->doc->chunk,cp,d->length);
-     partlen = p->length;
-     y = chunk_mix(p,d,dither_editing,w->statusbar);
-     object_sink(p);
-     if (!y) {
-	  object_sink(d);
-	  return;
-     }
-     c = chunk_replace_part(w->doc->chunk,cp,partlen,y);
-     object_sink(y);
-     document_update_select(w->doc, c, 0, 0, cp, cp + d->length);
-     object_sink(d);
+     paste(MAINWINDOW(user_data),FALSE,TRUE);
 }
 
 static void edit_pastetonew(GSimpleAction *action, GVariant *parameter,
@@ -1316,7 +1314,7 @@ static void edit_silence(GSimpleAction *action, GVariant *parameter,
 			 gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     document_apply_cb(w->doc,interp,TRUE,NULL);
+     document_run(w->doc,interp,TRUE,NULL,NULL);
 }
 
 static void edit_selectall(GSimpleAction *action, GVariant *parameter,
@@ -1540,18 +1538,20 @@ static void effects_samplesize(GSimpleAction *action, GVariant *parameter,
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"ssize");
 }
 
+static Chunk *onechannel_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
+{
+     return chunk_onechannel(chunk,dither_editing,bar);
+}
+
 static void effects_mixchannels(GSimpleAction *action, GVariant *parameter,
 				gpointer user_data)
 {
-     Chunk *c;
      Mainwindow *w = MAINWINDOW(user_data);
      player_stop();
      if (w->doc->chunk->format.channels == 1)
 	  tell_user(w,_("There already is only one channel!"));
-     else {
-	  c = chunk_onechannel(w->doc->chunk,dither_editing,w->statusbar);
-	  if (c) document_update(w->doc,c,0,0);
-     }
+     else
+	  document_run(w->doc,onechannel_proc,FALSE,NULL,NULL);
 }
 
 static void effects_splitchannel(GSimpleAction *action, GVariant *parameter,
@@ -2109,60 +2109,65 @@ static void cursor_move_rightsample(GSimpleAction *action, GVariant *parameter,
      document_nudge_cursor(w->doc,1);
 }
 
-static void cursor_findzerocrossing_leftall(GSimpleAction *action, GVariant *parameter,
+typedef off_t (*ZeroCrossing)(Chunk *c, StatusBar *bar, off_t cursorpos);
+
+struct search {
+     Document *doc;
+     Chunk *chunk;
+     ZeroCrossing func;
+     off_t pos;
+};
+
+static Chunk *zerocrossing_proc(StatusBar *bar, gpointer user_data)
+{
+     struct search *s = user_data;
+     s->pos = s->func(s->chunk,bar,s->pos);
+     return NULL;
+}
+
+static void zerocrossing_done(Chunk *result, gpointer user_data)
+{
+     struct search *s = user_data;
+     if (s->pos >= 0) document_set_cursor(s->doc,s->pos);
+     g_object_unref(s->doc);
+     g_object_unref(s->chunk);
+     g_free(s);
+}
+
+static void find_zerocrossing(Mainwindow *w, ZeroCrossing func)
+{
+     struct search *s = g_new(struct search,1);
+     *s = (struct search){ g_object_ref(w->doc), g_object_ref(w->doc->chunk),
+			   func, w->doc->cursorpos };
+     worker_run(w->statusbar,zerocrossing_proc,zerocrossing_done,s);
+}
+
+static void cursor_findzerocrossing_leftall(GSimpleAction *action,
+					    GVariant *parameter,
 					    gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     off_t newpos;
-
-     newpos = chunk_zero_crossing_all_reverse(
-      w->doc->chunk,w->statusbar,w->doc->cursorpos);
-
-     if(newpos >= 0) {
-         document_set_cursor(w->doc,newpos);
-     }
+     find_zerocrossing(MAINWINDOW(user_data),chunk_zero_crossing_all_reverse);
 }
 
-static void cursor_findzerocrossing_rightall(GSimpleAction *action, GVariant *parameter,
-					     gpointer user_data)
-{
-     Mainwindow *w = MAINWINDOW(user_data);
-     off_t newpos;
-
-     newpos = chunk_zero_crossing_all_forward(
-      w->doc->chunk,w->statusbar,w->doc->cursorpos);
-
-     if(newpos >= 0) {
-         document_set_cursor(w->doc,newpos);
-     }
-}
-
-static void cursor_findzerocrossing_leftany(GSimpleAction *action, GVariant *parameter,
+static void cursor_findzerocrossing_rightall(GSimpleAction *action,
+					    GVariant *parameter,
 					    gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     off_t newpos;
-
-     newpos = chunk_zero_crossing_any_reverse(
-      w->doc->chunk,w->statusbar,w->doc->cursorpos);
-
-     if(newpos >= 0) {
-          document_set_cursor(w->doc,newpos);
-     }
+     find_zerocrossing(MAINWINDOW(user_data),chunk_zero_crossing_all_forward);
 }
 
-static void cursor_findzerocrossing_rightany(GSimpleAction *action, GVariant *parameter,
-					     gpointer user_data)
+static void cursor_findzerocrossing_leftany(GSimpleAction *action,
+					    GVariant *parameter,
+					    gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     off_t newpos;
+     find_zerocrossing(MAINWINDOW(user_data),chunk_zero_crossing_any_reverse);
+}
 
-     newpos = chunk_zero_crossing_any_forward(
-      w->doc->chunk,w->statusbar,w->doc->cursorpos);
-
-     if(newpos >= 0) {
-          document_set_cursor(w->doc,newpos);
-     }
+static void cursor_findzerocrossing_rightany(GSimpleAction *action,
+					    GVariant *parameter,
+					    gpointer user_data)
+{
+     find_zerocrossing(MAINWINDOW(user_data),chunk_zero_crossing_any_forward);
 }
 
 static Chunk *byteswap_proc(Chunk *chunk, StatusBar *bar, 
@@ -2174,7 +2179,7 @@ static Chunk *byteswap_proc(Chunk *chunk, StatusBar *bar,
 static void effects_byteswap(GSimpleAction *action, GVariant *parameter,
 			     gpointer user_data)
 {
-     document_apply_cb(MAINWINDOW(user_data)->doc,byteswap_proc,TRUE,NULL);
+     document_run(MAINWINDOW(user_data)->doc,byteswap_proc,TRUE,NULL,NULL);
 }
 
 static Chunk *fadein_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
@@ -2190,13 +2195,13 @@ static Chunk *fadeout_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
 static void effects_fadein(GSimpleAction *action, GVariant *parameter,
 			   gpointer user_data)
 {
-     document_apply_cb(MAINWINDOW(user_data)->doc,fadein_proc,TRUE,NULL);
+     document_run(MAINWINDOW(user_data)->doc,fadein_proc,TRUE,NULL,NULL);
 }
 
 static void effects_fadeout(GSimpleAction *action, GVariant *parameter,
 			    gpointer user_data)
 {
-     document_apply_cb(MAINWINDOW(user_data)->doc,fadeout_proc,TRUE,NULL);
+     document_run(MAINWINDOW(user_data)->doc,fadeout_proc,TRUE,NULL,NULL);
 }
 
 static void effects_dialog(GSimpleAction *action, GVariant *parameter,
