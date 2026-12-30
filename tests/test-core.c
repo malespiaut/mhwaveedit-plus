@@ -827,6 +827,9 @@ static void test_view_cache_empty(void)
      /* Drawing does nothing then */
      g_assert_null(vc->calced);
      assert_view(vc,c,20);
+     /* A closed document must not stay in memory */
+     g_assert_false(view_cache_update(vc,NULL,0,0,0,NULL,NULL));
+     g_assert_null(vc->chunk);
 
      view_cache_free(vc);
      g_object_unref(empty);

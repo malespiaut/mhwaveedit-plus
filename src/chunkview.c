@@ -879,7 +879,9 @@ void chunk_view_set_document(ChunkView *cv, Document *doc)
 			   G_CALLBACK(chunk_view_queue_draw),cv);
 	  g_signal_connect(doc,"cursor_changed",
 			   G_CALLBACK(chunk_view_cursor_changed),cv);
-     }
+     } else
+	  /* An empty view releases the chunk */
+	  view_cache_update(cv->cache,NULL,0,0,0,NULL,NULL);
      chunk_view_changed(cv->doc,cv);
 }
 
