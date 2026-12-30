@@ -69,6 +69,22 @@ static int idle_work(gpointer csource, gpointer user_data)
      return -1;
 }
 
+/* Lets the desktop warn the user before logging out */
+static void update_inhibit(ListObject *list, gpointer item, gpointer user_data)
+{
+     static gboolean inhibited = FALSE;
+     static guint cookie = 0;
+     GtkApplication *app = user_data;
+     if (session_unsaved() == inhibited) return;
+     inhibited = !inhibited;
+     if (inhibited)
+	  cookie = gtk_application_inhibit(app,NULL,
+					   GTK_APPLICATION_INHIBIT_LOGOUT,
+					   _("There are unsaved changes"));
+     else if (cookie != 0) /* It is 0 if the desktop doesn't support it */
+	  gtk_application_uninhibit(app,cookie);
+}
+
 static void startup(GtkApplication *app, gpointer user_data)
 {
      GDBusConnection *bus;
@@ -104,6 +120,12 @@ static void startup(GtkApplication *app, gpointer user_data)
 
      mainwindow_objects = list_object_new(FALSE);
      document_objects = list_object_new(FALSE);
+     g_signal_connect(document_objects,"item-added",
+		      G_CALLBACK(update_inhibit),app);
+     g_signal_connect(document_objects,"item-removed",
+		      G_CALLBACK(update_inhibit),app);
+     g_signal_connect(document_objects,"item-notify",
+		      G_CALLBACK(update_inhibit),app);
 
      default_time_mode = inifile_get_guint32(INI_SETTING_TIME_DISPLAY,0);
      if (default_time_mode > 6) default_time_mode = 0;
