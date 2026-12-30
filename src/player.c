@@ -461,7 +461,7 @@ void player_get_range(off_t *startpos, off_t *endpos)
 void player_change_range(off_t start, off_t end)
 {
      off_t rp;
-     gboolean flush = FALSE;
+     gboolean flush;
 
      start = CLAMP(start,0,ch->length);
      end = CLAMP(end,start,ch->length);
@@ -474,6 +474,11 @@ void player_change_range(off_t start, off_t end)
 	  /* The buffer position doesn't move in a small loop. If it is
 	   * already at the new end, the new loop would never be entered. */
 	  flush = (wrapped > 0 || small_loop || curpos >= end);
+     else
+	  /* Nothing more is read once the old end has been reached */
+	  flush = (curpos > end || 
+		   (curpos < end && 
+		    (player_bufsize == 0 || varispeed_bufsize == 0)));
      
      loopstart = start;
      loopend = end;

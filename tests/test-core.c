@@ -4571,6 +4571,37 @@ static void test_player_short_loop(void)
      end_playback(d);
 }
 
+/* The range changes without Loop, when the buffer position is after the new end
+ * or has reached the old one */
+static void test_player_selection_at_cursor(void)
+{
+     Document *d = new_file(10000);
+     gint varispeed;
+
+     for (varispeed=0; varispeed<2; varispeed++) {
+	  g_test_message("varispeed: %d",varispeed);
+	  inifile_set_gboolean("varispeed",varispeed);
+	  stub_time = G_USEC_PER_SEC;
+	  document_play(d,1000,10000,FALSE,1.0);
+	  fill_output(d,5000);
+	  document_set_selection(d,1000,2000);
+	  document_play_selection(d,FALSE,1.0);
+	  fill_output(d,5000);
+	  g_assert_cmpint(check_playback(d),==,1000);
+
+	  hear(d,300);
+	  stub_output_space = 2;
+	  stub_output_ready();
+	  g_assert_cmpint(d->cursorpos,==,1300);
+	  document_play_from_cursor(d,FALSE,1.0);
+	  fill_output(d,5000);
+	  g_assert_cmpint(check_playback(d),==,5000);
+	  document_stop(d,FALSE);
+     }
+     inifile_set("varispeed",NULL);
+     end_playback(d);
+}
+
 /* ---- Dummy driver ---- */
 
 /* A new window asks for the input formats, also during playback */
@@ -4824,6 +4855,8 @@ int main(int argc, char **argv)
      g_test_add_func("/player/outside",test_player_outside);
      g_test_add_func("/player/edit-ahead",test_player_edit_ahead);
      g_test_add_func("/player/short-loop",test_player_short_loop);
+     g_test_add_func("/player/selection-at-cursor",
+		     test_player_selection_at_cursor);
      g_test_add_func("/dummy/input-formats",test_dummy_input_formats);
 #ifdef HAVE_LIBSAMPLERATE
      g_test_add_func("/player/no-converter",test_player_no_converter);
