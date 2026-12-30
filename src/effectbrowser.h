@@ -43,7 +43,7 @@ typedef struct {
      GtkBox *mw_list_box;
      TextList *list_widget;
      int clicked_index;
-     GtkWidget *popup;
+     GtkPopover *popup;
 
      GtkToggleButton *close_after;
 

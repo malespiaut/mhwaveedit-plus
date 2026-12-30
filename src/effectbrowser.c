@@ -215,7 +215,6 @@ static void effect_browser_dispose(GObject *obj)
 {
      EffectBrowser *eb = EFFECT_BROWSER(obj);
      effect_browser_clear_cache(eb);
-     g_clear_pointer(&(eb->popup),gtk_widget_destroy);
      G_OBJECT_CLASS(effect_browser_parent_class)->dispose(obj);
 }
 
@@ -589,18 +588,40 @@ static void create_popup(EffectBrowser *eb)
      gtk_widget_insert_action_group(GTK_WIDGET(eb),"win",
 				    G_ACTION_GROUP(actions));
      g_object_unref(actions);
-     eb->popup = gtk_menu_new_from_model(G_MENU_MODEL(menu));
+     eb->popup = GTK_POPOVER(
+	  gtk_popover_new_from_model(GTK_WIDGET(eb->list_widget),
+				     G_MENU_MODEL(menu)));
      g_object_unref(menu);
-     gtk_menu_attach_to_widget(GTK_MENU(eb->popup),GTK_WIDGET(eb),NULL);
 }
 
 static void list_right_click(GtkGestureMultiPress *gesture, gint n_press, 
 			     gdouble x, gdouble y, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     GdkRectangle r = { x, y, 1, 1 };
      eb->clicked_index = text_list_index_at_y(eb->list_widget,y);
      if (eb->clicked_index < 0) return;
-     gtk_menu_popup_at_pointer(GTK_MENU(eb->popup),NULL);
+     gtk_popover_set_pointing_to(eb->popup,&r);
+     gtk_popover_popup(eb->popup);
+}
+
+static gboolean list_keypress(GtkEventControllerKey *controller, guint keyval,
+			      guint keycode, GdkModifierType state, 
+			      gpointer user_data)
+{
+     EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     GtkAllocation al;
+     if (keyval != GDK_KEY_Menu && 
+	 (keyval != GDK_KEY_F10 || (state & GDK_SHIFT_MASK) == 0))
+	  return FALSE;
+     eb->clicked_index = text_list_selected_index(eb->list_widget);
+     if (eb->clicked_index < 0) return FALSE;
+     gtk_widget_get_allocation
+	  (GTK_WIDGET(gtk_list_box_get_selected_row
+		      (GTK_LIST_BOX(eb->list_widget))),&al);
+     gtk_popover_set_pointing_to(eb->popup,&al);
+     gtk_popover_popup(eb->popup);
+     return TRUE;
 }
 
 static void add_list_item_main(struct effect *e, EffectBrowser *eb)
@@ -705,8 +726,9 @@ static void effect_browser_init(EffectBrowser *eb)
      GtkWidget *b21w,*b22,*b23,*b24,*b25,*b251,*b252;
      GtkAccelGroup* ag;
      GtkGesture *gesture;
+     GtkEventController *keys;
      gchar *c,*d;
-     gint x;
+     gint x,h;
 
      ag = gtk_accel_group_new();
 
@@ -721,6 +743,9 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),3);
      g_signal_connect(gesture,"pressed",G_CALLBACK(list_right_click),eb);
      give_controller(b11w,gesture);
+     keys = gtk_event_controller_key_new(b11w);
+     g_signal_connect(keys,"key-pressed",G_CALLBACK(list_keypress),eb);
+     give_controller(b11w,keys);
 
      effect_register_update_list();
      add_list_widget_items(eb);
@@ -734,7 +759,10 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(b11),
 					 GTK_SHADOW_IN);
      gtk_container_add(GTK_CONTAINER(b11),b11w);
-     gtk_widget_set_size_request(GTK_WIDGET(b11),150,150);
+     /* Under X11, GTK 3 cuts off a popover at the edge of the window */
+     gtk_widget_get_preferred_height(gtk_bin_get_child(GTK_BIN(eb->popup)),NULL,
+				     &h);
+     gtk_widget_set_size_request(GTK_WIDGET(b11),150,MAX(h,150));
      eb->effect_list_container = GTK_CONTAINER(b11);
 
      b121 = gtk_button_new_with_mnemonic(C_("Stock label","_Top"));
