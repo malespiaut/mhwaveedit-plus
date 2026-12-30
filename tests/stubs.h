@@ -64,7 +64,9 @@ extern guint32 stub_output_rate;
 /* The time in microseconds that g_get_monotonic_time returns, unless it is 0 */
 extern gint64 stub_time;
 
-/* Loads it in the worker thread and waits for the end */
+/* These run an operation in the worker thread and wait for the end */
 Document *load_document(gchar *filename);
+gboolean save_document(Document *d, gchar *filename); /* TRUE on failure */
+gboolean run_document(Document *d, document_apply_proc proc, gpointer user_data);
 
 #endif

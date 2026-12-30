@@ -322,10 +322,16 @@ off_t output_delay(void) { return stub_delay; }
 /* ---- Operations ---- */
 
 static Document *loaded;
+static gboolean operation_failed;
 
 static void load_document_done(Document *d, gpointer user_data)
 {
      loaded = d;
+}
+
+static void operation_done(gboolean failed, gpointer user_data)
+{
+     operation_failed = failed;
 }
 
 static void wait_for_worker(void)
@@ -338,4 +344,18 @@ Document *load_document(gchar *filename)
      document_load(filename,NULL,load_document_done,NULL);
      wait_for_worker();
      return loaded;
+}
+
+gboolean save_document(Document *d, gchar *filename)
+{
+     document_save(d,FALSE,filename,-1,TRUE,operation_done,NULL);
+     wait_for_worker();
+     return operation_failed;
+}
+
+gboolean run_document(Document *d, document_apply_proc proc, gpointer user_data)
+{
+     document_run(d,proc,TRUE,operation_done,user_data);
+     wait_for_worker();
+     return operation_failed;
 }

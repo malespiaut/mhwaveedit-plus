@@ -254,6 +254,45 @@ static void quit_child(void)
      assert_clean();
 }
 
+/* Its questions are closed, but it is not cancelled */
+static Chunk *kept_proc(StatusBar *bar, gpointer user_data)
+{
+     g_assert_cmpint(worker_ask(ask_forever,user_data),==,MR_CANCEL);
+     g_assert_false(worker_cancelled());
+     return noise(1);
+}
+
+static void kept_done(Chunk *result, gpointer user_data)
+{
+     g_assert_true(worker_quitting());
+     g_assert_nonnull(result);
+     object_sink(result);
+     done_count++;
+}
+
+static void quit_kept_child(void)
+{
+     gint asked = 0;
+     done_count = 0;
+     g_assert_false(worker_quitting());
+     worker_run(NULL,kept_proc,kept_done,&asked);
+     worker_keep();
+     while (!g_atomic_int_get(&asked)) g_main_context_iteration(NULL,TRUE);
+     worker_quit();
+     g_assert_cmpint(done_count,==,1);
+     assert_clean();
+}
+
+static void test_quit_kept(void)
+{
+     if (g_test_subprocess()) {
+	  quit_kept_child();
+	  return;
+     }
+     g_test_trap_subprocess(NULL,60*G_USEC_PER_SEC,0);
+     g_test_trap_assert_passed();
+}
+
 static void test_quit(void)
 {
      if (g_test_subprocess()) {
@@ -397,6 +436,54 @@ static void test_document_failure(void)
      assert_clean();
 }
 
+static void test_document_save(void)
+{
+     Document *d = new_document(TRUE), *e;
+     g_autofree gchar *file = g_build_filename(g_getenv("HOME"),"a.wav",NULL);
+     g_autofree gchar *part = g_build_filename(g_getenv("HOME"),"b.wav",NULL);
+     gint result = 0;
+
+     g_assert_false(run_document(d,shorten,NULL));
+
+     /* Only the selection. The document stays unsaved. */
+     document_save(d,TRUE,part,-1,TRUE,store_result,&result);
+     wait_done();
+     g_assert_cmpint(result,==,1);
+     g_assert_true(document_can_undo(d));
+     g_assert_null(d->filename);
+     e = g_object_ref_sink(load_document(part));
+     g_assert_cmpint(e->chunk->length,==,d->selend-d->selstart);
+     g_assert_cmpstr(e->filename,==,part);
+     g_object_unref(e);
+
+     /* Cancelled before the start */
+     stub_cancel = TRUE;
+     document_save(d,FALSE,file,-1,TRUE,store_result,&result);
+     worker_cancel(NULL);
+     wait_done();
+     stub_cancel = FALSE;
+     g_assert_cmpint(result,==,2);
+     g_assert_true(document_can_undo(d));
+     g_assert_null(d->filename);
+
+     /* Cancelled after the file was written */
+     document_save(d,FALSE,file,-1,TRUE,store_result,&result);
+     while (!g_main_context_pending(NULL)) g_usleep(100);
+     worker_cancel(NULL);
+     wait_done();
+     g_assert_cmpint(result,==,1);
+     g_assert_false(document_can_undo(d));
+     g_assert_cmpstr(d->filename,==,file);
+
+     g_assert_null(load_document("/no/such/file.wav"));
+     g_assert_cmpint(stub_message_count,>,0);
+     stub_message_count = 0;
+     g_object_unref(d);
+     g_unlink(file);
+     g_unlink(part);
+     assert_clean();
+}
+
 int main(int argc, char **argv)
 {
      gchar *home,*dir,*config;
@@ -418,6 +505,8 @@ int main(int argc, char **argv)
      document_objects = list_object_new(FALSE);
 
      g_test_add_func("/worker/result",test_result);
+     g_test_add_func("/worker/quit-kept",test_quit_kept);
+     g_test_add_func("/worker/document-save",test_document_save);
      g_test_add_func("/worker/cancel",test_cancel);
      g_test_add_func("/worker/question",test_question);
      g_test_add_func("/worker/quit",test_quit);

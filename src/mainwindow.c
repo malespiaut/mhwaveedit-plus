@@ -322,36 +322,27 @@ static gboolean question_valid(struct question *q)
      return q->doc != NULL && q->w->doc == q->doc && q->w->sensitive;
 }
 
-static void save_file(struct question *q)
+static void file_saved(gboolean failed, gpointer user_data)
 {
-     Mainwindow *w = q->w;
-     void (*done)(Mainwindow *w) = q->done;
-     gboolean b;
-     Chunk *c;
-     if (!question_valid(q)) {
-	  question_free(q);
-	  return;
-     }
-     /* Another window may have the focus. A modal one becomes the parent of the
-      * messages. */
-     gtk_window_set_modal(GTK_WINDOW(w),TRUE);
-     if (q->selection) {
-	  c = chunk_get_part(w->doc->chunk,w->doc->selstart,
-			     w->doc->selend-w->doc->selstart);
-	  b = chunk_save(c,q->filename,q->type_id,q->use_defs,dither_editing,
-			 w->statusbar);
-	  object_sink(c);
-     } else
-	  b = document_save(w->doc,q->filename,q->type_id,q->use_defs);
-     gtk_window_set_modal(GTK_WINDOW(w),FALSE);
-     if (!b) {
+     struct question *q = user_data;
+     Mainwindow *w = g_object_ref(q->w);
+     void (*done)(Mainwindow *w) = failed ? NULL : q->done;
+     if (!failed) {
 	  inifile_set("lastSaveFile",q->filename);
 	  if (!q->selection) recent_file(q->filename);
      }
-     g_object_ref(w);
      question_free(q);
-     if (!b && done != NULL) done(w);
+     if (done != NULL) done(w);
      g_object_unref(w);
+}
+
+static void save_file(struct question *q)
+{
+     if (question_valid(q)) 
+	  document_save(q->doc,q->selection,q->filename,q->type_id,q->use_defs,
+			file_saved,q);
+     else
+	  question_free(q);
 }
 
 static void ask_save_filename(struct question *q, gchar *filename);

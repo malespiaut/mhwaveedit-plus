@@ -141,8 +141,12 @@ Document *document_new_with_chunk(Chunk *chunk, gchar *sourcename,
 
 void document_set_status_bar(Document *d, StatusBar *bar);
 
-gboolean document_save(Document *d, gchar *filename, gint type_id, 
-		       gboolean use_defs);
+/* The same for saving. selection_only saves the selection to a file of its own, and
+ * the document doesn't change. done can be NULL. The end of the program waits for
+ * this operation, so that the file isn't lost. */
+void document_save(Document *d, gboolean selection_only, gchar *filename, 
+		   gint type_id, gboolean use_defs, DocumentDone done, 
+		   gpointer user_data);
 
 
 

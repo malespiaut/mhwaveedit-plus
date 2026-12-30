@@ -293,17 +293,29 @@ static gboolean write_session_file(void)
      return b;
 }
 
-static gboolean session_update_cb(gpointer user_data)
+static GMutex update_mutex;
+static GCond update_cond;
+
+static gboolean session_update_cb(gpointer done)
 {
      if (current_file != NULL && !recovering) write_session_file();
+     g_mutex_lock(&update_mutex);
+     *((gboolean *)done) = TRUE;
+     g_cond_signal(&update_cond);
+     g_mutex_unlock(&update_mutex);
      return G_SOURCE_REMOVE;
 }
 
 void session_update(void)
 {
-     /* Runs it now if we are in the main thread */
-     if (current_file != NULL)
-	  g_main_context_invoke(NULL,session_update_cb,NULL);
+     gboolean done = FALSE;
+     if (current_file == NULL) return;
+     /* Runs it now if we are in the main thread. The worker thread must wait, since
+      * it may replace a file that the old session file refers to. */
+     g_main_context_invoke(NULL,session_update_cb,&done);
+     g_mutex_lock(&update_mutex);
+     while (!done) g_cond_wait(&update_cond,&update_mutex);
+     g_mutex_unlock(&update_mutex);
 }
 
 /* ---- Earlier sessions ---- */

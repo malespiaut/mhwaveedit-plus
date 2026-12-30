@@ -286,29 +286,6 @@ void document_load(gchar *filename, StatusBar *bar, DocumentLoaded done,
      worker_run(bar,load_proc,load_done,l);
 }
 
-gboolean document_save(Document *d, gchar *filename, gint type_id, 
-		       gboolean use_defs)
-{
-     gboolean b;
-     int i;
-     if (d->filename != NULL && !strcmp(filename,d->filename) &&
-	 d->lossy) {
-	  i = user_message(_("Loading and then saving files with 'lossy' "
-			     "formats (like mp3 and ogg) leads to a quality "
-			     "loss, also for the unmodified parts of the "
-			     "file."), UM_OKCANCEL);
-	  if (i == MR_CANCEL) return TRUE;
-     }
-     b = chunk_save(d->chunk,filename,type_id,use_defs,dither_editing,d->bar);
-     if (!b) {
-	  clear_history(d->history_pos);
-	  d->history_pos = NULL;
-	  document_set_filename(d,filename,TRUE);
-	  g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
-     }
-     return b;
-}
-
 static void cursor_cb(off_t pos, off_t bufpos, gboolean is_running)
 {     
      Document *d = playing_document;
@@ -900,6 +877,75 @@ void document_foreach_mark(Document *d,
      int i;
      for (i=0; i<d->marks.length; i++)
 	  func(d->marks.names[i],d->marks.places[i],user_data);
+}
+
+struct save {
+     Document *d;
+     Chunk *chunk;
+     gboolean selection_only,lossy;
+     gchar *filename;
+     gint type_id;
+     gboolean use_defs;
+     gboolean failed;
+     DocumentDone done;
+     gpointer user_data;
+};
+
+static Chunk *save_proc(StatusBar *bar, gpointer user_data)
+{
+     struct save *s = user_data;
+     if (s->lossy &&
+	 user_message(_("Loading and then saving files with 'lossy' "
+			"formats (like mp3 and ogg) leads to a quality "
+			"loss, also for the unmodified parts of the "
+			"file."), UM_OKCANCEL) == MR_CANCEL) return NULL;
+     s->failed = chunk_save(s->chunk,s->filename,s->type_id,s->use_defs,
+			    dither_editing,bar);
+     return NULL;
+}
+
+/* A Cancel that comes after the file was written has no effect */
+static void save_done(Chunk *result, gpointer user_data)
+{
+     struct save *s = user_data;
+     Document *d = s->d;
+     if (!s->failed && !s->selection_only) {
+	  clear_history(d->history_pos);
+	  d->history_pos = NULL;
+	  document_set_filename(d,s->filename,TRUE);
+	  g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
+     }
+     g_object_unref(s->chunk);
+     if (s->done != NULL) s->done(s->failed,s->user_data);
+     g_object_unref(d);
+     g_free(s->filename);
+     g_free(s);
+}
+
+void document_save(Document *d, gboolean selection_only, gchar *filename, 
+		   gint type_id, gboolean use_defs, DocumentDone done, 
+		   gpointer user_data)
+{
+     struct save *s;
+     off_t start;
+     if (worker_busy()) {
+	  if (done != NULL) done(TRUE,user_data);
+	  return;
+     }
+     s = g_new(struct save,1);
+     s->d = g_object_ref(d);
+     s->chunk = get_part(d,selection_only,&start);
+     s->selection_only = selection_only;
+     s->lossy = !selection_only && d->lossy && d->filename != NULL && 
+	  !strcmp(filename,d->filename);
+     s->filename = g_strdup(filename);
+     s->type_id = type_id;
+     s->use_defs = use_defs;
+     s->failed = TRUE;
+     s->done = done;
+     s->user_data = user_data;
+     worker_run(d->bar,save_proc,save_done,s);
+     worker_keep();
 }
 
 gboolean document_is_unsaved(Document *d)

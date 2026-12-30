@@ -1163,7 +1163,7 @@ static void test_wav_overwrite(void)
 	  g_assert_cmpstr(d->titlename,==,"over.wav");
 	  document_update(d,chunk_remove_part(d->chunk,2,3),2,-3);
 	  document_update(d,chunk_append(d->chunk,d->chunk),d->chunk->length,0);
-	  g_assert_false(document_save(d,filename,-1,TRUE));
+	  g_assert_false(save_document(d,filename));
 	  g_assert_false(document_can_undo(d));
 	  assert_s16(d->chunk,0,1,5,6,7,8,9,0,1,5,6,7,8,9);
 	  assert_s16(chunk_load(filename,DITHER_NONE,NULL),
@@ -1651,7 +1651,7 @@ static void test_sndfile_ogg(void)
 	       /* Each pass removes 1000 samples from the start */
 	       start = 1000*pass;
 	       document_update(d,chunk_remove_part(d->chunk,0,1000),0,-1000);
-	       g_assert_false(document_save(d,filename,-1,TRUE));
+	       g_assert_false(save_document(d,filename));
 	       /* The warning for lossy formats */
 	       g_assert_cmpint(stub_message_count,==,(pass>1));
 	       stub_message_count = 0;
@@ -2441,7 +2441,7 @@ static void test_save_failed(void)
 	       d2 = g_object_ref_sink(load_document(filename));
 	       document_update(d,chunk_remove_part(d->chunk,0,120),0,-120);
 	       stub_cancel = TRUE;
-	       g_assert_true(document_save(d,filename,-1,TRUE));
+	       g_assert_true(save_document(d,filename));
 	       stub_cancel = FALSE;
 	       assert_file(filename,old,oldsize);
 	       g_assert_true(document_can_undo(d));
@@ -2456,7 +2456,7 @@ static void test_save_failed(void)
 		    stub_message_count = 0;
 	       }
 
-	       g_assert_false(document_save(d,filename,-1,TRUE));
+	       g_assert_false(save_document(d,filename));
 	       g_assert_cmpint(stub_message_count,==,0);
 	       g_object_unref(d2);
 	       d2 = g_object_ref_sink(load_document(filename));
@@ -2534,17 +2534,17 @@ static void test_save_link(void)
 	       g_assert_true(g_file_get_contents(real,&old,&oldsize,NULL));
 	       document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
 	       stub_cancel = TRUE;
-	       g_assert_true(document_save(d,names[j],-1,TRUE));
+	       g_assert_true(save_document(d,names[j]));
 	       stub_cancel = FALSE;
 	       g_assert_cmpint(stub_message_count,==,0);
 	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
-	       g_assert_true(document_save(d,names[j],-1,TRUE));
+	       g_assert_true(save_document(d,names[j]));
 	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
 	       g_assert_cmpint(stub_message_count,>,0);
 	       stub_message_count = 0;
 	       if (geteuid() != 0) {
 		    g_assert_no_errno(g_chmod(dir,0555));
-		    g_assert_true(document_save(d,names[j],-1,TRUE));
+		    g_assert_true(save_document(d,names[j]));
 		    g_assert_no_errno(g_chmod(dir,0777));
 		    g_assert_cmpint(stub_message_count,==,1);
 		    stub_message_count = 0;
@@ -2557,7 +2557,7 @@ static void test_save_link(void)
 		    document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
 		    document_update(d,chunk_remove_part(d->chunk,0,3),0,-3);
 		    document_undo(d);
-		    g_assert_false(document_save(d,names[j],-1,TRUE));
+		    g_assert_false(save_document(d,names[j]));
 	       }
 	       assert_s16(d->chunk,3,4,5,6,7,8,9);
 	       assert_s16(d2->chunk,0,1,2,3,4,5,6,7,8,9);
@@ -2622,7 +2622,7 @@ static void test_save_sd2(void)
 	  document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
 
 	  stub_cancel = TRUE;
-	  g_assert_true(document_save(d,names[i],-1,TRUE));
+	  g_assert_true(save_document(d,names[i]));
 	  stub_cancel = FALSE;
 	  g_assert_cmpint(stub_message_count,==,0);
 	  assert_file(real,old,oldsize);
@@ -2632,7 +2632,7 @@ static void test_save_sd2(void)
 	  for (j=0; j<2; j++) {
 	       small.rlim_cur = j==0 ? 1 : oldsize;
 	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
-	       g_assert_true(document_save(d,names[i],-1,TRUE));
+	       g_assert_true(save_document(d,names[i]));
 	       g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
 	       g_assert_cmpint(stub_message_count,>,0);
 	       stub_message_count = 0;
@@ -2645,7 +2645,7 @@ static void test_save_sd2(void)
 	       document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
 	       document_update(d,chunk_remove_part(d->chunk,0,3),0,-3);
 	       document_undo(d);
-	       g_assert_false(document_save(d,names[i],-1,TRUE));
+	       g_assert_false(save_document(d,names[i]));
 	       g_assert_cmpint(stub_message_count,==,0);
 	  }
 	  assert_s16(chunk_load(real,DITHER_NONE,NULL),3,4,5,6,7,8,9);
@@ -2809,12 +2809,12 @@ static void test_save_shared(void)
      g_assert_no_errno(g_chmod(a,0600));
      for (i=0; i<2; i++) {
 	  d = g_object_ref_sink(load_document(a));
-	  g_assert_false(document_save(d,a,-1,TRUE));
+	  g_assert_false(save_document(d,a));
 	  if (i == 0)
-	       g_assert_false(document_save(d,a,-1,TRUE));
+	       g_assert_false(save_document(d,a));
 	  else
 	       g_unlink(b);
-	  g_assert_false(document_save(d,b,-1,TRUE));
+	  g_assert_false(save_document(d,b));
 	  g_assert_cmphex(file_mode(a),==,0600);
 	  g_assert_cmphex(file_mode(b),==,0644);
 	  g_object_unref(d);
