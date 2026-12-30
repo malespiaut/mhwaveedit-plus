@@ -210,7 +210,6 @@ int main(int argc, char **argv)
      /* Setup GTK */
      gtk_init(&argc,&argv);
 
-     /* gdk_window_set_debug_updates(TRUE); */
      /* Check for options. */
      for (i=1; i<argc; i++) {
 	  if (!strcmp(argv[i],"--no-ladspa")) {

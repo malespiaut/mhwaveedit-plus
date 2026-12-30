@@ -275,7 +275,7 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 	  else
 	       effect_browser_close(eb);
      } else if (!mwf)
-	  gdk_window_raise(gtk_widget_get_window(GTK_WIDGET(eb)));
+	  gtk_window_present(GTK_WINDOW(eb));
 }
 
 static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)

@@ -674,7 +674,8 @@ static void chunk_view_motion(GtkEventControllerMotion *controller,
 	  x2 = -500;
      if (fabs(x-(double)x1)<3.0 || fabs(x-(double)x2)<3.0) {
 	  if (arrows == NULL)
-	       arrows = gdk_cursor_new(GDK_SB_H_DOUBLE_ARROW);
+	       arrows = gdk_cursor_new_from_name
+		    (gtk_widget_get_display(widget),"ew-resize");
 	  gdk_window_set_cursor(gtk_widget_get_window(widget),arrows);
      } else {
 	  gdk_window_set_cursor(gtk_widget_get_window(widget),NULL);
