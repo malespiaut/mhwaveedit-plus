@@ -170,13 +170,13 @@ gboolean inifile_get_gboolean(gchar *setting, gboolean defaultValue)
      c = inifile_get(setting, NULL);
      // printf("inifile_get_gboolean: c == %s\n",c);
      if (c) {
-	  if ( !g_strcasecmp(c,"y") || !strcmp(c,"1") ||
-	       !g_strcasecmp(c,"yes") || !g_strcasecmp(c,"on") || 
-	       !g_strcasecmp(c,"true") || !g_strcasecmp(c,"enabled")) 
+	  if ( !g_ascii_strcasecmp(c,"y") || !strcmp(c,"1") ||
+	       !g_ascii_strcasecmp(c,"yes") || !g_ascii_strcasecmp(c,"on") || 
+	       !g_ascii_strcasecmp(c,"true") || !g_ascii_strcasecmp(c,"enabled")) 
 	       return TRUE;
-	  if (!g_strcasecmp(c,"n") || !strcmp(c,"0") ||
-	      !g_strcasecmp(c,"no") || !g_strcasecmp(c,"off") ||
-	      !g_strcasecmp(c,"false") || !g_strcasecmp(c,"disabled"))
+	  if (!g_ascii_strcasecmp(c,"n") || !strcmp(c,"0") ||
+	      !g_ascii_strcasecmp(c,"no") || !g_ascii_strcasecmp(c,"off") ||
+	      !g_ascii_strcasecmp(c,"false") || !g_ascii_strcasecmp(c,"disabled"))
 	       return FALSE;
 	  inifile_set_gboolean(setting,defaultValue);
      }
