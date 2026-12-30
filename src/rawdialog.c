@@ -69,7 +69,7 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      dataformat_get_from_inifile("rawDialog",TRUE,&fmt);    
      maxhdrsize = filesize;
      
-     w = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
+     w = GTK_WINDOW(gtk_window_new());
      gtk_window_set_title(w,_("Unknown file format"));
      gtk_window_set_modal(w,TRUE);
      set_dialog_parent(w);
@@ -80,7 +80,7 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      ch = g_strdup_printf(_("The format of file '%s' could not be recognized.\n\n"
 			  "Please specify the sample format below."),filename);
      b = gtk_label_new(ch);
-     gtk_label_set_line_wrap(GTK_LABEL(b),TRUE);
+     gtk_label_set_wrap(GTK_LABEL(b),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(b),60);
      gtk_widget_set_vexpand(b,TRUE);
      gtk_box_append(GTK_BOX(a),b);

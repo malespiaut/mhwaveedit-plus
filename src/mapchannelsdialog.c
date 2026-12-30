@@ -97,13 +97,13 @@ static void numchannels_changed(Intbox *box, long int val, gpointer user_data)
 	  if (i < val)
 	       gtk_widget_set_visible(mcd->outnames[i],TRUE);
 	  else
-	       gtk_widget_hide(mcd->outnames[i]);
+	       gtk_widget_set_visible(mcd->outnames[i],FALSE);
 
 	  for (j=0; j<mcd->channels_in; j++) {
 	       if (i < val)
 		    gtk_widget_set_visible(GTK_WIDGET(mcd->channel_map[j*8+i]),TRUE);
 	       else
-		    gtk_widget_hide(GTK_WIDGET(mcd->channel_map[j*8+i]));
+		    gtk_widget_set_visible(GTK_WIDGET(mcd->channel_map[j*8+i]),FALSE);
 	  }
      }      
 }

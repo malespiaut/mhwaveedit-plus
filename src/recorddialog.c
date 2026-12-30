@@ -366,7 +366,7 @@ static void record_dialog_format_changed(Combo *combo, gpointer user_data)
 static gchar *other_dialog_get_name(void)
 {
      gchar *c,*d;
-     c = (gchar *)gtk_entry_get_text(other_dialog.name_entry);
+     c = (gchar *)gtk_editable_get_text(GTK_EDITABLE(other_dialog.name_entry));
      while (*c == ' ') c++; /* Skip beginning spaces */
      if (*c == 0) return NULL;
      c = g_strdup(c);
@@ -466,7 +466,7 @@ static void other_dialog_select(TextList *list, gpointer user_data)
      rf = text_list_get_data(list,text_list_selected_index(list));
      if (rf == NULL) return;
      format_selector_set(other_dialog.fs, &(rf->fmt));
-     gtk_entry_set_text(other_dialog.name_entry, rf->name);
+     gtk_editable_set_text(GTK_EDITABLE(other_dialog.name_entry), rf->name);
 }
 
 static void other_dialog_preset_item_added(ListObject *lo, RecordFormat *rf,
@@ -498,7 +498,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
     
      ag = gtk_accel_group_new();
 
-     other_dialog.wnd = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
+     other_dialog.wnd = GTK_WINDOW(gtk_window_new());
      gtk_window_set_title(other_dialog.wnd,_("Custom format"));
      if (wg == NULL) wg = gtk_window_group_new();
      gtk_window_group_add_window(wg,other_dialog.wnd);
@@ -532,14 +532,14 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      e = gtk_label_new(_("The sign and endian-ness can usually be left at their "
 		       "defaults, but should be changed if you're unable to "
 		       "record or get bad sound."));
-     gtk_label_set_line_wrap(GTK_LABEL(e),TRUE);
+     gtk_label_set_wrap(GTK_LABEL(e),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(e),60);
      gtk_box_append(GTK_BOX(d),e);
 
      /*
      c = gtk_label_new(_("To add this format to the presets, enter a name "
 		       "below. Otherwise, leave it blank."));
-     gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);     
+     gtk_label_set_wrap(GTK_LABEL(c),TRUE);     
      gtk_box_append(GTK_BOX(b),c);
      */
      e = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
@@ -566,13 +566,13 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      e = gtk_label_new(_("Presets:"));
      gtk_box_append(GTK_BOX(d),e);
 
-     e = gtk_scrolled_window_new(NULL,NULL);
+     e = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(e),GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
      gtk_widget_set_vexpand(e,TRUE);
      gtk_box_append(GTK_BOX(d),e);
 
-     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(e),GTK_SHADOW_IN);
+     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(e),TRUE);
      f = GTK_WIDGET(other_dialog.preset_list);
      gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(e),f);
 
@@ -632,7 +632,7 @@ static void set_time_limit(GtkButton *button, gpointer user_data)
      gchar buf[64];
      RecordDialog *rd = RECORD_DIALOG(user_data);
      
-     f = parse_time((gchar *)gtk_entry_get_text(rd->limit_entry));
+     f = parse_time((gchar *)gtk_editable_get_text(GTK_EDITABLE(rd->limit_entry)));
 
      if (f < 0.0) {
 	  popup_error(_("Invalid time value. Time must be specified in the form"
@@ -907,7 +907,7 @@ static void record_dialog_init(RecordDialog *obj)
 
      e = gtk_entry_new();
      obj->limit_entry = GTK_ENTRY(e);
-     gtk_entry_set_text(obj->limit_entry, limitbuf );
+     gtk_editable_set_text(GTK_EDITABLE(obj->limit_entry), limitbuf );
      /* Max length = "hhh'mm:ss.mmm" */
      gtk_entry_set_max_length( obj->limit_entry, 14); 
      gtk_box_append(GTK_BOX(d),e);

@@ -89,7 +89,7 @@ static void samplesize_dialog_init(SamplesizeDialog *ssd)
 			 "the entire file, not just the selection)") );
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_LEFT);
      gtk_label_set_xalign(GTK_LABEL(c),0);
-     gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);
+     gtk_label_set_wrap(GTK_LABEL(c),TRUE);
      gtk_box_append(GTK_BOX(b),c);
 
      c = GTK_WIDGET(ssd->fs);

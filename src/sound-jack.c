@@ -123,7 +123,7 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 	  return;
      }
      /* Apply settings */
-     c = gtk_entry_get_text(dlg->client_name);
+     c = gtk_editable_get_text(GTK_EDITABLE(dlg->client_name));
      if (strcmp(c, mhjack.client_name)) {
 	  g_free(mhjack.client_name);
 	  mhjack.client_name = g_strdup(c);
@@ -139,7 +139,7 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
      for (i=0; i<8; i++) {
 	  g_free(mhjack.inportnames[i]);
 	  mhjack.inportnames[i] = 
-	       g_strdup(gtk_entry_get_text(dlg->ports[0].portnames[i]));
+	       g_strdup(gtk_editable_get_text(GTK_EDITABLE(dlg->ports[0].portnames[i])));
 	  g_snprintf(buf,sizeof(buf),"jackInport%d",i+1);
 	  inifile_set(buf,mhjack.inportnames[i]);
 	  if (mhjack.myself != NULL && mhjack.inports[i] != NULL) {
@@ -156,7 +156,7 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 	  }
 	  g_free(mhjack.outportnames[i]);
 	  mhjack.outportnames[i] = 
-	       g_strdup(gtk_entry_get_text(dlg->ports[1].portnames[i]));
+	       g_strdup(gtk_editable_get_text(GTK_EDITABLE(dlg->ports[1].portnames[i])));
 	  g_snprintf(buf,sizeof(buf),"jackOutport%d",i+1);
 	  inifile_set(buf,mhjack.outportnames[i]);
 	  if (mhjack.myself != NULL && mhjack.outports[i] != NULL) {
@@ -193,7 +193,7 @@ static void mhjack_preferences(void)
      gchar buf[16];
      mhjack_read_config();
      dlg = g_malloc(sizeof(*dlg));     
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      dlg->wnd = GTK_WINDOW(a);
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_title(GTK_WINDOW(a),_("Jack Preferences"));
@@ -210,7 +210,7 @@ static void mhjack_preferences(void)
      gtk_box_append(GTK_BOX(c),d);
      dlg->client_name = GTK_ENTRY(d);
      gtk_entry_set_max_length(dlg->client_name, jack_client_name_size());
-     gtk_entry_set_text(dlg->client_name, mhjack.client_name);
+     gtk_editable_set_text(GTK_EDITABLE(dlg->client_name), mhjack.client_name);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
      gtk_box_set_homogeneous(GTK_BOX(c),TRUE);
      gtk_widget_set_vexpand(c,TRUE);
@@ -240,7 +240,7 @@ static void mhjack_preferences(void)
 	       gtk_grid_attach(GTK_GRID(f),g,1,j,1,1);
 	       dlg->ports[i].portnames[j] = GTK_ENTRY(g);
 	       gtk_entry_set_max_length(GTK_ENTRY(g),jack_port_name_size());
-	       gtk_entry_set_text(GTK_ENTRY(g),i>0 ? mhjack.outportnames[j] :
+	       gtk_editable_set_text(GTK_EDITABLE(g),i>0 ? mhjack.outportnames[j] :
 				  mhjack.inportnames[j]);
 	  }
 	  gtk_grid_set_row_spacing(GTK_GRID(f),2);

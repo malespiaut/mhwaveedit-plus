@@ -112,16 +112,16 @@ static void status_bar_set_mode(StatusBar *sb, gint mode)
      old_mode = sb->mode;
      switch (sb->mode) {
      case 0:
-	  gtk_widget_hide(GTK_WIDGET(sb->cursor));
-	  gtk_widget_hide(GTK_WIDGET(sb->view));
-	  gtk_widget_hide(GTK_WIDGET(sb->sel));
+	  gtk_widget_set_visible(GTK_WIDGET(sb->cursor),FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(sb->view),FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(sb->sel),FALSE);
 	  break;
      case 1:
-	  gtk_widget_hide(GTK_WIDGET(sb->progress_label));
+	  gtk_widget_set_visible(GTK_WIDGET(sb->progress_label),FALSE);
 	  progress_count --;
 	  break;
      case 2:
-	  gtk_widget_hide(GTK_WIDGET(sb->fresh_label));
+	  gtk_widget_set_visible(GTK_WIDGET(sb->fresh_label),FALSE);
 	  break;
      }
      switch (mode) {

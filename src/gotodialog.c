@@ -41,7 +41,7 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
      Document *d = gd->mw->doc;
      int i, j;
      if (d == NULL) return FALSE;
-     c = gtk_entry_get_text(gd->offset);
+     c = gtk_editable_get_text(GTK_EDITABLE(gd->offset));
      f = strtod(c,&e);
      if (*e != 0) {
 	  e = g_strdup_printf(_("'%s' is not a number!"),c);
@@ -119,9 +119,9 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_entry_new();
      gd->offset = GTK_ENTRY(c);
-     gtk_entry_set_width_chars(gd->offset,10);
+     gtk_editable_set_width_chars(GTK_EDITABLE(gd->offset),10);
      g_snprintf(buf,sizeof(buf),"%.15g",inifile_get_gfloat("gotoOffset",0.0));
-     gtk_entry_set_text(gd->offset,buf);
+     gtk_editable_set_text(GTK_EDITABLE(gd->offset),buf);
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_check_button_new_with_label(_("seconds"));
      gd->unitbuttons[GOTO_DIALOG_UNIT_SECONDS] = GTK_CHECK_BUTTON(c);
@@ -153,7 +153,7 @@ static void goto_dialog_init(GotoDialog *gd)
      b = gtk_label_new(_("(use a negative number to place the cursor before "
 		       "instead of after the selected point)"));
      gtk_label_set_justify(GTK_LABEL(b),GTK_JUSTIFY_LEFT);
-     gtk_label_set_line_wrap(GTK_LABEL(b),TRUE);
+     gtk_label_set_wrap(GTK_LABEL(b),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(b),60);
      gtk_box_append(GTK_BOX(a),b);
      b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);

@@ -158,7 +158,7 @@ gboolean session_dialog(void)
 	  return FALSE;
      }
 
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      gtk_window_set_title(GTK_WINDOW(a),_("Sessions"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_default_size(GTK_WINDOW(a),400,200);
@@ -170,16 +170,16 @@ gboolean session_dialog(void)
      
      c = gtk_label_new(_("Earlier sessions were found. Choose one to resume or"
 			 " start a new session."));
-     gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);
+     gtk_label_set_wrap(GTK_LABEL(c),TRUE);
      gtk_box_append(GTK_BOX(b),c);     
    
-     c = gtk_scrolled_window_new(NULL,NULL);
+     c = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c),GTK_POLICY_NEVER,
 				    GTK_POLICY_ALWAYS);
      gtk_widget_set_vexpand(c,TRUE);
      gtk_box_append(GTK_BOX(b),c);
 
-     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(c),GTK_SHADOW_IN);
+     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(c),TRUE);
      d = GTK_WIDGET(ddata.listwid);
      g_signal_connect(d,"selection_changed",
 		      G_CALLBACK(session_dialog_select),&ddata);

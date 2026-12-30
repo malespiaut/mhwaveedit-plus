@@ -108,7 +108,7 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     inifile_set_gboolean(INI_SETTING_BUFPOS,
 			 gtk_check_button_get_active(cd->bufpos_default));
     inifile_set(INI_SETTING_MIXER,
-		(char *)gtk_entry_get_text(cd->mixer_utility));
+		(char *)gtk_editable_get_text(GTK_EDITABLE(cd->mixer_utility)));
     inifile_set_gboolean("useGeometry",
 			 gtk_check_button_get_active(cd->remember_geometry));
     inifile_set_gboolean("drawImprove",
@@ -242,7 +242,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++)
 	  memcpy(&ctable[i-FIRST_CUSTOM_COLOR],get_color(i),sizeof(GdkRGBA));
 
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_transient_for(GTK_WINDOW(a),GTK_WINDOW(cd));
      gtk_window_set_title(GTK_WINDOW(a),_("Colors"));
@@ -304,10 +304,10 @@ static void tempdir_add_click(GtkButton *button, gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
      gchar *ch;
-     ch = (gchar *)gtk_entry_get_text(cd->tempdir_add_entry);
+     ch = (gchar *)gtk_editable_get_text(GTK_EDITABLE(cd->tempdir_add_entry));
      if (ch[0] == 0) return;
      tempdir_list_append(cd,ch);
-     gtk_entry_set_text(cd->tempdir_add_entry,"");
+     gtk_editable_set_text(GTK_EDITABLE(cd->tempdir_add_entry),"");
 }
 
 static void tempdir_remove_click(GtkButton *button, gpointer user_data)
@@ -336,10 +336,10 @@ static void tempdir_browse_click(GtkButton *button, gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
      gchar *c,*d;
-     c = (gchar *)gtk_entry_get_text(cd->tempdir_add_entry);
+     c = (gchar *)gtk_editable_get_text(GTK_EDITABLE(cd->tempdir_add_entry));
      d = get_directory(c,_("Browse directory"));
      if (d != NULL) {
-	  gtk_entry_set_text(cd->tempdir_add_entry,d);
+	  gtk_editable_set_text(GTK_EDITABLE(cd->tempdir_add_entry),d);
 	  g_free(d);
      }
 }
@@ -422,7 +422,7 @@ static void config_dialog_init(ConfigDialog *cd)
 
     w = gtk_entry_new();
     cd->mixer_utility = GTK_ENTRY(w);
-    gtk_entry_set_text(cd->mixer_utility,inifile_get(INI_SETTING_MIXER,
+    gtk_editable_set_text(GTK_EDITABLE(cd->mixer_utility),inifile_get(INI_SETTING_MIXER,
 						     INI_SETTING_MIXER_DEFAULT));
 
 
@@ -757,7 +757,7 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_frame_set_child(GTK_FRAME(d),e);
     f = gtk_label_new(_("Sample format to try when the sound file's format isn't"
 		      " supported."));
-    gtk_label_set_line_wrap(GTK_LABEL(f),TRUE);
+    gtk_label_set_wrap(GTK_LABEL(f),TRUE);
     gtk_box_append(GTK_BOX(e),f);
     f = GTK_WIDGET(cd->fallback_format);
     gtk_box_append(GTK_BOX(e),f);
@@ -805,12 +805,12 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_frame_set_child(GTK_FRAME(d),e);
     f = gtk_grid_new();
     gtk_box_append(GTK_BOX(e),f);
-    g = gtk_scrolled_window_new(NULL,NULL);
+    g = gtk_scrolled_window_new();
     gtk_widget_set_hexpand(g,TRUE);
     gtk_grid_attach(GTK_GRID(f),g,0,0,2,4);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(g),GTK_POLICY_NEVER,
 				   GTK_POLICY_AUTOMATIC);
-    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(g),GTK_SHADOW_IN);
+    gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(g),TRUE);
     h = GTK_WIDGET(cd->tempdirs);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(g),h);
     g = GTK_WIDGET(cd->tempdir_up);
@@ -839,7 +839,7 @@ static void config_dialog_init(ConfigDialog *cd)
 		      "effect on the same data, floating-point temporary "
 		      "files can be used. However, this will increase disk "
 		      "and CPU usage."));
-    gtk_label_set_line_wrap(GTK_LABEL(f),TRUE);
+    gtk_label_set_wrap(GTK_LABEL(f),TRUE);
     gtk_box_append(GTK_BOX(e),f);
     f = GTK_WIDGET(cd->floating_tempfiles);
     gtk_box_append(GTK_BOX(e),f);
@@ -847,7 +847,7 @@ static void config_dialog_init(ConfigDialog *cd)
 			"Ogg files without decompressing to a temporary "
 			"file."));
     gtk_box_append(GTK_BOX(e),f);
-    gtk_label_set_line_wrap(GTK_LABEL(f),TRUE);
+    gtk_label_set_wrap(GTK_LABEL(f),TRUE);
     f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_append(GTK_BOX(e),f);
     g = gtk_label_new("Libsndfile ogg handling: ");

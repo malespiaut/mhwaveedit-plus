@@ -118,7 +118,7 @@ gpointer mp3_get_settings(void)
 
      /* Create the window */
 
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      gtk_window_set_title(GTK_WINDOW(a),_("MP3 Preferences"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      set_dialog_parent(GTK_WINDOW(a));
@@ -191,7 +191,7 @@ gpointer mp3_get_settings(void)
      if (type < 3)
 	  combo_set_selection(mp3_get_settings_data.subtype_combo, subtype);
      else
-	  gtk_entry_set_text(mp3_get_settings_data.arg_entry, custom_arg);
+	  gtk_editable_set_text(GTK_EDITABLE(mp3_get_settings_data.arg_entry), custom_arg);
 
      while (!mp3_get_settings_data.destroyed_flag)
 	  mainloop();
@@ -210,7 +210,7 @@ gpointer mp3_get_settings(void)
 	       p = g_strdup_printf("--preset cbr %s",bitrate_strings[j]);
 	       break;
 	  case 3:
-	       p=g_strdup(gtk_entry_get_text(mp3_get_settings_data.arg_entry));
+	       p=g_strdup(gtk_editable_get_text(GTK_EDITABLE(mp3_get_settings_data.arg_entry)));
 	       break;
 	  default:
 	       g_assert_not_reached();

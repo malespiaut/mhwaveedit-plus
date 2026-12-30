@@ -49,7 +49,7 @@ static gboolean sandwich_dialog_apply(EffectDialog *ed)
 	  c1ap = c1->length-1;
 	  c2ap = c2->length-1;
      } else if (gtk_check_button_get_active(sd->align_marker)) {
-	  c = gtk_entry_get_text(sd->marker_entry);
+	  c = gtk_editable_get_text(GTK_EDITABLE(sd->marker_entry));
 	  c1ap = document_get_mark(d1,c);
 	  c2ap = document_get_mark(d2,c);
 	  if (c1ap == DOCUMENT_BAD_MARK || c2ap == DOCUMENT_BAD_MARK) {
@@ -117,8 +117,8 @@ static void sandwich_dialog_init(SandwichDialog *obj)
      gtk_check_button_set_active(obj->align_begin,TRUE);
      a = gtk_entry_new();
      obj->marker_entry = GTK_ENTRY(a);
-     gtk_entry_set_width_chars(obj->marker_entry, 7);
-     gtk_entry_set_text(obj->marker_entry, "0");
+     gtk_editable_set_width_chars(GTK_EDITABLE(obj->marker_entry), 7);
+     gtk_editable_set_text(GTK_EDITABLE(obj->marker_entry), "0");
      g_signal_connect(obj->marker_entry,"changed",
 		      G_CALLBACK(marker_entry_changed),obj);
      

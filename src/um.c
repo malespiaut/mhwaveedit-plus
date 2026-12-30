@@ -200,7 +200,7 @@ gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue,
      gtk_box_append(b,a);
      ent = gtk_entry_new();
      format_float(defvalue,c,sizeof(c));
-     gtk_entry_set_text(GTK_ENTRY(ent),c);
+     gtk_editable_set_text(GTK_EDITABLE(ent),c);
      gtk_entry_set_activates_default(GTK_ENTRY(ent),TRUE);
      set_margins(ent,0,3);
      gtk_box_append(b,ent);
@@ -208,7 +208,7 @@ gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue,
 	  r = run_dialog(w);
 	  if (r == GTK_RESPONSE_DELETE_EVENT) return TRUE;
 	  errno = 0;
-	  f = (gfloat)strtod(gtk_entry_get_text(GTK_ENTRY(ent)),&d);
+	  f = (gfloat)strtod(gtk_editable_get_text(GTK_EDITABLE(ent)),&d);
      } while (r == GTK_RESPONSE_OK && (errno != 0 || *d != 0));
      gtk_widget_destroy(w);
      if (r != GTK_RESPONSE_OK) return TRUE;
@@ -230,11 +230,11 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
      set_margins(GTK_WIDGET(b),5,5);
      a = gtk_label_new(windowtext);
-     gtk_label_set_line_wrap(GTK_LABEL(a),TRUE);
+     gtk_label_set_wrap(GTK_LABEL(a),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(a),60);
      set_margins(a,0,3);
      gtk_box_append(b,a);
-     a = gtk_scrolled_window_new(NULL,NULL);
+     a = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
 				    GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
@@ -242,7 +242,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      gtk_widget_set_vexpand(a,TRUE);
      set_margins(a,0,3);
      gtk_box_append(b,a);
-     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(a),GTK_SHADOW_IN);
+     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(a),TRUE);
      list = text_list_new();
      for (i=0; choices[i]!=NULL; i++)
 	  text_list_append(TEXT_LIST(list),choices[i],NULL);

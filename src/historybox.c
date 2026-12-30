@@ -119,7 +119,7 @@ GtkWidget *history_box_new(gchar *historyname, gchar *value)
 
 gchar *history_box_get_value(HistoryBox *box)
 {
-     return (gchar *)gtk_entry_get_text(get_entry(box));
+     return (gchar *)gtk_editable_get_text(GTK_EDITABLE(get_entry(box)));
 }
 
 void history_box_set_history(HistoryBox *box, gchar *historyname)
@@ -140,7 +140,7 @@ void history_box_set_history(HistoryBox *box, gchar *historyname)
 
 void history_box_set_value(HistoryBox *box, gchar *value)
 {
-     gtk_entry_set_text(get_entry(box),value);
+     gtk_editable_set_text(GTK_EDITABLE(get_entry(box)),value);
 }
 
 void history_box_rotate_history(HistoryBox *box)

@@ -41,14 +41,14 @@ static void floatbox_update_text(Floatbox *box)
 {
      char e[30];
      format_float(box->val, e, sizeof(e));
-     gtk_entry_set_text(GTK_ENTRY(box),e);
+     gtk_editable_set_text(GTK_EDITABLE(box),e);
 }
 
 static void floatbox_activate(GtkEntry *editable)
 {
      float f;
      char *c,*d;
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(editable));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(editable));
      f=strtod(c,&d);
      if (*d==0)
 	  floatbox_set(FLOATBOX(editable),f);
@@ -63,7 +63,7 @@ static gint floatbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
      char *c,*d;
      float f;
      Floatbox *b = FLOATBOX(widget);
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(widget));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(widget));
      f=strtod(c,&d);
      if (*d==0 && b->adj!=NULL && f>=gtk_adjustment_get_lower(b->adj) &&
 	 f<=gtk_adjustment_get_upper(b->adj)) {
@@ -87,7 +87,7 @@ static void floatbox_class_init(FloatboxClass *klass)
 
 static void floatbox_init(Floatbox *fbox)
 {
-     gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
+     gtk_editable_set_width_chars(GTK_EDITABLE(fbox),10);
      fbox->adj = NULL;
 }
 
@@ -125,7 +125,7 @@ gboolean floatbox_check(Floatbox *box)
 {
      gfloat f;
      char *c,*d;
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(box));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(box));
      f=strtod(c,&d);
      if (*d==0) {
 	  floatbox_set(box,f);
@@ -143,7 +143,7 @@ gboolean floatbox_check_limit(Floatbox *box, float lowest, float highest,
 {
      gfloat f;
      char *c,*d;
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(box));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(box));
      f=strtod(c,&d);
      if (*d==0 && f >= lowest && f <= highest) {
 	  floatbox_set(box,f);

@@ -1380,7 +1380,7 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
      PangoAttrList *attrs;
      ag = gtk_accel_group_new();
 
-     window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+     window = gtk_window_new ();
 
      gtk_window_set_position (GTK_WINDOW (window), GTK_WIN_POS_CENTER);	// Centre the window
      gtk_window_set_default_size (GTK_WINDOW (window), 700, 400);	// Make readable
@@ -1403,7 +1403,7 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
 	frame = gtk_frame_new (NULL);
 	set_margins (frame, 10, 10);
 
-	scrolledwindow1 = gtk_scrolled_window_new (NULL, NULL);
+	scrolledwindow1 = gtk_scrolled_window_new ();
 	gtk_frame_set_child(GTK_FRAME(frame),scrolledwindow1);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow1), 
 					GTK_POLICY_NEVER, GTK_POLICY_ALWAYS);
@@ -1424,7 +1424,7 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 	gtk_viewport_set_child (GTK_VIEWPORT (viewport1), label2);
 	gtk_widget_set_can_focus(label2,TRUE);
 	gtk_label_set_justify (GTK_LABEL (label2), GTK_JUSTIFY_LEFT);
-	gtk_label_set_line_wrap (GTK_LABEL (label2), TRUE);
+	gtk_label_set_wrap (GTK_LABEL (label2), TRUE);
 	gtk_label_set_xalign (GTK_LABEL (label2), 0);
 	gtk_label_set_yalign (GTK_LABEL (label2), 0);
 	set_margins (label2, 5, 5);
@@ -1465,7 +1465,7 @@ static void help_about(GSimpleAction *action, GVariant *parameter,
      gchar *p;
      GtkWidget *a,*b,*c;
      ag = gtk_accel_group_new();
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_title(GTK_WINDOW(a),_("About mhWaveEdit"));
      set_dialog_parent(GTK_WINDOW(a));
@@ -1606,8 +1606,8 @@ static void view_horizoom(GSimpleAction *action, GVariant *value,
 	  gtk_widget_set_visible(w->hzoom_icon,TRUE);
 	  gtk_widget_set_visible(w->hzoom_slider,TRUE);
      } else {
-	  gtk_widget_hide(w->hzoom_icon);
-	  gtk_widget_hide(w->hzoom_slider);
+	  gtk_widget_set_visible(w->hzoom_icon,FALSE);
+	  gtk_widget_set_visible(w->hzoom_slider,FALSE);
      }
 }
 
@@ -1622,9 +1622,9 @@ static void view_vertzoom(GSimpleAction *action, GVariant *value,
 	  gtk_widget_set_visible(w->vzoom_slider,TRUE);
 	  gtk_widget_set_visible(GTK_WIDGET(w->vzoom_label),TRUE);
      } else {
-	  gtk_widget_hide(w->vzoom_icon);
-	  gtk_widget_hide(w->vzoom_slider);
-	  gtk_widget_hide(GTK_WIDGET(w->vzoom_label));
+	  gtk_widget_set_visible(w->vzoom_icon,FALSE);
+	  gtk_widget_set_visible(w->vzoom_slider,FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(w->vzoom_label),FALSE);
      }
 }
 
@@ -1639,9 +1639,9 @@ static void view_speed(GSimpleAction *action, GVariant *value,
 	  gtk_widget_set_visible(w->speed_slider,TRUE);
 	  if (w->show_labels) gtk_widget_set_visible(GTK_WIDGET(w->speed_label),TRUE);
      } else {
-	  gtk_widget_hide(w->speed_icon);
-	  gtk_widget_hide(w->speed_slider);
-	  gtk_widget_hide(GTK_WIDGET(w->speed_label));
+	  gtk_widget_set_visible(w->speed_icon,FALSE);
+	  gtk_widget_set_visible(w->speed_slider,FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(w->speed_label),FALSE);
      }
 }
 
@@ -1658,8 +1658,8 @@ static void view_sliderlabels(GSimpleAction *action, GVariant *value,
 	  if (gtk_widget_get_visible(w->speed_slider))
 	       gtk_widget_set_visible(GTK_WIDGET(w->speed_label),TRUE);
      } else {
-	  gtk_widget_hide(GTK_WIDGET(w->vzoom_label));
-	  gtk_widget_hide(GTK_WIDGET(w->speed_label));	  
+	  gtk_widget_set_visible(GTK_WIDGET(w->vzoom_label),FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(w->speed_label),FALSE);	  
      }
 }
 
@@ -2690,26 +2690,26 @@ static void mainwindow_init(Mainwindow *obj)
      g_signal_emit_by_name(obj->vertical_zoom_adj,"value-changed");
 
      if (!inifile_get_gboolean(INI_SETTING_VZOOM,INI_SETTING_VZOOM_DEFAULT)) {
-	  gtk_widget_hide(obj->vzoom_icon);
-	  gtk_widget_hide(obj->vzoom_slider);
-	  gtk_widget_hide(GTK_WIDGET(obj->vzoom_label));
+	  gtk_widget_set_visible(obj->vzoom_icon,FALSE);
+	  gtk_widget_set_visible(obj->vzoom_slider,FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(obj->vzoom_label),FALSE);
      }
 
      if (!inifile_get_gboolean(INI_SETTING_HZOOM,INI_SETTING_HZOOM_DEFAULT)) {
-	  gtk_widget_hide(obj->hzoom_icon);
-	  gtk_widget_hide(obj->hzoom_slider);
+	  gtk_widget_set_visible(obj->hzoom_icon,FALSE);
+	  gtk_widget_set_visible(obj->hzoom_slider,FALSE);
      }
      
      if (!inifile_get_gboolean(INI_SETTING_SPEED,INI_SETTING_SPEED_DEFAULT)) {
-	  gtk_widget_hide(obj->speed_icon);
-	  gtk_widget_hide(obj->speed_slider);
-	  gtk_widget_hide(GTK_WIDGET(obj->speed_label));
+	  gtk_widget_set_visible(obj->speed_icon,FALSE);
+	  gtk_widget_set_visible(obj->speed_slider,FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(obj->speed_label),FALSE);
      }
 
      obj->show_labels = inifile_get_gboolean(INI_SETTING_SLABELS,INI_SETTING_SLABELS_DEFAULT);
      if (!obj->show_labels) {
-	  gtk_widget_hide(GTK_WIDGET(obj->vzoom_label));
-	  gtk_widget_hide(GTK_WIDGET(obj->speed_label));
+	  gtk_widget_set_visible(GTK_WIDGET(obj->vzoom_label),FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(obj->speed_label),FALSE);
      }
 
      update_actions(obj);

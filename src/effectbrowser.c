@@ -263,7 +263,7 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
      ca = gtk_check_button_get_active(eb->close_after);
      mwf = inifile_get_gboolean("mainwinFront",TRUE);
 
-     if (ca) gtk_widget_hide(GTK_WIDGET(eb));     
+     if (ca) gtk_widget_set_visible(GTK_WIDGET(eb),FALSE);     
      
      b = effect_dialog_apply(eb->dialogs[eb->current_dialog]);
      
@@ -751,11 +751,10 @@ static void effect_browser_init(EffectBrowser *eb)
      g_signal_connect_object(effect_list,"item-notify",
 			     G_CALLBACK(effect_list_rebuilt),eb,0);
 
-     b11 = gtk_scrolled_window_new(NULL,NULL);
+     b11 = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b11),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
-     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(b11),
-					 GTK_SHADOW_IN);
+     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(b11),TRUE);
      gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(b11),b11w);
      /* Under X11, GTK 3 cuts off a popover at the edge of the window */
      gtk_widget_get_preferred_height(gtk_bin_get_child(GTK_BIN(eb->popup)),NULL,
@@ -786,7 +785,7 @@ static void effect_browser_init(EffectBrowser *eb)
      b21w = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      eb->dialog_container = GTK_BOX(b21w);
      
-     b21 = gtk_scrolled_window_new(NULL,NULL);
+     b21 = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b21),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
      gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(b21),b21w);
