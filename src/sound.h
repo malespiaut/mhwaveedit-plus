@@ -22,7 +22,7 @@
 #ifndef OUTPUT_H_INCLUDED
 #define OUTPUT_H_INCLUDED
 
-#include <glib.h>
+#include <glib-object.h>
 #include "util.h"
 #include "dataformat.h"
 #include "ringbuf.h"
@@ -168,7 +168,7 @@ void sound_quit(void);
  */
 
 gint output_select_format(Dataformat *format, gboolean silent, 
-			  GVoidFunc ready_func);
+			  GCallback ready_func);
 
 
 /* Suggest a format to use for playing back data of the input format.
@@ -205,7 +205,7 @@ GList *input_supported_formats(gboolean *complete);
  */
 
 gint input_select_format(Dataformat *format, gboolean silent, 
-			 GVoidFunc ready_func);
+			 GCallback ready_func);
 
 
 

@@ -35,7 +35,7 @@ static struct {
      gboolean inside_ready_func;
      int rw_call_count;
      gboolean padded;
-     GVoidFunc ready_func;
+     GCallback ready_func;
 } alsa_data = { 0 };
 
 static gboolean alsa_output_want_data(void);
@@ -285,7 +285,7 @@ static int iogroup_ready_func(gpointer iogroup, int fd, gushort revents,
 
 static gboolean alsa_set_format(Dataformat *format,Dataformat *fmtp,
 				snd_pcm_t **handp,gboolean playback, 
-				GVoidFunc ready_func)
+				GCallback ready_func)
 {     
      snd_pcm_hw_params_t *par;
      int i;
@@ -381,20 +381,20 @@ static gboolean alsa_needs_polling(void)
      return FALSE;
 }
 
-static gboolean alsa_set_write_format(Dataformat *format, GVoidFunc ready_func)
+static gboolean alsa_set_write_format(Dataformat *format, GCallback ready_func)
 {
      return alsa_set_format(format,&(alsa_data.wfmt),&(alsa_data.whand),TRUE,
 			    ready_func);
 }
 
-static gboolean alsa_set_read_format(Dataformat *format, GVoidFunc ready_func)
+static gboolean alsa_set_read_format(Dataformat *format, GCallback ready_func)
 {
      return alsa_set_format(format,&(alsa_data.rfmt),&(alsa_data.rhand),FALSE,
 			    ready_func);
 }
 
 static gint alsa_output_select_format(Dataformat *format, gboolean silent,
-				      GVoidFunc ready_func)
+				      GCallback ready_func)
 {
      /* signal(SIGPIPE,SIG_IGN); */
      if (alsa_open_write(silent)) return silent?-1:+1;
@@ -407,7 +407,7 @@ static gint alsa_output_select_format(Dataformat *format, gboolean silent,
 }
 
 static gint alsa_input_select_format(Dataformat *format, gboolean silent, 
-				     GVoidFunc ready_func)
+				     GCallback ready_func)
 {
      if (alsa_open_read(silent)) return silent?-1:+1;
      if (alsa_set_read_format(format,ready_func)) {

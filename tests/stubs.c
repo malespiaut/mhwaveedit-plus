@@ -29,13 +29,13 @@
 
 int stub_message_count = 0;
 char stub_message[1024];
-GVoidFunc stub_error_func = NULL;
+GCallback stub_error_func = NULL;
 int stub_answer = MR_OK;
 gboolean stub_cancel = FALSE;
 guint stub_output_space = 0;
 gchar stub_output_data[65536];
 guint stub_output_size = 0;
-GVoidFunc stub_output_ready = NULL;
+GCallback stub_output_ready = NULL;
 gint64 stub_time = 0;
 
 /* ---- GLib ---- */
@@ -106,7 +106,7 @@ void add_error_text(gpointer window, gchar *text) { g_assert_not_reached(); }
 /* ---- sound.h ---- */
 
 gint output_select_format(Dataformat *format, gboolean silent,
-			  GVoidFunc ready_func)
+			  GCallback ready_func)
 {
      stub_output_ready = ready_func;
      return 0;

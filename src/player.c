@@ -287,7 +287,7 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
      true_speed = file_speed;
      file_output_ratio = 1.0;
      memcpy(&fmt,&(chk->format),sizeof(Dataformat));
-     i = output_select_format(&(chk->format),(recursed<2),(GVoidFunc)player_work);
+     i = output_select_format(&(chk->format),(recursed<2),(GCallback)player_work);
      if (i != 0) {	  
 	  if (recursed<2) {
 	       if (!output_suggest_format(&(chk->format),&fmt)) {
@@ -322,7 +322,7 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
 			 true_speed = 1.0 * file_output_ratio;
 		    }
 		    /* Select the format with different sample rate */
-		    i = output_select_format(&fmt,FALSE,(GVoidFunc)player_work);
+		    i = output_select_format(&fmt,FALSE,(GCallback)player_work);
 		    if (i < 0) 
 			 return player_play_main(chk,spos,epos,lp,2);
 		    else if (i > 0)

@@ -400,7 +400,7 @@ static struct {
      gboolean flush_state; /* 0 = no flush requested yet, 1 = waiting, 2 = done */
      gboolean recursing_mainloop;
      gpointer ready_constsource;
-     GVoidFunc ready_func;
+     GCallback ready_func;
      gboolean stopping;
 } pulse_data = { 0 };
 
@@ -707,7 +707,7 @@ static void ready_constsource_setup(void)
 }
 
 static gint pulse_output_select_format(Dataformat *format, gboolean silent,
-				       GVoidFunc ready_func)
+				       GCallback ready_func)
 {
      ready_constsource_setup();
      pulse_data.ready_func = ready_func;
@@ -716,7 +716,7 @@ static gint pulse_output_select_format(Dataformat *format, gboolean silent,
 }
 
 static gint pulse_input_select_format(Dataformat *format, gboolean silent,
-				      GVoidFunc ready_func)
+				      GCallback ready_func)
 {
      ready_constsource_setup();
      pulse_data.ready_func = ready_func;

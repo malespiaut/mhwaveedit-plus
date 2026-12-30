@@ -540,7 +540,7 @@ static void mhjack_quit(void)
 /* Output */
 
 static gint mhjack_output_select_format(Dataformat *format, gboolean silent,
-					GVoidFunc ready_func)
+					GCallback ready_func)
 {
      /* Make sure we're connected before we check the format. This is
       * to make sure that the error message is displayed. Note that
@@ -823,7 +823,7 @@ static GList *mhjack_input_supported_formats(gboolean *complete)
 }
 
 static gint mhjack_input_select_format(Dataformat *format, gboolean silent,
-				       GVoidFunc ready_func)
+				       GCallback ready_func)
 {
      gchar *c;
      mhjack_connect(silent);
