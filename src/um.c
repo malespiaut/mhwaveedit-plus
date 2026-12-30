@@ -87,161 +87,203 @@ void set_dialog_parent(GtkWindow *dialog)
      gtk_window_set_transient_for(dialog,current_window());
 }
 
-static void response(GtkDialog *dialog, gint arg1, gpointer user_data)
+struct answer {
+     UserAnswer cb;
+     gpointer user_data;
+};
+
+/* The names of the MR_ values */
+static const gchar *responses[] = { "ok", "yes", "no", "cancel" };
+
+static void answered(GObject *dialog, GAsyncResult *res, gpointer user_data)
 {
-     *((gint *)user_data) = arg1;
+     struct answer *a = user_data;
+     const gchar *c = adw_alert_dialog_choose_finish(ADW_ALERT_DIALOG(dialog),
+						     res);
+     int i = MR_CANCEL;
+     /* It's NULL if the program cancelled */
+     if (c != NULL)
+	  for (i=MR_OK; i<MR_CANCEL && strcmp(c,responses[i]) != 0; i++) { }
+     a->cb(i,a->user_data);
+     g_free(a);
 }
 
-/* Returns the GTK_RESPONSE_ value. After GTK_RESPONSE_DELETE_EVENT the dialog 
- * is gone, otherwise the caller must destroy it. */
-static gint run_dialog(GtkWidget *w)
+AdwAlertDialog *ask_user(GtkWindow *parent, int type, const gchar *heading,
+			 const gchar *msg, GtkWidget *extra, 
+			 GCancellable *cancellable, UserAnswer cb,
+			 gpointer user_data)
 {
-     gint r = 0; /* The GTK_RESPONSE_ values are negative */
-     gulong id;
-     g_object_ref(w);
-     id = g_signal_connect(w,"response",G_CALLBACK(response),&r);
-     gtk_window_present(GTK_WINDOW(w));
-     while (r == 0) mainloop();
-     if (r != GTK_RESPONSE_DELETE_EVENT) g_signal_handler_disconnect(w,id);
-     g_object_unref(w);
-     return r;
+     AdwAlertDialog *d = ADW_ALERT_DIALOG(adw_alert_dialog_new(heading,msg));
+     struct answer *a = g_malloc(sizeof(*a));
+     a->cb = cb;
+     a->user_data = user_data;
+     if (type != UM_OK)
+	  adw_alert_dialog_add_response(d,"cancel",
+					C_("Stock label","_Cancel"));
+     if (type == UM_YESNOCANCEL)
+	  adw_alert_dialog_add_responses(d,"no",C_("Stock label","_No"),
+					 "yes",C_("Stock label","_Yes"),NULL);
+     else
+	  adw_alert_dialog_add_response(d,"ok",_("_OK"));
+     adw_alert_dialog_set_close_response(d,type == UM_OK ? "ok" : "cancel");
+     if (type == UM_YESNOCANCEL)
+	  adw_alert_dialog_set_default_response(d,"yes");
+     else /* A warning is only confirmed on purpose */
+	  adw_alert_dialog_set_default_response
+	       (d,type == UM_OKCANCEL && extra == NULL ? "cancel" : "ok");
+     /* With only one line of text, libadwaita 1.10 makes the dialog 2 pixels too 
+      * low and writes a warning. Any child gives it enough height. */
+     if (extra == NULL) extra = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
+     adw_alert_dialog_set_extra_child(d,extra);
+     adw_alert_dialog_choose(d,(GtkWidget *)parent,cancellable,answered,a);
+     return d;
 }
 
-static int showdlg(GtkMessageType mt, GtkButtonsType bt, char *msg, 
-		   gboolean block)
+static void store_answer(int answer, gpointer user_data)
 {
-     GtkWidget *w;
-     gint r;
-     g_assert(block || bt == GTK_BUTTONS_OK);
-     if (!um_use_gtk) {
-	  g_assert(bt == GTK_BUTTONS_OK);
-	  console_message(msg);
-	  return MR_OK;
-     }
-     w = gtk_message_dialog_new(NULL,GTK_DIALOG_MODAL,mt,bt,"%s",msg);
-     if (bt == GTK_BUTTONS_NONE)
-	  gtk_dialog_add_buttons(GTK_DIALOG(w),
-				 C_("Stock label","_Yes"),GTK_RESPONSE_YES,
-				 C_("Stock label","_No"),GTK_RESPONSE_NO,
-				 C_("Stock label","_Cancel"),
-				 GTK_RESPONSE_CANCEL,NULL);
-     set_dialog_parent(GTK_WINDOW(w));
-     if (!block) {
-	  g_signal_connect(w,"response",G_CALLBACK(gtk_window_destroy),NULL);
-	  gtk_window_present(GTK_WINDOW(w));
-	  return MR_OK;
-     }
-     r = run_dialog(w);
-     if (r != GTK_RESPONSE_DELETE_EVENT) gtk_window_destroy(GTK_WINDOW(w));
-     if (r == GTK_RESPONSE_OK) return MR_OK;
-     if (r == GTK_RESPONSE_CANCEL) return MR_CANCEL;
-     if (r == GTK_RESPONSE_YES) return MR_YES;
-     if (r == GTK_RESPONSE_NO) return MR_NO;
-     if (bt == GTK_BUTTONS_OK) return MR_OK;
-     return MR_CANCEL;
+     *((int *)user_data) = answer;
 }
 
 int user_message(char *msg, int type)
 {
-     if (type == UM_YESNOCANCEL)
-	  return showdlg(GTK_MESSAGE_QUESTION,GTK_BUTTONS_NONE,msg,TRUE);
-     if (type == UM_OKCANCEL)
-	  return showdlg(GTK_MESSAGE_WARNING,GTK_BUTTONS_OK_CANCEL,msg,TRUE);
-     return showdlg(GTK_MESSAGE_INFO,GTK_BUTTONS_OK,msg,TRUE);     
+     int r = -1;
+     if (!um_use_gtk) {
+	  g_assert(type == UM_OK);
+	  console_message(msg);
+	  return MR_OK;
+     }
+     ask_user(current_window(),type,NULL,msg,NULL,NULL,store_answer,&r);
+     while (r < 0) mainloop();
+     return r;
 }
 
 void user_info(char *msg)
 {
-     showdlg(GTK_MESSAGE_INFO,GTK_BUTTONS_OK,msg,TRUE);
+     user_message(msg,UM_OK);
 }
 
 void user_error(char *msg)
 {
-     showdlg(GTK_MESSAGE_ERROR,GTK_BUTTONS_OK,msg,TRUE);
-}
-
-void popup_error(char *msg)
-{
-     showdlg(GTK_MESSAGE_ERROR,GTK_BUTTONS_OK,msg,FALSE);
+     user_message(msg,UM_OK);
 }
 
 void user_warning(char *msg)
 {
-     showdlg(GTK_MESSAGE_WARNING,GTK_BUTTONS_OK,msg,TRUE);
+     user_message(msg,UM_OK);
 }
 
-gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue, 
-			  GtkWindow *below, gfloat *result)
+struct message {
+     GtkWidget *widget;
+     gchar *msg;
+};
+
+static void ignore_answer(int answer, gpointer user_data)
 {
-     GtkWidget *w,*a,*ent;
-     GtkBox *b;
-     gchar c[128],*d;
-     gfloat f = 0.0;
-     gint r;
-     w = gtk_dialog_new_with_buttons(title,below,GTK_DIALOG_MODAL,
-				     _("OK"),GTK_RESPONSE_OK,
-				     _("Cancel"),GTK_RESPONSE_CANCEL,NULL);
-     gtk_dialog_set_default_response(GTK_DIALOG(w),GTK_RESPONSE_OK);
-     b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
-     set_margins(GTK_WIDGET(b),5,5);
-     a = gtk_label_new(label);
-     gtk_label_set_xalign(GTK_LABEL(a),0);
-     set_margins(a,0,3);
-     gtk_box_append(b,a);
-     ent = gtk_entry_new();
+}
+
+static gboolean show_message(gpointer user_data)
+{
+     struct message *m = user_data;
+     GtkWindow *w = current_window();
+     if (m->widget != NULL && gtk_widget_get_mapped(m->widget))
+	  w = GTK_WINDOW(gtk_widget_get_root(m->widget));
+     ask_user(w,UM_OK,NULL,m->msg,NULL,NULL,ignore_answer,NULL);
+     g_clear_object(&m->widget);
+     g_free(m->msg);
+     g_free(m);
+     return FALSE;
+}
+
+void tell_user(gpointer widget, const gchar *msg)
+{
+     struct message *m;
+     if (!um_use_gtk) {
+	  console_message(msg);
+	  return;
+     }
+     m = g_malloc(sizeof(*m));
+     m->widget = widget != NULL ? g_object_ref(widget) : NULL;
+     m->msg = g_strdup(msg);
+     /* The caller may be about to show or close its window */
+     g_idle_add(show_message,m);
+}
+
+void popup_error(char *msg)
+{
+     tell_user(NULL,msg);
+}
+
+struct number {
+     GtkWidget *entry;
+     NumberAnswer cb;
+     gpointer user_data;
+};
+
+static gboolean parse_number(GtkWidget *entry, gfloat *result)
+{
+     gchar *d;
+     errno = 0;
+     *result = (gfloat)strtod(gtk_editable_get_text(GTK_EDITABLE(entry)),&d);
+     return errno == 0 && *d == 0;
+}
+
+static void number_changed(GtkWidget *entry, AdwAlertDialog *dialog)
+{
+     gfloat f;
+     adw_alert_dialog_set_response_enabled(dialog,"ok",parse_number(entry,&f));
+}
+
+static void number_answered(int answer, gpointer user_data)
+{
+     struct number *n = user_data;
+     gfloat f;
+     n->cb(answer == MR_OK && parse_number(n->entry,&f) ? &f : NULL,
+	   n->user_data);
+     g_object_unref(n->entry);
+     g_free(n);
+}
+
+void ask_number(GtkWindow *parent, const gchar *label, const gchar *title,
+		gfloat defvalue, GCancellable *cancellable, NumberAnswer cb,
+		gpointer user_data)
+{
+     AdwAlertDialog *d;
+     struct number *n = g_malloc(sizeof(*n));
+     gchar c[128];
+     n->entry = g_object_ref_sink(gtk_entry_new());
+     n->cb = cb;
+     n->user_data = user_data;
      format_float(defvalue,c,sizeof(c));
-     gtk_editable_set_text(GTK_EDITABLE(ent),c);
-     gtk_entry_set_activates_default(GTK_ENTRY(ent),TRUE);
-     set_margins(ent,0,3);
-     gtk_box_append(b,ent);
-     do {
-	  r = run_dialog(w);
-	  if (r == GTK_RESPONSE_DELETE_EVENT) return TRUE;
-	  errno = 0;
-	  f = (gfloat)strtod(gtk_editable_get_text(GTK_EDITABLE(ent)),&d);
-     } while (r == GTK_RESPONSE_OK && (errno != 0 || *d != 0));
-     gtk_window_destroy(GTK_WINDOW(w));
-     if (r != GTK_RESPONSE_OK) return TRUE;
-     *result = f;
-     return FALSE;     
+     gtk_editable_set_text(GTK_EDITABLE(n->entry),c);
+     gtk_entry_set_activates_default(GTK_ENTRY(n->entry),TRUE);
+     d = ask_user(parent,UM_OKCANCEL,title,label,n->entry,cancellable,
+		  number_answered,n);
+     adw_dialog_set_focus(ADW_DIALOG(d),n->entry);
+     g_signal_connect_object(n->entry,"changed",G_CALLBACK(number_changed),d,
+			     0);
 }
 
 gint user_choice(gchar **choices, guint def, gchar *windowtitle, 
 		 gchar *windowtext)
 {
-     GtkWidget *w,*a,*list;
-     GtkBox *b;
-     gint i,r;
-     w = gtk_dialog_new_with_buttons(windowtitle,NULL,GTK_DIALOG_MODAL,
-				     _("OK"),GTK_RESPONSE_OK,
-				     _("Cancel"),GTK_RESPONSE_CANCEL,NULL);
-     set_dialog_parent(GTK_WINDOW(w));
-     gtk_dialog_set_default_response(GTK_DIALOG(w),GTK_RESPONSE_OK);
-     b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
-     set_margins(GTK_WIDGET(b),5,5);
-     a = gtk_label_new(windowtext);
-     gtk_label_set_wrap(GTK_LABEL(a),TRUE);
-     gtk_label_set_max_width_chars(GTK_LABEL(a),60);
-     set_margins(a,0,3);
-     gtk_box_append(b,a);
+     GtkWidget *a,*list;
+     int i,r = -1;
      a = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
 				    GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
      gtk_widget_set_size_request(a,-1,300);
-     gtk_widget_set_vexpand(a,TRUE);
-     set_margins(a,0,3);
-     gtk_box_append(b,a);
      gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(a),TRUE);
-     list = text_list_new();
+     list = g_object_ref_sink(text_list_new());
      for (i=0; choices[i]!=NULL; i++)
 	  text_list_append(TEXT_LIST(list),choices[i],NULL);
      text_list_set_selection(TEXT_LIST(list),def);
      gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(a),list);
-
-     r = run_dialog(w);
-     if (r == GTK_RESPONSE_DELETE_EVENT) return -1;
+     ask_user(current_window(),UM_OKCANCEL,windowtitle,windowtext,a,NULL,
+	      store_answer,&r);
+     gtk_widget_child_focus(list,GTK_DIR_TAB_FORWARD);
+     while (r < 0) mainloop();
      i = text_list_selected_index(TEXT_LIST(list));
-     gtk_window_destroy(GTK_WINDOW(w));
-     return r == GTK_RESPONSE_OK ? i : -1;
+     g_object_unref(list);
+     return r == MR_OK ? i : -1;
 }

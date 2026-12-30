@@ -2407,7 +2407,7 @@ msgid ""
 "The file has not changed since last save. Press OK if you want to save it "
 "anyway?"
 msgstr ""
-"Le fichier n'a pas changé depuis la dernière sauvegarde. Cliquez sur Valider "
+"Le fichier n'a pas changé depuis la dernière sauvegarde. Cliquez sur OK "
 "si vous voulez le sauvegarder malgré tout."
 
 #: src/mainwindow.c:362

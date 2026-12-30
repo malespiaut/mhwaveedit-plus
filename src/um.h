@@ -22,15 +22,36 @@
 #ifndef UM_H_INCLUDED
 #define UM_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "coreui.h"
 
 /* Attaches a new dialog to the window that the user works in, and centers it 
  * there. Call this before the dialog is shown. */
 void set_dialog_parent(GtkWindow *dialog);
 
-/* Asks for a number. Returns TRUE if the user cancelled. */
-gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue, 
-			  GtkWindow *below, gfloat *result);
+/* The functions below return at once and the dialog blocks its parent. The 
+ * callback runs exactly once, unless the program ends first. Closing the dialog 
+ * or cancelling the GCancellable counts as Cancel (OK if there is only OK). */
+
+/* Gets one of the MR_ values */
+typedef void (*UserAnswer)(int answer, gpointer user_data);
+/* Gets NULL if the user cancelled */
+typedef void (*NumberAnswer)(const gfloat *value, gpointer user_data);
+
+/* Shows a message with the buttons for one of the UM_ types. heading, extra (a
+ * widget below the message) and cancellable can be NULL. Return chooses Yes, or
+ * Cancel for UM_OKCANCEL unless there is an extra widget. */
+AdwAlertDialog *ask_user(GtkWindow *parent, int type, const gchar *heading,
+			 const gchar *msg, GtkWidget *extra, 
+			 GCancellable *cancellable, UserAnswer cb,
+			 gpointer user_data);
+
+/* Shows a message that needs no answer above the window of the widget. If the
+ * widget is NULL or its window gets closed now, a suitable window is chosen. */
+void tell_user(gpointer widget, const gchar *msg);
+
+void ask_number(GtkWindow *parent, const gchar *label, const gchar *title,
+		gfloat defvalue, GCancellable *cancellable, NumberAnswer cb,
+		gpointer user_data);
 
 #endif

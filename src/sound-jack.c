@@ -114,11 +114,11 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
      gchar buf[32];
      /* Validate input */
      if (spin_is_invalid(dlg->ports[0].maxports)) {
-	  user_error(_("Invalid number of input ports."));
+	  tell_user(dlg->wnd,_("Invalid number of input ports."));
 	  return;
      }
      if (spin_is_invalid(dlg->ports[1].maxports)) {
-	  user_error(_("Invalid number of output ports."));
+	  tell_user(dlg->wnd,_("Invalid number of output ports."));
 	  return;
      }
      gtk_spin_button_update(dlg->ports[0].maxports);
@@ -130,8 +130,8 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 	  mhjack.client_name = g_strdup(c);
 	  inifile_set("jackClientName",(gchar *)c);
 	  if (mhjack.myself != NULL)
-	       user_info(_("The client name change won't take effect until "
-			   "you restart the program."));
+	       tell_user(NULL,_("The client name change won't take effect "
+				"until you restart the program."));
      }
      mhjack.maxinports = gtk_spin_button_get_value(dlg->ports[0].maxports);
      inifile_set_guint32("jackMaxportsIn",mhjack.maxinports);

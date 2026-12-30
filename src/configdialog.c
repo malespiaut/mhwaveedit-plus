@@ -82,7 +82,7 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     } else if (combo_selected_index(cd->sound_driver) != driver)
 	 b = inifile_set(INI_SETTING_SOUNDDRIVER,c);
 
-    if (b) user_info(_("Some of the settings you have changed will not be "
+    if (b) tell_user(cd,_("Some of the settings you have changed will not be "
 		     "activated until you restart the program"));
 
     /* The dialog shows whole kilobytes, so don't round an unchanged value */
@@ -326,16 +326,19 @@ static void tempdir_down_click(GtkButton *button, gpointer user_data)
      text_list_move(cd->tempdirs,i,i+1);
 }
 
+static void tempdir_browse_answered(gchar *dir, gpointer user_data)
+{
+     if (dir != NULL) gtk_editable_set_text(user_data,dir);
+     g_object_unref(user_data);
+}
+
 static void tempdir_browse_click(GtkButton *button, gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
-     gchar *c,*d;
-     c = (gchar *)gtk_editable_get_text(GTK_EDITABLE(cd->tempdir_add_entry));
-     d = get_directory(c,_("Browse directory"));
-     if (d != NULL) {
-	  gtk_editable_set_text(GTK_EDITABLE(cd->tempdir_add_entry),d);
-	  g_free(d);
-     }
+     get_directory(GTK_WINDOW(cd),
+		   gtk_editable_get_text(GTK_EDITABLE(cd->tempdir_add_entry)),
+		   _("Browse directory"),tempdir_browse_answered,
+		   g_object_ref(cd->tempdir_add_entry));
 }
 
 

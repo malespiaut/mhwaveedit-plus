@@ -26,6 +26,7 @@
 #include "mainwindow.h"
 #include "mapchannelsdialog.h"
 #include "effectbrowser.h"
+#include "um.h"
 #include "main.h"
 
 G_DEFINE_TYPE(MapChannelsDialog,map_channels_dialog,effect_dialog_get_type())
@@ -55,7 +56,7 @@ static gboolean map_channels_dialog_apply(EffectDialog *ed)
      g_assert(mcd->channels_in == d->chunk->format.channels);
 
      if (mcd->channels_in > 8) {
-	  user_error(_(too_many_channels));
+	  tell_user(ed,_(too_many_channels));
 	  return TRUE;
      }
 
