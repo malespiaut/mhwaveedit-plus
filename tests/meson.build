@@ -16,6 +16,15 @@ test_mainloop = executable('test-mainloop',
 
 test('mainloop', test_mainloop, args: '--tap', protocol: 'tap')
 
+test_threads = executable('test-threads',
+  'test-threads.c',
+  'stubs.c',
+  include_directories: include_directories('..', '../src'),
+  dependencies: core_deps,
+  link_with: mhwcore)
+
+test('threads', test_threads, args: '--tap', protocol: 'tap')
+
 test_commands = executable('test-commands',
   'test-commands.c',
   '../src/commands.c',
