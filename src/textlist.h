@@ -55,8 +55,6 @@ void text_list_remove(TextList *list, int index);
 void text_list_clear(TextList *list);
 /* Does nothing if there is no row at one of the positions */
 void text_list_move(TextList *list, int from, int to);
-/* Shows a square with this color before the text */
-void text_list_set_color(TextList *list, int index, const GdkColor *color);
 
 /* Returns NULL if the row doesn't exist */
 gpointer text_list_get_data(TextList *list, int index);

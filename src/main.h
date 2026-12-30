@@ -51,13 +51,12 @@ enum Color {
 #define FIRST_CUSTOM_COLOR BACKGROUND
 #define CUSTOM_COLOR_COUNT (LAST_COLOR-FIRST_CUSTOM_COLOR)
 
-extern GdkColor factory_default_colors[];
 extern gchar *color_names[];
 extern gchar *color_inifile_entry[];
 
-GdkColor *get_color(enum Color c);
+GdkRGBA *get_color(enum Color c);
 void set_source_color(cairo_t *cr, enum Color c);
-void set_custom_colors(GdkColor *c);
+void set_custom_colors(GdkRGBA *c);
 void save_colors(void);
 
 /* Parse a geometry string in the form  x_y_w_h */

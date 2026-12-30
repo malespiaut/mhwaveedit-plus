@@ -24,8 +24,6 @@
 #include "bitmap.h"
 #include "main.h"
 
-#include <string.h>
-
 G_DEFINE_TYPE(Bitmap,bitmap,GTK_TYPE_WIDGET)
 
 static gboolean bitmap_draw(GtkWidget *widget, cairo_t *cr)
@@ -33,15 +31,11 @@ static gboolean bitmap_draw(GtkWidget *widget, cairo_t *cr)
      Bitmap *b = BITMAP(widget);
      GdkRGBA c;
      gint ox,oy,x,y;
-     if (b->color_mode == 0)
-	  gdk_cairo_set_source_color(cr,&b->clr);
-     else {
-	  /* The background shows through the rest */
-	  gtk_style_context_get_color(gtk_widget_get_style_context(widget),
-				      GTK_STATE_FLAG_NORMAL,&c);
-	  c.alpha *= b->alpha / 256.0;
-	  gdk_cairo_set_source_rgba(cr,&c);
-     }
+     /* The background shows through the rest */
+     gtk_style_context_get_color(gtk_widget_get_style_context(widget),
+				 gtk_widget_get_state_flags(widget),&c);
+     c.alpha *= b->alpha / 256.0;
+     gdk_cairo_set_source_rgba(cr,&c);
      ox = (gtk_widget_get_allocated_width(widget)-b->bmpw) / 2;
      oy = (gtk_widget_get_allocated_height(widget)-b->bmph) / 2;
 
@@ -65,9 +59,7 @@ static void bitmap_init(Bitmap *b)
      gtk_widget_set_has_window(GTK_WIDGET(b),FALSE);
 
      b->data = NULL;
-     b->color_mode = 0;
-     memset(&(b->clr), 0, sizeof(b->clr));
-     b->alpha = 1.0;
+     b->alpha = 256;
 }
 
 GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height)
@@ -85,16 +77,8 @@ GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height)
      return GTK_WIDGET(b);
 }
 
-void bitmap_set_color(Bitmap *bmp, GdkColor *clr)
-{
-     memcpy(&bmp->clr, clr, sizeof(bmp->clr));
-     bmp->color_mode = 0;
-     gtk_widget_queue_draw(GTK_WIDGET(bmp));
-}
-
 void bitmap_set_fg(Bitmap *bmp, gfloat alpha)
 {
      bmp->alpha = (gint)(alpha * 256.0);
-     bmp->color_mode = 1;
      gtk_widget_queue_draw(GTK_WIDGET(bmp));
 }

@@ -108,12 +108,9 @@ GtkWidget *text_list_new(void)
 void text_list_append(TextList *list, const gchar *text, gpointer data)
 {
      GtkWidget *row = gtk_list_box_row_new();
-     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
-     gtk_box_pack_end(GTK_BOX(box),
-		      g_object_new(GTK_TYPE_LABEL,"label",text,
-				   "xalign",0.0,"hexpand",TRUE,NULL),
-		      FALSE,TRUE,0);
-     gtk_container_add(GTK_CONTAINER(row),box);
+     GtkWidget *label = gtk_label_new(text);
+     gtk_label_set_xalign(GTK_LABEL(label),0);
+     gtk_container_add(GTK_CONTAINER(row),label);
      g_object_set_data(G_OBJECT(row),"data",data);
      gtk_widget_show_all(row);
      gtk_list_box_insert(GTK_LIST_BOX(list),row,-1);
@@ -168,27 +165,6 @@ void text_list_move(TextList *list, int from, int to)
      gtk_list_box_set_sort_func(GTK_LIST_BOX(list),compare_rows,NULL,NULL);
      gtk_list_box_set_sort_func(GTK_LIST_BOX(list),NULL,NULL,NULL);
      if (text_list_selected_index(list) == to) scroll_to_selected(list);
-}
-
-void text_list_set_color(TextList *list, int index, const GdkColor *color)
-{
-     GtkListBoxRow *row = get_row(list,index);
-     GtkWidget *image;
-     GdkPixbuf *pb;
-     if (row == NULL) return;
-     pb = gdk_pixbuf_new(GDK_COLORSPACE_RGB,FALSE,8,20,20);
-     gdk_pixbuf_fill(pb,((guint32)(color->red>>8)<<24) |
-		     ((color->green>>8)<<16) | (color->blue & 0xFF00) | 0xFF);
-     image = g_object_get_data(G_OBJECT(row),"image");
-     if (image == NULL) {
-	  image = gtk_image_new();
-	  gtk_box_pack_start(GTK_BOX(gtk_bin_get_child(GTK_BIN(row))),image,
-			     FALSE,FALSE,0);
-	  gtk_widget_show(image);
-	  g_object_set_data(G_OBJECT(row),"image",image);
-     }
-     gtk_image_set_from_pixbuf(GTK_IMAGE(image),pb);
-     g_object_unref(pb);
 }
 
 gpointer text_list_get_data(TextList *list, int index)
