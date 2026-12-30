@@ -626,7 +626,7 @@ static void set_time_limit(GtkButton *button, gpointer user_data)
      f = parse_time((gchar *)gtk_editable_get_text(GTK_EDITABLE(rd->limit_entry)));
 
      if (f < 0.0) {
-	  popup_error(_("Invalid time value. Time must be specified in the form"
+	  tell_user(rd,_("Invalid time value. Time must be specified in the form"
 		      " (HH')MM:SS(.mmmm)"));
 	  return;
      }
@@ -677,7 +677,7 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
      df = record_format_combo_get_format(rd->format_combo);
      i = input_select_format(df,FALSE,input_ready_func);
      if (i < 0) {
-	  user_error(_("This format is not supported by the input driver!"));
+	  tell_user(rd,_("This format is not supported by the input driver!"));
 	  return TRUE;
      } else if (i > 0)
 	  return TRUE;

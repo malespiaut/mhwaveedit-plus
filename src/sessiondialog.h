@@ -25,7 +25,7 @@
 #include <glib.h>
 
 /* If there are old sessions, a dialog will pop up and the user can choose
- * a session to restore/join. Returns TRUE if session was resumed. */
-gboolean session_dialog(void);
+ * a session to restore/join. Otherwise, opens an empty window. */
+void session_dialog(void);
 
 #endif

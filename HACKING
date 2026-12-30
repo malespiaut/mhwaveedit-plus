@@ -64,7 +64,9 @@ The timers, sound driver events and background work in mainloop.h are GSources
 in the default GLib main context, next to the events of GTK. Their priorities 
 decide which activity runs first. The AdwApplication in main.c runs the context 
 until g_application_quit() is called. mainloop() runs one iteration of the context 
-and is used to wait inside a function, for example for the answer to a dialog.
+and is used to wait inside a function, for example for the answer to a question 
+from the core library. The user interface itself doesn't wait like that, see 
+below.
 
 -- File handling --
 
@@ -144,6 +146,11 @@ add a dialog:
   AdwWindow for a dialog that must stay open while the user works in the main 
   window, like the go-to dialog.
 
+A command never waits for a dialog. It shows it with ask_user(), ask_number() or 
+tell_user() in um.h or with the file dialogs in gtkfiles.h, and continues in a 
+callback. The file may be closed by then, so the commands of the main window 
+keep their data in a struct question, see mainwindow.c.
+
 -- Utility modules --
 
 The core files are built as a static library, mhwcore, without the GTK 
@@ -167,7 +174,8 @@ test-threads more useful:
   meson setup -Db_sanitize=thread -Db_lundef=false build-tsan
   meson test -C build-tsan
 
-um.h adds functions for getting simple input to the messages in coreui.h.
+um.h adds functions for messages and simple input that don't wait for the user to 
+the ones in coreui.h, which do.
 
 rateest.h calculates how much of the audio sent to the sound driver has been
 heard, using the clock and what the driver says is still waiting

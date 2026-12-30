@@ -235,25 +235,6 @@ static void update_desc(Mainwindow *w)
 			      
 }
 
-static void typesel_changed(Combo *obj, GtkWidget *user_data)
-{
-     int i;
-     gchar *c;
-     i = combo_selected_index(obj);
-     if (i == 0) {
-	  gtk_widget_set_sensitive(user_data,TRUE);
-     } else {
-	  c = fileformat_extension(i-1);
-	  get_filename_modify_extension(c);
-	  if (fileformat_has_options(i-1)) {
-	       gtk_widget_set_sensitive(user_data,TRUE);
-	  } else {
-	       gtk_check_button_set_active(GTK_CHECK_BUTTON(user_data),TRUE);
-	       gtk_widget_set_sensitive(user_data,FALSE);
-	  }
-     }
-}
-
 static void mainwindow_open(Mainwindow *w, gchar *filename)
 {
      Document *doc;
@@ -264,153 +245,310 @@ static void mainwindow_open(Mainwindow *w, gchar *filename)
      recent_file(filename);
 }
 
-static gchar *get_save_filename(gchar *old_filename, gchar *title_text, 
-				gint *type_id, gboolean *use_defaults)
+/* The data of a command that waits for the answer to a dialog. The dialogs block 
+ * the windows, but it doesn't rely on that. */
+struct question {
+     Mainwindow *w;
+     GCancellable *cancellable;
+     Document *doc; /* NULL if it is gone */
+     Chunk *chunk; /* The audio when the dialog was opened. Can be NULL. */
+     gchar *title,*filename;
+     gboolean selection; /* Save only the selection */
+     GtkWidget *typesel,*usedef;
+     gint type_id;
+     gboolean use_defs;
+     off_t cursorpos;
+     void (*done)(Mainwindow *w); /* Not called on failure. Can be NULL. */
+};
+
+/* A new question closes the previous one of the window, if it is still open. 
+ * GTK doesn't tell us if the dialog of the desktop can't be shown. */
+static struct question *question_new(Mainwindow *w)
 {
-     gchar *lsf,*lsd,*filename;
-     gchar *c,*d,*e;
-     GtkBox *b1,*b2;
-     GtkWidget *w,*usedef,*typesel;
-     GList *l;
-     gint i;
+     struct question *q = g_new0(struct question,1);
+     g_cancellable_cancel(w->cancellable);
+     g_clear_object(&w->cancellable);
+     w->cancellable = g_cancellable_new();
+     q->w = g_object_ref(w);
+     q->cancellable = g_object_ref(w->cancellable);
+     if (w->doc != NULL) {
+	  g_set_weak_pointer(&q->doc,w->doc);
+	  g_set_weak_pointer(&q->chunk,w->doc->chunk);
+	  q->cursorpos = w->doc->cursorpos;
+     }
+     q->type_id = -1;
+     q->use_defs = TRUE;
+     return q;
+}
+
+static void question_free(struct question *q)
+{
+     g_clear_weak_pointer(&q->doc);
+     g_clear_weak_pointer(&q->chunk);
+     g_free(q->title);
+     g_free(q->filename);
+     g_clear_object(&q->typesel);
+     g_clear_object(&q->usedef);
+     g_object_unref(q->cancellable);
+     g_object_unref(q->w);
+     g_free(q);
+}
+
+/* Returns FALSE if the file was closed or an operation runs in the window */
+static gboolean question_valid(struct question *q)
+{
+     return q->doc != NULL && q->w->doc == q->doc && q->w->sensitive;
+}
+
+static void save_file(struct question *q)
+{
+     Mainwindow *w = q->w;
+     void (*done)(Mainwindow *w) = q->done;
+     gboolean b;
+     Chunk *c;
+     if (!question_valid(q)) {
+	  question_free(q);
+	  return;
+     }
+     /* Another window may have the focus. A modal one becomes the parent of the
+      * messages. */
+     gtk_window_set_modal(GTK_WINDOW(w),TRUE);
+     if (q->selection) {
+	  c = chunk_get_part(w->doc->chunk,w->doc->selstart,
+			     w->doc->selend-w->doc->selstart);
+	  b = chunk_save(c,q->filename,q->type_id,q->use_defs,dither_editing,
+			 w->statusbar);
+	  object_sink(c);
+     } else
+	  b = document_save(w->doc,q->filename,q->type_id,q->use_defs);
+     gtk_window_set_modal(GTK_WINDOW(w),FALSE);
+     if (!b) {
+	  inifile_set("lastSaveFile",q->filename);
+	  if (!q->selection) recent_file(q->filename);
+     }
+     g_object_ref(w);
+     question_free(q);
+     if (!b && done != NULL) done(w);
+     g_object_unref(w);
+}
+
+static void ask_save_filename(struct question *q, gchar *filename);
+
+static void overwrite_answered(int answer, gpointer user_data)
+{
+     struct question *q = user_data;
+     if (answer == MR_YES) 
+	  save_file(q);
+     else if (g_cancellable_is_cancelled(q->cancellable))
+	  question_free(q);
+     else
+	  ask_save_filename(q,q->filename);
+}
+
+static void save_filename_answered(gchar *filename, gpointer user_data)
+{
+     struct question *q = user_data;
+     gchar *ext = q->type_id >= 0 ? fileformat_extension(q->type_id) : NULL;
+     if (filename == NULL) {
+	  question_free(q);
+	  return;
+     }
+     g_free(q->filename);
+     if (ext == NULL || strchr(namepart(filename),'.') != NULL ||
+	 file_exists(filename)) {
+	  /* The file dialog has asked about overwriting */
+	  q->filename = g_strdup(filename);
+	  save_file(q);
+	  return;
+     }
+     q->filename = g_strconcat(filename,ext,NULL);
+     if (file_exists(q->filename))
+	  ask_user(GTK_WINDOW(q->w),UM_YESNOCANCEL,NULL,
+		   _("File already exists. Overwrite?"),NULL,q->cancellable,
+		   overwrite_answered,q);
+     else
+	  save_file(q);
+}
+
+/* filename is the suggested name or folder and can be NULL */
+static void ask_save_filename(struct question *q, gchar *filename)
+{
+     get_filename(GTK_WINDOW(q->w),filename,q->title,TRUE,q->cancellable,
+		  save_filename_answered,q);
+}
+
+/* Suggests the current name in the folder that was last used */
+static gchar *suggest_filename(struct question *q)
+{
+     gchar *name = q->selection ? NULL : q->doc->filename;
+     gchar *lsf,*ext,*c,*d;
 
      /* Get the lastSaveFile entry */
      lsf = inifile_get("lastSaveFile",NULL);
      /* If we didn't have a lastSaveFile entry, assume we want to
 	save into the same directory as we loaded from. */
      if (lsf == NULL) lsf = inifile_get("lastOpenFile",NULL);
-     /* Get the directory part and copy into lsd */
-     if (lsf != NULL) {
-	  lsd = g_strdup(lsf);
-	  c = strrchr(lsd,'/');
-	  if (c != NULL) c[1]=0;
-	  else {
-	       g_free(lsd);
-	       lsd = NULL;
-	  }
-     } else lsd = NULL;
-
-     /* Create the custom widget */
-     usedef = gtk_check_button_new_with_label(_("Use default settings"));
-     gtk_check_button_set_active(GTK_CHECK_BUTTON(usedef),TRUE);
-     typesel = combo_new();
+     c = lsf != NULL ? strrchr(lsf,'/') : NULL;
+     if (c != NULL)
+	  c = g_strdup_printf("%.*s/%s",(int)(c-lsf),lsf,
+			      name != NULL ? namepart(name) : "");
+     else
+	  c = g_strdup(name);
+     if (name == NULL || q->type_id < 0) return c;
      
-     l = g_list_append(NULL,g_strdup(_("Auto-detect from extension")));
-     for (i=0; ; i++) {
-	  c = fileformat_name(i);
-	  if (c == NULL) break;
-	  d = fileformat_extension(i);
-	  e = g_strdup_printf("%s (%s)",c,d);
-	  l = g_list_append(l,e);
-     }
-     combo_set_items(COMBO(typesel),l,0);
-     g_signal_connect(typesel,"selection-changed",G_CALLBACK(typesel_changed),
-		      usedef);
-     g_list_foreach(l,(GFunc)g_free,NULL);
-     g_list_free(l);
-
-     b1 = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0));
-     w = gtk_label_new(_("File type: "));
-     gtk_box_append(b1,w);
-     gtk_box_append(b1,typesel);
-     set_margins(usedef,6,0);
-     gtk_box_append(b1,usedef);
-     b2 = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL,8));
-     gtk_box_append(b2,GTK_WIDGET(b1));
-
-     g_object_ref(usedef);
-     g_object_ref(typesel);
-
-
-     if (lsd == NULL)
-	  filename = get_filename ( old_filename, title_text, 
-				    TRUE, GTK_WIDGET(b2));
-     else if (old_filename == NULL)
-	  filename = get_filename (lsd, title_text, TRUE, 
-				   GTK_WIDGET(b2));
-     else { 
-	  c = strrchr(old_filename, '/');
-	  if (!c) c=old_filename;
-	  else c = c+1;
-	  d = g_strjoin("/",lsd,c,NULL);
-	  filename = get_filename(d, title_text, TRUE, 
-				  GTK_WIDGET(b2));
-	  g_free(d);
-     }
-
-     *use_defaults = gtk_check_button_get_active(GTK_CHECK_BUTTON(usedef));
-     *type_id = combo_selected_index(COMBO(typesel)) - 1;
-
-     g_free(lsd);
-     g_object_unref(typesel);
-     g_object_unref(usedef);
-     return filename;
-     
+     /* Use the extension of the chosen format */
+     ext = fileformat_extension(q->type_id);
+     d = strrchr(namepart(c),'.');
+     if (d != NULL && d != namepart(c)) *d = 0;
+     d = g_strconcat(c,ext,NULL);
+     g_free(c);
+     return d;
 }
 
-static gboolean mainwindow_save ( Mainwindow *w, gchar *filename )
+static void format_answered(int answer, gpointer user_data)
 {
-     int type_id = -1;
-     gboolean use_defs = TRUE;
-     gboolean r;
-     gboolean fmal = FALSE; /* TRUE if filename should be g_free:d */    
-
-     if (!document_can_undo(w->doc) && w->doc->filename != NULL)
-	  if (user_message(_("The file has not changed since last save. Press OK"
-			   " if you want to save it anyway?"),UM_OKCANCEL) == 
-	      MR_CANCEL) 
-	       return FALSE;
-
-     /* If there is no filename provided, get a filename from a dialog
-      * box. Also set the fmal flag so we remember to free the
-      * filename later. */  
-     if (filename == NULL) {
-	  filename = get_save_filename(w->doc->filename,_("Save File"),
-				       &type_id,&use_defs);
-	  if (filename == NULL) return TRUE;
-	  fmal = TRUE;
+     struct question *q = user_data;
+     gchar *c;
+     if (answer != MR_OK || !question_valid(q)) {
+	  question_free(q);
+	  return;
      }
-
-     g_assert(filename != NULL);
-     /* Save the file */
-     r = document_save(w->doc, filename, type_id, use_defs);
-     if (r) { if (fmal) g_free(filename); return TRUE; }
-
-     inifile_set("lastSaveFile",filename);
-     recent_file(filename);
-     if (fmal) g_free(filename);
-
-     return FALSE;
+     q->type_id = combo_selected_index(COMBO(q->typesel)) - 1;
+     q->use_defs = gtk_check_button_get_active(GTK_CHECK_BUTTON(q->usedef));
+     c = suggest_filename(q);
+     ask_save_filename(q,c);
+     g_free(c);
 }
 
-static gboolean change_check ( Mainwindow *w )
+static void typesel_changed(Combo *obj, GtkWidget *user_data)
 {
+     int i;
+     i = combo_selected_index(obj);
+     if (i == 0 || fileformat_has_options(i-1))
+	  gtk_widget_set_sensitive(user_data,TRUE);
+     else {
+	  gtk_check_button_set_active(GTK_CHECK_BUTTON(user_data),TRUE);
+	  gtk_widget_set_sensitive(user_data,FALSE);
+     }
+}
+
+/* The file dialog has no place for this. It comes first, so that the file dialog
+ * suggests the right extension and asks about overwriting the right file. */
+static void ask_format(struct question *q)
+{
+     GtkWidget *b,*b1,*w;
+     GList *l;
      gint i;
      gchar *c;
-     gboolean b,was_modal;
-     if (w->doc == NULL || 
-	 (w->doc->filename != NULL && !document_can_undo(w->doc))) 
-	  return FALSE;
+
+     q->usedef = gtk_check_button_new_with_label(_("Use default settings"));
+     g_object_ref_sink(q->usedef);
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(q->usedef),TRUE);
+     q->typesel = g_object_ref_sink(combo_new());
+     l = g_list_append(NULL,g_strdup(_("Auto-detect from extension")));
+     for (i=0; (c = fileformat_name(i)) != NULL; i++)
+	  l = g_list_append(l,g_strdup_printf("%s (%s)",c,
+					      fileformat_extension(i)));
+     combo_set_items(COMBO(q->typesel),l,0);
+     g_list_free_full(l,g_free);
+     g_signal_connect(q->typesel,"selection-changed",
+		      G_CALLBACK(typesel_changed),q->usedef);
+
+     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,8);
+     b1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
+     w = gtk_label_new(_("File type: "));
+     gtk_box_append(GTK_BOX(b1),w);
+     gtk_widget_set_hexpand(q->typesel,TRUE);
+     gtk_box_append(GTK_BOX(b1),q->typesel);
+     gtk_box_append(GTK_BOX(b),b1);
+     gtk_box_append(GTK_BOX(b),q->usedef);
+     ask_user(GTK_WINDOW(q->w),UM_OKCANCEL,q->title,NULL,b,q->cancellable,
+	      format_answered,q);
+}
+
+static void unchanged_answered(int answer, gpointer user_data)
+{
+     struct question *q = user_data;
+     if (answer != MR_OK)
+	  question_free(q);
+     else if (q->filename != NULL)
+	  save_file(q);
+     else
+	  ask_format(q);
+}
+
+/* Asks for the name if filename is NULL. Calls done after the file was saved. */
+static void mainwindow_save(Mainwindow *w, gchar *filename, 
+			    void (*done)(Mainwindow *w))
+{
+     struct question *q = question_new(w);
+     q->title = g_strdup(_("Save File"));
+     q->filename = g_strdup(filename);
+     q->done = done;
+     if (!document_can_undo(w->doc) && w->doc->filename != NULL)
+	  ask_user(GTK_WINDOW(w),UM_OKCANCEL,NULL,
+		   _("The file has not changed since last save. Press OK"
+		     " if you want to save it anyway?"),NULL,w->cancellable,
+		   unchanged_answered,q);
+     else
+	  unchanged_answered(MR_OK,q);
+}
+
+static gboolean has_changes(Mainwindow *w)
+{
+     return w->doc != NULL && 
+	  (w->doc->filename == NULL || document_can_undo(w->doc));
+}
+
+static void change_check(Mainwindow *w, void (*done)(Mainwindow *w));
+
+static void changes_answered(int answer, gpointer user_data)
+{
+     struct question *q = user_data;
+     Mainwindow *w = q->w;
+     if (answer == MR_CANCEL || !question_valid(q)) {
+	  question_free(q);
+	  return;
+     }
+     g_object_ref(w);
+     if (answer == MR_YES)
+	  mainwindow_save(w,w->doc->filename,q->done);
+     else if (q->chunk != w->doc->chunk)
+	  /* This No wasn't about the latest change */
+	  change_check(w,q->done);
+     else {
+	  g_set_weak_pointer(&w->discarded,q->chunk);
+	  q->done(w);
+     }
+     question_free(q);
+     g_object_unref(w);
+}
+
+/* Calls done if there are no unsaved changes, or after the user has saved or 
+ * discarded them. It isn't called if the user cancels or saving fails. */
+static void change_check(Mainwindow *w, void (*done)(Mainwindow *w))
+{
+     struct question *q;
+     gchar *c;
+     if (!has_changes(w)) {
+	  done(w);
+	  return;
+     }
+     q = question_new(w);
+     q->done = done;
      c = g_strdup_printf( _("Save changes to %s?"),
 			  w->doc->titlename );
-     /* Another window may have the focus. A modal one becomes the parent of the
-      * dialogs. A busy window is modal already and must stay so. */
-     was_modal = gtk_window_get_modal(GTK_WINDOW(w));
-     gtk_window_set_modal(GTK_WINDOW(w),TRUE);
-     i = user_message ( c, UM_YESNOCANCEL );
+     ask_user(GTK_WINDOW(w),UM_YESNOCANCEL,NULL,c,NULL,w->cancellable,
+	      changes_answered,q);
      g_free(c);
-     if (i == MR_YES) 
-	  b = mainwindow_save ( w, w->doc->filename );
-     else 
-	  b = (i != MR_NO);
-     gtk_window_set_modal(GTK_WINDOW(w),was_modal);
-     return b;
 }
 
 static void mainwindow_dispose(GObject *obj)
 {
      G_OBJECT_CLASS(mainwindow_parent_class)->dispose(obj);
      g_clear_weak_pointer(&MAINWINDOW(obj)->last_focus);
+     g_clear_weak_pointer(&MAINWINDOW(obj)->discarded);
+     g_clear_object(&MAINWINDOW(obj)->cancellable);
 }
 
 static void release_document(Mainwindow *w)
@@ -428,6 +566,7 @@ static void release_document(Mainwindow *w)
  * in which the same event controller handles another one. */
 void mainwindow_removed(GtkApplication *app, GtkWindow *window)
 {
+     g_cancellable_cancel(MAINWINDOW(window)->cancellable);
      release_document(MAINWINDOW(window));
      if (list_object_get_size(mainwindow_objects) == 0) {
 	  if (clipboard) g_object_unref(clipboard);
@@ -438,19 +577,23 @@ void mainwindow_removed(GtkApplication *app, GtkWindow *window)
      }
 }
 
+static void close_window(Mainwindow *w)
+{
+     if (playing_document == w->doc) player_stop();
+     geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
+     gtk_window_destroy(GTK_WINDOW(w));
+}
+
 static gboolean mainwindow_close_request(GtkWindow *window)
 {
      Mainwindow *w = MAINWINDOW ( window );
      /* The running operation uses the document and the status bar, which shows
       * how to cancel it. */
-     if (!w->sensitive) {
+     if (!w->sensitive)
 	  gtk_widget_error_bell(GTK_WIDGET(w));
-	  return TRUE;
-     }
-     if (change_check(w)) return TRUE;
-     if (playing_document == w->doc) player_stop();
-     geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
-     return GTK_WINDOW_CLASS(mainwindow_parent_class)->close_request(window);
+     else
+	  change_check(w,close_window);
+     return TRUE;
 }
 
 static void mainwindow_toggle_mark(Mainwindow *w, gchar *label)
@@ -731,7 +874,7 @@ static gboolean open_dropped(gpointer user_data)
 	       d = g_strdup_printf(_("The file %s can't be opened because it "
 				     "is not in a local folder. Copy it to a "
 				     "local folder first."),c);
-	       user_error(d);
+	       tell_user(drop->w,d);
 	       g_free(d);
 	  }
 	  g_free(c);
@@ -891,98 +1034,106 @@ void mainwindow_set_speed_sensitive(gboolean sensitive)
      }
 }
 
+static void open_answered(gchar *filename, gpointer user_data)
+{
+     struct question *q = user_data;
+     if (filename != NULL && q->w->sensitive) mainwindow_open(q->w,filename);
+     question_free(q);
+}
+
 static void file_open(GSimpleAction *action, GVariant *parameter,
 		      gpointer user_data)
 {
      gchar *c;
      Mainwindow *w = MAINWINDOW ( user_data );     
+     struct question *q = question_new(w);
      if (w->doc != NULL && w->doc->filename != NULL)
-	  c = get_filename(w->doc->filename,_("Load File"),FALSE,NULL);
+	  c = w->doc->filename;
      else {
 	  c = inifile_get("lastOpenFile",NULL);
 	  if (c == NULL) c = inifile_get("lastSaveFile",NULL);
-	  c = get_filename(c, _("Load File"), FALSE, NULL);
      }
-     if (!c) return;
-     mainwindow_open(w,c);
-     g_free(c);
+     get_filename(GTK_WINDOW(w),c,_("Load File"),FALSE,w->cancellable,
+		  open_answered,q);
 }
 
 static void file_save(GSimpleAction *action, GVariant *parameter,
 		      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
-     mainwindow_save ( w, w->doc->filename );
+     mainwindow_save ( w, w->doc->filename, NULL );
 }
 
 static void file_saveas(GSimpleAction *action, GVariant *parameter,
 			gpointer user_data)
 {
-     mainwindow_save ( MAINWINDOW(user_data), NULL );
+     mainwindow_save ( MAINWINDOW(user_data), NULL, NULL );
 }
 
 static void file_saveselection(GSimpleAction *action, GVariant *parameter,
 			       gpointer user_data)
 {
-     gint type_id;
-     gboolean use_defs;
-     gchar *fn;
-     Chunk *c;
-     Mainwindow *w = MAINWINDOW(user_data);
-     fn = get_save_filename(NULL,_("Save selection as ..."),
-			    &type_id,&use_defs);
-     if (!fn) return;
-     c = chunk_get_part(w->doc->chunk,w->doc->selstart,
-			w->doc->selend-w->doc->selstart);
-     if (!chunk_save(c,fn,type_id,use_defs,dither_editing,w->statusbar))
-	  inifile_set("lastSaveFile",fn);
-     object_sink(c);     
-     g_free(fn);
+     struct question *q = question_new(MAINWINDOW(user_data));
+     q->title = g_strdup(_("Save selection as ..."));
+     q->selection = TRUE;
+     ask_format(q);
 }
 
+static void close_file(Mainwindow *w)
+{
+     if (list_object_get_size(mainwindow_objects)==1 &&
+	 w->doc != NULL) {
+	  if (playing_document == w->doc) player_stop();
+	  release_document(w);
+	  fix_title(w);
+	  update_actions(w);
+     } else
+	  close_window(w);
+}
 
 static void file_close(GSimpleAction *action, GVariant *parameter,
 		       gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     if (change_check(w)) return;
-     if (playing_document == w->doc) player_stop();
-     if (list_object_get_size(mainwindow_objects)==1 &&
-	 w->doc != NULL) {
-	  release_document(w);
-	  fix_title(w);
-	  update_actions(w);
-     } else {
-	  geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
-	  gtk_window_destroy(GTK_WINDOW(w));
-     }
+     change_check(MAINWINDOW(user_data),close_file);
 }
 
-static void try_close(Mainwindow *w, gboolean *user_data)
+/* Asks about one window at a time and runs again after each answer. Closes all
+ * windows when there is nothing left to ask. */
+static void exit_next(Mainwindow *answered)
 {
-     if (*user_data) return;
-     *user_data = change_check(w);
+     GList *l;
+     guint i;
+     Mainwindow *w;
+     for (l=mainwindow_objects->list; l!=NULL; l=l->next) {
+	  w = MAINWINDOW(l->data);
+	  if (!w->sensitive) {
+	       gtk_widget_error_bell(GTK_WIDGET(w));
+	       return;
+	  }
+	  if (has_changes(w) && w->discarded != w->doc->chunk) {
+	       change_check(w,exit_next);
+	       return;
+	  }
+     }
+     player_stop();
+     /* Reverse the list so we get the oldest windows on the top of the 
+      * geometry stack */
+     i = list_object_get_size(mainwindow_objects);
+     for (; i>0; i--)
+	  close_window(MAINWINDOW(list_object_get(mainwindow_objects,i-1)));
 }
 
 static void file_exit(GSimpleAction *action, GVariant *parameter,
 		      gpointer user_data)
 {
-     gboolean b = FALSE;
-     guint i;
-     GtkWidget *wid;
-     if (list_object_get_size(mainwindow_objects) == 0)
+     GList *l;
+     if (list_object_get_size(mainwindow_objects) == 0) {
 	  file_close(action,parameter,user_data);
-     list_object_foreach(mainwindow_objects,(GFunc)try_close,&b);
-     if (b) return;
-     player_stop();
-     /* Reverse the list so we get the oldest windows on the top of the 
-      * geometry stack */
-     i = list_object_get_size(mainwindow_objects);
-     for (; i>0; i--) {
-	  wid = GTK_WIDGET(list_object_get(mainwindow_objects,i-1));
-	  geometry_stack_push(GTK_WINDOW(wid),NULL,&window_geometry_stack);
-	  gtk_window_destroy(GTK_WINDOW(wid));
+	  return;
      }
+     for (l=mainwindow_objects->list; l!=NULL; l=l->next)
+	  g_clear_weak_pointer(&MAINWINDOW(l->data)->discarded);
+     exit_next(NULL);
 }
 
 static void edit_undo(GSimpleAction *action, GVariant *parameter,
@@ -1381,7 +1532,7 @@ static void effects_mixchannels(GSimpleAction *action, GVariant *parameter,
      Mainwindow *w = MAINWINDOW(user_data);
      player_stop();
      if (w->doc->chunk->format.channels == 1)
-	  user_info(_("There already is only one channel!"));
+	  tell_user(w,_("There already is only one channel!"));
      else {
 	  c = chunk_onechannel(w->doc->chunk,dither_editing,w->statusbar);
 	  if (c) document_update(w->doc,c,0,0);
@@ -1660,7 +1811,7 @@ static void edit_record(GSimpleAction *action, GVariant *parameter,
 		     "This means the recording may be damaged. The "
 		     "locations where the overruns happened have been "
 		     "indicated with markers.",noverruns);
-	       user_warning(str);
+	       tell_user(wnd,str);
 	       g_free(str);
 	  }
      }
@@ -1769,23 +1920,30 @@ static void view_bufpos(GSimpleAction *action, GVariant *value,
      gtk_widget_queue_draw(GTK_WIDGET(w->view));
 }
 
+static void insertsilence_answered(const gfloat *f, gpointer user_data)
+{
+     struct question *q = user_data;
+     Document *d = q->doc;
+     off_t cp;
+     Chunk *c,*nc;
+     if (f != NULL && *f > 0.0 && question_valid(q)) {
+	  /* Playback moves the cursor while the dialog is open */
+	  cp = MIN(q->cursorpos,d->chunk->length);
+	  c = chunk_new_silent(&(d->chunk->format),*f);
+	  nc = chunk_insert(d->chunk, c, cp);
+	  document_update_select(d, nc, cp, c->length, cp, cp + c->length);
+	  object_sink(c);
+     }
+     question_free(q);
+}
+
 static void edit_insertsilence(GSimpleAction *action, GVariant *parameter,
 			       gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
-     gfloat f;
-     off_t cp;
-     Chunk *c,*nc;
-     /* Playback moves the cursor while the dialog is open */
-     cp = w->doc->cursorpos;
-     if (user_input_float(_("Seconds of silence: "),_("Insert Silence"),0.0,
-			  GTK_WINDOW(w),&f)) 
-	  return;
-     if (f<=0.0) return;
-     c = chunk_new_silent(&(w->doc->chunk->format),f);
-     nc = chunk_insert(w->doc->chunk, c, cp);
-     document_update_select(w->doc, nc, cp, c->length, cp, cp + c->length);
-     object_sink(c);
+     struct question *q = question_new(w);
+     ask_number(GTK_WINDOW(w),_("Seconds of silence: "),_("Insert Silence"),
+		0.0,w->cancellable,insertsilence_answered,q);
 }
 
 static void edit_clearclipboard(GSimpleAction *action, GVariant *parameter,
@@ -1827,21 +1985,27 @@ static void effects_normalize(GSimpleAction *action, GVariant *parameter,
 		       TRUE,NULL);
 }
 
+static void normalizeto_answered(const gfloat *f, gpointer user_data)
+{
+     struct question *q = user_data;
+     gfloat val;
+     if (f != NULL && question_valid(q)) {
+	  val = *f;
+	  if (!document_apply_cb(q->doc,effects_normalize_proc,TRUE,&val))
+	       inifile_set_gfloat("lastNormLevel",val);
+     }
+     question_free(q);
+}
+
 static void effects_normalizeto(GSimpleAction *action, GVariant *parameter,
 				gpointer user_data)
 {
-     gboolean b;
-     gfloat val;
-     val = inifile_get_gfloat("lastNormLevel",1.0);
-     b = user_input_float(_("Level: "),_("Normalize to..."),val,
-			  GTK_WINDOW(user_data),&val);
-     if (b) return;
-     b = document_apply_cb(MAINWINDOW(user_data)->doc,effects_normalize_proc,
-			   TRUE,&val);
-     if (b) return;
-     inifile_set_gfloat("lastNormLevel",val);    
+     Mainwindow *w = MAINWINDOW(user_data);
+     struct question *q = question_new(w);
+     ask_number(GTK_WINDOW(w),_("Level: "),_("Normalize to..."),
+		inifile_get_gfloat("lastNormLevel",1.0),w->cancellable,
+		normalizeto_answered,q);
 }
-
 
 static void effects_pipe(GSimpleAction *action, GVariant *parameter,
 			 gpointer user_data)
