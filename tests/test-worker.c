@@ -436,6 +436,46 @@ static void test_document_failure(void)
      assert_clean();
 }
 
+static gint lock_count,lock_stop;
+
+/* Like reading from a slow disk without a break */
+static Chunk *lock_proc(StatusBar *bar, gpointer ds)
+{
+     while (!g_atomic_int_get(&lock_stop)) {
+	  datasource_lock(ds);
+	  datasource_lock(ds);
+	  g_atomic_int_inc(&lock_count);
+	  g_usleep(1000);
+	  datasource_unlock(ds);
+	  datasource_unlock(ds);
+     }
+     return NULL;
+}
+
+static void lock_done(Chunk *result, gpointer ds)
+{
+     g_object_unref(ds);
+     done_count++;
+}
+
+/* The main thread gets the lock of a source soon, so that playback has no gaps */
+static void test_fair_lock(void)
+{
+     Datasource *ds = g_object_ref_sink(g_object_new(datasource_get_type(),NULL));
+     gint i;
+     done_count = 0;
+     worker_run(NULL,lock_proc,lock_done,ds);
+     while (g_atomic_int_get(&lock_count) == 0) g_usleep(100);
+     for (i=0; i<100; i++) {
+	  datasource_lock(ds);
+	  datasource_unlock(ds);
+     }
+     g_assert_cmpint(g_atomic_int_get(&lock_count),<,1000);
+     g_atomic_int_set(&lock_stop,1);
+     wait_done();
+     assert_clean();
+}
+
 static void test_document_save(void)
 {
      Document *d = new_document(TRUE), *e;
@@ -507,6 +547,7 @@ int main(int argc, char **argv)
      g_test_add_func("/worker/result",test_result);
      g_test_add_func("/worker/quit-kept",test_quit_kept);
      g_test_add_func("/worker/document-save",test_document_save);
+     g_test_add_func("/worker/fair-lock",test_fair_lock);
      g_test_add_func("/worker/cancel",test_cancel);
      g_test_add_func("/worker/question",test_question);
      g_test_add_func("/worker/quit",test_quit);
