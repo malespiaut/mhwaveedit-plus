@@ -197,6 +197,7 @@ static void document_set_filename(Document *d, gchar *filename,
      guint i=0;
      GList *l;
      Document *x;
+     g_autofree gchar *name = NULL;
      if ((filename == d->filename && filename != NULL) || 
 	 (d->filename != NULL && filename != NULL && 
 	  !strcmp(d->filename,filename)))
@@ -216,11 +217,11 @@ static void document_set_filename(Document *d, gchar *filename,
 	       if (x->title_serial > i) i=x->title_serial;
 	  }
 	  d->title_serial = i+1;
+	  name = display_filename(namepart(d->filename));
 	  if (d->title_serial > 1)
-	       d->titlename = g_strdup_printf("%s #%d",namepart(d->filename),
-					      d->title_serial);
+	       d->titlename = g_strdup_printf("%s #%d",name,d->title_serial);
 	  else
-	       d->titlename = g_strdup(namepart(d->filename));
+	       d->titlename = g_strdup(name);
      }
      if (do_notify)
 	  list_object_notify(document_objects,d);     

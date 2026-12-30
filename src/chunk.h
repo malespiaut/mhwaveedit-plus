@@ -529,7 +529,7 @@ gboolean chunk_parse(Chunk *chunk, chunk_parse_proc proc, gboolean allchannels,
 
 
 
-/* Calls func for each existing chunk. */
+/* Calls func for each existing chunk. It must not create or release chunks. */
 void chunk_foreach(GFunc func, gpointer user_data);
 
 gboolean clipwarn(off_t clipcount, gboolean maycancel);

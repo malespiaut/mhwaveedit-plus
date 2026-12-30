@@ -27,7 +27,9 @@
 #include "chunk.h"
 #include "coreui.h"
 
-gpointer pipe_dialog_open_pipe(gchar *command, int *fds, gboolean open_out);
+/* Runs the command with /bin/sh. If envp is NULL, it gets our environment. */
+gpointer pipe_dialog_open_pipe(gchar *command, gchar **envp, int *fds, 
+			       gboolean open_out);
 gboolean pipe_dialog_error_check(gpointer handle);
 /* Returns TRUE if the command failed */
 gboolean pipe_dialog_close(gpointer handle);
@@ -38,8 +40,8 @@ void pipe_dialog_kill(gpointer handle);
 Chunk *pipe_dialog_pipe_chunk(Chunk *chunk, gchar *command, gboolean sendwav, 
 			      int dither_mode, StatusBar *bar, 
 			      off_t *clipcount);
-gboolean pipe_dialog_send_chunk(Chunk *chunk, gchar *command, gboolean sendwav,
-				int dither_mode, StatusBar *bar, 
-				off_t *clipcount);
+gboolean pipe_dialog_send_chunk(Chunk *chunk, gchar *command, gchar **envp,
+				gboolean sendwav, int dither_mode, 
+				StatusBar *bar, off_t *clipcount);
 
 #endif

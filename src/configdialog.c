@@ -285,10 +285,11 @@ static void colors_click(GtkButton *button, gpointer user_data)
 static void tempdir_list_append(ConfigDialog *cd, gchar *dir)
 {
      gchar *c;
+     g_autofree gchar *name = display_filename(dir);
      if (try_tempdir(dir))
-	  text_list_append(cd->tempdirs,dir,g_strdup(dir));
+	  text_list_append(cd->tempdirs,name,g_strdup(dir));
      else {
-	  c = g_strdup_printf(_("%s (not available)"),dir);
+	  c = g_strdup_printf(_("%s (not available)"),name);
 	  text_list_append(cd->tempdirs,c,g_strdup(dir));
 	  g_free(c);
      }

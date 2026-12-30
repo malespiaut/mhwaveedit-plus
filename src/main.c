@@ -22,9 +22,7 @@
 #include <config.h>
 
 #include <stdlib.h>
-#include <unistd.h>
 #include <string.h>
-#include <errno.h>
 #include <locale.h>
 #include <signal.h>
 #include <adwaita.h>
@@ -351,21 +349,14 @@ void save_colors(void)
 
 void launch_mixer(void)
 {
-     gchar *m,*c;
-     pid_t p;
-     m = inifile_get(INI_SETTING_MIXER,INI_SETTING_MIXER_DEFAULT);
-     p = fork();
-     if (p == -1) {
-	  c = g_strdup_printf(_("Error launching mixer: fork: %s"),strerror(errno));
-	  tell_user(NULL,c);
-	  g_free(c);
-	  return;
-     }
-     if (p != 0) return;
-     close_all_files();
-     if (execl("/bin/sh","sh","-c",m,NULL) == -1) {
-	  fprintf(stderr,"mhwaveedit: execl: %s: %s\n",m,strerror(errno));
-	  _exit(1);
+     gchar *argv[] = { "/bin/sh", "sh", "-c", 
+		       inifile_get(INI_SETTING_MIXER,INI_SETTING_MIXER_DEFAULT),
+		       NULL };
+     GError *err = NULL;
+     if (!g_spawn_async(NULL,argv,NULL,G_SPAWN_FILE_AND_ARGV_ZERO | 
+			G_SPAWN_CHILD_INHERITS_STDIN,NULL,NULL,NULL,&err)) {
+	  tell_user(NULL,err->message);
+	  g_error_free(err);
      }
 }
 

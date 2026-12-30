@@ -23,6 +23,12 @@
 
 #include <time.h>
 
+#ifdef __SANITIZE_THREAD__
+#include <dlfcn.h>
+#include <sanitizer/tsan_interface.h>
+#include "datasource.h"
+#endif
+
 #include "coreui.h"
 #include "sound.h"
 #include "stubs.h"
@@ -51,12 +57,93 @@ gint64 g_get_monotonic_time(void)
      return ts.tv_sec*(gint64)G_USEC_PER_SEC + ts.tv_nsec/1000;
 }
 
+#ifdef __SANITIZE_THREAD__
+/* ThreadSanitizer doesn't see what these do inside GLib, unless GLib is built
+ * with it as well, and would report everything they protect. GRecMutex needs
+ * nothing, since it uses pthread_mutex_lock (glib/gthread-posix.c). */
+
+#define REAL(func) \
+     static typeof(func) *real; \
+     if (g_atomic_pointer_get(&real) == NULL) \
+	  g_atomic_pointer_set(&real,(typeof(func) *)dlsym(RTLD_NEXT,#func));
+
+void g_mutex_lock(GMutex *mutex)
+{
+     REAL(g_mutex_lock)
+     real(mutex);
+     __tsan_acquire(mutex);
+}
+
+void g_mutex_unlock(GMutex *mutex)
+{
+     REAL(g_mutex_unlock)
+     __tsan_release(mutex);
+     real(mutex);
+}
+
+gboolean (g_once_init_enter)(volatile void *location)
+{
+     gboolean b;
+     REAL(g_once_init_enter)
+     b = real(location);
+     __tsan_acquire((void *)location);
+     return b;
+}
+
+void (g_once_init_leave)(volatile void *location, gsize result)
+{
+     REAL(g_once_init_leave)
+     __tsan_release((void *)location);
+     real(location,result);
+}
+
+gpointer (g_object_ref_sink)(gpointer object)
+{
+     REAL(g_object_ref_sink)
+     __tsan_release(object);
+     return real(object);
+}
+
+gboolean g_object_is_floating(gpointer object)
+{
+     gboolean b;
+     REAL(g_object_is_floating)
+     b = real(object);
+     __tsan_acquire(object);
+     return b;
+}
+
+/* The atomic operations here are visible, unlike those in GLib */
+void g_object_unref(gpointer object)
+{
+     gint *count = (gint *)&((GObject *)object)->ref_count;
+     gint i = g_atomic_int_get(count);
+     REAL(g_object_unref)
+     while (i > 1)
+	  if (g_atomic_int_compare_and_exchange_full(count,i,i-1,&i)) return;
+     real(object);
+}
+
+/* Only a source that is about to be freed calls this. Another thread may have
+ * had a reference to it for a moment (see datasource_backup_unlink). */
+void g_rec_mutex_clear(GRecMutex *mutex)
+{
+     Datasource *ds = (Datasource *)((gchar *)mutex - 
+				     G_STRUCT_OFFSET(Datasource,lock));
+     REAL(g_rec_mutex_clear)
+     g_atomic_int_get((gint *)&((GObject *)ds)->ref_count);
+     real(mutex);
+}
+#endif
+
 /* ---- coreui.h ---- */
 
-gboolean um_use_gtk = FALSE;
+_Thread_local gboolean um_use_gtk = FALSE;
 
 static void message(const char *msg)
 {
+     /* GTK shows nothing else */
+     g_assert_true(g_utf8_validate(msg,-1,NULL));
      g_test_message("%s",msg);
      g_strlcpy(stub_message,msg,sizeof(stub_message));
      stub_message_count++;

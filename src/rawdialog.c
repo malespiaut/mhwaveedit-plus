@@ -23,6 +23,7 @@
 
 #include <gtk/gtk.h>
 #include "um.h"
+#include "efile.h"
 #include "inifile.h"
 #include "formatselector.h"
 #include "spin.h"
@@ -77,8 +78,9 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
      set_margins(a,5,5);
      gtk_window_set_child(GTK_WINDOW(w),a);
+     g_autofree gchar *name = display_filename(filename);
      ch = g_strdup_printf(_("The format of file '%s' could not be recognized.\n\n"
-			  "Please specify the sample format below."),filename);
+			  "Please specify the sample format below."),name);
      b = gtk_label_new(ch);
      gtk_label_set_wrap(GTK_LABEL(b),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(b),60);
