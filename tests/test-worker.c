@@ -382,7 +382,7 @@ static void test_document(void)
 	  wait_done();
 	  g_assert_cmpint(result,==,1);
 	  if (i == 1) {
-	       g_assert_false(document_apply_cb(e,halve_sync,TRUE,NULL));
+	       g_assert_false(run_document(e,halve_sync,NULL));
 	       b1 = contents(d->chunk);
 	       b2 = contents(e->chunk);
 	       g_assert_cmpmem(g_bytes_get_data(b1,NULL),g_bytes_get_size(b1),

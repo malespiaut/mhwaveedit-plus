@@ -40,7 +40,7 @@ solved by other means, for example forking, non-blocking IO, select
 calls, and/or clever coding. Some sound drivers use threads though.
 
 The user interface, the player and the sound drivers run on the main thread. 
-Long operations on a document should run in a worker thread, see below. 
+Long operations on a document run in a worker thread, see below. 
 Several threads can use the same Chunk or Datasource object at once, and each 
 can load, save and filter audio, with these rules:
 - Each Datasource has a lock (see datasource.h). If more than one lock is 
@@ -55,15 +55,18 @@ can load, save and filter audio, with these rules:
 - A loop that waits for a program calls status_bar_progress() and then sleeps or 
   polls for at most PIPE_WAIT_US (see pipe.h), so that Cancel works even if the 
   program does nothing.
-These parts still work only on the main thread:
-- LADSPA effects. They use global variables, and call setlocale(), which changes 
-  the locale of all threads.
-- Everything that uses GTK, and changes to documents. The functions in coreui.h 
-  are the exception: an operation in a worker thread can call them. Messages from
-  other threads go to standard error (see um_use_gtk).
+- Don't call setlocale(). Some LADSPA plugins do it, so ladspacore.c sets 
+  LC_NUMERIC back afterwards, and the main thread has a locale of its own (see 
+  uselocale() in main.c).
+- Everything that uses GTK, and changes to documents, must be in the main thread.
+  The functions in coreui.h are the exception: an operation in a worker thread 
+  can call them. Messages from other threads go to standard error (see 
+  um_use_gtk).
 
 worker.h runs one operation at a time in a worker thread. The usual way to use it 
-is document_apply(), or document_run() if the operation is not a chunk_filter():
+is document_apply(), or document_run() if the operation is not a chunk_filter(). 
+Effect panels use effect_dialog_run(), and files are opened and saved with 
+document_load() and document_save(). Things to keep in mind:
 - Read the widgets before the start. The function that runs in the worker must not
   touch them. It can read settings: inifile.c has a lock, and variables such as 
   dither_editing only change in the Preferences window, which is blocked during an
@@ -78,16 +81,15 @@ is document_apply(), or document_run() if the operation is not a chunk_filter():
   answer is MR_CANCEL.
 - During an operation the window is modal and insensitive, and its commands are 
   blocked (see commands.c).
-document_apply_cb() still runs in the main thread, for the operations that have 
-not been changed yet.
+- worker_quit() cancels the operation when the program ends. An operation that
+  must be finished first calls worker_keep(), as saving does.
 
 The timers, sound driver events and background work in mainloop.h are GSources 
 in the default GLib main context, next to the events of GTK. Their priorities 
 decide which activity runs first. The AdwApplication in main.c runs the context 
 until g_application_quit() is called. mainloop() runs one iteration of the context 
-and is used to wait inside a function, for example for the answer to a question 
-from an operation that runs in the main thread. The user interface itself doesn't 
-wait like that, see below.
+and is used to wait inside a function, for example for the answer to an error 
+message from the player or a sound driver. New code shouldn't wait like that.
 
 -- File handling --
 
@@ -145,19 +147,18 @@ again. The undo history is not stored. Things to keep in mind:
   such as an unfinished recording, are opened as documents of their own.
 
 When the desktop session ends, GTK calls g_application_quit() while the windows
-are open. shutdown_app() in main.c cancels an operation in the worker thread and
-turns an unfinished recording into a document. If any document is unsaved,
-session_suspend() keeps the session file and all temporary files, as after a
-crash. An unfinished File > Exit counts as cancelled, so documents that the user
-has just discarded are kept too. The name of the session file then ends with
-"s", which means that no running process is using it. Then the windows are
-closed without questions, so the check for forgotten chunks at the end works as
-usual.
+are open. shutdown_app() in main.c cancels an operation in the worker thread (but
+a file that is being saved is finished first) and turns an unfinished recording
+into a document. If any document is unsaved, session_suspend() keeps the session
+file and all temporary files, as after a crash. An unfinished File > Exit counts
+as cancelled, so documents that the user has just discarded are kept too. The
+name of the session file then ends with "s", which means that no running process
+is using it. Then the windows are closed without questions, so the check for
+forgotten chunks at the end works as usual.
 document_is_unsaved() decides what closing asks to save, what is kept, and when
-the desktop is told that there are unsaved changes (see update_inhibit). A
-question from an operation in the main thread still has to be answered before
-the program ends. If the desktop kills the program instead, the next start
-recovers the documents as after any other crash.
+the desktop is told that there are unsaved changes (see update_inhibit). If the
+desktop kills the program instead, the next start recovers the documents as after
+any other crash.
 
 -- Sound handling --
 

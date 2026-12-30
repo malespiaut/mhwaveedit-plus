@@ -195,20 +195,6 @@ void document_apply(Document *d, chunk_filter_proc proc,
 		    gboolean convert, gchar *title, DocumentDone done, 
 		    gpointer user_data);
 
-/* Applies a function to the selection (or to the whole file if nothing selected),
- * but just parses the data, doesn't change it. Returns
- * TRUE if it stopped early: proc returned TRUE, a read error or Esc. */
-gboolean document_parse(Document *d, chunk_parse_proc proc, 
-			gboolean allchannels, gboolean convert, gchar *title);
-
-/* Call a procedure with a chunk representing the selection (or the whole
- * file if nothing selected). The returned Chunk from the procedure will
- * replace the selection. 
- */
-gboolean document_apply_cb(Document *d, document_apply_proc proc, 
-			   gboolean selection_only, gpointer user_data);
-
-
 
 
 void document_set_followmode(Document *d, gboolean followmode);

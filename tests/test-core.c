@@ -2062,7 +2062,7 @@ static void test_read_error(void)
 	  for (j=0; j<G_N_ELEMENTS(procs); j++) {
 	       g_test_message("%s, command %u",names[i],j);
 	       g_assert_cmpint(stub_message_count,==,0);
-	       g_assert_true(document_apply_cb(d,procs[j],TRUE,good));
+	       g_assert_true(run_document(d,procs[j],good));
 	       g_assert_cmpint(stub_message_count,>,0);
 	       stub_message_count = 0;
 	       g_assert_true(d->chunk == bad);

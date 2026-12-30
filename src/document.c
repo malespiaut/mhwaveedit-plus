@@ -618,42 +618,6 @@ void document_apply(Document *d, chunk_filter_proc proc,
      document_run(d,filter_proc,TRUE,filter_done,f);
 }
 
-gboolean document_parse(Document *d, chunk_parse_proc proc, 
-			gboolean allchannels, gboolean convert, gchar *title)
-{
-     Chunk *c;
-     gboolean b;
-     if ((d->selstart == d->selend) ||
-	 (d->selstart==0 && d->selend >= d->chunk->length)) {
-	  /* procstart(w); */
-	  b = chunk_parse(d->chunk,proc,allchannels,convert,
-			  dither_editing,d->bar,title,0,FALSE);
-	  /* procend(w); */
-     } else {
-	  c = chunk_get_part(d->chunk,d->selstart,
-			     d->selend - d->selstart);
-	  /* procstart(w); */
-	  b = chunk_parse(c,proc,allchannels,convert,dither_editing,
-			  d->bar,title,0,FALSE);
-	  /* procend(w); */
-	  object_sink(c);
-     }
-     return b;
-}
-
-
-gboolean document_apply_cb(Document *d, document_apply_proc proc, 
-			   gboolean selection_only, gpointer user_data)
-{
-     off_t start;
-     Chunk *p = get_part(d,selection_only,&start);
-     Chunk *r = proc( p, d->bar, user_data );
-     if (r) replace_part(d,start,p->length,r);
-     g_object_unref(p);
-     return r == NULL;
-}
-
-
 static void document_set_cursor_main(Document *d, off_t cursorpos, 
 				     gboolean playslave, gboolean running,
 				     off_t bufpos)
