@@ -82,9 +82,6 @@
 
 void byteswap(void *buffer, int element_size, int buffer_size);
 
-int timeval_subtract(GTimeVal *result, GTimeVal *x, GTimeVal *y);
-float timeval_divide(GTimeVal *x, GTimeVal *y);
-void timeval_divide_float(GTimeVal *result, GTimeVal *x, gfloat y);
 
 gboolean free2(gpointer key, gpointer value, gpointer user_data);
 

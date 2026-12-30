@@ -93,33 +93,27 @@ GtkWidget *vu_meter_new(gfloat value)
      v = g_object_new(vu_meter_get_type(),NULL);
      v->value = value;
      v->goal = value;
-     g_get_current_time(&(v->valuetime));
+     v->valuetime = g_get_monotonic_time();
      return GTK_WIDGET(v);
 }
 
-static void vu_meter_update_value_real(VuMeter *v, GTimeVal *tv)
+static void vu_meter_update_value_real(VuMeter *v)
 {
-     GTimeVal diff;
-     float f;
-     timeval_subtract(&diff,tv,&(v->valuetime));
-     f = ((float)diff.tv_usec) / 1000000.0 + ((float)diff.tv_sec);
+     gint64 t = g_get_monotonic_time();
+     float f = (t - v->valuetime) / 1000000.0;
      v->value = v->value + (v->goal - v->value)*(1-exp(-f*10.0));
-     memcpy(&(v->valuetime),tv,sizeof(GTimeVal));
+     v->valuetime = t;
 }
 
 void vu_meter_update(VuMeter *v)
 {
-     GTimeVal tv;
-     g_get_current_time(&tv);
-     vu_meter_update_value_real(v,&tv);
+     vu_meter_update_value_real(v);
      gtk_widget_queue_draw(GTK_WIDGET(v));
 }
 
 void vu_meter_set_value(VuMeter *v, gfloat value)
 {
-     GTimeVal tv;
-     g_get_current_time(&tv);
-     vu_meter_update_value_real(v,&tv);
+     vu_meter_update_value_real(v);
      v->goal = value;
      if (value > v->value) v->value = value;
      gtk_widget_queue_draw(GTK_WIDGET(v));

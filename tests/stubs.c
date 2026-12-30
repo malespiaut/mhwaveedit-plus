@@ -21,6 +21,8 @@
 
 #include <config.h>
 
+#include <time.h>
+
 #include "coreui.h"
 #include "sound.h"
 #include "stubs.h"
@@ -39,11 +41,12 @@ gint64 stub_time = 0;
 /* ---- GLib ---- */
 
 /* The core gets this one instead of GLib's */
-void g_get_current_time(GTimeVal *result)
+gint64 g_get_monotonic_time(void)
 {
-     gint64 t = (stub_time != 0) ? stub_time : g_get_real_time();
-     result->tv_sec = t / G_USEC_PER_SEC;
-     result->tv_usec = t % G_USEC_PER_SEC;
+     struct timespec ts;
+     if (stub_time != 0) return stub_time;
+     clock_gettime(CLOCK_MONOTONIC,&ts);
+     return ts.tv_sec*(gint64)G_USEC_PER_SEC + ts.tv_nsec/1000;
 }
 
 /* ---- coreui.h ---- */
