@@ -100,6 +100,7 @@ static void alsa_show_preferences(void)
      g_object_set_data(G_OBJECT(a),"eventtb",c);     
      c = button_row_new();
      gtk_widget_set_vexpand(c,TRUE);
+     gtk_widget_set_valign(c,GTK_ALIGN_CENTER);
      set_margins(c,0,5);
      gtk_grid_attach(GTK_GRID(b),c,0,3,2,1);
      d = gtk_button_new_with_label(_("OK"));
