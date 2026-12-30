@@ -756,7 +756,7 @@ static void effect_browser_init(EffectBrowser *eb)
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(b11),
 					 GTK_SHADOW_IN);
-     gtk_container_add(GTK_CONTAINER(b11),b11w);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(b11),b11w);
      /* Under X11, GTK 3 cuts off a popover at the edge of the window */
      gtk_widget_get_preferred_height(gtk_bin_get_child(GTK_BIN(eb->popup)),NULL,
 				     &h);
@@ -789,7 +789,7 @@ static void effect_browser_init(EffectBrowser *eb)
      b21 = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b21),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
-     gtk_container_add(GTK_CONTAINER(b21),b21w);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(b21),b21w);
   
      b22 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
 

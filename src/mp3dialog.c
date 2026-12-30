@@ -125,7 +125,7 @@ gpointer mp3_get_settings(void)
      g_signal_connect_swapped(a,"destroy",G_CALLBACK(set_flag),
 			      &(mp3_get_settings_data.destroyed_flag));
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      set_margins(b,6,6);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,6);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
@@ -169,10 +169,10 @@ gpointer mp3_get_settings(void)
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(set_flag),
 			      &(mp3_get_settings_data.ok_flag));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
      gtk_window_present(GTK_WINDOW(a));

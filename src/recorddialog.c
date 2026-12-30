@@ -523,7 +523,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      set_margins(b,10,10);
      gtk_container_add(GTK_CONTAINER(a),b);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,6);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
      gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
      e = GTK_WIDGET(other_dialog.fs);
@@ -541,7 +541,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      c = gtk_label_new(_("To add this format to the presets, enter a name "
 		       "below. Otherwise, leave it blank."));
      gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);     
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      */
      e = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
      /* Otherwise the children below make the whole column expand */
@@ -549,10 +549,10 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      gtk_box_pack_end(GTK_BOX(d),e,FALSE,FALSE,0);
      f = gtk_label_new(_("Name :"));
      gtk_widget_set_hexpand(f,TRUE);
-     gtk_container_add(GTK_CONTAINER(e),f);
+     gtk_box_append(GTK_BOX(e),f);
      f = GTK_WIDGET(other_dialog.name_entry);
      gtk_widget_set_hexpand(f,TRUE);
-     gtk_container_add(GTK_CONTAINER(e),f);
+     gtk_box_append(GTK_BOX(e),f);
      e = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_pack_end(GTK_BOX(d),e,FALSE,FALSE,0);
      d = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
@@ -569,11 +569,11 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(e),GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
      gtk_widget_set_vexpand(e,TRUE);
-     gtk_container_add(GTK_CONTAINER(d),e);
+     gtk_box_append(GTK_BOX(d),e);
 
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(e),GTK_SHADOW_IN);
      f = GTK_WIDGET(other_dialog.preset_list);
-     gtk_container_add(GTK_CONTAINER(e),f);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(e),f);
 
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
@@ -586,20 +586,20 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 				 (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Return, 0, 
 				 (GtkAccelFlags) 0);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      g_signal_connect(d,"clicked",G_CALLBACK(other_dialog_ok),rd);
      d = gtk_button_new_with_label(_("Add/Update preset"));
      gtk_widget_set_sensitive(d,FALSE);
      gtk_widget_get_preferred_size(d,&req,NULL);
      gtk_widget_set_size_request(d,req.width,req.height);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      g_signal_connect(d,"clicked",G_CALLBACK(other_dialog_addpreset),rd);
      other_dialog.set_button_button = GTK_BUTTON(d);
      other_dialog.set_button_label = GTK_LABEL(gtk_bin_get_child(GTK_BIN(d)));
      d = gtk_button_new_with_label(_("Close"));
      gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
-     gtk_container_add(GTK_CONTAINER(c),d );
+     gtk_box_append(GTK_BOX(c),d);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_window_add_accel_group(GTK_WINDOW (a), ag);
 
@@ -878,7 +878,7 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      set_margins(c,5,5);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_frame_set_child(GTK_FRAME(b),c);
      d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
      e = gtk_label_new(_("Sample format: "));
@@ -956,22 +956,22 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_widget_set_sensitive(c,FALSE);
      g_signal_connect(c,"clicked",G_CALLBACK(record_dialog_start),obj);
      obj->record_button = GTK_WIDGET(c);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
 
      c = gtk_button_new_with_label(_("Reset max peaks"));
      gtk_widget_set_sensitive(c,FALSE);
      g_signal_connect(c,"clicked", G_CALLBACK(reset_peaks),obj);
      obj->reset_button = GTK_WIDGET(c);
-     gtk_container_add(GTK_CONTAINER(b),c);     
+     gtk_box_append(GTK_BOX(b),c);     
 
      c = gtk_button_new_with_label(_("Launch mixer"));
      g_signal_connect(c,"clicked",G_CALLBACK(launch_mixer),NULL);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Close"));
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
      g_signal_connect(c,"clicked",G_CALLBACK(record_dialog_close),obj);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      obj->close_button = c;
 
      gtk_window_add_accel_group(GTK_WINDOW (obj), ag);

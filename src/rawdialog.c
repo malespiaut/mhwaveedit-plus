@@ -76,7 +76,7 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      g_signal_connect(w,"destroy",G_CALLBACK(rawdialog_destroy),NULL);
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
      set_margins(a,5,5);
-     gtk_container_add(GTK_CONTAINER(w),a);
+     gtk_window_set_child(GTK_WINDOW(w),a);
      ch = g_strdup_printf(_("The format of file '%s' could not be recognized.\n\n"
 			  "Please specify the sample format below."),filename);
      b = gtk_label_new(ch);
@@ -88,25 +88,25 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      b = format_selector_new(TRUE);
      fs = FORMAT_SELECTOR(b);
      format_selector_set(fs,&fmt);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_box_append(GTK_BOX(a),b);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new(_("Header bytes: "));
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = intbox_new(inifile_get_guint32("rawDialog_offset",0));
      offset_box = INTBOX(c);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_box_append(GTK_BOX(a),b);
      b = button_row_new();
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_button_new_with_label(_("OK"));
      g_signal_connect(c,"clicked",G_CALLBACK(rawdialog_ok),NULL);
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),w);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Cancel"));
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),w);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      
      gtk_window_present(GTK_WINDOW(w));
 

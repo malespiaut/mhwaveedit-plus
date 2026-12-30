@@ -204,7 +204,7 @@ void ladspa_dialog_setup(EffectDialog *ed)
 	  set_margins(b,0,8);
 	  gtk_grid_attach(GTK_GRID(a),b,0,3,1,1);
 	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-	  gtk_container_add(GTK_CONTAINER(b),c);
+	  gtk_frame_set_child(GTK_FRAME(b),c);
 	  set_margins(c,4,4);
 	  for (i=0; i<eff->numports[0]; i++) {
 	       prhd = eff->ports[0][i].prh.HintDescriptor;	       
@@ -294,7 +294,7 @@ void ladspa_dialog_setup(EffectDialog *ed)
 	  set_margins(b,0,8);
 	  gtk_grid_attach(GTK_GRID(a),b,0,4,1,1);
 	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-	  gtk_container_add(GTK_CONTAINER(b),c);
+	  gtk_frame_set_child(GTK_FRAME(b),c);
 	  set_margins(c,4,4);
 	  for (i=0; i<eff->numports[1]; i++) {
 	       d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
@@ -322,7 +322,7 @@ void ladspa_dialog_setup(EffectDialog *ed)
 	  set_margins(b,0,8);
 	  gtk_grid_attach(GTK_GRID(a),b,0,5+n,1,1);
 	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-	  gtk_container_add(GTK_CONTAINER(b),c);
+	  gtk_frame_set_child(GTK_FRAME(b),c);
 	  set_margins(c,4,4);
 	  for (i=0; i<eff->numports[n+2]; i++) {
 	       d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);

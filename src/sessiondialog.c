@@ -166,7 +166,7 @@ gboolean session_dialog(void)
      
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      
      c = gtk_label_new(_("Earlier sessions were found. Choose one to resume or"
 			 " start a new session."));
@@ -183,7 +183,7 @@ gboolean session_dialog(void)
      d = GTK_WIDGET(ddata.listwid);
      g_signal_connect(d,"selection_changed",
 		      G_CALLBACK(session_dialog_select),&ddata);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(c),d);
 
      c = button_row_new();
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
@@ -194,23 +194,23 @@ gboolean session_dialog(void)
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_resume_click),
 		      &ddata);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Delete selected"));
      ddata.delete_button = d;
      gtk_widget_set_sensitive(d,FALSE);
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_delete_click),
 		      &ddata);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Start new session"));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Exit"));
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_exit),&ddata);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
 
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);

@@ -1101,7 +1101,7 @@ static void pulse_preferences(void)
      g_signal_connect_swapped(a,"destroy",G_CALLBACK(g_free),up);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      d = gtk_label_new(_("Playback latency: "));
@@ -1122,9 +1122,9 @@ static void pulse_preferences(void)
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
      d = gtk_button_new_with_label(_("OK"));
      g_signal_connect(d,"clicked",G_CALLBACK(pulse_prefs_ok),up);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      gtk_window_present(GTK_WINDOW(a));
 }

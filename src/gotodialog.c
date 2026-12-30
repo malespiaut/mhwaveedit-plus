@@ -165,17 +165,17 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_box_pack_end(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_button_new_with_label(_("OK"));
      g_signal_connect(c,"clicked",G_CALLBACK(goto_dialog_ok),gd);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				 (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
 				 (GtkAccelFlags) 0);
      c = gtk_button_new_with_label(_("Apply"));
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(goto_dialog_apply),gd);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Close"));
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),gd);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
      b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);

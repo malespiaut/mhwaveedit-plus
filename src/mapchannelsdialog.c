@@ -131,10 +131,10 @@ static void map_channels_setup(EffectDialog *ed)
     
     a = gtk_label_new(_("This effect applies to the whole file, "
 			"not just the selection"));
-    gtk_container_add(GTK_CONTAINER(z),a);
+    gtk_box_append(GTK_BOX(z),a);
 
     a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-    gtk_container_add(GTK_CONTAINER(z),a);
+    gtk_box_append(GTK_BOX(z),a);
 
     b = gtk_label_new(_("Output channels: "));
     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
@@ -144,11 +144,11 @@ static void map_channels_setup(EffectDialog *ed)
     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 
     a = gtk_frame_new(_("Map"));
-    gtk_container_add(GTK_CONTAINER(z),a);
+    gtk_box_append(GTK_BOX(z),a);
 
 
     b = gtk_grid_new();
-    gtk_container_add(GTK_CONTAINER(a),b);
+    gtk_frame_set_child(GTK_FRAME(a),b);
     attach_label("x",b,1,1);
     c = gtk_label_new(_("Source"));
     set_margins(c,4,0);

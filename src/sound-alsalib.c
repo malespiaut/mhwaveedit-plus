@@ -77,7 +77,7 @@ static void alsa_show_preferences(void)
      set_dialog_parent(GTK_WINDOW(a));
      b = gtk_grid_new();
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      attach_label(_("Playback device: "),b,0,0);
      c = gtk_entry_new();
      gtk_entry_set_text(GTK_ENTRY(c),inifile_get("ALSAPlayDevice","default"));
@@ -104,10 +104,10 @@ static void alsa_show_preferences(void)
      gtk_grid_attach(GTK_GRID(b),c,0,3,2,1);
      d = gtk_button_new_with_label(_("OK"));
      g_signal_connect(d,"clicked",G_CALLBACK(alsa_prefs_ok),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);     
+     gtk_box_append(GTK_BOX(c),d);     
      gtk_window_present(GTK_WINDOW(a));
 }
 

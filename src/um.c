@@ -247,7 +247,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      for (i=0; choices[i]!=NULL; i++)
 	  text_list_append(TEXT_LIST(list),choices[i],NULL);
      text_list_set_selection(TEXT_LIST(list),def);
-     gtk_container_add(GTK_CONTAINER(a),list);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(a),list);
 
      r = run_dialog(w);
      if (r == GTK_RESPONSE_DELETE_EVENT) return -1;

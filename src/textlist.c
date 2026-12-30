@@ -110,7 +110,7 @@ void text_list_append(TextList *list, const gchar *text, gpointer data)
      GtkWidget *row = gtk_list_box_row_new();
      GtkWidget *label = gtk_label_new(text);
      gtk_label_set_xalign(GTK_LABEL(label),0);
-     gtk_container_add(GTK_CONTAINER(row),label);
+     gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row),label);
      g_object_set_data(G_OBJECT(row),"data",data);
      gtk_list_box_insert(GTK_LIST_BOX(list),row,-1);
      if (list->had_focus) gtk_widget_grab_focus(row);

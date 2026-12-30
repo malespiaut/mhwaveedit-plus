@@ -201,7 +201,7 @@ static void mhjack_preferences(void)
      g_signal_connect_swapped(a,"destroy",G_CALLBACK(g_free),dlg);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
      set_margins(b,8,8);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      d = gtk_label_new(_("Client name: "));
@@ -220,7 +220,7 @@ static void mhjack_preferences(void)
 	  gtk_widget_set_hexpand(d,TRUE);
 	  gtk_box_pack_start(GTK_BOX(c),d,FALSE,TRUE,0);
 	  e = gtk_box_new(GTK_ORIENTATION_VERTICAL,4);
-	  gtk_container_add(GTK_CONTAINER(d),e);
+	  gtk_frame_set_child(GTK_FRAME(d),e);
 	  set_margins(e,6,6);
 	  f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
 	  gtk_widget_set_vexpand(f,TRUE);
@@ -264,10 +264,10 @@ static void mhjack_preferences(void)
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
      d = gtk_button_new_with_label(_("OK"));
      g_signal_connect(d,"clicked",G_CALLBACK(mhjack_preferences_ok),dlg);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Close"));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);     
+     gtk_box_append(GTK_BOX(c),d);     
      gtk_window_present(GTK_WINDOW(a));
 }
 

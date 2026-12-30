@@ -1386,7 +1386,7 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
 
      box1 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
      set_margins (box1, 10, 10);
-     gtk_container_add (GTK_CONTAINER (window), box1);
+     gtk_window_set_child(GTK_WINDOW(window),box1);
 
      box2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
      set_margins (box2, 1, 1);
@@ -1402,12 +1402,12 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
 	set_margins (frame, 10, 10);
 
 	scrolledwindow1 = gtk_scrolled_window_new (NULL, NULL);
-	gtk_container_add (GTK_CONTAINER (frame), scrolledwindow1);
+	gtk_frame_set_child(GTK_FRAME(frame),scrolledwindow1);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow1), 
 					GTK_POLICY_NEVER, GTK_POLICY_ALWAYS);
 
 	viewport1 = gtk_viewport_new (NULL, NULL);
-	gtk_container_add (GTK_CONTAINER (scrolledwindow1), viewport1);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolledwindow1),viewport1);
 
 	c = get_help_page_contents(i);
 	label2 = gtk_label_new (c);
@@ -1469,7 +1469,7 @@ static void help_about(GSimpleAction *action, GVariant *parameter,
      set_dialog_parent(GTK_WINDOW(a));
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,10);
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_label_new(PROGRAM_VERSION_STRING);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
