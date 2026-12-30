@@ -250,3 +250,8 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      gtk_widget_destroy(w);
      return r == GTK_RESPONSE_OK ? i : -1;
 }
+
+void give_controller(GtkWidget *widget, gpointer controller)
+{
+     g_object_weak_ref(G_OBJECT(widget),(GWeakNotify)g_object_unref,controller);
+}

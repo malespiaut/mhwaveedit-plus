@@ -500,20 +500,21 @@ static void edit_playselection(GSimpleAction *action, GVariant *parameter,
 static void edit_stop(GSimpleAction *action, GVariant *parameter,
 		      gpointer user_data);
 
-static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
+static gboolean mainwindow_keypress(GtkEventControllerKey *controller, 
+				    guint keyval, guint keycode,
+				    GdkModifierType state, gpointer user_data)
 {     
-     Mainwindow *w = MAINWINDOW(widget);
+     Mainwindow *w = MAINWINDOW(user_data);
      off_t o;
-     /* printf("%d\n",event->keyval); */
+     /* printf("%d\n",keyval); */
      if (!w->sensitive) {
-	  if (event->keyval == GDK_KEY_Escape) 
+	  if (keyval == GDK_KEY_Escape) 
 	       status_bar_break_progress(w->statusbar);
 	  return TRUE;
      }
-     if (w->doc == NULL) 
-          return GTK_WIDGET_CLASS(mainwindow_parent_class)->key_press_event(widget,event);
-     if ((event->state & GDK_CONTROL_MASK))
-	  switch (event->keyval) {
+     if (w->doc == NULL) return FALSE;
+     if ((state & GDK_CONTROL_MASK))
+	  switch (keyval) {
 	  case GDK_KEY_0: mainwindow_toggle_mark(w,"0"); return TRUE;
 	  case GDK_KEY_1: mainwindow_toggle_mark(w,"1"); return TRUE;
 	  case GDK_KEY_2: mainwindow_toggle_mark(w,"2"); return TRUE;
@@ -549,7 +550,7 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 	       document_set_cursor(w->doc,o);
 	  }
      else 
-	  switch (event->keyval) {	       
+	  switch (keyval) {	       
 	  case GDK_KEY_0: mainwindow_goto_mark(w,"0"); return TRUE;
 	  case GDK_KEY_1: mainwindow_goto_mark(w,"1"); return TRUE;
 	  case GDK_KEY_2: mainwindow_goto_mark(w,"2"); return TRUE;
@@ -563,23 +564,23 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 	  case GDK_KEY_plus:
 	  case GDK_KEY_KP_Add:
 	  case GDK_KEY_equal:
-	       view_zoomin(NULL,NULL,widget); return TRUE;
+	       view_zoomin(NULL,NULL,w); return TRUE;
 	  case GDK_KEY_Down:
 	  case GDK_KEY_KP_Down:
 	       document_zoom(w->doc,2.0,FALSE); return TRUE;
 	  case GDK_KEY_minus:
 	  case GDK_KEY_KP_Subtract: 
-	       view_zoomout(NULL,NULL,widget); return TRUE;
+	       view_zoomout(NULL,NULL,w); return TRUE;
 	  case GDK_KEY_Up:
 	  case GDK_KEY_KP_Up:
 	       document_zoom(w->doc,0.5,FALSE); return TRUE;
-	  case GDK_KEY_greater: view_zoomtoselection(NULL,NULL,widget); return TRUE;
-	  case GDK_KEY_less: view_zoomall(NULL,NULL,widget); return TRUE;
-	  case GDK_KEY_comma: edit_play(NULL,NULL,widget); return TRUE;
-	  case GDK_KEY_period: edit_stop(NULL,NULL,widget); return TRUE;
-	  case GDK_KEY_slash: edit_playselection(NULL,NULL,widget); return TRUE;
+	  case GDK_KEY_greater: view_zoomtoselection(NULL,NULL,w); return TRUE;
+	  case GDK_KEY_less: view_zoomall(NULL,NULL,w); return TRUE;
+	  case GDK_KEY_comma: edit_play(NULL,NULL,w); return TRUE;
+	  case GDK_KEY_period: edit_stop(NULL,NULL,w); return TRUE;
+	  case GDK_KEY_slash: edit_playselection(NULL,NULL,w); return TRUE;
 	  case GDK_KEY_space:
-	       if ((event->state & GDK_SHIFT_MASK) != 0)
+	       if ((state & GDK_SHIFT_MASK) != 0)
 		    do_play(w,0,w->doc->chunk->length,w->loopmode);
 	       else if (playing_document == w->doc) 
 		    document_stop(w->doc,w->bouncemode);
@@ -646,7 +647,7 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 			       (w->doc->viewend+w->doc->viewstart)/2);
 	       return TRUE;
 	  }
-     return GTK_WIDGET_CLASS(mainwindow_parent_class)->key_press_event(widget,event);
+     return FALSE;
 }
 
 static void urldecode(char *str)
@@ -729,7 +730,6 @@ static void mainwindow_class_init(MainwindowClass *klass)
 {
      GTK_WIDGET_CLASS(klass)->destroy = mainwindow_destroy;
      GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
-     GTK_WIDGET_CLASS(klass)->key_press_event = mainwindow_keypress;     
      GTK_WIDGET_CLASS(klass)->drag_data_received = 
 	  mainwindow_drag_data_received;
 }
@@ -2515,34 +2515,37 @@ static void mainwindow_view_double_click(ChunkView *view,
      document_set_selection(wnd->doc,o[1],o[2]);
 }
 
-static gint hzoom_scale_press(GtkWidget *widget, GdkEventButton *event, gpointer user_data)
+static void hzoom_scale_press(GtkGesture *gesture, gint n_press, gdouble x, 
+			      gdouble y, gpointer user_data)
 {
-     Mainwindow *mw = MAINWINDOW(user_data);
-     if (event->button == 3) {
-	  gtk_adjustment_set_value(mw->zoom_adj, 0);
-	  return TRUE;
-     }
-     return FALSE;
+     gtk_gesture_set_state(gesture,GTK_EVENT_SEQUENCE_CLAIMED);
+     gtk_adjustment_set_value(MAINWINDOW(user_data)->zoom_adj, 0);
 }
 
-static gint vzoom_scale_press(GtkWidget *widget, GdkEventButton *event, gpointer user_data)
+static void vzoom_scale_press(GtkGesture *gesture, gint n_press, gdouble x, 
+			      gdouble y, gpointer user_data)
 {
-     Mainwindow *mw = MAINWINDOW(user_data);
-     if (event->button == 3) {
-	  gtk_adjustment_set_value(mw->vertical_zoom_adj, 0);
-	  return TRUE;
-     }
-     return FALSE;
+     gtk_gesture_set_state(gesture,GTK_EVENT_SEQUENCE_CLAIMED);
+     gtk_adjustment_set_value(MAINWINDOW(user_data)->vertical_zoom_adj, 0);
 }
 
-static gint speed_scale_press(GtkWidget *widget, GdkEventButton *event, gpointer user_data)
+static void speed_scale_press(GtkGesture *gesture, gint n_press, gdouble x, 
+			      gdouble y, gpointer user_data)
 {
-     Mainwindow *mw = MAINWINDOW(user_data);
-     if (event->button == 3) {
-	  gtk_adjustment_set_value(mw->speed_adj, 1.0);
-	  return TRUE;
-     }
-     return FALSE;
+     gtk_gesture_set_state(gesture,GTK_EVENT_SEQUENCE_CLAIMED);
+     gtk_adjustment_set_value(MAINWINDOW(user_data)->speed_adj, 1.0);
+}
+
+static void connect_right_click(GtkWidget *scale, GCallback cb, 
+				Mainwindow *w)
+{
+     GtkGesture *gesture = gtk_gesture_multi_press_new(scale);
+     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),3);
+     /* The slider must not see the click */
+     gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(gesture),
+						GTK_PHASE_CAPTURE);
+     g_signal_connect(gesture,"pressed",cb,w);
+     give_controller(scale,gesture);
 }
 
 static void mainwindow_init(Mainwindow *obj)
@@ -2550,6 +2553,7 @@ static void mainwindow_init(Mainwindow *obj)
      GtkWidget *a,*b,*c;
      GtkRequisition req;
      GtkTargetEntry gte;
+     GtkEventController *keys;
      GdkPixbuf *icon;
      guint32 vzoom_max;
 
@@ -2561,6 +2565,12 @@ static void mainwindow_init(Mainwindow *obj)
 	  load_recent();
 	  recent_menu = g_menu_new();
      }
+
+     keys = gtk_event_controller_key_new(GTK_WIDGET(obj));
+     /* Before the focused widget, but after an open menu */
+     gtk_event_controller_set_propagation_phase(keys,GTK_PHASE_TARGET);
+     g_signal_connect(keys,"key-pressed",G_CALLBACK(mainwindow_keypress),obj);
+     give_controller(GTK_WIDGET(obj),keys);
 
      /* Ställ in datastrukturen */
      obj->view = CHUNKVIEW(chunk_view_new());
@@ -2653,21 +2663,21 @@ static void mainwindow_init(Mainwindow *obj)
 		      GTK_EXPAND|GTK_FILL|GTK_SHRINK,0,0);
 
      c = gtk_vscale_new ( obj->zoom_adj );
-     g_signal_connect(c,"button_press_event",G_CALLBACK(hzoom_scale_press),obj);
+     connect_right_click(c,G_CALLBACK(hzoom_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      gtk_table_attach(GTK_TABLE(b),c,2,3,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
      obj->hzoom_slider = c;
 
      c = gtk_vscale_new ( obj->vertical_zoom_adj );
-     g_signal_connect(c,"button_press_event",G_CALLBACK(vzoom_scale_press),obj);
+     connect_right_click(c,G_CALLBACK(vzoom_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      gtk_table_attach(GTK_TABLE(b),c,1,2,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
      obj->vzoom_slider = c;
 
      c = gtk_vscale_new ( obj->speed_adj );
-     g_signal_connect(c,"button_press_event",G_CALLBACK(speed_scale_press),obj);
+     connect_right_click(c,G_CALLBACK(speed_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),2);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      /* gtk_range_set_update_policy(GTK_RANGE(c),GTK_UPDATE_DELAYED); */
