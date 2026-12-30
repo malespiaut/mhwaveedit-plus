@@ -182,6 +182,10 @@ char *translate_strip(const char *s);
 
 void format_float(float f, char *r, int maxsz);
 
+/* Returns 0.3 for 0.3f, which is really 0.300000012. The result is always the
+ * same number as f when it is converted back to float. */
+double float_to_decimal(float f);
+
 
 /* Variables that choose dither methods. Doesn't really belong in this 
  * file, but I'm lazy.. */

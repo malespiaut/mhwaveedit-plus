@@ -71,11 +71,12 @@ static gboolean spin_parse_in_range(GtkSpinButton *spin, gdouble *value)
      return *value >= min && *value <= max;
 }
 
-/* Steps of 0.1 or 0.01 add up to something like 1e-16 instead of 0 */
+/* Steps of 0.1 or 0.01 add up to something like 1e-16 instead of 0. A LADSPA
+ * default is a computed float, whose rounding error is up to 1e-5 steps. */
 static void spin_round_zero(GtkAdjustment *adj, gpointer user_data)
 {
      if (fabs(gtk_adjustment_get_value(adj)) < 
-	 gtk_adjustment_get_step_increment(adj)*1e-8)
+	 gtk_adjustment_get_step_increment(adj)*1e-5)
 	  gtk_adjustment_set_value(adj,0.0);
 }
 
@@ -152,7 +153,8 @@ void int_spin_set(GtkSpinButton *spin, gdouble value)
 
 GtkWidget *float_spin_new(gfloat value, gdouble step)
 {
-     return spin_new(value,-G_MAXDOUBLE,G_MAXDOUBLE,step,7);
+     return spin_new(float_to_decimal(value),-G_MAXDOUBLE,G_MAXDOUBLE,
+		     step,7);
 }
 
 gfloat spin_get_float(GtkSpinButton *spin)

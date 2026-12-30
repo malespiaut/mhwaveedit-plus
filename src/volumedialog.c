@@ -81,8 +81,8 @@ static void findtop(VolumeDialog *v)
      /* Silence, or so quiet floating point data that the value is infinite */
      if (f < 100.0 || peak <= silent_float_value(&(d->chunk->format)) ||
 	 isinf(f)) f = 100.0;
-     gtk_spin_button_set_value(v->start_percent,f);
-     gtk_spin_button_set_value(v->end_percent,f);
+     gtk_spin_button_set_value(v->start_percent,float_to_decimal(f));
+     gtk_spin_button_set_value(v->end_percent,float_to_decimal(f));
 }
 
 static void volume_dialog_init(VolumeDialog *v)
