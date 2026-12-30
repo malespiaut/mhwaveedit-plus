@@ -252,6 +252,9 @@ void document_foreach_mark(Document *d,
 					gpointer user_data), 
 			   gpointer user_data);
 
+/* TRUE if closing the document must ask to save it */
+gboolean document_is_unsaved(Document *d);
+
 gboolean document_can_undo(Document *d);
 void document_undo(Document *d);
 gboolean document_can_redo(Document *d);

@@ -274,6 +274,9 @@ static inline void object_sink(gpointer obj)
 /* Returns the number of active Datasource objects */
 guint datasource_count(void);
 
+/* Set this to leave the temporary files where they are when a Datasource is freed */
+extern gboolean datasource_keep_files;
+
 /* Returns all Datasource objects with a reference to each. A floating one may not
  * be filled in yet by the thread that creates it. */
 GList *datasource_get_all(void);

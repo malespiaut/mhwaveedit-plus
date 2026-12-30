@@ -91,4 +91,7 @@ void record_dialog_open(RecordingDone done, gpointer user_data);
 /* Called when the window has been closed */
 void record_dialog_finish(RecordDialog *rd);
 
+/* Closes the window, if it is open */
+void record_dialog_close(void);
+
 #endif

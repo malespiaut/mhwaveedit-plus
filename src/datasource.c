@@ -110,6 +110,13 @@ static void datasource_init(Datasource *obj)
      obj->file_mtime = 0;
 }
 
+gboolean datasource_keep_files = FALSE;
+
+static void remove_file(gchar *filename)
+{
+     if (!datasource_keep_files) xunlink(filename);
+}
+
 static void datasource_clear(Datasource *ds)
 {
      g_assert(ds->opencount == 0);
@@ -119,7 +126,7 @@ static void datasource_clear(Datasource *ds)
 
      case DATASOURCE_TEMPFILE:
 	  if (ds->data.virtual.filename)
-	       xunlink(ds->data.virtual.filename);	  
+	       remove_file(ds->data.virtual.filename);	  
 	  /* Fall through */
 
      case DATASOURCE_VIRTUAL:
@@ -135,7 +142,7 @@ static void datasource_clear(Datasource *ds)
 	       ds->data.real = NULL;
 	  }
 	  if (ds->backup) {
-	       xunlink(ds->backup);
+	       remove_file(ds->backup);
 	       g_free(ds->backup);
 	       ds->backup = NULL;
 	  }
@@ -143,7 +150,7 @@ static void datasource_clear(Datasource *ds)
 
      case DATASOURCE_SNDFILE_TEMPORARY:
 	  if (ds->data.sndfile.filename)
-	       xunlink(ds->data.sndfile.filename);
+	       remove_file(ds->data.sndfile.filename);
 	  /* Fall through */
 
      case DATASOURCE_SNDFILE:

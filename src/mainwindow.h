@@ -78,6 +78,9 @@ void mainwindow_register_shortcuts(GtkApplication *app);
 /* Handler for the "window-removed" signal of the application */
 void mainwindow_removed(GtkApplication *app, GtkWindow *window);
 
+/* Closes the windows without asking to save. For the end of the program. */
+void mainwindow_close_all(GtkApplication *app);
+
 GtkWidget *mainwindow_new(void);
 GtkWidget *mainwindow_new_with_file(char *filename, gboolean log);
 GtkWidget *mainwindow_new_with_document(Document *d);

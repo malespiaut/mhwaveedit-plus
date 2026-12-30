@@ -43,6 +43,7 @@
 #include "gettext.h"
 #include "session.h"
 #include "sessiondialog.h"
+#include "recorddialog.h"
 
 gboolean quality_mode = TRUE;
 static gboolean ladspa = TRUE;
@@ -66,6 +67,22 @@ static int idle_work(gpointer csource, gpointer user_data)
      if (status_bar_progress_count() > 0) return 1;
      if (mainwindow_update_caches()) return 1;
      return -1;
+}
+
+/* Lets the desktop warn the user before logging out */
+static void update_inhibit(ListObject *list, gpointer item, gpointer user_data)
+{
+     static gboolean inhibited = FALSE;
+     static guint cookie = 0;
+     GtkApplication *app = user_data;
+     if (session_unsaved() == inhibited) return;
+     inhibited = !inhibited;
+     if (inhibited)
+	  cookie = gtk_application_inhibit(app,NULL,
+					   GTK_APPLICATION_INHIBIT_LOGOUT,
+					   _("There are unsaved changes"));
+     else if (cookie != 0) /* It is 0 if the desktop doesn't support it */
+	  gtk_application_uninhibit(app,cookie);
 }
 
 static void startup(GtkApplication *app, gpointer user_data)
@@ -103,6 +120,12 @@ static void startup(GtkApplication *app, gpointer user_data)
 
      mainwindow_objects = list_object_new(FALSE);
      document_objects = list_object_new(FALSE);
+     g_signal_connect(document_objects,"item-added",
+		      G_CALLBACK(update_inhibit),app);
+     g_signal_connect(document_objects,"item-removed",
+		      G_CALLBACK(update_inhibit),app);
+     g_signal_connect(document_objects,"item-notify",
+		      G_CALLBACK(update_inhibit),app);
 
      default_time_mode = inifile_get_guint32(INI_SETTING_TIME_DISPLAY,0);
      if (default_time_mode > 6) default_time_mode = 0;
@@ -143,8 +166,15 @@ static void open_files(GtkApplication *app, GFile **files, gint n_files,
      }
 }
 
+/* Normally all windows are closed already. When the desktop session ends, GTK
+ * calls g_application_quit() without asking us. */
 static void shutdown_app(GtkApplication *app, gpointer user_data)
 {
+     /* Don't wait for an answer to an error message */
+     if (gtk_application_get_windows(app) != NULL) um_use_gtk = FALSE;
+     record_dialog_close(); /* Gives the recording to a window */
+     session_suspend();
+     mainwindow_close_all(app);
      player_stop();
      if (playing_document != NULL) {
 	  g_object_unref(playing_document);
