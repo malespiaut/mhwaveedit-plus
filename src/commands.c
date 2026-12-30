@@ -62,6 +62,7 @@ GMenu *commands_menu_new(const Command *commands, guint n)
      GMenuItem *item;
      const Command *c;
      const gchar *p,*label;
+     gchar *s;
      guint i,depth;
 
      menus[0] = sections[0] = g_menu_new();
@@ -72,9 +73,14 @@ GMenu *commands_menu_new(const Command *commands, guint n)
 	  g_assert(depth < MAX_DEPTH);
 	  label = get_label(_(c->path));
 	  if (c->entry.name != NULL) {
-	       item = g_menu_item_new(label,c->entry.name);
-	       if (c->accels != NULL)
-		    g_menu_item_set_attribute(item,"accel","s",c->accels);
+	       s = g_strconcat("win.",c->entry.name,NULL);
+	       item = g_menu_item_new(label,s);
+	       g_free(s);
+	       if (c->accels != NULL) {
+		    s = g_strndup(c->accels,strcspn(c->accels," "));
+		    g_menu_item_set_attribute(item,"accel","s",s);
+		    g_free(s);
+	       }
 	       g_menu_append_item(sections[depth],item);
 	       g_object_unref(item);
 	       continue;

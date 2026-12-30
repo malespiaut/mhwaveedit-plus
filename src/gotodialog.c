@@ -158,6 +158,7 @@ static void goto_dialog_init(GotoDialog *gd)
 		       "instead of after the selected point)"));
      gtk_label_set_justify(GTK_LABEL(b),GTK_JUSTIFY_LEFT);
      gtk_label_set_line_wrap(GTK_LABEL(b),TRUE);
+     gtk_label_set_max_width_chars(GTK_LABEL(b),60);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      b = gtk_hbutton_box_new();
      gtk_button_box_set_layout(GTK_BUTTON_BOX(b),GTK_BUTTONBOX_END);

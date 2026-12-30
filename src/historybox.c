@@ -38,15 +38,19 @@ static GHashTable *history_hash = NULL; /* key=gchar* (malloc'd), value=GList* *
 
 static void history_box_init(HistoryBox *box)
 {
+     /* A list marks the current command and can scroll to the end of a long
+      * one, a menu can't. */
+     GtkCssProvider *p = gtk_css_provider_new();
+     gtk_css_provider_load_from_data(
+	  p,"* { -GtkComboBox-appears-as-list: 1; }",-1,NULL);
+     gtk_style_context_add_provider(
+	  gtk_widget_get_style_context(GTK_WIDGET(box)),GTK_STYLE_PROVIDER(p),
+	  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+     g_object_unref(p);
 }
 
 static void history_box_class_init(HistoryBoxClass *klass)
 {
-     /* A list marks the current command and can scroll to the end of a long
-      * one, a menu can't. */
-     gtk_rc_parse_string("style \"history-box\" {"
-			 " GtkComboBox::appears-as-list = 1 }"
-			 " class \"HistoryBox\" style \"history-box\"");
 }
 
 static GtkEntry *get_entry(HistoryBox *box)

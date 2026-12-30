@@ -640,7 +640,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
      }
 }
 
-static void sox_dialog_destroy(GtkObject *obj)
+static void sox_dialog_destroy(GtkWidget *obj)
 {
      SoxDialog *sd = SOX_DIALOG(obj);
      g_free(sd->fba[0]);
@@ -649,14 +649,14 @@ static void sox_dialog_destroy(GtkObject *obj)
      g_free(sd->fba[3]);
      memset(sd->fba,0,sizeof(sd->fba));
      g_free(sd->ca);
-     GTK_OBJECT_CLASS(sox_dialog_parent_class)->destroy(obj);
+     GTK_WIDGET_CLASS(sox_dialog_parent_class)->destroy(obj);
 }
 
 static void sox_dialog_class_init(SoxDialogClass *klass)
 {
      EFFECT_DIALOG_CLASS(klass)->apply = sox_dialog_apply;
      EFFECT_DIALOG_CLASS(klass)->setup = sox_dialog_browser_setup;
-     GTK_OBJECT_CLASS(klass)->destroy = sox_dialog_destroy;
+     GTK_WIDGET_CLASS(klass)->destroy = sox_dialog_destroy;
 }
 
 static void sox_dialog_init(SoxDialog *sd)

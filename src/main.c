@@ -239,10 +239,12 @@ GdkColor factory_default_colors[] = {
 };
 */
 
+/* The progress bar must stand out, and leave the text on it readable, both in
+ * light and in dark themes */
 GdkColor factory_default_colors[] = {
      { 0, 0, 0, 0 }, { 0, 29952, 50176, 27392 }, { 0, 41216, 39936, 52992 },
      { 0, 62720, 62720, 62720 }, { 0, 60160, 55552, 0 },
-     { 0, 43776, 11776, 0 }, { 0, 0xff00, 0xff00, 0xff00 },
+     { 0, 43776, 11776, 0 }, { 0, 0x3500, 0x8400, 0xe400 },
      { 0, 0x8000, 0x8000, 0x8000 }, { 0, 0x6200, 0x7c00, 0x5e00 }
 };
 
@@ -399,10 +401,8 @@ gboolean parse_geom(gchar *str, GtkAllocation *result)
 static gchar *get_geom_x(GtkWindow *window, gchar *extra)
 {
      gint x,y,width,height;
-     GdkWindow *gw = gtk_widget_get_window(GTK_WIDGET(window));
-     width = gdk_window_get_width(gw);
-     height = gdk_window_get_height(gw);
-     gdk_window_get_root_origin(gw,&x,&y);
+     gtk_window_get_position(window,&x,&y);
+     gtk_window_get_size(window,&width,&height);
      if (extra == NULL)
 	  return g_strdup_printf("%d_%d_%d_%d",x,y,width,height);
      else
@@ -494,16 +494,9 @@ gboolean geometry_stack_pop(GSList **stackp, gchar **extra, GtkWindow *wnd)
 void geometry_stack_push(GtkWindow *w, gchar *extra, GSList **stackp)
 {
      struct geometry_stack_item *all;
-     GdkWindow *gw = gtk_widget_get_window(GTK_WIDGET(w));
-     gint x,y,width,height;
      all = g_malloc(sizeof(*all));
-     width = gdk_window_get_width(gw);
-     height = gdk_window_get_height(gw);
-     gdk_window_get_root_origin(gw,&x,&y);
-     all->x = x;
-     all->y = y;
-     all->width = width;
-     all->height = height;
+     gtk_window_get_position(w,&all->x,&all->y);
+     gtk_window_get_size(w,&all->width,&all->height);
      if (extra) all->extra = g_strdup(extra);
      else all->extra = NULL;
      *stackp = g_slist_prepend(*stackp,all);

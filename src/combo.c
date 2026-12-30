@@ -30,12 +30,16 @@ static gboolean updating_flag = FALSE;
 
 G_DEFINE_TYPE(Combo,combo,GTK_TYPE_COMBO_BOX_TEXT)
 
-static void combo_size_request(GtkWidget *widget, GtkRequisition *req)
+static void combo_get_preferred_width(GtkWidget *widget, gint *minimum,
+				      gint *natural)
 {
      Combo *obj = COMBO(widget);
-     GTK_WIDGET_CLASS(combo_parent_class)->size_request(widget,req);
-     if (obj->max_request_width >= 0 && req->width > obj->max_request_width)
-	  req->width = obj->max_request_width;
+     GTK_WIDGET_CLASS(combo_parent_class)->
+	  get_preferred_width(widget,minimum,natural);
+     if (obj->max_request_width >= 0) {
+	  *minimum = MIN(*minimum,obj->max_request_width);
+	  *natural = MIN(*natural,obj->max_request_width);
+     }
 }
 
 static void combo_changed(GtkComboBox *combo)
@@ -46,11 +50,24 @@ static void combo_changed(GtkComboBox *combo)
 	  GTK_COMBO_BOX_CLASS(combo_parent_class)->changed(combo);
 }
 
+static void combo_constructed(GObject *object)
+{
+     GList *l;
+     G_OBJECT_CLASS(combo_parent_class)->constructed(object);
+     if (COMBO(object)->max_request_width < 0) return;
+     /* Without this, the text gets its full width anyway */
+     l = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(object));
+     g_object_set(l->data,"ellipsize",PANGO_ELLIPSIZE_END,NULL);
+     g_list_free(l);
+}
+
 static void combo_class_init(ComboClass *klass)
 {
+     G_OBJECT_CLASS(klass)->constructed = combo_constructed;
      GTK_COMBO_BOX_CLASS(klass)->changed = combo_changed;
      klass->selection_changed = NULL;
-     GTK_WIDGET_CLASS(klass)->size_request = combo_size_request;
+     GTK_WIDGET_CLASS(klass)->get_preferred_width =
+	  combo_get_preferred_width;
      combo_signals[CHANGED_SIGNAL] = 
 	  g_signal_new("selection_changed", G_OBJECT_CLASS_TYPE(klass),
 		       G_SIGNAL_RUN_LAST,

@@ -111,12 +111,12 @@ static void combine_channels_setup(EffectDialog *ed)
     }
 }
 
-static void combine_channels_destroy(GtkObject *obj)
+static void combine_channels_destroy(GtkWidget *obj)
 {
     CombineChannelsDialog *ccd = COMBINE_CHANNELS_DIALOG(obj);
     g_free(ccd->combination_matrix);
     ccd->combination_matrix = NULL;
-    GTK_OBJECT_CLASS(combine_channels_dialog_parent_class)->destroy(obj);
+    GTK_WIDGET_CLASS(combine_channels_dialog_parent_class)->destroy(obj);
 }
 
 static void combine_channels_dialog_class_init(CombineChannelsDialogClass *klass)
@@ -125,7 +125,7 @@ static void combine_channels_dialog_class_init(CombineChannelsDialogClass *klass
     EFFECT_DIALOG_CLASS(klass)->setup = combine_channels_setup;
     EFFECT_DIALOG_CLASS(klass)->target_changed =
 	combine_channels_dialog_target_changed;
-    GTK_OBJECT_CLASS(klass)->destroy = combine_channels_destroy;
+    GTK_WIDGET_CLASS(klass)->destroy = combine_channels_destroy;
 }
 
 static void combine_channels_dialog_init(CombineChannelsDialog *obj)

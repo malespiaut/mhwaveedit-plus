@@ -39,36 +39,23 @@ static int progress_count = 0;
 enum { PROGRESS_BEGIN_SIGNAL, PROGRESS_END_SIGNAL, LAST_SIGNAL };
 static guint status_bar_signals[LAST_SIGNAL] = { 0 };
 
-static void status_bar_expose(GtkWidget *widget, GdkEventExpose *event, 
-			    gpointer user_data)
+static gboolean status_bar_draw(GtkWidget *widget, cairo_t *cr)
 {
-     StatusBar *bar = STATUSBAR(user_data);
-     cairo_t *cr;
-     GtkAllocation al;
+     StatusBar *bar = STATUSBAR(widget);
      
      if (bar->mode == 1) {
-	  gtk_widget_get_allocation(widget,&al);
-	  cr = gdk_cairo_create(gtk_widget_get_window(widget));
-	  gdk_cairo_rectangle(cr,&(event->area));
-	  cairo_clip(cr);
 	  set_source_color(cr,PROGRESS);
-	  cairo_rectangle(cr,al.x,event->area.y,
-			  bar->bar_width,event->area.height);
+	  cairo_rectangle(cr,0,0,bar->bar_width,
+			  gtk_widget_get_allocated_height(widget));
 	  cairo_fill(cr);
-	  cairo_destroy(cr);
      }
+     return GTK_WIDGET_CLASS(status_bar_parent_class)->draw(widget,cr);
 }
 
 static void status_bar_init(StatusBar *sb)
 {
      GtkContainer *cont = GTK_CONTAINER(sb);
      GtkFixed *fix = GTK_FIXED(sb);
-     GtkWidget *da;
-
-     da = gtk_label_new("");
-     sb->da = da;
-     g_signal_connect(da,"expose_event",G_CALLBACK(status_bar_expose),sb);
-     gtk_fixed_put(fix,da,0,0);
 
      sb->mode = 2;
      sb->fresh_label = GTK_LABEL(gtk_label_new(_("(no file loaded)")));
@@ -84,32 +71,17 @@ static void status_bar_init(StatusBar *sb)
      gtk_widget_show(GTK_WIDGET(sb->fresh_label));     
 }
 
-static void status_bar_size_allocate(GtkWidget *widget, 
-				     GtkAllocation *allocation)
+static void status_bar_get_preferred_width(GtkWidget *widget, gint *minimum,
+					   gint *natural)
 {
-     StatusBar *sb = STATUSBAR(widget);
-     GtkWidget *daw = GTK_WIDGET(sb->da);
-     GtkAllocation al;
-
-     gtk_widget_get_allocation(daw,&al);
-     if (al.height != allocation->height || 
-	 al.width != allocation->width) {
-	  gtk_widget_set_size_request(daw,allocation->width,allocation->height);
-     }
-     GTK_WIDGET_CLASS(status_bar_parent_class)->size_allocate(widget,allocation);
-}
-
-static void status_bar_size_request(GtkWidget *widget, 
-				    GtkRequisition *requisition)
-{
-     GTK_WIDGET_CLASS(status_bar_parent_class)->size_request(widget,requisition);
-     requisition->width = 10;
+     *minimum = *natural = 10;
 }
 
 static void status_bar_class_init(StatusBarClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->size_allocate = status_bar_size_allocate;
-     GTK_WIDGET_CLASS(klass)->size_request = status_bar_size_request;
+     GTK_WIDGET_CLASS(klass)->draw = status_bar_draw;
+     GTK_WIDGET_CLASS(klass)->get_preferred_width =
+	  status_bar_get_preferred_width;
      klass->progress_begin = NULL;
      klass->progress_end = NULL;
      status_bar_signals[PROGRESS_BEGIN_SIGNAL] = 
@@ -319,9 +291,7 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress)
       * progress, but it can be smaller if we just shrunk the window. */     
      if (bw > sb->bar_width) {
 	  obw = sb->bar_width;
-	  gtk_widget_get_allocation(sb->da,&al);
-	  gtk_widget_queue_draw_area(GTK_WIDGET(sb),al.x+obw,al.y,bw-obw,
-				     al.height);
+	  gtk_widget_queue_draw_area(GTK_WIDGET(sb),obw,0,bw-obw,al.height);
      } else if (bw < sb->bar_width) {
 	  gtk_widget_queue_draw(GTK_WIDGET(sb));
      }
