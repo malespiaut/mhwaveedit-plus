@@ -275,13 +275,15 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
      gint c,i,j;
      PangoLayout *pl;
      GtkWidget *widget = GTK_WIDGET(view);
-     GtkStyle *style = gtk_widget_get_style(widget);
+     GdkRGBA color;
      GtkAllocation al;
      Document *d = view->doc;
      char *s;
      int ignctr = 0;
      
      gtk_widget_get_allocation(widget,&al);
+     gtk_style_context_get_color(gtk_widget_get_style_context(widget),
+				 gtk_widget_get_state_flags(widget),&color);
      for (c=0; c<npoints; c++) {
 	  
 	  while (ignctr < nignpoints && ignpoints[ignctr] < points[c])
@@ -312,7 +314,7 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
 	       /* puts(buf); */
 	       pl = gtk_widget_create_pango_layout( widget, buf );
 	       pango_layout_get_pixel_size(pl, &i, NULL);
-	       gdk_cairo_set_source_color(cr,&style->fg[GTK_STATE_NORMAL]);
+	       gdk_cairo_set_source_rgba(cr,&color);
 	       cairo_move_to(cr,j-i/2,al.height-font_height);
 	       pango_cairo_show_layout(cr,pl);
 	       g_object_unref(G_OBJECT(pl));

@@ -1378,7 +1378,7 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
      GtkWidget *scrolledwindow1, *viewport1, *label2;
      gchar *c;
      Mainwindow *mw = MAINWINDOW(user_data);
-     PangoFontDescription *pfd;
+     PangoAttrList *attrs;
      ag = gtk_accel_group_new();
 
      window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
@@ -1423,11 +1423,10 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
 	g_free(c);
 if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 {
-     GtkStyle *style = gtk_widget_get_style(GTK_WIDGET(mw));
-     pfd = pango_font_description_copy_static(style->font_desc);
-     pango_font_description_set_family_static(pfd, "Monospace");
-     gtk_widget_modify_font(label2, pfd);
-     pango_font_description_free(pfd);
+     attrs = pango_attr_list_new();
+     pango_attr_list_insert(attrs, pango_attr_family_new("Monospace"));
+     gtk_label_set_attributes(GTK_LABEL(label2), attrs);
+     pango_attr_list_unref(attrs);
 }
 	gtk_container_add (GTK_CONTAINER (viewport1), label2);
 	gtk_widget_set_can_focus(label2,TRUE);
