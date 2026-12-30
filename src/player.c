@@ -84,18 +84,18 @@ static gint notify_wd_cb(gpointer timesource, gint64 current_time,
      return 50;
 }
 
-/* TRUE while reading. A message about a read error runs the main loop, which
- * calls player_work again. */
-static gboolean reading = FALSE;
+/* TRUE while reading or creating a converter. An error message from there runs
+ * the main loop, which calls player_work again. */
+static gboolean busy = FALSE;
 /* Set after a read error, so that playback ends after one message */
 static gboolean read_failed = FALSE;
 
 static guint read_audio(off_t pos, guint size, gpointer buffer)
 {
      guint i;
-     reading = TRUE;
+     busy = TRUE;
      i = chunk_read_array(ch,pos,size,buffer,dither_playback,NULL);
-     reading = FALSE;
+     busy = FALSE;
      if (i == 0) read_failed = TRUE;
      return i;
 }
@@ -170,7 +170,7 @@ static gboolean player_work(void)
      guint32 i;
      off_t o;
      gint64 t;
-     if (!ch || reading || !output_want_data()) return FALSE;
+     if (!ch || busy || !output_want_data()) return FALSE;
      if (player_bufpos == player_bufsize) {
 	  /* puts("Hey 1"); */
 	  get_new_data();
@@ -236,30 +236,36 @@ static void check_small_loop(void)
 }
 
 /* Rate 0 makes the converter return silence */
-static guint32 converter_outrate(void)
+static guint32 converter_outrate(Dataformat *format)
 {
-     return (true_speed > 0.0) ? ch->format.samplerate / true_speed : 0;
+     return (true_speed > 0.0) ? format->samplerate / true_speed : 0;
 }
 
-static void restart_converter(void)
+/* Returns TRUE if the converter couldn't be created. The user has been told,
+ * and the caller must stop playback. */
+static gboolean restart_converter(Dataformat *format)
 {
      guint c,i;
      if (varispeed_conv != NULL)
 	  rateconv_destroy(varispeed_conv);
+     varispeed_conv = NULL;
+     /* Drop audio from the old position, and read again if the end had been
+      * reached */
+     varispeed_bufsize = varispeed_bufpos = 1; /* Anything >0 */
 
      if (inifile_get_gboolean("varispeed",TRUE)) {
 	  c = rateconv_driver_count(TRUE);
 	  i = inifile_get_guint32("varispeedConv",c-1);
 	  if (i >= c) i = c-1;
 	  varispeed_driver = rateconv_driver_id(TRUE,i);
-	  varispeed_conv = rateconv_new(TRUE,varispeed_driver,&(ch->format),
-					converter_outrate(), dither_playback,
-					TRUE);
-     } else
-	  varispeed_conv = NULL;
-     /* Drop audio from the old position, and read again if the end had been
-      * reached */
-     varispeed_bufsize = varispeed_bufpos = 1; /* Anything >0 */
+	  busy = TRUE;
+	  varispeed_conv = rateconv_new(TRUE,varispeed_driver,format,
+					converter_outrate(format),
+					dither_playback,TRUE);
+	  busy = FALSE;
+	  return (varispeed_conv == NULL);
+     }
+     return FALSE;
 }
 
 static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos, 
@@ -336,6 +342,13 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
 	  g_free(c);
      }
 
+     /* Do this while ch is NULL, so that nothing is played or reported as
+      * playing if it shows a message */
+     if (restart_converter(&(chk->format))) {
+	  output_stop(FALSE);
+	  return TRUE;
+     }
+
      ch = chunk_open(chk);
      if (ch == NULL) {
 	  output_stop(FALSE);
@@ -343,8 +356,6 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
      }
      g_object_ref(chk);
      rateest_init(fmt.samplerate);
-
-     restart_converter();
 
      loopstart = spos;
      loopend = epos;
@@ -448,7 +459,11 @@ void player_change_range(off_t start, off_t end)
 
 void player_set_buffer_pos(off_t pos)
 {
-     restart_converter();
+     if (restart_converter(&(ch->format))) {
+	  realpos_atstop = pos;
+	  player_stop_main(FALSE);
+	  return;
+     }
      curpos = pos;
      output_clear_buffers();
      rateest_init(rateest_real_samplerate());
@@ -593,7 +608,7 @@ void player_set_speed(gfloat s)
      if (varispeed_smooth_flag) {
 	  /* Low latency version - just change the converter */
 	  
-	  rateconv_set_outrate(varispeed_conv,converter_outrate());
+	  rateconv_set_outrate(varispeed_conv,converter_outrate(&(ch->format)));
 
 	  /* Update oldspeed_speed and oldspeed_samples. */	  
 	  if (pl < oldspeed_samples) {
@@ -619,11 +634,14 @@ void player_set_speed(gfloat s)
      } else {
 	  /* High latency version - clears buffers, restarts converter */
 	  output_clear_buffers();
-	  restart_converter();     
 	  curpos = rp;
 	  rateest_init(rateest_real_samplerate());
 	  realpos_offset = curpos;
 	  oldspeed_samples = 0;
+	  if (restart_converter(&(ch->format))) {
+	       player_stop();
+	       return;
+	  }
 	  player_bufsize = player_bufpos = 1;
 	  player_work();
      }

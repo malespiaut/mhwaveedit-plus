@@ -27,6 +27,7 @@
 
 int stub_message_count = 0;
 char stub_message[1024];
+GVoidFunc stub_error_func = NULL;
 int stub_answer = MR_OK;
 gboolean stub_cancel = FALSE;
 guint stub_output_space = 0;
@@ -47,7 +48,11 @@ static void message(const char *msg)
 
 void console_message(const char *msg) { message(msg); }
 void console_perror(const char *msg) { message(msg); }
-void user_error(char *msg) { message(msg); }
+void user_error(char *msg)
+{
+     message(msg);
+     if (stub_error_func != NULL) stub_error_func();
+}
 void user_perror(const char *msg) { message(msg); }
 void user_warning(char *msg) { message(msg); }
 

@@ -4084,6 +4084,129 @@ static void test_player_jump(void)
      assert_clean();
 }
 
+static void on_cursor_changed(Document *d, gboolean rolling, gpointer last)
+{
+     *(gint *)last = rolling;
+}
+
+/* The status bar must be updated also if the cursor didn't move */
+static void test_player_stop_signal(void)
+{
+     Document *d = new_document();
+     gint rolling = -1;
+
+     g_signal_connect(d,"cursor-changed",G_CALLBACK(on_cursor_changed),
+		      &rolling);
+     document_play(d,0,10,FALSE,1.0);
+     g_assert_true(playing_document == d);
+     document_stop(d,FALSE);
+     g_assert_null(playing_document);
+     g_assert_cmpint(d->cursorpos,==,0);
+     g_assert_cmpint(rolling,==,FALSE);
+     free_document(d);
+}
+
+#ifdef HAVE_LIBSAMPLERATE
+
+/* The driver wants data and time passes while the message is shown */
+static void while_no_converter(void)
+{
+     const guint space = stub_output_space;
+     guint i;
+     for (i=0; i<3; i++) {
+	  stub_output_ready();
+	  g_usleep(60000);
+	  while (g_main_context_iteration(NULL,FALSE)) { }
+     }
+     g_assert_cmpuint(stub_output_space,==,space);
+}
+
+/* The first libsamplerate method refuses more than 128 channels. Playback must
+ * stop with one message, whenever the converter is restarted. */
+static void test_player_no_converter(void)
+{
+     static gint16 data[4000],wide_data[2000*129];
+     Dataformat format = s16_mono;
+     const gint16 *out = (gint16 *)stub_output_data;
+     Chunk *c;
+     Document *d,*wide;
+     guint action,i;
+     gint rolling;
+     off_t pos;
+
+     for (i=0; i<G_N_ELEMENTS(data); i++) data[i] = i;
+     c = new_chunk(&s16_mono,data,sizeof(data));
+     d = g_object_ref_sink(document_new_with_chunk(c,NULL,NULL));
+     g_object_unref(c);
+     format.samplerate = 1000;
+     format.channels = 129;
+     format.samplebytes = 2*129;
+     c = new_chunk(&format,wide_data,sizeof(wide_data));
+     wide = g_object_ref_sink(document_new_with_chunk(c,NULL,NULL));
+     g_object_unref(c);
+     g_signal_connect(wide,"cursor-changed",G_CALLBACK(on_cursor_changed),
+		      &rolling);
+
+     stub_error_func = while_no_converter;
+     stub_output_space = G_MAXINT;
+     for (action=0; action<4; action++) {
+	  g_test_message("action: %u",action);
+	  rolling = FALSE;
+	  if (action == 0) {
+	       /* Start after another file was played */
+	       inifile_set_guint32("varispeedConv",0);
+	       document_play(d,0,4000,FALSE,1.0);
+	       document_stop(d,FALSE);
+	       document_play(wide,0,2000,FALSE,1.0);
+	  } else {
+	       /* The default method works, but the setting is changed */
+	       inifile_set("varispeedConv",NULL);
+	       document_play(wide,1000,2000,action==3,1.0);
+	       g_assert_true(playing_document == wide);
+	       inifile_set_guint32("varispeedConv",0);
+	       if (action == 1) {
+		    document_set_cursor(wide,500);
+		    g_assert_cmpint(wide->cursorpos,==,500);
+	       } else if (action == 2) {
+		    pos = player_get_real_pos();
+		    player_set_speed(2.0);
+		    /* Not at twice the distance, or where the buffer ended */
+		    g_assert_cmpint(wide->cursorpos,>=,pos);
+		    g_assert_cmpint(wide->cursorpos,<,pos+100);
+	       } else {
+		    /* This needs new buffers when only the buffer position is
+		     * back at the start of the loop */
+		    player_change_range(0,2000);
+		    while (player_get_buffer_pos() >= 1000)
+			 stub_output_ready();
+		    player_change_range(0,1900);
+	       }
+	  }
+	  g_assert_false(player_playing());
+	  g_assert_null(playing_document);
+	  g_assert_cmpint(rolling,==,FALSE);
+	  g_assert_cmpint(stub_message_count,==,1);
+	  stub_message_count = 0;
+
+	  /* The next file is played as usual */
+	  player_set_speed(1.0);
+	  stub_output_size = 0;
+	  document_play(d,100,4000,FALSE,1.0);
+	  g_assert_true(playing_document == d);
+	  g_assert_cmpuint(stub_output_size,>,0);
+	  for (i=0; i<stub_output_size/sizeof(gint16); i++)
+	       g_assert_cmpint(out[i],==,100+i);
+	  document_stop(d,FALSE);
+     }
+     stub_output_space = 0;
+     stub_error_func = NULL;
+     inifile_set("varispeedConv",NULL);
+     g_object_unref(d);
+     free_document(wide);
+}
+
+#endif
+
 /* ---- SoX ---- */
 
 /* sox_detect() is not called here, so no effect is marked as supported.
@@ -4211,6 +4334,10 @@ int main(int argc, char **argv)
      g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/player/jump",test_player_jump);
+     g_test_add_func("/player/stop-signal",test_player_stop_signal);
+#ifdef HAVE_LIBSAMPLERATE
+     g_test_add_func("/player/no-converter",test_player_no_converter);
+#endif
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 
