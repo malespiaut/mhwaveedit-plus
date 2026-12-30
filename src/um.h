@@ -33,8 +33,4 @@ void set_dialog_parent(GtkWindow *dialog);
 gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue, 
 			  GtkWindow *below, gfloat *result);
 
-/* Frees the event controller together with its widget. GTK 3 doesn't do that, 
- * in GTK 4 gtk_widget_add_controller() replaces this function. */
-void give_controller(GtkWidget *widget, gpointer controller);
-
 #endif

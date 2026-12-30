@@ -65,36 +65,26 @@ void user_perror(const char *msg){
 
 static GtkWindow *current_window(void)
 {
-     GtkWidget *w;
-     GtkWindow *r = NULL;
-     GList *l,*list;
+     GtkWindow *w,*r = NULL,*modal = NULL;
+     GListModel *list = gtk_window_get_toplevels(); /* The newest is last */
+     guint i;
      /* If another program has the focus, use the newest window */
-     list = gtk_window_list_toplevels();
-     for (l=list; l!=NULL; l=l->next) {
-	  if (!gtk_widget_get_visible(l->data) ||
-	      gtk_window_get_window_type(l->data) != GTK_WINDOW_TOPLEVEL) 
-	       continue;
-	  r = l->data;
-	  if (gtk_window_is_active(r)) break;
+     for (i=0; i<g_list_model_get_n_items(list); i++) {
+	  w = g_list_model_get_item(list,i);
+	  g_object_unref(w); /* The list still has it */
+	  if (!gtk_widget_get_visible(GTK_WIDGET(w))) continue;
+	  if (gtk_window_get_modal(w)) modal = w;
+	  if (r == NULL || !gtk_window_is_active(r)) r = w;
      }
-     g_list_free(list);
      /* A modal window or a busy main window comes first. It doesn't block 
       * windows that have a group of their own. */
-     w = gtk_grab_get_current();
-     if (w == NULL || r == NULL || gtk_window_has_group(r)) return r;
-     w = gtk_widget_get_toplevel(w);
-     if (GTK_IS_WINDOW(w) && gtk_widget_get_visible(w) &&
-	 gtk_window_get_window_type(GTK_WINDOW(w)) == GTK_WINDOW_TOPLEVEL)
-	  return GTK_WINDOW(w);
-     return r;
+     if (modal == NULL || r == NULL || gtk_window_has_group(r)) return r;
+     return modal;
 }
 
 void set_dialog_parent(GtkWindow *dialog)
 {
-     GtkWindow *parent = current_window();
-     gtk_window_set_transient_for(dialog,parent);
-     gtk_window_set_position(dialog,parent != NULL ? 
-			     GTK_WIN_POS_CENTER_ON_PARENT : GTK_WIN_POS_CENTER);
+     gtk_window_set_transient_for(dialog,current_window());
 }
 
 static void response(GtkDialog *dialog, gint arg1, gpointer user_data)
@@ -254,9 +244,4 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      i = text_list_selected_index(TEXT_LIST(list));
      gtk_window_destroy(GTK_WINDOW(w));
      return r == GTK_RESPONSE_OK ? i : -1;
-}
-
-void give_controller(GtkWidget *widget, gpointer controller)
-{
-     g_object_weak_ref(G_OBJECT(widget),(GWeakNotify)g_object_unref,controller);
 }
