@@ -72,6 +72,30 @@ static void set_spin_limits(GtkSpinButton *spin, float lower, float upper)
      }
 }
 
+static Chunk *ladspa_dialog_proc(Chunk *chunk, StatusBar *bar, 
+				 gpointer user_data)
+{
+     /* The list of effects can't be rebuilt while this runs */
+     return ladspa_run_effect(chunk,bar,LADSPA_DIALOG(user_data)->effect,
+			      dither_editing);
+}
+
+static void ladspa_dialog_done(gboolean failed, gpointer user_data)
+{
+     LadspaDialog *ld = LADSPA_DIALOG(user_data);
+     guint i;
+     gchar *c;
+     /* The window may have been closed */
+     if (!failed && gtk_widget_get_root(GTK_WIDGET(ld)) != NULL)
+	  for (i=0; i<ld->effect->numports[1]; i++) {
+	       c = g_strdup_printf("%f",ld->effect->ports[1][i].value);
+	       gtk_label_set_text(GTK_LABEL(ld->settings[1][i]), c);
+	       g_free(c);
+	  }
+     effect_browser_applied(failed,EFFECT_DIALOG(ld)->eb);
+     g_object_unref(ld);
+}
+
 gboolean ladspa_dialog_apply(EffectDialog *ed)
 {
      LadspaDialog *ld = LADSPA_DIALOG(ed);
@@ -80,7 +104,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
      GtkCheckButton *tb;
      gchar *c,*d;
      g_autofree gboolean *output_mapped = g_new0(gboolean,ld->channels);
-     gboolean res,is_tb;
+     gboolean is_tb;
      float f,l,u;
      Document *doc = EFFECT_BROWSER(ed->eb)->dl->selected;
      Chunk *chunk = doc->chunk;
@@ -164,17 +188,9 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
      inifile_set_gboolean(c,ld->effect->keep);
      g_free(c);
      
-     res = document_apply_cb(doc,
-			     (document_apply_proc)ladspa_run_effect,
-			     TRUE,ld->effect);
-     if (res) return TRUE;
-
-     for (i=0; i<ld->effect->numports[1]; i++) {
-	  c = g_strdup_printf("%f",ld->effect->ports[1][i].value);
-	  gtk_label_set_text(GTK_LABEL(ld->settings[1][i]), c);
-	  g_free(c);
-     }
-
+     g_object_ref(ed->eb);
+     document_run(doc,ladspa_dialog_proc,TRUE,ladspa_dialog_done,
+		  g_object_ref(ld));
      return FALSE;
 }
 

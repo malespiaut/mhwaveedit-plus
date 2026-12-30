@@ -95,8 +95,8 @@ void effect_browser_set_effect(EffectBrowser *eb, gchar *effect_name,
 void effect_browser_invalidate_effect(EffectBrowser *eb, gchar *effect_name,
 				      gchar source_tag);
 
-/* An effect that uses document_run() must call this at the end, with a reference 
- * to its EffectBrowser. It is a DocumentDone. */
+/* effect_dialog_run() calls this at the end. An effect that starts its operation in
+ * another way must do that too, with a reference to its EffectBrowser. */
 void effect_browser_applied(gboolean failed, gpointer eb);
 
 void effect_browser_shutdown(void);

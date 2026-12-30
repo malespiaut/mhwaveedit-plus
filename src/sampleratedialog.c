@@ -42,26 +42,30 @@ static void set_method(Combo *cbo, gpointer user_data)
      s->method = combo_selected_index(cbo);
 }
 
+struct params {
+     gint32 rate;
+     const gchar *method;
+};
+
 static Chunk *apply_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
 {
-     SamplerateDialog *s = SAMPLERATE_DIALOG(user_data);
-     return chunk_convert_samplerate(chunk,
-				     gtk_spin_button_get_value(s->rate),
-				     rateconv_driver_id(FALSE,s->method),
-				     dither_editing, bar);
+     struct params *p = user_data;
+     return chunk_convert_samplerate(chunk,p->rate,p->method,dither_editing,
+				     bar);
 }
 
 static gboolean apply(EffectDialog *ed)
 {
-     gboolean b;
-     Document *d = EFFECT_BROWSER(ed->eb)->dl->selected;
+     struct params *p;
      SamplerateDialog *s = SAMPLERATE_DIALOG(ed);
      if (spin_check(s->rate,_("sample rate"))) return TRUE;
 
      inifile_set_guint32("srate_method",s->method);
-     b = document_apply_cb(d,apply_proc,FALSE,ed);
-     mainwindow_update_texts();
-     return b;
+     p = g_new(struct params,1);
+     p->rate = gtk_spin_button_get_value(s->rate);
+     p->method = rateconv_driver_id(FALSE,s->method);
+     effect_dialog_run(ed,apply_proc,FALSE,p);
+     return FALSE;
 }
 
 static void samplerate_dialog_setup(EffectDialog *ed)

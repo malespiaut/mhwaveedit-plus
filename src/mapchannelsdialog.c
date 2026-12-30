@@ -31,7 +31,10 @@
 
 G_DEFINE_TYPE(MapChannelsDialog,map_channels_dialog,effect_dialog_get_type())
 
-static gboolean *map_matrix = NULL;
+struct params {
+     guint channels_out;
+     gboolean map[8*8];
+};
 
 static const gchar *too_many_channels = 
      N_("Map channels only supports files with up to 8 channels.");
@@ -39,16 +42,15 @@ static const gchar *too_many_channels =
 static Chunk *map_channels_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 					     gpointer user_data)
 {
-     MapChannelsDialog *mcd = MAP_CHANNELS_DIALOG(user_data);
-     g_assert(mcd->channels_in == chunk->format.channels);
-     return chunk_remap_channels(chunk,mcd->channels_out,map_matrix,
-				 dither_editing,bar);
+     struct params *p = user_data;
+     return chunk_remap_channels(chunk,p->channels_out,p->map,dither_editing,
+				 bar);
 }
 
 static gboolean map_channels_dialog_apply(EffectDialog *ed)
 {
      guint i,j;
-     gboolean b;
+     struct params *p;
 
      Document *d = EFFECT_BROWSER(ed->eb)->dl->selected;
      MapChannelsDialog *mcd = MAP_CHANNELS_DIALOG(ed);
@@ -63,19 +65,15 @@ static gboolean map_channels_dialog_apply(EffectDialog *ed)
      if (spin_check(mcd->outchannels,_("output channels")))
 	  return TRUE;
 
-     map_matrix = g_malloc(mcd->channels_in*mcd->channels_out*
-				   sizeof(gboolean));
+     p = g_new(struct params,1);
+     p->channels_out = mcd->channels_out;
      for (i=0; i<mcd->channels_in; i++)
 	  for (j=0; j<mcd->channels_out; j++)
-	       map_matrix[i*mcd->channels_out + j] = 
+	       p->map[i*mcd->channels_out + j] = 
 		    gtk_check_button_get_active(mcd->channel_map[i*8+j]);
      
-     b = document_apply_cb(d,map_channels_dialog_apply_proc,FALSE,mcd);
-
-     g_free(map_matrix);
-     map_matrix = NULL;
-
-     return b;
+     effect_dialog_run(ed,map_channels_dialog_apply_proc,FALSE,p);
+     return FALSE;
 }
 
 static void map_channels_dialog_target_changed(EffectDialog *ed) 

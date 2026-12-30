@@ -64,6 +64,35 @@ gboolean effect_dialog_apply(EffectDialog *ed)
      return r;
 }
 
+struct effect_run {
+     EffectBrowser *eb;
+     document_apply_proc proc;
+     gpointer params;
+};
+
+static Chunk *effect_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
+{
+     struct effect_run *run = user_data;
+     return run->proc(chunk,bar,run->params);
+}
+
+static void effect_done(gboolean failed, gpointer user_data)
+{
+     struct effect_run *run = user_data;
+     effect_browser_applied(failed,run->eb);
+     g_free(run->params);
+     g_free(run);
+}
+
+void effect_dialog_run(EffectDialog *ed, document_apply_proc proc, 
+		       gboolean selection_only, gpointer params)
+{
+     struct effect_run *run = g_new(struct effect_run,1);
+     *run = (struct effect_run){ g_object_ref(ed->eb), proc, params };
+     document_run(run->eb->dl->selected,effect_proc,selection_only,effect_done,
+		  run);
+}
+
 static void effect_dialog_init(EffectDialog *v)
 {
      GtkWidget *b;
