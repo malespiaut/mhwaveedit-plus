@@ -371,6 +371,7 @@ GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x)
      GtkWidget *l;
      l = gtk_label_new(text);
      gtk_label_set_xalign(GTK_LABEL(l),0);
+     gtk_widget_show(l);
      gtk_grid_attach(GTK_GRID(grid),l,x,y,1,1);
      return GTK_LABEL(l);
 }
@@ -388,6 +389,7 @@ GtkWidget *button_row_new(void)
      GtkWidget *b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_set_homogeneous(GTK_BOX(b),TRUE);
      gtk_widget_set_halign(b,GTK_ALIGN_END);
+     gtk_widget_show(b);
      return b;
 }
 

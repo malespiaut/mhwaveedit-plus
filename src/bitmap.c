@@ -60,6 +60,7 @@ static void bitmap_init(Bitmap *b)
 
      b->data = NULL;
      b->alpha = 256;
+     gtk_widget_show(GTK_WIDGET(b));
 }
 
 GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height)

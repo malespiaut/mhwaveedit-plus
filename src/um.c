@@ -195,16 +195,17 @@ gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue,
      b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
      set_margins(GTK_WIDGET(b),5,5);
      a = gtk_label_new(label);
+     gtk_widget_show(a);
      gtk_label_set_xalign(GTK_LABEL(a),0);
      set_margins(a,0,3);
      gtk_box_pack_start(b,a,FALSE,FALSE,0);
      ent = gtk_entry_new();
+     gtk_widget_show(ent);
      format_float(defvalue,c,sizeof(c));
      gtk_entry_set_text(GTK_ENTRY(ent),c);
      gtk_entry_set_activates_default(GTK_ENTRY(ent),TRUE);
      set_margins(ent,0,3);
      gtk_box_pack_start(b,ent,FALSE,FALSE,0);
-     gtk_widget_show_all(GTK_WIDGET(b));
      do {
 	  r = run_dialog(w);
 	  if (r == GTK_RESPONSE_DELETE_EVENT) return TRUE;
@@ -231,11 +232,13 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
      set_margins(GTK_WIDGET(b),5,5);
      a = gtk_label_new(windowtext);
+     gtk_widget_show(a);
      gtk_label_set_line_wrap(GTK_LABEL(a),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(a),60);
      set_margins(a,0,3);
      gtk_box_pack_start(b,a,FALSE,FALSE,0);
      a = gtk_scrolled_window_new(NULL,NULL);
+     gtk_widget_show(a);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
 				    GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
@@ -249,7 +252,6 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
 	  text_list_append(TEXT_LIST(list),choices[i],NULL);
      text_list_set_selection(TEXT_LIST(list),def);
      gtk_container_add(GTK_CONTAINER(a),list);
-     gtk_widget_show_all(GTK_WIDGET(b));
 
      r = run_dialog(w);
      if (r == GTK_RESPONSE_DELETE_EVENT) return -1;

@@ -119,12 +119,15 @@ gpointer create_error_window(gchar *command)
      gtk_window_set_position (GTK_WINDOW (a), GTK_WIN_POS_CENTER);
      gtk_window_set_default_size(GTK_WINDOW(a),470,200);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
+     gtk_widget_show(b);
      gtk_container_add(GTK_CONTAINER(a),b);
      c = gtk_text_view_new();
+     gtk_widget_show(c);
      t = c;
      gtk_widget_set_vexpand(c,TRUE);
      gtk_container_add(GTK_CONTAINER(b),c);
      c = gtk_button_new_with_label(_("Close"));
+     gtk_widget_show(c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				 (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
@@ -139,7 +142,7 @@ gpointer create_error_window(gchar *command)
      add_error_text(t,q);
      g_free(q);
      
-     gtk_widget_show_all(a);
+     gtk_widget_show(a);
      gtk_window_add_accel_group(GTK_WINDOW (a), ag);
      
      return t;

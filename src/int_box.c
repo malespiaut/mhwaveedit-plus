@@ -87,6 +87,7 @@ static void intbox_init(Intbox *fbox)
 {
      gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
      fbox->adj = NULL;
+     gtk_widget_show(GTK_WIDGET(fbox));
 }
 
 void intbox_set(Intbox *box, long val)

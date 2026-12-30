@@ -785,6 +785,7 @@ static void chunk_view_init(ChunkView *cv)
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
+     gtk_widget_show(w);
      /* The last one gets the events first. When a second button is pressed, 
       * the right button must come before the others give up. */
      for (i=1; i<=3; i++) {

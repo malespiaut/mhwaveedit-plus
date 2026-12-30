@@ -184,26 +184,32 @@ void ladspa_dialog_setup(EffectDialog *ed)
      ld->effect = eff = ladspa_find_effect(ed->effect_name);
      g_assert(eff != NULL);
      a = gtk_grid_new();
+     gtk_widget_show(a);
      gtk_container_add(ed->input_area, a);
      b = gtk_label_new(eff->name);
+     gtk_widget_show(b);
      gtk_grid_attach(GTK_GRID(a),b,0,0,2,1);
      gtk_label_set_xalign(GTK_LABEL(b),0);
      ch = g_strdup_printf(_("Author: %s"),eff->maker);
      b = gtk_label_new(ch);
+     gtk_widget_show(b);
      g_free(ch);
      gtk_grid_attach(GTK_GRID(a),b,0,1,2,1);
      gtk_label_set_xalign(GTK_LABEL(b),0);
      ch = g_strdup_printf(_("Copyright: %s"),eff->copyright);
      b = gtk_label_new(ch);
+     gtk_widget_show(b);
      g_free(ch);
      gtk_grid_attach(GTK_GRID(a),b,0,2,2,1);
      gtk_label_set_xalign(GTK_LABEL(b),0);
      if (eff->numports[0] > 0) {
 	  ld->settings[0] = g_malloc(eff->numports[0] * sizeof(GtkWidget *));
 	  b = gtk_frame_new(_(" Input controls "));
+	  gtk_widget_show(b);
 	  set_margins(b,0,8);
 	  gtk_grid_attach(GTK_GRID(a),b,0,3,1,1);
 	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+	  gtk_widget_show(c);
 	  gtk_container_add(GTK_CONTAINER(b),c);
 	  set_margins(c,4,4);
 	  for (i=0; i<eff->numports[0]; i++) {
@@ -211,6 +217,7 @@ void ladspa_dialog_setup(EffectDialog *ed)
 	       ch = g_strdup_printf("ladspa_%s_defaultControl%d",eff->id,i);
 	       if (LADSPA_IS_HINT_TOGGLED(prhd)) {
 		    d=gtk_check_button_new_with_label(eff->ports[0][i].name);
+		    gtk_widget_show(d);
 		    bo = LADSPA_IS_HINT_DEFAULT_1(prhd);
 		    bo = inifile_get_gboolean(ch,bo);
 		    gtk_toggle_button_set_active
@@ -220,8 +227,10 @@ void ladspa_dialog_setup(EffectDialog *ed)
 		    ld->settings[0][i] = d;
 	       } else {
 		    d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+		    gtk_widget_show(d);
 		    gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
 		    e = gtk_label_new(eff->ports[0][i].name);
+		    gtk_widget_show(e);
 		    gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
 
 		    u = eff->ports[0][i].prh.UpperBound;
@@ -291,17 +300,22 @@ void ladspa_dialog_setup(EffectDialog *ed)
      if (eff->numports[1] > 0) {
 	  ld->settings[1] = g_malloc(eff->numports[1] * sizeof(GtkWidget *));
 	  b = gtk_frame_new(_(" Output controls "));
+	  gtk_widget_show(b);
 	  set_margins(b,0,8);
 	  gtk_grid_attach(GTK_GRID(a),b,0,4,1,1);
 	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+	  gtk_widget_show(c);
 	  gtk_container_add(GTK_CONTAINER(b),c);
 	  set_margins(c,4,4);
 	  for (i=0; i<eff->numports[1]; i++) {
 	       d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+	       gtk_widget_show(d);
 	       gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
 	       e = gtk_label_new(eff->ports[1][i].name);
+	       gtk_widget_show(e);
 	       gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
 	       e = gtk_label_new("--");
+	       gtk_widget_show(e);
 	       ld->settings[1][i] = e;
 	       gtk_box_pack_end(GTK_BOX(d),e,FALSE,FALSE,0);
 	  }
@@ -319,15 +333,19 @@ void ladspa_dialog_setup(EffectDialog *ed)
 	  }
 	  ld->settings[n+2] = g_malloc(eff->numports[n+2]*sizeof(GtkWidget *));
 	  b = gtk_frame_new(n==0 ? _(" Input audio ") : _(" Output audio "));
+	  gtk_widget_show(b);
 	  set_margins(b,0,8);
 	  gtk_grid_attach(GTK_GRID(a),b,0,5+n,1,1);
 	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+	  gtk_widget_show(c);
 	  gtk_container_add(GTK_CONTAINER(b),c);
 	  set_margins(c,4,4);
 	  for (i=0; i<eff->numports[n+2]; i++) {
 	       d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+	       gtk_widget_show(d);
 	       gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
 	       e = gtk_label_new(eff->ports[n+2][i].name);
+	       gtk_widget_show(e);
 	       gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
 	       e = combo_new();
 	       ld->settings[n+2][i] = e;
@@ -352,6 +370,7 @@ void ladspa_dialog_setup(EffectDialog *ed)
 
      b = gtk_check_button_new_with_label(_("Keep data in unmapped output "
 					 "channels"));
+     gtk_widget_show(b);
      gtk_grid_attach(GTK_GRID(a),b,0,7,2,1);
      ch = g_strdup_printf("ladspa_%s_defaultKeep",ld->effect->id);
      gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(b),
@@ -359,7 +378,6 @@ void ladspa_dialog_setup(EffectDialog *ed)
      g_free(ch);
      ld->keep = GTK_TOGGLE_BUTTON(b);
 
-     gtk_widget_show_all(a);
 }
 
 static void ladspa_dialog_dispose(GObject *obj)

@@ -68,6 +68,7 @@ static void status_bar_init(StatusBar *sb)
      gtk_fixed_put(fix,GTK_WIDGET(sb->view),0,0);
      gtk_fixed_put(fix,GTK_WIDGET(sb->sel),0,0);
      gtk_widget_show(GTK_WIDGET(sb->fresh_label));     
+     gtk_widget_show(GTK_WIDGET(sb));
 }
 
 static void status_bar_get_preferred_width(GtkWidget *widget, gint *minimum,

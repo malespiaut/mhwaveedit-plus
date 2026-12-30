@@ -81,6 +81,7 @@ static void combo_init(Combo *obj)
      /* gtk_combo_box_text_get_active_text needs this, even without an entry */
      gtk_combo_box_set_entry_text_column(GTK_COMBO_BOX(obj),0);
      obj->max_request_width = -1;
+     gtk_widget_show(GTK_WIDGET(obj));
 }
 
 void combo_set_items(Combo *combo, GList *item_strings, int default_index)

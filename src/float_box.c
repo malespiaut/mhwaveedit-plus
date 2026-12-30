@@ -89,6 +89,7 @@ static void floatbox_init(Floatbox *fbox)
 {
      gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
      fbox->adj = NULL;
+     gtk_widget_show(GTK_WIDGET(fbox));
 }
 
 void floatbox_set(Floatbox *box, float val)
