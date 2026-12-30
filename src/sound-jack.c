@@ -297,7 +297,8 @@ static void mhjack_register_ports(void)
 
 
 /* Makes sure the ring buffers are allocated and at least 4x the JACK buffer
- * size and at least one second long. */
+ * size and at least one second long. Every channel has one, also if its port
+ * is missing, so that all channels stay at the same position. */
 static int mhjack_setup_buffers(void)
 {
      jack_nframes_t nframes;
@@ -309,7 +310,7 @@ static int mhjack_setup_buffers(void)
 
      if (sz < jack_get_sample_rate(mhjack.myself)*sizeof(float)) 
 	  sz=jack_get_sample_rate(mhjack.myself)*sizeof(float);
-     for (i=0; i<MAX(mhjack.maxinports,mhjack.maxoutports); i++) {
+     for (i=0; i<ARRAY_LENGTH(mhjack.buffers); i++) {
 
 	  /* Remove too small buffers */
 	  if (mhjack.buffers[i] != NULL && sz > mhjack.buffer_size) {
@@ -352,20 +353,18 @@ static void mhjack_jrb_skipto(jack_ringbuffer_t *rb, size_t pos)
      }
 }
 
-static guint mhjack_ringbuffer_space(gboolean input, gboolean readspace)
+static guint mhjack_ringbuffer_space(gboolean readspace)
 { 
      guint i,j;
      guint w = 1024*1024; /* Just a very high number */
 
-     for (i=0; i<mhjack.current_format.channels; i++)
-	  if ((!input && mhjack.outports[i] != NULL) || 
-	      (input && mhjack.inports[i] != NULL)) {
-	       if (readspace)
-		    j = jack_ringbuffer_read_space(mhjack.buffers[i]);
-	       else
-		    j = jack_ringbuffer_write_space(mhjack.buffers[i]);
-	       if (w > j) w=j;
-	  }
+     for (i=0; i<mhjack.current_format.channels; i++) {
+	  if (readspace)
+	       j = jack_ringbuffer_read_space(mhjack.buffers[i]);
+	  else
+	       j = jack_ringbuffer_write_space(mhjack.buffers[i]);
+	  if (w > j) w=j;
+     }
      return w;
 }
 
@@ -379,7 +378,8 @@ static void mhjack_report_xrun(void)
 
 static int mhjack_process_callback(jack_nframes_t nframes, void *arg)
 {     
-     guint i,first_silent_port=0;
+     guint i,j,first_silent_port=0;
+     const float silence = 0.0;
      gboolean xrun = FALSE;
      size_t sz = nframes * sizeof(float), sz2;
      gchar *p;
@@ -390,20 +390,22 @@ static int mhjack_process_callback(jack_nframes_t nframes, void *arg)
 	  if (i != mhjack.cb_skipcount) {
 	       mhjack.cb_skipcount = i;
 	       for (i=0; i<mhjack.current_format.channels; i++)
-		    if (mhjack.outports[i] != NULL)
-			 mhjack_jrb_skipto(mhjack.buffers[i],
-					   MHJACK_SKIPPOS(pctrl));
+		    mhjack_jrb_skipto(mhjack.buffers[i],
+				      MHJACK_SKIPPOS(pctrl));
 	  }
 	  /* Take the same amount from every channel, also if the program has
 	   * only written to some of them yet. */
-	  sz2 = mhjack_ringbuffer_space(FALSE,TRUE);
+	  sz2 = mhjack_ringbuffer_space(TRUE);
 	  if (sz2 > sz) sz2 = sz;
 	  /* This must be set before reading, see mhjack_output_delay. */
 	  if (sz2 > 0)
 	       mhjack.next_frame = jack_last_frame_time(mhjack.myself) +
 		    sz2/sizeof(float);
 	  for (i=0; i<mhjack.current_format.channels; i++) {
-	       if (mhjack.outports[i] == NULL) continue;
+	       if (mhjack.outports[i] == NULL) {
+		    jack_ringbuffer_read_advance(mhjack.buffers[i],sz2);
+		    continue;
+	       }
 	       p = jack_port_get_buffer(mhjack.outports[i],nframes);
 	       jack_ringbuffer_read(mhjack.buffers[i],p,sz2);
 	       if (sz2 < sz) {
@@ -423,12 +425,18 @@ static int mhjack_process_callback(jack_nframes_t nframes, void *arg)
      if ((pctrl & MHJACK_REC) != 0) {
 	  /* Write the same number of whole samples to every channel. The free
 	   * space of a ring buffer is not a multiple of the sample size. */
-	  sz2 = mhjack_ringbuffer_space(TRUE,FALSE);
+	  sz2 = mhjack_ringbuffer_space(FALSE);
 	  sz2 -= sz2 % sizeof(float);
 	  if (sz2 > sz) sz2 = sz;
 	  if (sz2 < sz) xrun = TRUE;
 	  for (i=0; i<mhjack.current_format.channels; i++) {
-	       if (mhjack.inports[i] == NULL) continue;
+	       if (mhjack.inports[i] == NULL) {
+		    for (j=0; j<sz2/sizeof(float); j++)
+			 jack_ringbuffer_write(mhjack.buffers[i],
+					       (const char *)&silence,
+					       sizeof(float));
+		    continue;
+	       }
 	       p = jack_port_get_buffer(mhjack.inports[i],nframes);
 	       jack_ringbuffer_write(mhjack.buffers[i],p,sz2);
 	  }
@@ -629,7 +637,7 @@ static gboolean mhjack_output_suggest_format(Dataformat *format,
 static guint mhjack_writable(void)
 {
      int writable,i,s;
-     writable = s = mhjack_ringbuffer_space(FALSE,FALSE) / sizeof(float);
+     writable = s = mhjack_ringbuffer_space(FALSE) / sizeof(float);
      i = (mhjack.buffer_size / 2) / sizeof(float);
      if (mhjack.refill) {
 	  /* Return remaining part of refill before switching to normal */
@@ -654,7 +662,7 @@ static guint mhjack_output_play(gchar *buffer, guint bufsize)
      mhjack_report_xrun();
 
      if (bufsize == 0) {
-	  if ((pctrl&MHJACK_PLAY) == 0 && mhjack_ringbuffer_space(FALSE,TRUE)==0)
+	  if ((pctrl&MHJACK_PLAY) == 0 && mhjack_ringbuffer_space(TRUE)==0)
 	       return 0;
 	  /* The caller wants to drain the buffers, therefore set the 
 	   * is_stopping flag so underrun messages aren't displayed. */
@@ -665,7 +673,7 @@ static guint mhjack_output_play(gchar *buffer, guint bufsize)
 	       mhjack.refill = FALSE;
 	  }
 	  mhjack.procctrl = pctrl;
-	  return mhjack_ringbuffer_space(FALSE,TRUE);
+	  return mhjack_ringbuffer_space(TRUE);
      }
 
      /* write(dumpfile, buffer, bufsize); */
@@ -688,12 +696,10 @@ static guint mhjack_output_play(gchar *buffer, guint bufsize)
 
      if (mhjack.current_format.channels == 1) {
 	  /* Special case - mono output */
-	  if (mhjack.outports[0] != NULL)
-	       jack_ringbuffer_write(mhjack.buffers[0],(char *)fbuf,
-				     frames*sizeof(float));
+	  jack_ringbuffer_write(mhjack.buffers[0],(char *)fbuf,
+				frames*sizeof(float));
      } else {
 	  for (i=0; i<mhjack.current_format.channels; i++) {
-	       if (mhjack.outports[i] == NULL) continue;
 	       /* De-interleave */
 	       for (j=0; j<frames; j++)
 		    fbuf2[j] = fbuf[j*mhjack.current_format.channels+i];
@@ -738,7 +744,7 @@ static off_t mhjack_output_delay(void)
      off_t space,cycle;
      /* The space must be read before next_frame. If the callback runs in
       * between, the delay gets too long, which rateest.c can handle. */
-     space = mhjack_ringbuffer_space(FALSE,TRUE);
+     space = mhjack_ringbuffer_space(TRUE);
      /* Don't count what the callback is going to skip */
      if (mhjack.refill ||
 	 MHJACK_SKIPREQ(mhjack.procctrl) != mhjack.cb_skipcount)
@@ -756,7 +762,7 @@ static gboolean mhjack_output_stop(gboolean must_flush)
 {
      int pctrl = mhjack.procctrl,w;
      if ((pctrl&MHJACK_PLAY)==0) {
-	  if (mhjack_ringbuffer_space(FALSE,TRUE) == 0)
+	  if (mhjack_ringbuffer_space(TRUE) == 0)
 	       return TRUE;
      }
      if (!must_flush) {
@@ -765,7 +771,7 @@ static gboolean mhjack_output_stop(gboolean must_flush)
      }
      pctrl |= (MHJACK_STOP | MHJACK_PLAY);
      mhjack.procctrl = pctrl;
-     while (mhjack_ringbuffer_space(FALSE,TRUE) > 0) do_yield(FALSE);
+     while (mhjack_ringbuffer_space(TRUE) > 0) do_yield(FALSE);
      pctrl &= ~MHJACK_PLAY;
      mhjack.procctrl = pctrl;
      return must_flush;
@@ -787,7 +793,7 @@ static void mhjack_input_store(Ringbuf *buffer)
 
      mhjack_report_xrun();
      
-     readable = mhjack_ringbuffer_space(TRUE,TRUE) / sizeof(float);     
+     readable = mhjack_ringbuffer_space(TRUE) / sizeof(float);     
      if (readable == 0) return;
 
      frames = ringbuf_freespace(buffer) / mhjack.current_format.samplebytes;
@@ -798,26 +804,19 @@ static void mhjack_input_store(Ringbuf *buffer)
      /* Read data, then interleave it. */
      if (mhjack.current_format.channels == 1) {
 	  /* Special case - one channel */
-	  if (mhjack.inports[0] != NULL) {
-	       s = jack_ringbuffer_read(mhjack.buffers[0],(char *)fbuf2,
-					frames*sizeof(float));
-	       g_assert(s == frames*sizeof(float));
-	  } else
-	       memset(fbuf2,0,frames*sizeof(float));
+	  s = jack_ringbuffer_read(mhjack.buffers[0],(char *)fbuf2,
+				   frames*sizeof(float));
+	  g_assert(s == frames*sizeof(float));
      } else {
 	  for (i=0; i<mhjack.current_format.channels; i++) {
-	       if (mhjack.inports[i] == NULL)
-		    memset(fbuf,0,frames*sizeof(float));
-	       else {
-		    /* Read data */
-		    s = jack_ringbuffer_read(mhjack.buffers[i],(char *)fbuf,
-					     frames*sizeof(float));
-		    g_assert(s == frames*sizeof(float));
-		    /* printf("Read %ld bytes\n",(long int)s); */
-		    /* Interleave */
-		    for (j=0; j<frames; j++)
-			 fbuf2[j*mhjack.current_format.channels+i] = fbuf[j];
-	       }
+	       /* Read data */
+	       s = jack_ringbuffer_read(mhjack.buffers[i],(char *)fbuf,
+					frames*sizeof(float));
+	       g_assert(s == frames*sizeof(float));
+	       /* printf("Read %ld bytes\n",(long int)s); */
+	       /* Interleave */
+	       for (j=0; j<frames; j++)
+		    fbuf2[j*mhjack.current_format.channels+i] = fbuf[j];
 	  }
      }     
      /* Convert data (in case sample_t == double, otherwise, convert_array
