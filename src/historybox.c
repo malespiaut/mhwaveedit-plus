@@ -25,7 +25,7 @@
 #include "historybox.h"
 #include "inifile.h"
 
-G_DEFINE_TYPE(HistoryBox,history_box,GTK_TYPE_COMBO_BOX)
+G_DEFINE_TYPE(HistoryBox,history_box,GTK_TYPE_BOX)
 
 #define HISTORY_BOX_MAXENTRIES 20
 
@@ -36,32 +36,120 @@ typedef struct {
 
 static GHashTable *history_hash = NULL; /* key=gchar* (malloc'd), value=GList* */
 
+/* Up, Down, Page Up and Page Down replace the text with another entry */
+static gboolean history_box_move_key(GtkWidget *widget, GVariant *args,
+				     gpointer user_data)
+{
+     HistoryBox *box = HISTORY_BOX(widget);
+     GList *entries = ((HistoryBoxHistory *)box->history)->entries;
+     GList *l = g_list_find_custom(entries,history_box_get_value(box),
+				   (GCompareFunc)strcmp);
+     int step;
+     g_variant_get(args,"(i)",&step);
+     if (step == -1 && l != NULL) l = l->prev;
+     else if (step == 1 && l != NULL) l = l->next;
+     else if (step == 1 || step == -2) l = entries;
+     else l = g_list_last(entries);
+     if (l != NULL) history_box_set_value(box,l->data);
+     return TRUE;
+}
+
+static void history_box_popup(HistoryBox *box)
+{
+     GList *l = ((HistoryBoxHistory *)box->history)->entries;
+     GtkWidget *w;
+     if (l == NULL) return;
+     gtk_list_box_remove_all(box->list);
+     for (; l!=NULL; l=l->next) {
+	  w = gtk_label_new(l->data);
+	  gtk_label_set_xalign(GTK_LABEL(w),0);
+	  gtk_label_set_ellipsize(GTK_LABEL(w),PANGO_ELLIPSIZE_END);
+	  gtk_label_set_max_width_chars(GTK_LABEL(w),80);
+	  gtk_list_box_append(box->list,w);
+     }
+     gtk_widget_set_size_request(GTK_WIDGET(box->popover),
+				 gtk_widget_get_width(GTK_WIDGET(box)),-1);
+     gtk_popover_popup(box->popover);
+}
+
+static gboolean history_box_popup_key(GtkWidget *widget, GVariant *args,
+				      gpointer user_data)
+{
+     history_box_popup(HISTORY_BOX(widget));
+     return TRUE;
+}
+
+static void entry_chosen(GtkListBox *list, GtkListBoxRow *row,
+			 gpointer user_data)
+{
+     HistoryBox *box = HISTORY_BOX(user_data);
+     history_box_set_value(box,(gchar *)gtk_label_get_text
+			   (GTK_LABEL(gtk_list_box_row_get_child(row))));
+     gtk_popover_popdown(box->popover);
+}
+
 static void history_box_init(HistoryBox *box)
 {
-     GtkListStore *store = gtk_list_store_new(1,G_TYPE_STRING);
-     gtk_combo_box_set_model(GTK_COMBO_BOX(box),GTK_TREE_MODEL(store));
-     g_object_unref(store);
+     GtkWidget *w = gtk_entry_new();
+     GtkScrolledWindow *sw;
+     box->entry = GTK_ENTRY(w);
+     gtk_widget_set_hexpand(w,TRUE);
+     g_signal_connect_swapped(w,"activate",G_CALLBACK(history_box_popup),box);
+     gtk_box_append(GTK_BOX(box),w);
+     w = gtk_button_new_from_icon_name("pan-down-symbolic");
+     box->button = w;
+     g_signal_connect_swapped(w,"clicked",G_CALLBACK(history_box_popup),box);
+     gtk_box_append(GTK_BOX(box),w);
+     gtk_widget_add_css_class(GTK_WIDGET(box),"linked");
+
+     w = gtk_list_box_new();
+     box->list = GTK_LIST_BOX(w);
+     gtk_list_box_set_selection_mode(box->list,GTK_SELECTION_NONE);
+     g_signal_connect(w,"row-activated",G_CALLBACK(entry_chosen),box);
+     w = gtk_scrolled_window_new();
+     sw = GTK_SCROLLED_WINDOW(w);
+     gtk_scrolled_window_set_policy(sw,GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);
+     gtk_scrolled_window_set_propagate_natural_width(sw,TRUE);
+     gtk_scrolled_window_set_propagate_natural_height(sw,TRUE);
+     gtk_scrolled_window_set_max_content_height(sw,400);
+     gtk_scrolled_window_set_child(sw,GTK_WIDGET(box->list));
+     w = gtk_popover_new();
+     box->popover = GTK_POPOVER(w);
+     gtk_popover_set_has_arrow(box->popover,FALSE);
+     gtk_widget_add_css_class(w,"menu");
+     gtk_widget_set_halign(w,GTK_ALIGN_START);
+     gtk_popover_set_child(box->popover,GTK_WIDGET(sw));
+     /* GtkBox unparents all its children itself */
+     gtk_widget_set_parent(w,GTK_WIDGET(box));
+}
+
+/* GTK also calls this when the list closes */
+static gboolean history_box_grab_focus(GtkWidget *widget)
+{
+     return gtk_widget_grab_focus(GTK_WIDGET(HISTORY_BOX(widget)->entry));
 }
 
 static void history_box_class_init(HistoryBoxClass *klass)
 {
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     wc->grab_focus = history_box_grab_focus;
+     gtk_widget_class_add_binding(wc,GDK_KEY_Up,0,history_box_move_key,
+				  "(i)",-1);
+     gtk_widget_class_add_binding(wc,GDK_KEY_Down,0,history_box_move_key,
+				  "(i)",1);
+     gtk_widget_class_add_binding(wc,GDK_KEY_Page_Up,0,history_box_move_key,
+				  "(i)",-2);
+     gtk_widget_class_add_binding(wc,GDK_KEY_Page_Down,0,history_box_move_key,
+				  "(i)",2);
+     gtk_widget_class_add_binding(wc,GDK_KEY_Down,GDK_ALT_MASK,
+				  history_box_popup_key,NULL);
 }
 
-static GtkEntry *get_entry(HistoryBox *box)
-{
-     return GTK_ENTRY(gtk_combo_box_get_child(GTK_COMBO_BOX(box)));
-}
-
-/* Shows the history in the list and the newest entry in the text field. */
+/* Shows the newest entry in the text field */
 static void update_list(HistoryBox *box, HistoryBoxHistory *hist)
 {
-     GList *l;
-     GtkListStore *store = 
-	  GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(box)));
-     gtk_list_store_clear(store);
-     for (l=hist->entries; l!=NULL; l=l->next)
-	  gtk_list_store_insert_with_values(store,NULL,-1,0,l->data,-1);
-     gtk_combo_box_set_active(GTK_COMBO_BOX(box),0);
+     gtk_widget_set_sensitive(box->button,hist->entries != NULL);
+     if (hist->entries != NULL) history_box_set_value(box,hist->entries->data);
 }
 
 static void load_history(HistoryBoxHistory *hist)
@@ -90,24 +178,9 @@ static void save_history(HistoryBoxHistory *hist)
      g_assert(i<=HISTORY_BOX_MAXENTRIES+1);
 }
 
-static void history_box_popup(HistoryBox *box)
-{
-     GtkWidget *entry = GTK_WIDGET(get_entry(box));
-     /* An empty list is too small to see, but takes all keys and clicks. */
-     if (((HistoryBoxHistory *)box->history)->entries == NULL)
-	  g_signal_stop_emission_by_name(box,"popup");
-     /* Let the user edit the chosen command at once. */
-     if (!gtk_widget_has_focus(entry)) gtk_widget_grab_focus(entry);
-}
-
 GtkWidget *history_box_new(gchar *historyname, gchar *value)
 {
-     HistoryBox *hb = g_object_new(history_box_get_type(),"has-entry",TRUE,
-				   "entry-text-column",0,NULL);
-     gtk_widget_set_focus_on_click(GTK_WIDGET(hb),FALSE);
-     g_signal_connect(hb,"popup",G_CALLBACK(history_box_popup),NULL);
-     g_signal_connect_swapped(get_entry(hb),"activate",
-			      G_CALLBACK(gtk_combo_box_popup),hb);
+     HistoryBox *hb = g_object_new(history_box_get_type(),NULL);
      history_box_set_history(hb, historyname);
      history_box_set_value(hb, value);
      return GTK_WIDGET(hb);
@@ -115,7 +188,7 @@ GtkWidget *history_box_new(gchar *historyname, gchar *value)
 
 gchar *history_box_get_value(HistoryBox *box)
 {
-     return (gchar *)gtk_editable_get_text(GTK_EDITABLE(get_entry(box)));
+     return (gchar *)gtk_editable_get_text(GTK_EDITABLE(box->entry));
 }
 
 void history_box_set_history(HistoryBox *box, gchar *historyname)
@@ -136,7 +209,7 @@ void history_box_set_history(HistoryBox *box, gchar *historyname)
 
 void history_box_set_value(HistoryBox *box, gchar *value)
 {
-     gtk_editable_set_text(GTK_EDITABLE(get_entry(box)),value);
+     gtk_editable_set_text(GTK_EDITABLE(box->entry),value);
 }
 
 void history_box_rotate_history(HistoryBox *box)
