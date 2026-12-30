@@ -17,13 +17,14 @@
  */
 
 
-/* This is a list of text rows, where at most one row is selected. Each row has 
- * a data pointer for the caller. It's a simple subclass of GtkTreeView, so that 
+/* This is a list of text rows, where at most one row is selected. Each row has
+ * a data pointer for the caller. It's a simple subclass of GtkListBox, so that
  * only this file depends on that widget.
  *
  * Signal "selection_changed": the user or the program selected a row, or the
- * selected row was removed. It is also sent when the user clicks on the row 
- * that is already selected. It's not sent when the selected row is moved. */
+ * selected row was removed. It is also sent, once more, when the user clicks
+ * on a row, even if it was already selected. It's not sent when the selected
+ * row is moved. */
 
 
 #ifndef TEXTLIST_H_INCLUDED
@@ -36,11 +37,12 @@
 #define IS_TEXT_LIST(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,text_list_get_type())
 
 typedef struct {
-     GtkTreeView parent;
+     GtkListBox parent;
+     gboolean scroll_to_selected,had_focus;
 } TextList;
 
 typedef struct {
-     GtkTreeViewClass parent_class;
+     GtkListBoxClass parent_class;
      void (*selection_changed)(TextList *obj);
 } TextListClass;
 
