@@ -30,6 +30,8 @@ typedef struct {
      gboolean chunk_error;
      off_t start,end;
      gint xres;
+     gint64 column;             /* Number of the first column. A column keeps
+				 * its number when the view scrolls. */
      sample_t *values;
      off_t *offsets;
      gchar *calced;
@@ -41,9 +43,10 @@ void view_cache_free(ViewCache *vc);
 /* Updates the cache. 
  *   chunk : The chunk we're viewing
  *   start_samp,end_samp : The part of the chunk we're viewing
- *   xres : Width of view in pixels
+ *   xres : Width of view in columns
  *   low_updated,high_updated : Set to left and right endpoint of
- *   updated region. If nothing was updated, both are set to 0. The
+ *   updated region. If nothing was updated, both are set to 0. Columns
+ *   that only moved because the view scrolled don't count. The
  *   pointers may be NULL. Not modified if function returns FALSE.
  *   Returns TRUE if any work was done.
  */

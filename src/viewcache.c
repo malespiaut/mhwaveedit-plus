@@ -48,6 +48,7 @@ ViewCache *view_cache_new(void)
      vc->values = NULL;
      vc->offsets = NULL;
      vc->calced = NULL;
+     vc->column = G_GINT64_CONSTANT(1) << 62; /* Never negative */
      return vc;
 }
 
@@ -99,6 +100,7 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 
      sample_t x;
      guint impr = 0;
+     gint low,high;
 
      /* if (xres > end_samp-start_samp) xres=end_samp-start_samp; */
      if (readflag) return FALSE;
@@ -160,6 +162,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	  /* Make one extra entry in offsets with end point. (used below) */
 	  new_offsets = g_malloc((xres+1) * sizeof(*new_offsets));
 	  new_calced = g_malloc0(xres);
+	  low = 0;
+	  high = xres;
 
 	  /* Calculate new_offsets */
 	  new_offsets[0] = start_samp;
@@ -198,6 +202,7 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 				real_spp);
 
 	       k = xres - MAX(i,j);
+	       cache->column += (gint64)j - i;
 	       /* printf("%d -> %d, (%d)\n",j,i,k); */
 	       memcpy(new_values+(2*i*channels), 
 		      cache->values+(2*j*channels),
@@ -207,9 +212,12 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	       /* When real_spp < 1.0, we may get errors due to offset rounding
 		* therefore, set the cache status to DIRTY */
 
-	       if (real_spp >= 1.0)
+	       if (real_spp >= 1.0) {
 		    memcpy(new_calced+i, cache->calced+j, k);
-	       else
+		    /* Only the columns that came into view are new */
+		    low = (i > 0) ? 0 : k;
+		    high = (i > 0) ? i : xres;
+	       } else
 		    memset(new_calced+i, CALC_DIRTY, k);
 	       
 	  } else if (end_samp-start_samp > cache->end-cache->start) {
@@ -292,6 +300,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	       memset(new_values,0,xres*channels*2*sizeof(*new_values));
 	       memset(new_calced,CALC_DONE,xres);
 	       cache->chunk_error = TRUE;
+	       low = 0;
+	       high = xres;
 	  }
 
 	  /* Update cache vars */
@@ -305,8 +315,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	  g_free(cache->calced);
 	  cache->calced = new_calced;
 	  if (low_updated != NULL) {
-	       *low_updated = 0;
-	       *high_updated = xres-1;
+	       *low_updated = low;
+	       *high_updated = high;
 	  }
 	  return TRUE;
      }
@@ -413,6 +423,10 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	       /* Fill in all data as read so we don't get flooded with error
 		* messages */
 	       memset(cache->calced, CALC_DONE, xres);
+	       if (low_updated) {
+		    *low_updated = 0;
+		    *high_updated = xres;
+	       }
 	       return TRUE;
 	  }
 	  
@@ -460,6 +474,10 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	       readflag = FALSE;
 	       if (m == 0) {
 		    memset(cache->calced, CALC_DONE, xres);
+		    if (low_updated) {
+			 *low_updated = 0;
+			 *high_updated = xres;
+		    }
 		    return TRUE;
 	       }
 	       
@@ -495,6 +513,10 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	       g_assert(l==new_spp-impr || l==0);
 	       if (l == 0) {
 		    memset(cache->calced, CALC_DONE, xres);
+		    if (low_updated) {
+			 *low_updated = 0;
+			 *high_updated = xres;
+		    }
 		    return TRUE;
 	       }
 	       
