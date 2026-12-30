@@ -52,6 +52,7 @@ gio_dep = dependency('gio-2.0', version: '>= 2.66')
 deps = core_deps + [
   gio_dep,
   dependency('gtk4', version: '>= 4.24'),
+  dependency('libadwaita-1', version: '>= 1.10'),
   gtk_x11_dep, alsa_dep, jack_dep, pulse_dep,
 ]
 

@@ -29,7 +29,7 @@
 #include "um.h"
 #include "gettext.h"
 
-G_DEFINE_TYPE(GotoDialog,goto_dialog,GTK_TYPE_WINDOW)
+G_DEFINE_TYPE(GotoDialog,goto_dialog,ADW_TYPE_WINDOW)
 
 static gboolean goto_dialog_apply(GotoDialog *gd)
 {
@@ -101,93 +101,57 @@ static void goto_dialog_ok(GtkButton *button, GotoDialog *gd)
 
 static void goto_dialog_init(GotoDialog *gd)
 {
-     GtkWidget *a,*b,*c;
      guint32 i;
      gchar buf[32];
 
-     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     set_margins(a,8,8);
-     gtk_window_set_child(GTK_WINDOW(gd),a);
-     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
-     set_margins(b,0,3);
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_label_new(_("Place cursor "));
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_entry_new();
-     gd->offset = GTK_ENTRY(c);
-     gtk_editable_set_width_chars(GTK_EDITABLE(gd->offset),10);
+     gtk_widget_init_template(GTK_WIDGET(gd));
+
      g_snprintf(buf,sizeof(buf),"%.15g",inifile_get_gfloat("gotoOffset",0.0));
      gtk_editable_set_text(GTK_EDITABLE(gd->offset),buf);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_check_button_new_with_label(_("seconds"));
-     gd->unitbuttons[GOTO_DIALOG_UNIT_SECONDS] = GTK_CHECK_BUTTON(c);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_check_button_new_with_label(_("samples"));
-     gd->unitbuttons[GOTO_DIALOG_UNIT_SAMPLES] = GTK_CHECK_BUTTON(c);
-     gtk_box_append(GTK_BOX(b),c);
-
-     b = gtk_check_button_new_with_label(_("after beginning of file"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_FILE] = GTK_CHECK_BUTTON(b);
-     gtk_box_append(GTK_BOX(a),b);
-
-     b = gtk_check_button_new_with_label(_("after end of file"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_FILE] = GTK_CHECK_BUTTON(b);
-     gtk_box_append(GTK_BOX(a),b);
-
-     b = gtk_check_button_new_with_label(_("after current cursor position"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_CURSOR] = GTK_CHECK_BUTTON(b);
-     gtk_box_append(GTK_BOX(a),b);
-
-     b = gtk_check_button_new_with_label(_("after selection start"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_SEL] = GTK_CHECK_BUTTON(b);
-     gtk_box_append(GTK_BOX(a),b);
-
-     b = gtk_check_button_new_with_label(_("after selection end"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_SEL] = GTK_CHECK_BUTTON(b);
-     gtk_box_append(GTK_BOX(a),b);
-
-     b = gtk_label_new(_("(use a negative number to place the cursor before "
-		       "instead of after the selected point)"));
-     gtk_label_set_justify(GTK_LABEL(b),GTK_JUSTIFY_LEFT);
-     gtk_label_set_wrap(GTK_LABEL(b),TRUE);
-     gtk_label_set_max_width_chars(GTK_LABEL(b),60);
-     gtk_box_append(GTK_BOX(a),b);
-     b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_widget_set_vexpand(b,TRUE);
-     gtk_widget_set_valign(b,GTK_ALIGN_END);
-     gtk_box_append(GTK_BOX(a),b);
-     b = button_row_new();
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_button_new_with_label(_("OK"));
-     g_signal_connect(c,"clicked",G_CALLBACK(goto_dialog_ok),gd);
-     gtk_box_append(GTK_BOX(b),c);
-     add_button_key(c,GDK_KEY_KP_Enter);
-     add_button_key(c,GDK_KEY_Return);
-     c = gtk_button_new_with_label(_("Apply"));
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(goto_dialog_apply),gd);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_button_new_with_label(_("Close"));
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),gd);
-     gtk_box_append(GTK_BOX(b),c);
-     add_button_key(c,GDK_KEY_Escape);
-
-     for (i=1; i<ARRAY_LENGTH(gd->relbuttons); i++)
-	  gtk_check_button_set_group(gd->relbuttons[i],gd->relbuttons[0]);
-     gtk_check_button_set_group(gd->unitbuttons[1],gd->unitbuttons[0]);
 
      i = inifile_get_guint32("gotoRel",0);
-     if (i>4) i=0;
+     if (i >= ARRAY_LENGTH(gd->relbuttons)) i=0;
      gtk_check_button_set_active(gd->relbuttons[i],TRUE);
 
      i = inifile_get_guint32("gotoUnits",0);
-     if (i>2) i=0;
+     if (i >= ARRAY_LENGTH(gd->unitbuttons)) i=0;
      gtk_check_button_set_active(gd->unitbuttons[i],TRUE);
 
-     gtk_window_set_title(GTK_WINDOW(gd),_("Position cursor"));
+     add_button_key(gd->ok_button,GDK_KEY_KP_Enter);
+     add_button_key(gd->ok_button,GDK_KEY_Return);
+     add_button_key(gd->close_button,GDK_KEY_Escape);
 }
+
+static void goto_dialog_dispose(GObject *object)
+{
+     gtk_widget_dispose_template(GTK_WIDGET(object),goto_dialog_get_type());
+     G_OBJECT_CLASS(goto_dialog_parent_class)->dispose(object);
+}
+
+/* Connects an id in gotodialog.ui to an element of an array */
+#define BIND(id,field) \
+     gtk_widget_class_bind_template_child_full \
+	  (wc,id,FALSE,G_STRUCT_OFFSET(GotoDialog,field))
 
 static void goto_dialog_class_init(GotoDialogClass *klass)
 {
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     G_OBJECT_CLASS(klass)->dispose = goto_dialog_dispose;
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/gotodialog.ui");
+     gtk_widget_class_bind_template_child(wc,GotoDialog,offset);
+     gtk_widget_class_bind_template_child(wc,GotoDialog,ok_button);
+     gtk_widget_class_bind_template_child(wc,GotoDialog,close_button);
+     BIND("seconds",unitbuttons[GOTO_DIALOG_UNIT_SECONDS]);
+     BIND("samples",unitbuttons[GOTO_DIALOG_UNIT_SAMPLES]);
+     BIND("beg_file",relbuttons[GOTO_DIALOG_POS_AFTER_BEG_FILE]);
+     BIND("end_file",relbuttons[GOTO_DIALOG_POS_AFTER_END_FILE]);
+     BIND("cursor",relbuttons[GOTO_DIALOG_POS_AFTER_CURSOR]);
+     BIND("beg_sel",relbuttons[GOTO_DIALOG_POS_AFTER_BEG_SEL]);
+     BIND("end_sel",relbuttons[GOTO_DIALOG_POS_AFTER_END_SEL]);
+     gtk_widget_class_bind_template_callback(wc,goto_dialog_ok);
+     gtk_widget_class_bind_template_callback(wc,goto_dialog_apply);
+     gtk_widget_class_bind_template_callback(wc,gtk_window_destroy);
 }
 
 GtkWidget *goto_dialog_new(Mainwindow *mw)

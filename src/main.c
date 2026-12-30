@@ -27,7 +27,7 @@
 #include <errno.h>
 #include <locale.h>
 #include <signal.h>
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "mainloop.h"
 #include "mainwindow.h"
 #include "datasource.h"
@@ -245,9 +245,10 @@ int main(int argc, char **argv)
      }
 
      /* Crash recovery needs one process for each instance */
-     app = gtk_application_new("io.github.malespiaut.mhwaveedit",
-			       G_APPLICATION_HANDLES_OPEN | 
-			       G_APPLICATION_NON_UNIQUE);
+     app = GTK_APPLICATION(adw_application_new
+			   ("io.github.malespiaut.mhwaveedit",
+			    G_APPLICATION_HANDLES_OPEN | 
+			    G_APPLICATION_NON_UNIQUE));
      g_signal_connect(app,"startup",G_CALLBACK(startup),NULL);
      g_signal_connect(app,"activate",G_CALLBACK(activate),NULL);
      g_signal_connect(app,"open",G_CALLBACK(open_files),NULL);

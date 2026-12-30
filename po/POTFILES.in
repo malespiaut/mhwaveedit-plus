@@ -12,6 +12,7 @@ src/efile.c
 src/filetypes.c
 src/formatselector.c
 src/gotodialog.c
+src/gotodialog.ui
 src/gtkfiles.c
 src/help.c
 src/historybox.c
