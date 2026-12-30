@@ -19,8 +19,6 @@
 
 #include <config.h>
 
-/* Keeps the warnings of deprecated GTK headers out. #18 sets it everywhere. */
-#define GTK_DISABLE_DEPRECATED
 #include "gtk2menu.h"
 
 static void widget_activated(GtkWidget *widget, GActionGroup *actions)
