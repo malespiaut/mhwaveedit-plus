@@ -4108,6 +4108,87 @@ static void test_player_stop_signal(void)
      free_document(d);
 }
 
+/* The buffer position is back at the start of the loop, but the listener isn't.
+ * Playback must go on from the listener and stay under the user's control. */
+static void test_player_wrapped_range(void)
+{
+     static gint16 data[12000];
+     const guint len = G_N_ELEMENTS(data);
+     const gint16 *out = (gint16 *)stub_output_data;
+     Dataformat format = s16_mono;
+     Document *d = NULL;
+     Chunk *c;
+     off_t start,end,pos;
+     guint i,n,varispeed,owned;
+     gint rolling;
+
+     for (i=0; i<len; i++) data[i] = i;
+     format.samplerate = 16000;
+     for (varispeed=0; varispeed<2; varispeed++)
+	  for (owned=0; owned<2; owned++) {
+	       g_test_message("varispeed: %u, owned: %u",varispeed,owned);
+	       inifile_set_gboolean("varispeed",varispeed);
+	       stub_output_space = G_MAXINT;
+	       stub_output_size = 0;
+	       c = new_chunk(&format,data,sizeof(data));
+	       if (owned) {
+		    /* The player has the only reference */
+		    g_assert_false(player_play(c,0,len,TRUE,NULL));
+		    g_object_add_weak_pointer(G_OBJECT(c),(gpointer *)&c);
+	       } else {
+		    d = g_object_ref_sink(document_new_with_chunk(c,NULL,NULL));
+		    g_signal_connect(d,"cursor-changed",
+				     G_CALLBACK(on_cursor_changed),&rolling);
+		    document_play(d,0,len,TRUE,1.0);
+	       }
+	       g_object_unref(c);
+
+	       do {
+		    pos = player_get_buffer_pos();
+		    stub_output_ready();
+	       } while (player_get_buffer_pos() >= pos);
+	       while (player_get_buffer_pos() == 0) stub_output_ready();
+	       pos = player_get_buffer_pos();
+	       while (player_get_real_pos() <= pos) g_usleep(1000);
+
+	       if (owned) {
+		    start = len-100;
+		    end = len;
+		    player_change_range(start,end);
+		    g_assert_nonnull(c);
+	       } else {
+		    /* Play is pressed again */
+		    start = pos;
+		    end = len-1000;
+		    rolling = -1;
+		    document_play(d,d->cursorpos,end,TRUE,1.0);
+		    g_assert_true(playing_document == d);
+		    g_assert_cmpint(rolling,==,TRUE);
+	       }
+	       g_assert_true(player_playing());
+
+	       while (stub_output_size <= sizeof(data)) stub_output_ready();
+	       n = stub_output_size/sizeof(gint16);
+	       g_assert_cmpint(out[0],>,pos);
+	       for (pos=out[0], i=0; i<n; i++) {
+		    g_assert_cmpint(out[i],==,pos);
+		    if (++pos == end) pos = start;
+	       }
+
+	       if (owned) player_stop();
+	       else {
+		    document_stop(d,FALSE);
+		    g_assert_null(playing_document);
+		    g_assert_cmpint(rolling,==,FALSE);
+		    g_object_unref(d);
+	       }
+	       g_assert_false(player_playing());
+	       assert_clean();
+	  }
+     stub_output_space = 0;
+     inifile_set("varispeed",NULL);
+}
+
 /* ---- Dummy driver ---- */
 
 /* A new window asks for the input formats, also during playback */
@@ -4356,6 +4437,7 @@ int main(int argc, char **argv)
      g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/player/jump",test_player_jump);
      g_test_add_func("/player/stop-signal",test_player_stop_signal);
+     g_test_add_func("/player/wrapped-range",test_player_wrapped_range);
      g_test_add_func("/dummy/input-formats",test_dummy_input_formats);
 #ifdef HAVE_LIBSAMPLERATE
      g_test_add_func("/player/no-converter",test_player_no_converter);

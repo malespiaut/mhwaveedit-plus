@@ -434,7 +434,8 @@ void player_get_range(off_t *startpos, off_t *endpos)
 
 void player_change_range(off_t start, off_t end)
 {
-     off_t rp;
+     off_t rp = 0;
+     gboolean wrapped = FALSE;
 
      /* Special case - we're playing a loop and the sound has looped, but 
       * because of the output delay the cursor and the audible sound hasn't 
@@ -442,19 +443,15 @@ void player_change_range(off_t start, off_t end)
       * to avoid sending out the old loop to the listener. */
      if (loop) {
 	  rp = player_get_real_pos();
-	  if (rp > curpos) {
-	       /* Fixme: Should handle error return (although unlikely) */
-	       player_play(ch,rp,end,TRUE,notify_func);
-	       loopstart = start;
-	       return;
-	  }
+	  wrapped = (rp > curpos);
      }
      
      loopstart = start;
      loopend = end;
      if (start == end) loop = FALSE;
      check_small_loop();
-     
+     /* An error message may have let the user stop playback */
+     if (wrapped && ch != NULL) player_set_buffer_pos(rp);
 }
 
 void player_set_buffer_pos(off_t pos)
