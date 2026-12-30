@@ -59,9 +59,18 @@ static gboolean loop, small_loop;
 
 /* After changing speed with the "smooth" method, the data that has already 
  * been sent to the driver will be played with the old speed. So we need to 
- * keep track of how much data that is. */
-static off_t oldspeed_samples = 0;
-static gfloat oldspeed_speed = 1.0;
+ * keep track of how much data that is, for every old speed that the driver
+ * still has. Each entry is at least one frame long and is removed at the next
+ * change after it has been heard, so the driver's buffer limits the number of
+ * entries. */
+typedef struct {
+     off_t end; /* In frames played, like rateest_frames_played */
+     gfloat speed;
+} OldSpeed;
+static GQueue oldspeeds = G_QUEUE_INIT; /* The oldest is first */
+/* The frames before the first entry, and how far they moved the listener */
+static off_t oldspeed_frames = 0;
+static gdouble oldspeed_dist = 0.0;
 
 
 /* Info after stopping */
@@ -102,6 +111,16 @@ static guint read_audio(off_t pos, guint size, gpointer buffer)
      busy = FALSE;
      if (i == 0) read_failed = TRUE;
      return i;
+}
+
+/* The next frame that is played is the one at pos */
+static void reset_realpos(off_t pos)
+{
+     realpos_offset = pos;
+     wrapped = 0;
+     g_queue_clear_full(&oldspeeds,g_free);
+     oldspeed_frames = 0;
+     oldspeed_dist = 0.0;
 }
 
 static int get_frames(void *buffer, int maxsize)
@@ -370,12 +389,11 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
      player_bufsize = 1024; /* Anything >0 */
      player_bufpos = player_bufsize;
      read_failed = FALSE;
-     check_small_loop();
      curpos = spos;
-     realpos_offset = spos;
-     wrapped = 0;
-     oldspeed_samples = 0;
-     oldspeed_speed = 1.0;
+     /* An error message from check_small_loop may let the user stop playback,
+      * and that needs the position */
+     reset_realpos(spos);
+     check_small_loop();
      player_work();
      return FALSE;
 }
@@ -398,13 +416,16 @@ off_t player_get_buffer_pos(void)
 /* The listener's position, if the loop had been written out in full */
 static off_t get_unwrapped_pos(off_t frames_played)
 {
-     gdouble fp;     
-     if (frames_played < oldspeed_samples) {
-	  fp = (gdouble)frames_played * oldspeed_speed;
-     } else {
-	  fp = (gdouble)oldspeed_samples*oldspeed_speed + 
-	       (gdouble)(frames_played-oldspeed_samples) * true_speed;
+     gdouble fp = oldspeed_dist;
+     off_t start = oldspeed_frames;
+     GList *l;
+     for (l=oldspeeds.head; l!=NULL && start<frames_played; l=l->next) {
+	  const OldSpeed *os = l->data;
+	  const off_t end = MIN(os->end,frames_played);
+	  fp += (gdouble)(end-start) * os->speed;
+	  start = end;
      }
+     fp += (gdouble)(frames_played-start) * true_speed;
      return (off_t)(fp) + realpos_offset;
 }
 
@@ -495,9 +516,7 @@ void player_set_buffer_pos(off_t pos)
      curpos = pos;
      output_clear_buffers();
      rateest_reset();
-     oldspeed_samples = 0;
-     realpos_offset = pos;
-     wrapped = 0;
+     reset_realpos(pos);
      player_bufsize = player_bufpos = 1;
      player_work();
 }
@@ -620,8 +639,9 @@ void player_nudge(gfloat seconds)
 
 void player_set_speed(gfloat s)
 {
-     off_t wr,pl,rp;
+     off_t end,pl,rp;
      gfloat os;
+     OldSpeed *o;
      
      if (file_speed == s) return;
      
@@ -631,9 +651,8 @@ void player_set_speed(gfloat s)
      }
 
      /* We must calculate these before changing the speed variable */
-     wr = rateest_frames_written();
      pl = rateest_frames_played();
-     rp = rebase_realpos(pl);
+     rp = get_realpos_main(pl);
 
      os = true_speed;
      true_speed = s * file_output_ratio;
@@ -647,39 +666,32 @@ void player_set_speed(gfloat s)
 	  /* Low latency version - just change the converter */
 	  
 	  rateconv_set_outrate(varispeed_conv,converter_outrate(&(ch->format)));
-	  rateest_reset();
-	  rateest_log_data(wr-pl);
 
-	  /* The driver hasn't taken this yet, but it has the old speed too */
-	  wr += (player_bufsize-player_bufpos)/ch->format.samplebytes;
+	  /* Forget the old speeds that have been heard */
+	  while ((o = g_queue_peek_head(&oldspeeds)) != NULL && o->end <= pl) {
+	       oldspeed_dist += (gdouble)(o->end-oldspeed_frames) * o->speed;
+	       oldspeed_frames = o->end;
+	       g_free(g_queue_pop_head(&oldspeeds));
+	  }
 
-	  /* Update oldspeed_speed and oldspeed_samples. */	  
-	  if (pl < oldspeed_samples) {
-	       /* This if case is just to avoid getting Inf in speed,
-		* not strictly necessary */
-	       if (wr != pl)
-		    oldspeed_speed = (oldspeed_speed*
-				      (gfloat)(oldspeed_samples-pl) + 
-				      os*(gfloat)(wr-oldspeed_samples)) / 
-		    (gfloat)(wr-pl);
-	       oldspeed_samples = wr-pl;
-	  } else {
-	       oldspeed_speed = os;
-	       oldspeed_samples = wr-pl;
-	  }	
-	  
-	  realpos_offset = rp;
-
-	  /* printf("After rateest_init: rateest_frames_played=%Ld\n",
-	     rateest_frames_played()); */
+	  /* The driver hasn't taken what is in player_buf yet, but it has the
+	   * old speed too */
+	  end = rateest_frames_written() +
+	       (player_bufsize-player_bufpos)/ch->format.samplebytes;
+	  o = g_queue_peek_tail(&oldspeeds);
+	  /* Nothing has the old speed if nothing was converted with it */
+	  if (end > (o != NULL ? o->end : oldspeed_frames)) {
+	       o = g_new(OldSpeed,1);
+	       o->end = end;
+	       o->speed = os;
+	       g_queue_push_tail(&oldspeeds,o);
+	  }
      } else {
 	  /* High latency version - clears buffers, restarts converter */
 	  output_clear_buffers();
 	  curpos = rp;
 	  rateest_reset();
-	  realpos_offset = curpos;
-	  wrapped = 0;
-	  oldspeed_samples = 0;
+	  reset_realpos(rp);
 	  if (restart_converter(&(ch->format))) {
 	       player_stop();
 	       return;

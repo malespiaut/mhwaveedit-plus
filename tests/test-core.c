@@ -4903,6 +4903,150 @@ static void test_player_smooth_speed(void)
      inifile_set("varispeedConv",NULL);
 }
 
+/* A driver with a large buffer, and a file where every sample is its own
+ * position */
+#define HISTORY_LENGTH 480000
+static struct {
+     GArray *data;
+     guint heard,buffer;
+     gint last;
+} history;
+
+/* Fill the driver's buffer */
+static void history_fill(void)
+{
+     guint n;
+     do {
+	  n = history.data->len;
+	  stub_output_space = (history.heard+history.buffer-n)*sizeof(gint32);
+	  stub_output_space = MIN(stub_output_space,sizeof(stub_output_data));
+	  stub_output_size = 0;
+	  stub_output_ready();
+	  g_array_append_vals(history.data,stub_output_data,
+			      stub_output_size/sizeof(gint32));
+     } while (player_playing() && history.data->len > n);
+     stub_output_space = 0;
+}
+
+/* The position must be what is heard, and never go back except in a loop */
+static void history_check(void)
+{
+     const gint pos = player_get_real_pos();
+     guint i = MIN(history.heard,history.data->len-1);
+     gint diff;
+     /* There is only silence during a pause */
+     while (i > 0 && g_array_index(history.data,gint32,i) == 0) i--;
+     diff = pos - g_array_index(history.data,gint32,i);
+     if (player_looping() && ABS(diff) > HISTORY_LENGTH/2)
+	  diff -= diff > 0 ? HISTORY_LENGTH : -HISTORY_LENGTH;
+     /* The converter's rate is a whole number, so the real speed differs a
+      * little */
+     if (ABS(diff) > 20+history.heard/20000)
+	  g_error("position %d is off by %d after %u samples",pos,diff,
+		  history.heard);
+     if (pos < history.last)
+	  g_assert_true(player_looping() && 
+			history.last-pos > HISTORY_LENGTH/2);
+     history.last = pos;
+}
+
+/* Hear 10 ms at a time */
+static void history_hear(guint msec)
+{
+     for (; msec > 0 && player_playing(); msec -= 10) {
+	  history.heard += 480;
+	  stub_time += 10000;
+	  if (history.heard > history.data->len) 
+	       history.heard = history.data->len;
+	  history_check();
+	  history_fill();
+	  if (player_playing()) history_check();
+     }
+}
+
+/* Audio with many different speeds can wait in the driver's buffer at the same
+ * time */
+static void test_player_speed_history(void)
+{
+     static const gfloat speeds[] = { 1.5, 0.75, 2.0, 0.01, 0.0, 1.0, 20.0,
+				      0.25, 1e-20, 3.0, 0.5 };
+     static const guint buffers[] = { 1048576, 4800, 100 };
+     Dataformat format = s16_mono;
+     gint32 *data = g_new(gint32,HISTORY_LENGTH);
+     guint i,j,loop;
+     Chunk *c;
+
+     format.samplerate = 48000;
+     format.samplesize = format.samplebytes = 4;
+     for (i=0; i<HISTORY_LENGTH; i++) data[i] = i;
+     c = new_chunk(&format,data,HISTORY_LENGTH*sizeof(gint32));
+     g_free(data);
+     varispeed_smooth_flag = TRUE;
+     /* The last converter only repeats or skips samples */
+     inifile_set_guint32("varispeedConv",rateconv_driver_count(TRUE)-1);
+     history.data = g_array_new(FALSE,FALSE,sizeof(gint32));
+     for (i=0; i<G_N_ELEMENTS(buffers); i++)
+	  for (loop=0; loop<2; loop++) {
+	       g_test_message("buffer: %u, loop: %u",buffers[i],loop);
+	       history.buffer = buffers[i];
+	       history.heard = history.last = 0;
+	       g_array_set_size(history.data,0);
+	       stub_time = G_USEC_PER_SEC;
+	       player_set_speed(1.0);
+	       g_assert_false(player_play(c,0,HISTORY_LENGTH,loop,NULL));
+	       if (!loop) {
+		    /* The end of the file is heard after more changes */
+		    player_set_speed(0.25);
+		    history_fill();
+		    for (j=0; player_playing(); j++) {
+			 history_hear(300);
+			 player_set_speed(j < 20 ? 0.25+(j%4)*0.25 : 2.0);
+			 if (player_playing()) history_check();
+		    }
+		    g_assert_cmpint(player_get_buffer_pos(),==,HISTORY_LENGTH);
+		    g_assert_cmpint(history.last,>,HISTORY_LENGTH-1000);
+		    continue;
+	       }
+
+	       history_fill();
+	       for (j=0; j<30; j++) {
+		    player_set_speed(speeds[j%G_N_ELEMENTS(speeds)]);
+		    history_check();
+		    history_hear(1000);
+	       }
+	       /* Drag the slider for longer than the buffer */
+	       for (j=0; j<3000; j++) {
+		    player_set_speed(1.0+(j%200)*0.005);
+		    history_check();
+		    history_hear(10);
+	       }
+	       /* Two changes without new data between them */
+	       player_set_speed(2.0);
+	       player_set_speed(0.5);
+	       history_hear(500);
+
+	       /* The old speeds don't matter after a jump */
+	       player_set_buffer_pos(1000);
+	       g_array_set_size(history.data,0);
+	       history.heard = 0;
+	       history.last = 1000;
+	       history_fill();
+	       g_assert_cmpint(player_get_real_pos(),==,1000);
+	       history_hear(1000);
+	       player_set_speed(1.5);
+	       history_hear(1000);
+	       player_stop();
+	  }
+     g_array_free(history.data,TRUE);
+     g_object_unref(c);
+     player_set_speed(1.0);
+     stub_time = 0;
+     stub_output_space = 0;
+     varispeed_smooth_flag = FALSE;
+     inifile_set("varispeedConv",NULL);
+     assert_clean();
+}
+
 /* Where the cursor should be after an edit */
 static off_t moved(off_t pos, off_t movestart, off_t movedist)
 {
@@ -4919,7 +5063,6 @@ static void test_player_random(void)
      gint round,step,action,a,b;
      gboolean loop,varispeed,was_looping,in_loop;
      off_t start,end,cursor,oldstart,movestart,movedist;
-     gint64 next_speed = 0;
 
      stub_time = G_USEC_PER_SEC;
      /* The last converter only repeats or skips samples */
@@ -4980,12 +5123,8 @@ static void test_player_random(void)
 		    document_set_cursor(d,a);
 		    break;
 	       case 5:
-		    if (!varispeed || stub_time < next_speed) break;
+		    if (!varispeed) break;
 		    player_set_speed(speeds[g_rand_int_range(r,0,3)]);
-		    /* The position is only an average when two older speeds are
-		     * waiting to be heard */
-		    if (varispeed_smooth_flag) 
-			 next_speed = stub_time + G_USEC_PER_SEC;
 		    break;
 	       case 6:
 		    loop = !loop;
@@ -5522,6 +5661,7 @@ int main(int argc, char **argv)
      g_test_add_func("/player/selection-at-cursor",
 		     test_player_selection_at_cursor);
      g_test_add_func("/player/smooth-speed",test_player_smooth_speed);
+     g_test_add_func("/player/speed-history",test_player_speed_history);
      g_test_add_func("/player/random",test_player_random);
      g_test_add_func("/position/drift",test_position_drift);
      g_test_add_func("/position/blocks",test_position_blocks);
