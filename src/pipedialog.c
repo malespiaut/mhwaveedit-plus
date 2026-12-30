@@ -20,7 +20,6 @@
 
 
 #include <config.h>
-#include <gdk/gdkkeysyms.h>
 
 #include <gtk/gtk.h>
 
@@ -109,7 +108,6 @@ gpointer create_error_window(gchar *command)
 
      a = gtk_window_new();
      gtk_window_set_title(GTK_WINDOW(a),_("Process output"));
-     gtk_window_set_position (GTK_WINDOW (a), GTK_WIN_POS_CENTER);
      gtk_window_set_default_size(GTK_WINDOW(a),470,200);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      gtk_window_set_child(GTK_WINDOW(a),b);
