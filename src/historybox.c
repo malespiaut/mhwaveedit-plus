@@ -47,7 +47,6 @@ static void history_box_init(HistoryBox *box)
 	  gtk_widget_get_style_context(GTK_WIDGET(box)),GTK_STYLE_PROVIDER(p),
 	  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
      g_object_unref(p);
-     gtk_widget_show(GTK_WIDGET(box));
 }
 
 static void history_box_class_init(HistoryBoxClass *klass)

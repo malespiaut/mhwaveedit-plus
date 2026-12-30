@@ -73,8 +73,6 @@ static void status_bar_init(StatusBar *sb)
      gtk_fixed_put(fix,GTK_WIDGET(sb->cursor),LEFT_MARGIN,2);
      gtk_fixed_put(fix,GTK_WIDGET(sb->view),0,0);
      gtk_fixed_put(fix,GTK_WIDGET(sb->sel),0,0);
-     gtk_widget_show(GTK_WIDGET(sb->fresh_label));     
-     gtk_widget_show(GTK_WIDGET(sb));
 }
 
 static void status_bar_get_preferred_width(GtkWidget *widget, gint *minimum,
@@ -133,7 +131,7 @@ static void status_bar_set_mode(StatusBar *sb, gint mode)
 	   * status_bar_set_info. */
 	  break;
      case 1:
-	  gtk_widget_show(GTK_WIDGET(sb->progress_label));
+	  gtk_widget_set_visible(GTK_WIDGET(sb->progress_label),TRUE);
 	  sb->progress_cur = 0;
 	  sb->progress_max = 1;
 	  sb->bar_width = 0;
@@ -141,7 +139,7 @@ static void status_bar_set_mode(StatusBar *sb, gint mode)
 	  sb->progress_break = FALSE;
 	  break;
      case 2:
-	  gtk_widget_show(GTK_WIDGET(sb->fresh_label));
+	  gtk_widget_set_visible(GTK_WIDGET(sb->fresh_label),TRUE);
 	  break;
      }
      sb->mode = mode;
@@ -207,7 +205,7 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      }
      if (mdif) {
 	  /* gtk_fixed_move(sb->fixed,GTK_WIDGET(sb->cursor),p,2); */
-	  gtk_widget_show(GTK_WIDGET(sb->cursor));
+	  gtk_widget_set_visible(GTK_WIDGET(sb->cursor),TRUE);
 	  gtk_widget_get_preferred_size(GTK_WIDGET(sb->cursor),&req,NULL);
 	  /* add some extra margin to be able to handle
 	   * larger values and a LOT of extra margin if using
@@ -231,7 +229,7 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      }
      if (mdif) {
 	  gtk_fixed_move(GTK_FIXED(sb),GTK_WIDGET(sb->view),p,2);
-	  gtk_widget_show(GTK_WIDGET(sb->view));
+	  gtk_widget_set_visible(GTK_WIDGET(sb->view),TRUE);
 	  gtk_widget_get_preferred_size(GTK_WIDGET(sb->view),&req,NULL);
 	  if (default_time_mode != 2)
 	       p = p + req.width + 10;
@@ -254,7 +252,7 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      }
      if (mdif) {
 	  gtk_fixed_move(GTK_FIXED(sb),GTK_WIDGET(sb->sel),p,2);
-	  gtk_widget_show(GTK_WIDGET(sb->sel));
+	  gtk_widget_set_visible(GTK_WIDGET(sb->sel),TRUE);
      }
      /* Update the max value */
      sb->max = maxvalue;

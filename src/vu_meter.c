@@ -85,7 +85,6 @@ static void vu_meter_init(VuMeter *v)
 {
      v->value = 0.0;
      v->goal = 0.0;
-     gtk_widget_show(GTK_WIDGET(v));
 }
 
 GtkWidget *vu_meter_new(gfloat value)

@@ -108,7 +108,7 @@ static gchar *get_filename_main(gchar *current_name, gchar *title_text,
 	       gtk_file_chooser_set_filename(fc,current_name);
      }
      g_signal_connect(fc,"response",G_CALLBACK(response),&sr);
-     gtk_widget_show(w);
+     gtk_window_present(GTK_WINDOW(w));
      while (!sr.responded) mainloop(); 
      c = NULL;
      if (sr.r == GTK_RESPONSE_ACCEPT) 

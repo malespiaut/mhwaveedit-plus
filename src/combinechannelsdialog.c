@@ -93,23 +93,18 @@ static void combine_channels_setup(EffectDialog *ed)
         a=gtk_frame_new(channel_name(i,channels));
 	set_margins(a,3,3);
         gtk_box_pack_start(GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
-        gtk_widget_show(a);
         b = gtk_grid_new();
         gtk_container_add(GTK_CONTAINER(a),b);
-        gtk_widget_show(b);
         for (j=0; j<channels; j++) {
             c=gtk_label_new(channel_name(j,channels));
             set_margins(c,3,3);
             gtk_grid_attach(GTK_GRID(b),c,0,j,1,1);
-            gtk_widget_show(c);
             c = GTK_WIDGET(ccd->combination_matrix[i*channels+j]);
             set_margins(c,3,3);
             gtk_grid_attach(GTK_GRID(b),c,1,j,1,1);
-            gtk_widget_show(c);
             c = gtk_label_new("%");
             set_margins(c,0,3);
             gtk_grid_attach(GTK_GRID(b),c,2,j,1,1);
-            gtk_widget_show(c);
         }
     }
 }

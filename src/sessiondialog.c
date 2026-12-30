@@ -46,7 +46,6 @@ static void session_resume(struct session *s)
      for (l=s->datafiles; l!=NULL; l=l->next) {
 	  fn = (gchar *) l->data;
 	  w = MAINWINDOW(mainwindow_new_with_file(fn,FALSE));
-	  gtk_widget_show(GTK_WIDGET(w));
 	  if (w->doc == NULL) continue;
 	  /* This will rename the file to a regular tempfile name for this 
 	   * session and change the reference from a regular to a tempfile. 
@@ -166,18 +165,15 @@ gboolean session_dialog(void)
      g_signal_connect(a,"destroy",G_CALLBACK(session_dialog_destroy),&ddata);
      
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     gtk_widget_show(b);
      set_margins(b,5,5);
      gtk_container_add(GTK_CONTAINER(a),b);
      
      c = gtk_label_new(_("Earlier sessions were found. Choose one to resume or"
 			 " start a new session."));
-     gtk_widget_show(c);
      gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);     
    
      c = gtk_scrolled_window_new(NULL,NULL);
-     gtk_widget_show(c);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c),GTK_POLICY_NEVER,
 				    GTK_POLICY_ALWAYS);
      gtk_widget_set_vexpand(c,TRUE);
@@ -193,7 +189,6 @@ gboolean session_dialog(void)
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
 
      d = gtk_button_new_with_label(_("Resume selected"));
-     gtk_widget_show(d);
      ddata.resume_button = d;
      gtk_widget_set_sensitive(d,FALSE);
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_resume_click),
@@ -202,7 +197,6 @@ gboolean session_dialog(void)
      gtk_container_add(GTK_CONTAINER(c),d);
 
      d = gtk_button_new_with_label(_("Delete selected"));
-     gtk_widget_show(d);
      ddata.delete_button = d;
      gtk_widget_set_sensitive(d,FALSE);
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_delete_click),
@@ -210,22 +204,19 @@ gboolean session_dialog(void)
      gtk_container_add(GTK_CONTAINER(c),d);
 
      d = gtk_button_new_with_label(_("Start new session"));
-     gtk_widget_show(d);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_container_add(GTK_CONTAINER(c),d);
 
      d = gtk_button_new_with_label(_("Exit"));
-     gtk_widget_show(d);
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_exit),&ddata);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_container_add(GTK_CONTAINER(c),d);
 
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_widget_show(c);
      gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
 
      ddata.destroy_flag = ddata.resume_click_flag = FALSE;
-     gtk_widget_show(a);
+     gtk_window_present(GTK_WINDOW(a));
      while (!ddata.destroy_flag) mainloop();
 
      if (ddata.resume_click_flag)

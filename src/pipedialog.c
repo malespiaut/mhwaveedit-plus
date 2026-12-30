@@ -70,24 +70,19 @@ static void pipe_dialog_init(PipeDialog *pd)
      GtkWidget *a,*b,*c;
      c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
      gtk_container_add(EFFECT_DIALOG(pd)->input_area,c);
-     gtk_widget_show(c);
      a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_pack_start(GTK_BOX(c),a,FALSE,FALSE,0);
-     gtk_widget_show(a);
      b = gtk_label_new(_("Command line: "));
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
-     gtk_widget_show(b);
      b = history_box_new("PipeDialog","");
      gtk_widget_set_hexpand(b,TRUE);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
-     gtk_widget_show(b);
      pd->cmd = HISTORY_BOX(b);     
      a = gtk_check_button_new_with_label(_("Send wav header"));
      gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(a),
 				  inifile_get_gboolean("PipeDialog_sendWav",
 						       FALSE));
      gtk_box_pack_start(GTK_BOX(c),a,FALSE,FALSE,0);
-     gtk_widget_show(a);
      pd->sendwav = GTK_TOGGLE_BUTTON(a);
 
 }
@@ -119,15 +114,12 @@ gpointer create_error_window(gchar *command)
      gtk_window_set_position (GTK_WINDOW (a), GTK_WIN_POS_CENTER);
      gtk_window_set_default_size(GTK_WINDOW(a),470,200);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_widget_show(b);
      gtk_container_add(GTK_CONTAINER(a),b);
      c = gtk_text_view_new();
-     gtk_widget_show(c);
      t = c;
      gtk_widget_set_vexpand(c,TRUE);
      gtk_container_add(GTK_CONTAINER(b),c);
      c = gtk_button_new_with_label(_("Close"));
-     gtk_widget_show(c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				 (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
@@ -142,7 +134,7 @@ gpointer create_error_window(gchar *command)
      add_error_text(t,q);
      g_free(q);
      
-     gtk_widget_show(a);
+     gtk_window_present(GTK_WINDOW(a));
      gtk_window_add_accel_group(GTK_WINDOW (a), ag);
      
      return t;

@@ -130,7 +130,7 @@ static void startup(GtkApplication *app, gpointer user_data)
 
 static void activate(GtkApplication *app, gpointer user_data)
 {
-     if (!session_dialog()) gtk_widget_show(mainwindow_new());
+     if (!session_dialog()) gtk_window_present(GTK_WINDOW(mainwindow_new()));
 }
 
 static void open_files(GtkApplication *app, GFile **files, gint n_files, 
@@ -140,7 +140,7 @@ static void open_files(GtkApplication *app, GFile **files, gint n_files,
      gchar *c;
      for (i=0; i<n_files; i++) {
 	  c = g_file_get_path(files[i]);
-	  gtk_widget_show(mainwindow_new_with_file(c,TRUE));
+	  gtk_window_present(GTK_WINDOW(mainwindow_new_with_file(c,TRUE)));
 	  g_free(c);
      }
 }
@@ -371,7 +371,6 @@ GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x)
      GtkWidget *l;
      l = gtk_label_new(text);
      gtk_label_set_xalign(GTK_LABEL(l),0);
-     gtk_widget_show(l);
      gtk_grid_attach(GTK_GRID(grid),l,x,y,1,1);
      return GTK_LABEL(l);
 }
@@ -389,7 +388,6 @@ GtkWidget *button_row_new(void)
      GtkWidget *b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_set_homogeneous(GTK_BOX(b),TRUE);
      gtk_widget_set_halign(b,GTK_ALIGN_END);
-     gtk_widget_show(b);
      return b;
 }
 

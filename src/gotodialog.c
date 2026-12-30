@@ -110,65 +110,53 @@ static void goto_dialog_init(GotoDialog *gd)
      ag = gtk_accel_group_new();
 
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_widget_show(a);
      set_margins(a,8,8);
      gtk_container_add(GTK_CONTAINER(gd),a);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
-     gtk_widget_show(b);
      set_margins(b,0,3);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_label_new(_("Place cursor "));
-     gtk_widget_show(c);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = gtk_entry_new();
-     gtk_widget_show(c);
      gd->offset = GTK_ENTRY(c);
      gtk_entry_set_width_chars(gd->offset,10);
      g_snprintf(buf,sizeof(buf),"%.15g",inifile_get_gfloat("gotoOffset",0.0));
      gtk_entry_set_text(gd->offset,buf);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = gtk_radio_button_new_with_label(NULL, _("seconds"));
-     gtk_widget_show(c);
      gd->unitbuttons[GOTO_DIALOG_UNIT_SECONDS] = GTK_TOGGLE_BUTTON(c);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = gtk_radio_button_new_with_label_from_widget(
           GTK_RADIO_BUTTON(c), _("samples"));
-     gtk_widget_show(c);
      gd->unitbuttons[GOTO_DIALOG_UNIT_SAMPLES] = GTK_TOGGLE_BUTTON(c);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
 
      b = gtk_radio_button_new_with_label(NULL,_("after beginning of file"));
-     gtk_widget_show(b);
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_FILE] = GTK_TOGGLE_BUTTON(b);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 
      b = gtk_radio_button_new_with_label_from_widget(
 	  GTK_RADIO_BUTTON(b),_("after end of file"));
-     gtk_widget_show(b);
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_FILE] = GTK_TOGGLE_BUTTON(b);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 
      b = gtk_radio_button_new_with_label_from_widget(
 	  GTK_RADIO_BUTTON(b),_("after current cursor position"));
-     gtk_widget_show(b);
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_CURSOR] = GTK_TOGGLE_BUTTON(b);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 
      b = gtk_radio_button_new_with_label_from_widget(
 	  GTK_RADIO_BUTTON(b),_("after selection start"));
-     gtk_widget_show(b);
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_SEL] = GTK_TOGGLE_BUTTON(b);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 
      b = gtk_radio_button_new_with_label_from_widget(
 	  GTK_RADIO_BUTTON(b),_("after selection end"));
-     gtk_widget_show(b);
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_SEL] = GTK_TOGGLE_BUTTON(b);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 
      b = gtk_label_new(_("(use a negative number to place the cursor before "
 		       "instead of after the selected point)"));
-     gtk_widget_show(b);
      gtk_label_set_justify(GTK_LABEL(b),GTK_JUSTIFY_LEFT);
      gtk_label_set_line_wrap(GTK_LABEL(b),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(b),60);
@@ -176,7 +164,6 @@ static void goto_dialog_init(GotoDialog *gd)
      b = button_row_new();
      gtk_box_pack_end(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_button_new_with_label(_("OK"));
-     gtk_widget_show(c);
      g_signal_connect(c,"clicked",G_CALLBACK(goto_dialog_ok),gd);
      gtk_container_add(GTK_CONTAINER(b),c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
@@ -184,17 +171,14 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
 				 (GtkAccelFlags) 0);
      c = gtk_button_new_with_label(_("Apply"));
-     gtk_widget_show(c);
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(goto_dialog_apply),gd);
      gtk_container_add(GTK_CONTAINER(b),c);
      c = gtk_button_new_with_label(_("Close"));
-     gtk_widget_show(c);
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),gd);
      gtk_container_add(GTK_CONTAINER(b),c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
      b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_widget_show(b);
      gtk_box_pack_end(GTK_BOX(a),b,FALSE,FALSE,0);
 
      i = inifile_get_guint32("gotoRel",0);

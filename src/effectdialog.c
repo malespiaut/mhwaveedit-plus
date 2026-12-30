@@ -75,7 +75,6 @@ static void effect_dialog_init(EffectDialog *v)
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      v->input_area = GTK_CONTAINER(b);
      gtk_box_pack_start ( GTK_BOX(v), b, FALSE, FALSE, 0 );
-     gtk_widget_show ( b );
 
      set_margins(GTK_WIDGET(v),5,5);
 }

@@ -98,7 +98,6 @@ static void text_list_class_init(TextListClass *klass)
 static void text_list_init(TextList *list)
 {
      gtk_list_box_set_selection_mode(GTK_LIST_BOX(list),GTK_SELECTION_BROWSE);
-     gtk_widget_show(GTK_WIDGET(list));
 }
 
 GtkWidget *text_list_new(void)
@@ -112,8 +111,6 @@ void text_list_append(TextList *list, const gchar *text, gpointer data)
      GtkWidget *label = gtk_label_new(text);
      gtk_label_set_xalign(GTK_LABEL(label),0);
      gtk_container_add(GTK_CONTAINER(row),label);
-     gtk_widget_show(label);
-     gtk_widget_show(row);
      g_object_set_data(G_OBJECT(row),"data",data);
      gtk_list_box_insert(GTK_LIST_BOX(list),row,-1);
      if (list->had_focus) gtk_widget_grab_focus(row);

@@ -85,22 +85,18 @@ static void samplesize_dialog_init(SamplesizeDialog *ssd)
 
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
      gtk_box_pack_start(ia,b,FALSE,FALSE,0);
-     gtk_widget_show(b);
      c = gtk_label_new ( _("(This changes the sample type of "
 			 "the entire file, not just the selection)") );
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_LEFT);
      gtk_label_set_xalign(GTK_LABEL(c),0);
      gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
 
      c = GTK_WIDGET(ssd->fs);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
 
      c=gtk_check_button_new_with_label(_("Don't actually change the data "
 				       "(for repairing bad files etc)"));
      g_signal_connect(c,"toggled",G_CALLBACK(gurumode_toggle),ssd);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
 }

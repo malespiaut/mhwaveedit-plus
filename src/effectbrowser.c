@@ -269,7 +269,7 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
      
      if (ca) {
 	  if (b) 
-	       gtk_widget_show(GTK_WIDGET(eb));
+	       gtk_widget_set_visible(GTK_WIDGET(eb),TRUE);
 	  else
 	       effect_browser_close(eb);
      } else if (!mwf)
@@ -284,7 +284,6 @@ static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
      w = gtk_label_new(_("This effect could not be loaded."));
      gtk_widget_set_hexpand(w,TRUE);
      gtk_container_add(ed->input_area,w);
-     gtk_widget_show(w);
      return ed;
 }
 
@@ -348,7 +347,6 @@ static void effect_browser_set_effect_main(EffectBrowser *eb, struct effect *e)
 
      gtk_container_add(eb->dialog_container,
 		       GTK_WIDGET(eb->dialogs[i]));
-     gtk_widget_show(GTK_WIDGET(eb->dialogs[i]));
 
      c = g_strdup_printf("%c%s",e->source_tag,e->name);
      inifile_set("lastEffect",c);
@@ -754,7 +752,6 @@ static void effect_browser_init(EffectBrowser *eb)
 			     G_CALLBACK(effect_list_rebuilt),eb,0);
 
      b11 = gtk_scrolled_window_new(NULL,NULL);
-     gtk_widget_show(b11);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b11),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(b11),
@@ -767,59 +764,46 @@ static void effect_browser_init(EffectBrowser *eb)
      eb->effect_list_container = GTK_CONTAINER(b11);
 
      b121 = gtk_button_new_with_mnemonic(C_("Stock label","_Top"));
-     gtk_widget_show(b121);
      g_signal_connect(b121,"clicked",G_CALLBACK(top_click),eb);
      b122 = gtk_button_new_with_mnemonic(C_("Stock label","_Up"));
-     gtk_widget_show(b122);
      g_signal_connect(b122,"clicked",G_CALLBACK(up_click),eb);
      b123 = gtk_button_new_with_mnemonic(C_("Stock label","_Down"));
-     gtk_widget_show(b123);
      g_signal_connect(b123,"clicked",G_CALLBACK(down_click),eb);
      b124 = gtk_button_new_with_mnemonic(C_("Stock label","_Bottom"));
-     gtk_widget_show(b124);
      g_signal_connect(b124,"clicked",G_CALLBACK(bottom_click),eb);
 
      b12 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
-     gtk_widget_show(b12);
      gtk_box_pack_start(GTK_BOX(b12),b121,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b122,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b123,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b124,FALSE,FALSE,0);
 
      b1 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     gtk_widget_show(b1);
      gtk_widget_set_vexpand(b11,TRUE);
      gtk_box_pack_start(GTK_BOX(b1),b11,FALSE,TRUE,0);
      gtk_box_pack_start(GTK_BOX(b1),b12,FALSE,FALSE,0);
 
      b21w = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_widget_show(b21w);
      eb->dialog_container = GTK_CONTAINER(b21w);
      
      b21 = gtk_scrolled_window_new(NULL,NULL);
-     gtk_widget_show(b21);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b21),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
      gtk_container_add(GTK_CONTAINER(b21),b21w);
   
      b22 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_widget_show(b22);
 
      b23 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_widget_show(b23);
      eb->mw_list_box = GTK_BOX(b23);
 
      b24 = gtk_check_button_new_with_label(_("Close dialog after applying "
 					     "effect"));
-     gtk_widget_show(b24);
      eb->close_after = GTK_TOGGLE_BUTTON(b24);
 
      b251 = gtk_button_new_with_mnemonic(C_("Stock label","_Apply"));
-     gtk_widget_show(b251);
      g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
 
      b252 = gtk_button_new_with_mnemonic(C_("Stock label","_Close"));
-     gtk_widget_show(b252);
      gtk_widget_add_accelerator (b252, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
      g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
 			      eb);
@@ -829,7 +813,6 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_box_pack_start(GTK_BOX(b25),b252,FALSE,FALSE,0);
 
      b2 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     gtk_widget_show(b2);
      gtk_widget_set_vexpand(b21,TRUE);
      gtk_box_pack_start(GTK_BOX(b2),b21,FALSE,TRUE,0);
      gtk_box_pack_end(GTK_BOX(b2),b25,FALSE,FALSE,0);
@@ -838,7 +821,6 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_box_pack_end(GTK_BOX(b2),b22,FALSE,FALSE,0);
 
      b = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_widget_show(b);
      /* A pane that is smaller than its contents is cut off, and geom_push would
       * save the size of the contents */
      gtk_paned_pack1(GTK_PANED(b),b1,FALSE,FALSE);
@@ -887,11 +869,9 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
      w = document_list_new(doc);
      gtk_widget_set_hexpand(w,TRUE);
      gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,FALSE,TRUE,0);
-     gtk_widget_show(w);
      eb->dl = DOCUMENT_LIST(w);
      w = gtk_label_new(_("Apply to: "));
      gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,FALSE,FALSE,0);
-     gtk_widget_show(w);     
 
      if (effect == NULL) {
 	  effect = inifile_get("lastEffect","Bvolume");
