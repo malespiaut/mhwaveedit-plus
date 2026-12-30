@@ -3926,6 +3926,62 @@ msgstr "Lägg till kanaler från: "
 msgid "Alignment"
 msgstr "Positionering"
 
+# The entries with the context "Stock label" are from GTK 3.24.52
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Top"
+msgstr "_Överst"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Up"
+msgstr "_Upp"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Down"
+msgstr "_Ned"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Bottom"
+msgstr "_Nederst"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Apply"
+msgstr "_Verkställ"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Close"
+msgstr "S_täng"
+
+#: src/gtkfiles.c
+msgctxt "Stock label"
+msgid "Save _As"
+msgstr "Spara so_m"
+
+#: src/gtkfiles.c
+msgctxt "Stock label"
+msgid "_Open"
+msgstr "_Öppna"
+
+#: src/gtkfiles.c src/um.c
+msgctxt "Stock label"
+msgid "_Cancel"
+msgstr "_Avbryt"
+
+#: src/um.c
+msgctxt "Stock label"
+msgid "_Yes"
+msgstr "_Ja"
+
+#: src/um.c
+msgctxt "Stock label"
+msgid "_No"
+msgstr "_Nej"
+
 #~ msgid "Removing channel"
 #~ msgstr "Tar bort kanal"
 

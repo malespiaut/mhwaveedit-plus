@@ -3929,3 +3929,59 @@ msgstr "Dodaj kanały z: "
 #: src/sandwichdialog.c:130
 msgid "Alignment"
 msgstr "Wyrównanie"
+
+# The entries with the context "Stock label" are from GTK 3.24.52
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Top"
+msgstr "_Góra"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Up"
+msgstr "W _górę"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Down"
+msgstr "W _dół"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Bottom"
+msgstr "_Dół"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Apply"
+msgstr "_Zastosuj"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Close"
+msgstr "Za_mknij"
+
+#: src/gtkfiles.c
+msgctxt "Stock label"
+msgid "Save _As"
+msgstr "Zapi_sz jako"
+
+#: src/gtkfiles.c
+msgctxt "Stock label"
+msgid "_Open"
+msgstr "_Otwórz"
+
+#: src/gtkfiles.c src/um.c
+msgctxt "Stock label"
+msgid "_Cancel"
+msgstr "_Anuluj"
+
+#: src/um.c
+msgctxt "Stock label"
+msgid "_Yes"
+msgstr "_Tak"
+
+#: src/um.c
+msgctxt "Stock label"
+msgid "_No"
+msgstr "_Nie"

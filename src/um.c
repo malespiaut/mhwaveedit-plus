@@ -130,8 +130,10 @@ static int showdlg(GtkMessageType mt, GtkButtonsType bt, char *msg,
      }
      w = gtk_message_dialog_new(NULL,GTK_DIALOG_MODAL,mt,bt,"%s",msg);
      if (bt == GTK_BUTTONS_NONE)
-	  gtk_dialog_add_buttons(GTK_DIALOG(w),GTK_STOCK_YES,GTK_RESPONSE_YES,
-				 GTK_STOCK_NO,GTK_RESPONSE_NO,GTK_STOCK_CANCEL,
+	  gtk_dialog_add_buttons(GTK_DIALOG(w),
+				 C_("Stock label","_Yes"),GTK_RESPONSE_YES,
+				 C_("Stock label","_No"),GTK_RESPONSE_NO,
+				 C_("Stock label","_Cancel"),
 				 GTK_RESPONSE_CANCEL,NULL);
      set_dialog_parent(GTK_WINDOW(w));
      if (!block) {

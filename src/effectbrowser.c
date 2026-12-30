@@ -738,13 +738,13 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_widget_set_size_request(GTK_WIDGET(b11),150,150);
      eb->effect_list_container = GTK_CONTAINER(b11);
 
-     b121 = gtk_button_new_from_stock(GTK_STOCK_GOTO_TOP);
+     b121 = gtk_button_new_with_mnemonic(C_("Stock label","_Top"));
      g_signal_connect(b121,"clicked",G_CALLBACK(top_click),eb);
-     b122 = gtk_button_new_from_stock(GTK_STOCK_GO_UP);
+     b122 = gtk_button_new_with_mnemonic(C_("Stock label","_Up"));
      g_signal_connect(b122,"clicked",G_CALLBACK(up_click),eb);
-     b123 = gtk_button_new_from_stock(GTK_STOCK_GO_DOWN);
+     b123 = gtk_button_new_with_mnemonic(C_("Stock label","_Down"));
      g_signal_connect(b123,"clicked",G_CALLBACK(down_click),eb);
-     b124 = gtk_button_new_from_stock(GTK_STOCK_GOTO_BOTTOM);
+     b124 = gtk_button_new_with_mnemonic(C_("Stock label","_Bottom"));
      g_signal_connect(b124,"clicked",G_CALLBACK(bottom_click),eb);
 
      b12 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
@@ -775,10 +775,10 @@ static void effect_browser_init(EffectBrowser *eb)
 					     "effect"));
      eb->close_after = GTK_TOGGLE_BUTTON(b24);
 
-     b251 = gtk_button_new_from_stock(GTK_STOCK_APPLY);
+     b251 = gtk_button_new_with_mnemonic(C_("Stock label","_Apply"));
      g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
 
-     b252 = gtk_button_new_from_stock(GTK_STOCK_CLOSE);
+     b252 = gtk_button_new_with_mnemonic(C_("Stock label","_Close"));
      gtk_widget_add_accelerator (b252, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
      g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
 			      eb);
