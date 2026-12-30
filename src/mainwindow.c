@@ -410,7 +410,7 @@ static gboolean change_check ( Mainwindow *w )
      return b;
 }
 
-static void mainwindow_destroy(GtkWidget *obj)
+static void mainwindow_dispose(GObject *obj)
 {
      Mainwindow *w = MAINWINDOW(obj);
 
@@ -430,7 +430,7 @@ static void mainwindow_destroy(GtkWidget *obj)
 					 window_geometry_stack);
      }
 
-     GTK_WIDGET_CLASS(mainwindow_parent_class)->destroy(obj);
+     G_OBJECT_CLASS(mainwindow_parent_class)->dispose(obj);
 }
 
 static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
@@ -729,7 +729,7 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 
 static void mainwindow_class_init(MainwindowClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->destroy = mainwindow_destroy;
+     G_OBJECT_CLASS(klass)->dispose = mainwindow_dispose;
      GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
      GTK_WIDGET_CLASS(klass)->drag_data_received = 
 	  mainwindow_drag_data_received;

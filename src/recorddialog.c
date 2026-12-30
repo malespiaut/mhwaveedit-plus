@@ -1011,7 +1011,7 @@ static void record_dialog_init(RecordDialog *obj)
      }
 }
 
-static void record_dialog_destroy(GtkWidget *obj)
+static void record_dialog_dispose(GObject *obj)
 {
      RecordDialog *rd = RECORD_DIALOG(obj);
      if (rd->databuf) ringbuf_free(rd->databuf);
@@ -1022,7 +1022,7 @@ static void record_dialog_destroy(GtkWidget *obj)
      rd->analysis_sbuf = NULL;
      g_free(rd->maxpeak_values);
      rd->maxpeak_values = NULL;
-     GTK_WIDGET_CLASS(record_dialog_parent_class)->destroy(obj);
+     G_OBJECT_CLASS(record_dialog_parent_class)->dispose(obj);
      if (rd->driver_presets != NULL) {
 	  list_object_foreach(rd->driver_presets, (GFunc)g_free, NULL);
 	  list_object_clear(rd->driver_presets, FALSE);
@@ -1033,7 +1033,7 @@ static void record_dialog_destroy(GtkWidget *obj)
 
 static void record_dialog_class_init(RecordDialogClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->destroy = record_dialog_destroy;
+     G_OBJECT_CLASS(klass)->dispose = record_dialog_dispose;
 }
 
 Chunk *record_dialog_execute(int *noverruns, off_t overrun_locs[10])

@@ -362,16 +362,16 @@ void ladspa_dialog_setup(EffectDialog *ed)
      gtk_widget_show_all(a);
 }
 
-static void ladspa_dialog_destroy(GtkWidget *obj)
+static void ladspa_dialog_dispose(GObject *obj)
 {
      LadspaDialog *ld = LADSPA_DIALOG(obj);
-     /* puts("ladspa_dialog_destroy"); */
+     /* puts("ladspa_dialog_dispose"); */
      guint i;
      for (i=0; i<4; i++) {
 	  g_free(ld->settings[i]);
 	  ld->settings[i] = NULL;
      }
-     GTK_WIDGET_CLASS(ladspa_dialog_parent_class)->destroy(obj);
+     G_OBJECT_CLASS(ladspa_dialog_parent_class)->dispose(obj);
 }
 
 static void ladspa_dialog_class_init(LadspaDialogClass *klass)
@@ -379,7 +379,7 @@ static void ladspa_dialog_class_init(LadspaDialogClass *klass)
      EFFECT_DIALOG_CLASS(klass)->apply = ladspa_dialog_apply;
      EFFECT_DIALOG_CLASS(klass)->setup = ladspa_dialog_setup;
      EFFECT_DIALOG_CLASS(klass)->target_changed = ladspa_dialog_target_changed;
-     GTK_WIDGET_CLASS(klass)->destroy = ladspa_dialog_destroy;
+     G_OBJECT_CLASS(klass)->dispose = ladspa_dialog_dispose;
 }
 
 static void ladspa_dialog_init(LadspaDialog *obj)

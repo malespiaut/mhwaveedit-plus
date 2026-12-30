@@ -39,7 +39,7 @@
 
 G_DEFINE_TYPE(ConfigDialog,config_dialog,GTK_TYPE_WINDOW)
 
-static void config_dialog_destroy(GtkWidget *obj)
+static void config_dialog_dispose(GObject *obj)
 {
      ConfigDialog *cd = CONFIG_DIALOG(obj);
      gchar *c;
@@ -49,12 +49,12 @@ static void config_dialog_destroy(GtkWidget *obj)
 	       g_free(c);
 	  cd->tempdirs = NULL;
      }
-     GTK_WIDGET_CLASS(config_dialog_parent_class)->destroy(obj);
+     G_OBJECT_CLASS(config_dialog_parent_class)->dispose(obj);
 }
 
 static void config_dialog_class_init(ConfigDialogClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->destroy = config_dialog_destroy;
+     G_OBJECT_CLASS(klass)->dispose = config_dialog_dispose;
 }
 
 static void config_dialog_ok(GtkButton *button, gpointer user_data)

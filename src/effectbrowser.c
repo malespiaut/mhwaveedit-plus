@@ -211,13 +211,12 @@ static void effect_browser_clear_cache(EffectBrowser *eb)
      }
 }
 
-static void effect_browser_destroy(GtkWidget *obj)
+static void effect_browser_dispose(GObject *obj)
 {
      EffectBrowser *eb = EFFECT_BROWSER(obj);
      effect_browser_clear_cache(eb);
      g_clear_pointer(&(eb->popup),gtk_widget_destroy);
-     if (GTK_WIDGET_CLASS(effect_browser_parent_class)->destroy)
-	  GTK_WIDGET_CLASS(effect_browser_parent_class)->destroy(obj);
+     G_OBJECT_CLASS(effect_browser_parent_class)->dispose(obj);
 }
 
 static void geom_push(EffectBrowser *eb)
@@ -244,7 +243,7 @@ static gint effect_browser_delete_event(GtkWidget *widget, GdkEventAny *event)
 
 static void effect_browser_class_init(EffectBrowserClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->destroy = effect_browser_destroy;
+     G_OBJECT_CLASS(klass)->dispose = effect_browser_dispose;
      GTK_WIDGET_CLASS(klass)->delete_event = effect_browser_delete_event;
 }
 

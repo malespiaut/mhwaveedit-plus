@@ -132,7 +132,7 @@ static void stop_drag(ChunkView *cv)
      cv->autoscroll = FALSE;
 }
 
-static void chunk_view_destroy (GtkWidget *widget)
+static void chunk_view_dispose(GObject *widget)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      stop_drag(cv);
@@ -144,7 +144,7 @@ static void chunk_view_destroy (GtkWidget *widget)
 	  g_object_unref(cv->doc);
      }
      cv->doc = NULL;
-     GTK_WIDGET_CLASS(chunk_view_parent_class)->destroy(widget);
+     G_OBJECT_CLASS(chunk_view_parent_class)->dispose(widget);
      if (cv->cache) view_cache_free(cv->cache);
      cv->cache = NULL;
 }
@@ -761,7 +761,7 @@ static void chunk_view_middle_released(GtkGestureMultiPress *gesture,
 static void chunk_view_class_init(ChunkViewClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     wc->destroy = chunk_view_destroy;
+     G_OBJECT_CLASS(klass)->dispose = chunk_view_dispose;
      wc->draw = chunk_view_draw;
      wc->get_preferred_width = chunk_view_get_preferred_width;
      wc->get_preferred_height = chunk_view_get_preferred_height;
