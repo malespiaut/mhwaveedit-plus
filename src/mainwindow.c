@@ -566,9 +566,13 @@ static void release_document(Mainwindow *w)
  * in which the same event controller handles another one. */
 void mainwindow_removed(GtkApplication *app, GtkWindow *window)
 {
-     g_cancellable_cancel(MAINWINDOW(window)->cancellable);
-     release_document(MAINWINDOW(window));
-     if (list_object_get_size(mainwindow_objects) == 0) {
+     if (IS_RECORD_DIALOG(window))
+	  record_dialog_finish(RECORD_DIALOG(window)); /* Can open a window */
+     else {
+	  g_cancellable_cancel(MAINWINDOW(window)->cancellable);
+	  release_document(MAINWINDOW(window));
+     }
+     if (gtk_application_get_windows(app) == NULL) {
 	  if (clipboard) g_object_unref(clipboard);
 	  clipboard = NULL;
 	  g_application_quit(g_application_get_default());
@@ -993,7 +997,8 @@ static void mainwindow_class_init(MainwindowClass *klass)
 static Mainwindow *mainwindow_set_document(Mainwindow *w, Document *d,
 				    gchar *filename)
 {
-     if (w->doc != NULL) {
+     /* The window may have been closed during a recording */
+     if (w->doc != NULL || gtk_window_get_application(GTK_WINDOW(w)) == NULL) {
 	  w = MAINWINDOW ( mainwindow_new() );
 	  gtk_window_present ( GTK_WINDOW ( w ) );
      }
@@ -1787,16 +1792,12 @@ static void edit_selendcursor(GSimpleAction *action, GVariant *parameter,
 	  document_set_selection(w->doc,w->doc->selstart,w->doc->cursorpos);
 }
 
-static void edit_record(GSimpleAction *action, GVariant *parameter,
-			gpointer user_data)
+static void recorded(Chunk *c, int noverruns, off_t *overrun_locs, 
+		     gpointer user_data)
 {
      Mainwindow *wnd = MAINWINDOW (user_data);
-     Chunk *c;
-     int noverruns, i;
-     off_t overrun_locs[10];
+     int i;
      gchar s[2], *str;
-     player_stop();
-     c = record_dialog_execute(&noverruns, overrun_locs);
      if (c) {
 	  wnd = mainwindow_set_chunk(wnd,c,NULL);
 	  if (noverruns > 0) {
@@ -1815,6 +1816,14 @@ static void edit_record(GSimpleAction *action, GVariant *parameter,
 	       g_free(str);
 	  }
      }
+     g_object_unref(user_data);
+}
+
+static void edit_record(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data)
+{
+     player_stop();
+     record_dialog_open(recorded,g_object_ref(user_data));
 }
 
 static void edit_preferences(GSimpleAction *action, GVariant *parameter,

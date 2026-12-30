@@ -31,7 +31,7 @@
 #include "formatselector.h"
 #include "textlist.h"
 #include "gettext.h"
-#include "mainloop.h"
+#include "efile.h"
 
 static struct {
      GtkWindow *wnd;
@@ -42,12 +42,9 @@ static struct {
      GtkButton *set_button_button;
 } other_dialog;
 
-static gboolean record_dialog_set_format(RecordDialog *rd);
-
 G_DEFINE_TYPE(RecordDialog,record_dialog,GTK_TYPE_WINDOW)
 
-static gboolean record_dialog_stopflag = FALSE;
-static RecordDialog *current_dialog;
+static RecordDialog *current_dialog = NULL;
 
 static ListObject *preset_list = NULL;
 
@@ -208,6 +205,13 @@ static void set_limit_label(RecordDialog *rd)
 	  gtk_label_set_text(rd->limit_label,_("(no limit)"));
 }
 
+static void write_failed(RecordDialog *rd)
+{
+     rd->stopping = TRUE;
+     /* Don't try to write the rest, it would only fail again */
+     rd->paused = TRUE;
+}
+
 static gboolean process_input(RecordDialog *rd)
 {
      guint32 x,y;
@@ -217,7 +221,7 @@ static gboolean process_input(RecordDialog *rd)
      gdouble rms,avg; /* A float sum is too inexact for the RMS of a constant */
      guint32 clip_amount,clip_size;
      int i;
-     gboolean finish_mode = record_dialog_stopflag;
+     gboolean finish_mode = rd->stopping;
 
      if (rd->current_format == NULL) return FALSE;
      /* Read input */
@@ -235,13 +239,13 @@ static gboolean process_input(RecordDialog *rd)
 	  y = ringbuf_dequeue(rd->databuf,buf,MIN(x,sizeof(buf)));
 	  if (rd->tf != NULL && !rd->paused) {
 	       if (tempfile_write(rd->tf,buf,y)) {
-		    record_dialog_stopflag = TRUE;
+		    write_failed(rd);
 		    return FALSE;
 	       }
 	       rd->written_bytes += y;
 	       if ( (rd->limit_record) && 
 		    (rd->written_bytes >= rd->limit_bytes) ) {
-		    record_dialog_stopflag = TRUE;
+		    rd->stopping = TRUE;
 		    return TRUE;
 	       }
 	  }
@@ -254,12 +258,12 @@ static gboolean process_input(RecordDialog *rd)
      /* First write out the raw data to disk */
      if (rd->tf != NULL && !rd->paused) {
 	  if (tempfile_write(rd->tf,rd->analysis_buf,y)) {
-	       record_dialog_stopflag = TRUE;
+	       write_failed(rd);
 	       return FALSE;
 	  }
 	  rd->written_bytes += y;
 	  if ( (rd->limit_record) && (rd->written_bytes >= rd->limit_bytes) )
-	       record_dialog_stopflag = TRUE;
+	       rd->stopping = TRUE;
      }
      convert_array(rd->analysis_buf,rd->current_format,
 		   rd->analysis_sbuf,&dataformat_sample_t,
@@ -351,14 +355,25 @@ static gboolean process_input(RecordDialog *rd)
      return TRUE;
 }
 
-void input_ready_func(void)
+static gboolean close_stopped(gpointer user_data)
 {
-     process_input(current_dialog);
+     gtk_window_destroy(GTK_WINDOW(user_data));
+     g_object_unref(user_data);
+     return FALSE;
 }
 
-static void record_dialog_format_changed(Combo *combo, gpointer user_data)
+void input_ready_func(void)
 {
-     RECORD_DIALOG(user_data)->format_changed = TRUE;
+     RecordDialog *rd = current_dialog;
+     if (rd->stopping) return;
+     g_object_ref(rd);
+     /* A message runs the main loop, so don't show it in the middle of this */
+     efile_hold_errors();
+     process_input(rd);
+     efile_release_errors();
+     /* The driver can't be stopped in its own callback */
+     if (rd->stopping) g_idle_add(close_stopped,g_object_ref(rd));
+     g_object_unref(rd);
 }
 
 static gchar *other_dialog_get_name(void)
@@ -490,14 +505,12 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      GtkWidget *a,*b,*c,*d,*e,*f;
      int item;
      GtkRequisition req;
-     static GtkWindowGroup *wg = NULL;
-     
     
      other_dialog.wnd = GTK_WINDOW(gtk_window_new());
      gtk_window_set_title(other_dialog.wnd,_("Custom format"));
-     if (wg == NULL) wg = gtk_window_group_new();
-     gtk_window_group_add_window(wg,other_dialog.wnd);
+     gtk_window_set_modal(other_dialog.wnd,TRUE);
      gtk_window_set_transient_for(other_dialog.wnd,GTK_WINDOW(rd));
+     gtk_window_set_destroy_with_parent(other_dialog.wnd,TRUE);
 
      other_dialog.fs = FORMAT_SELECTOR(format_selector_new(TRUE));
 
@@ -601,9 +614,6 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 		      G_CALLBACK(other_dialog_name_changed),rd);
 
      text_list_set_selection(other_dialog.preset_list,item);
-
-     g_signal_connect_object(rd,"destroy",G_CALLBACK(gtk_window_destroy),
-			     other_dialog.wnd,G_CONNECT_SWAPPED);
 }
 
 static void update_limit(RecordDialog *rd)
@@ -647,7 +657,7 @@ static void disable_time_limit(GtkButton *button, gpointer user_data)
      gtk_widget_set_sensitive(GTK_WIDGET(rd->disable_limit_button),FALSE);     
 }
 
-static gboolean record_dialog_set_format(RecordDialog *rd)
+static void record_dialog_set_format(RecordDialog *rd)
 {
      Dataformat *df;
      GtkWidget *a,*b;
@@ -677,10 +687,11 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
      df = record_format_combo_get_format(rd->format_combo);
      i = input_select_format(df,FALSE,input_ready_func);
      if (i < 0) {
-	  tell_user(rd,_("This format is not supported by the input driver!"));
-	  return TRUE;
+	  /* The window for custom formats may be open */
+	  tell_user(NULL,_("This format is not supported by the input driver!"));
+	  return;
      } else if (i > 0)
-	  return TRUE;
+	  return;
 
      gtk_label_set_text(rd->status_label,_("Ready for recording"));
      record_format_combo_store(rd->format_combo);
@@ -737,17 +748,14 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
      /* Call process_input manually one time here
       * (required for some sound drivers to start recording) */
      process_input(rd);
-
-     return FALSE;
 }
 
-static void check_format_change(RecordDialog *rd)
+static void record_dialog_format_changed(Combo *combo, gpointer user_data)
 {
-     if (!rd->format_changed)
-	  return;
-
-     rd->format_changed = FALSE;
-     record_dialog_set_format(rd);
+     /* The driver can show a message that runs the main loop */
+     g_object_ref(user_data);
+     record_dialog_set_format(RECORD_DIALOG(user_data));
+     g_object_unref(user_data);
 }
 
 static void record_dialog_start(GtkButton *button, gpointer user_data)
@@ -803,18 +811,6 @@ static void record_dialog_start(GtkButton *button, gpointer user_data)
      update_limit(rd);
 }
 
-static void record_dialog_close(GtkButton *button, gpointer user_data)
-{
-     record_dialog_stopflag = TRUE;
-}
-
-static gboolean record_dialog_close_request(GtkWindow *window, 
-					    gpointer user_data)
-{
-     record_dialog_stopflag = TRUE;
-     return TRUE;
-}
-
 static void record_dialog_init(RecordDialog *obj)
 {
      GtkWidget *a,*b,*c,*d,*e;
@@ -825,7 +821,6 @@ static void record_dialog_init(RecordDialog *obj)
      gboolean complete;
      Dataformat df,*dfp;
 
-     obj->format_changed = FALSE;
      obj->current_format = NULL;
      obj->databuf = NULL;
      obj->meters = NULL;
@@ -844,11 +839,6 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_window_set_title(GTK_WINDOW(obj),_("Record"));
      gtk_window_set_modal(GTK_WINDOW(obj),TRUE);
      gtk_window_set_default_size(GTK_WINDOW(obj),320,400);
-
-     g_signal_connect(obj,"close-request",
-		      G_CALLBACK(record_dialog_close_request),NULL);
-
-
 
      build_preset_list();
      dp = input_supported_formats(&complete);
@@ -874,8 +864,6 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_widget_set_hexpand(e,TRUE);
      gtk_box_append(GTK_BOX(d),e);
      obj->format_combo = RECORD_FORMAT_COMBO(e);
-     g_signal_connect(e,"format_changed",
-		      G_CALLBACK(record_dialog_format_changed),obj);
      g_signal_connect(e,"format_dialog_request",
 		      G_CALLBACK(other_format_dialog),obj);
 
@@ -953,7 +941,7 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Close"));
      add_button_key(c,GDK_KEY_Escape);
-     g_signal_connect(c,"clicked",G_CALLBACK(record_dialog_close),obj);
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),obj);
      gtk_box_append(GTK_BOX(b),c);
      obj->close_button = c;
 
@@ -1002,35 +990,42 @@ static void record_dialog_class_init(RecordDialogClass *klass)
      G_OBJECT_CLASS(klass)->dispose = record_dialog_dispose;
 }
 
-Chunk *record_dialog_execute(int *noverruns, off_t overrun_locs[10])
+void record_dialog_open(RecordingDone done, gpointer user_data)
 {
      RecordDialog *rd;
-     Chunk *ds;
-     int i;
 
-     rd = RECORD_DIALOG(g_object_new(record_dialog_get_type(),NULL));
+     if (current_dialog != NULL) {
+	  done(NULL,0,NULL,user_data);
+	  return;
+     }
+     /* The program must not end before the recording is done */
+     rd = RECORD_DIALOG(g_object_new(record_dialog_get_type(),"application",
+				     g_application_get_default(),NULL));
+     rd->done = done;
+     rd->user_data = user_data;
      /* Not in init: g_object_new() resets the parent after it */
      set_dialog_parent(GTK_WINDOW(rd));
-     record_dialog_stopflag = FALSE;
      current_dialog = rd;
      gtk_window_present(GTK_WINDOW(rd));
-     while (!record_dialog_stopflag) {
-	  mainloop();
-	  check_format_change(rd); 
-     }
+     g_signal_connect(rd->format_combo,"format_changed",
+		      G_CALLBACK(record_dialog_format_changed),rd);
+     /* Start with the last used format, if there is one */
+     if (rd->format_combo->current_selection_type != 0)
+	  record_dialog_format_changed(NULL,rd);
+}
+
+void record_dialog_finish(RecordDialog *rd)
+{
+     Chunk *c = NULL;
+     int i = 0; /* Just to avoid infinite loops */
+
+     rd->stopping = TRUE;
      if (rd->tf != NULL) {
 	  input_stop_hint();
-	  i = 0; /* Just to avoid infinite loops */
 	  while (process_input(rd) && i<128) { i++; }
-	  input_stop();
-	  ds = tempfile_finished(rd->tf);
-	  *noverruns = rd->overruns;
-	  memcpy(overrun_locs,rd->overrun_locs,10*sizeof(off_t));
-	  gtk_window_destroy(GTK_WINDOW(rd));
-	  return ds;
-     } else {
-	  input_stop();
-	  gtk_window_destroy(GTK_WINDOW(rd));
-	  return NULL;
      }
+     input_stop();
+     current_dialog = NULL;
+     if (rd->tf != NULL) c = tempfile_finished(rd->tf);
+     rd->done(c,rd->overruns,rd->overrun_locs,rd->user_data);
 }
