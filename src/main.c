@@ -251,6 +251,7 @@ int main(int argc, char **argv)
      g_signal_connect(app,"startup",G_CALLBACK(startup),NULL);
      g_signal_connect(app,"activate",G_CALLBACK(activate),NULL);
      g_signal_connect(app,"open",G_CALLBACK(open_files),NULL);
+     g_signal_connect(app,"window-removed",G_CALLBACK(mainwindow_removed),NULL);
      g_signal_connect(app,"shutdown",G_CALLBACK(shutdown_app),NULL);
      i = g_application_run(G_APPLICATION(app),n,argv);
      g_object_unref(app);

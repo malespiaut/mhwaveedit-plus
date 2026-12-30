@@ -405,16 +405,26 @@ static gboolean change_check ( Mainwindow *w )
 
 static void mainwindow_dispose(GObject *obj)
 {
-     Mainwindow *w = MAINWINDOW(obj);
+     G_OBJECT_CLASS(mainwindow_parent_class)->dispose(obj);
+     g_clear_weak_pointer(&MAINWINDOW(obj)->last_focus);
+}
 
-     list_object_remove(mainwindow_objects, obj);
+static void release_document(Mainwindow *w)
+{
+     list_object_remove(mainwindow_objects,w);
+     if (w->doc == NULL) return;
+     chunk_view_set_document(w->view,NULL);
+     g_signal_handlers_disconnect_by_data(w->doc,w);
+     g_object_unref(w->doc);
+     w->doc = NULL;
+}
 
-     if ( w->doc != NULL ) {
-	  g_signal_handlers_disconnect_by_data(w->doc,obj);
-	  g_object_unref(w->doc);
-	  w->doc = NULL;
-     }
-
+/* This can't wait for dispose, which may come too late or never. GTK 4.24
+ * doesn't release the target widget of an event if the event starts a main loop
+ * in which the same event controller handles another one. */
+void mainwindow_removed(GtkApplication *app, GtkWindow *window)
+{
+     release_document(MAINWINDOW(window));
      if (list_object_get_size(mainwindow_objects) == 0) {
 	  if (clipboard) g_object_unref(clipboard);
 	  clipboard = NULL;
@@ -422,9 +432,6 @@ static void mainwindow_dispose(GObject *obj)
 	  geometry_stack_save_to_inifile("windowGeometry",
 					 window_geometry_stack);
      }
-
-     G_OBJECT_CLASS(mainwindow_parent_class)->dispose(obj);
-     g_clear_weak_pointer(&w->last_focus);
 }
 
 static gboolean mainwindow_close_request(GtkWindow *window)
@@ -849,13 +856,9 @@ static void file_close(GSimpleAction *action, GVariant *parameter,
      if (playing_document == w->doc) player_stop();
      if (list_object_get_size(mainwindow_objects)==1 &&
 	 w->doc != NULL) {
-	  chunk_view_set_document(w->view, NULL);
-	  g_signal_handlers_disconnect_by_data(w->doc,w);
-	  g_object_unref(w->doc);
-	  w->doc = NULL;
+	  release_document(w);
 	  fix_title(w);
 	  update_actions(w);
-	  list_object_remove(mainwindow_objects,w);
      } else {
 	  geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
 	  gtk_window_destroy(GTK_WINDOW(w));

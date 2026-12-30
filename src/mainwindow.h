@@ -73,6 +73,9 @@ GType mainwindow_get_type(void);
 /* Must be called before the first window is created */
 void mainwindow_register_shortcuts(GtkApplication *app);
 
+/* Handler for the "window-removed" signal of the application */
+void mainwindow_removed(GtkApplication *app, GtkWindow *window);
+
 GtkWidget *mainwindow_new(void);
 GtkWidget *mainwindow_new_with_file(char *filename, gboolean log);
 
