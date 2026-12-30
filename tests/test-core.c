@@ -4126,6 +4126,51 @@ static void test_rateconv_speed_at_end(void)
      g_rand_free(r);
 }
 
+/* At a constant speed, playback must give the same samples as a conversion. With
+ * these lengths, libsamplerate could leave out the last sample. */
+static void test_rateconv_constant_speed(void)
+{
+     static const struct { const gchar *id; gint len; } methods[] = {
+	  { "src1", 78548 }, { "src2", 31736 }, { "src3", 13196 } };
+     static gfloat in[78548],out[2][100000];
+     Dataformat format = dataformat_single;
+     rateconv *conv;
+     gint i,n,written,total[2];
+     guint m;
+     gboolean realtime;
+
+     for (i=0; i<G_N_ELEMENTS(in); i++) in[i] = sin(i);
+     format.samplerate = 48000;
+     format.channels = 1;
+     format.samplebytes = sizeof(in[0]);
+     for (m=0; m<G_N_ELEMENTS(methods); m++) {
+	  if (rateconv_driver_index(TRUE,methods[m].id) == -1) continue;
+	  g_test_message("%s",methods[m].id);
+	  for (realtime=FALSE; realtime<=TRUE; realtime++) {
+	       conv = rateconv_new(realtime,methods[m].id,&format,60000,
+				   DITHER_NONE,realtime);
+	       written = 0;
+	       total[realtime] = 0;
+	       while (1) {
+		    written += rateconv_write(conv,in+written,
+					      (methods[m].len-written)*
+					      sizeof(in[0])) / sizeof(in[0]);
+		    if (written == methods[m].len) rateconv_write(conv,NULL,0);
+		    g_assert_cmpint(total[realtime],<=,
+				    G_N_ELEMENTS(out[0])-1024);
+		    n = rateconv_read(conv,out[realtime]+total[realtime],
+				      1024*sizeof(out[0][0]));
+		    if (n == 0) break;
+		    total[realtime] += n/sizeof(out[0][0]);
+	       }
+	       rateconv_destroy(conv);
+	  }
+	  g_assert_cmpint(total[TRUE],==,total[FALSE]);
+	  g_assert_cmpmem(out[TRUE],total[TRUE]*sizeof(out[0][0]),
+			  out[FALSE],total[FALSE]*sizeof(out[0][0]));
+     }
+}
+
 /* With frames this large, few of them fit in 16 kB. All samples must still be
  * heard in order after the speed is changed to 1.0. */
 static void test_rateconv_many_channels(void)
@@ -5228,6 +5273,7 @@ int main(int argc, char **argv)
      g_test_add_func("/rateconv/speed-one",test_rateconv_speed_one);
      g_test_add_func("/rateconv/last-sample",test_rateconv_last_sample);
      g_test_add_func("/rateconv/speed-at-end",test_rateconv_speed_at_end);
+     g_test_add_func("/rateconv/constant-speed",test_rateconv_constant_speed);
      g_test_add_func("/rateconv/many-channels",test_rateconv_many_channels);
      g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/player/speed",test_player_speed);
