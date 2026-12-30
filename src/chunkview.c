@@ -31,6 +31,9 @@
 #include "inifile.h"
 #include "player.h"
 #include "mainloop.h"
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#endif
 
 G_DEFINE_TYPE(ChunkView,chunk_view,GTK_TYPE_DRAWING_AREA)
 
@@ -526,6 +529,24 @@ static void scroll_wheel(ChunkView *cv, gdouble mouse_x, int direction)
      document_set_view(d,ui1,ui2);
 }
 
+/* Converts the delta of a wheel event to clicks. */
+static gdouble wheel_clicks(gdouble delta)
+{
+     gdouble d = fabs(delta);
+     /* Under Wayland, a click is 1.0 (Mutter, Weston) or 1.5 (KWin, wlroots, 
+      * Smithay). 3.0 can be both, so it counts as two clicks. */
+     if (d >= 1.0)
+	  d = (fmod(d,1.0) == 0.0 && fmod(d,1.5) != 0.0) ? d :
+	       MAX(1.0,trunc(d/1.5));
+     /* KWin sends 0.7 for a whole click of a high resolution wheel */
+     else if (fabs(d-0.7) < 0.001)
+	  d = 1.0;
+     /* Smithay sends each part of a click */
+     else
+	  d /= 1.5;
+     return copysign(d,delta);
+}
+
 static void chunk_view_scroll(GtkEventControllerScroll *controller, 
 			      gdouble dx, gdouble dy, ChunkView *cv)
 {
@@ -534,10 +555,9 @@ static void chunk_view_scroll(GtkEventControllerScroll *controller,
      gdouble x,y;
      int step;
      gdk_event_get_coords(event,&x,&y);
-     /* Under Wayland, one step of a mouse wheel can be more than 1.0 */
-     if (fabs(dy) >= 1.0 && gdk_device_get_source(device) == GDK_SOURCE_MOUSE) {
-	  cv->scroll = 0.0;
-	  dy = trunc(dy);
+     if (gdk_device_get_source(device) == GDK_SOURCE_MOUSE) {
+	  dy = wheel_clicks(dy);
+	  if (fabs(dy) >= 1.0) cv->scroll = 0.0;
      }
      gdk_event_free(event);
      /* Not 1.0, because the sum of ten times 0.1 is slightly less */
@@ -767,6 +787,19 @@ static void chunk_view_middle_released(GtkGestureMultiPress *gesture,
      if (cv->doc != NULL) document_play_selection(cv->doc,FALSE,1.0);
 }
 
+#ifdef GDK_WINDOWING_X11
+/* With smooth scrolling, GDK loses the first wheel step after the pointer
+ * enters the window. Without it, the X server sends whole steps, also for
+ * touchpads. */
+static void chunk_view_realize(GtkWidget *widget, gpointer user_data)
+{
+     GdkWindow *w = gtk_widget_get_window(widget);
+     if (GDK_IS_X11_WINDOW(w))
+	  gdk_window_set_events(w,gdk_window_get_events(w) & 
+				~GDK_SMOOTH_SCROLL_MASK);
+}
+#endif
+
 static void chunk_view_class_init(ChunkViewClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
@@ -813,6 +846,9 @@ static void chunk_view_init(ChunkView *cv)
 	  (w,GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
      g_signal_connect(c,"scroll",G_CALLBACK(chunk_view_scroll),cv);
      give_controller(w,c);
+#ifdef GDK_WINDOWING_X11
+     g_signal_connect(w,"realize",G_CALLBACK(chunk_view_realize),NULL);
+#endif
      /* In GTK 3, the motion controller doesn't ask for the events */
      gtk_widget_add_events(w,GDK_POINTER_MOTION_MASK);
      c = gtk_event_controller_motion_new(w);
