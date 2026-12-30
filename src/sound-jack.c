@@ -178,7 +178,7 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 
      if (mhjack.myself != NULL) mhjack_register_ports();
 
-     gtk_widget_destroy(GTK_WIDGET(dlg->wnd));
+     gtk_window_destroy(GTK_WINDOW(dlg->wnd));
 }
 
 static void mhjack_preferences(void)
@@ -266,7 +266,7 @@ static void mhjack_preferences(void)
      g_signal_connect(d,"clicked",G_CALLBACK(mhjack_preferences_ok),dlg);
      gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Close"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);     
      gtk_window_present(GTK_WINDOW(a));
 }

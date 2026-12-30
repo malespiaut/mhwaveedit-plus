@@ -102,10 +102,10 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      gtk_box_append(GTK_BOX(a),b);
      c = gtk_button_new_with_label(_("OK"));
      g_signal_connect(c,"clicked",G_CALLBACK(rawdialog_ok),NULL);
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),w);
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),w);
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Cancel"));
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),w);
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),w);
      gtk_box_append(GTK_BOX(b),c);
      
      gtk_window_present(GTK_WINDOW(w));

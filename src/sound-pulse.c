@@ -1085,7 +1085,7 @@ static void pulse_prefs_ok(GtkButton *button, gpointer user_data)
      inifile_set_guint32("pulseLatency",up->pblat->val);
      inifile_set_gboolean("pulseReconnect",
 			  gtk_check_button_get_active(up->reconn));
-     gtk_widget_destroy(up->wnd);
+     gtk_window_destroy(GTK_WINDOW(up->wnd));
 }
 
 static void pulse_preferences(void)
@@ -1124,7 +1124,7 @@ static void pulse_preferences(void)
      g_signal_connect(d,"clicked",G_CALLBACK(pulse_prefs_ok),up);
      gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_append(GTK_BOX(b),c);

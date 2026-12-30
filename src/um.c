@@ -137,12 +137,12 @@ static int showdlg(GtkMessageType mt, GtkButtonsType bt, char *msg,
 				 GTK_RESPONSE_CANCEL,NULL);
      set_dialog_parent(GTK_WINDOW(w));
      if (!block) {
-	  g_signal_connect(w,"response",G_CALLBACK(gtk_widget_destroy),NULL);
+	  g_signal_connect(w,"response",G_CALLBACK(gtk_window_destroy),NULL);
 	  gtk_window_present(GTK_WINDOW(w));
 	  return MR_OK;
      }
      r = run_dialog(w);
-     if (r != GTK_RESPONSE_DELETE_EVENT) gtk_widget_destroy(w);
+     if (r != GTK_RESPONSE_DELETE_EVENT) gtk_window_destroy(GTK_WINDOW(w));
      if (r == GTK_RESPONSE_OK) return MR_OK;
      if (r == GTK_RESPONSE_CANCEL) return MR_CANCEL;
      if (r == GTK_RESPONSE_YES) return MR_YES;
@@ -210,7 +210,7 @@ gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue,
 	  errno = 0;
 	  f = (gfloat)strtod(gtk_editable_get_text(GTK_EDITABLE(ent)),&d);
      } while (r == GTK_RESPONSE_OK && (errno != 0 || *d != 0));
-     gtk_widget_destroy(w);
+     gtk_window_destroy(GTK_WINDOW(w));
      if (r != GTK_RESPONSE_OK) return TRUE;
      *result = f;
      return FALSE;     
@@ -252,7 +252,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      r = run_dialog(w);
      if (r == GTK_RESPONSE_DELETE_EVENT) return -1;
      i = text_list_selected_index(TEXT_LIST(list));
-     gtk_widget_destroy(w);
+     gtk_window_destroy(GTK_WINDOW(w));
      return r == GTK_RESPONSE_OK ? i : -1;
 }
 

@@ -127,7 +127,7 @@ gpointer create_error_window(gchar *command)
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
 
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(b),c);
 
      q = g_strdup_printf(_("Output from command '%s':\n\n"),command);

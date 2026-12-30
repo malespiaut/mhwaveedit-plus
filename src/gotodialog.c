@@ -97,7 +97,7 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
 static void goto_dialog_ok(GtkButton *button, GotoDialog *gd)
 {
      if (!goto_dialog_apply(gd))
-	  gtk_widget_destroy(GTK_WIDGET(gd));
+	  gtk_window_destroy(GTK_WINDOW(gd));
 }
 
 static void goto_dialog_init(GotoDialog *gd)
@@ -173,7 +173,7 @@ static void goto_dialog_init(GotoDialog *gd)
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(goto_dialog_apply),gd);
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Close"));
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),gd);
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),gd);
      gtk_box_append(GTK_BOX(b),c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);

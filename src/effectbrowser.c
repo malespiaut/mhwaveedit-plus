@@ -231,25 +231,23 @@ static void geom_push(EffectBrowser *eb)
      g_free(c);
 }
 
-static gint effect_browser_delete_event(GtkWidget *widget, GdkEventAny *event)
+static gboolean effect_browser_close_request(GtkWindow *window)
 {
-     geom_push(EFFECT_BROWSER(widget));
-     if (GTK_WIDGET_CLASS(effect_browser_parent_class)->delete_event)
-	  return GTK_WIDGET_CLASS(effect_browser_parent_class)->delete_event(widget,event);
-     else
-	  return FALSE;
+     geom_push(EFFECT_BROWSER(window));
+     return GTK_WINDOW_CLASS(effect_browser_parent_class)->
+	  close_request(window);
 }
 
 static void effect_browser_class_init(EffectBrowserClass *klass)
 {
      G_OBJECT_CLASS(klass)->dispose = effect_browser_dispose;
-     GTK_WIDGET_CLASS(klass)->delete_event = effect_browser_delete_event;
+     GTK_WINDOW_CLASS(klass)->close_request = effect_browser_close_request;
 }
 
 static void effect_browser_close(EffectBrowser *eb)
 {
      geom_push(eb);
-     gtk_widget_destroy(GTK_WIDGET(eb));
+     gtk_window_destroy(GTK_WINDOW(eb));
 }
 
 static void apply_click(GtkWidget *widget, EffectBrowser *eb)

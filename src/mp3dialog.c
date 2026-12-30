@@ -172,10 +172,10 @@ gpointer mp3_get_settings(void)
      d = gtk_button_new_with_label(_("OK"));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(set_flag),
 			      &(mp3_get_settings_data.ok_flag));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
      gtk_window_present(GTK_WINDOW(a));
      

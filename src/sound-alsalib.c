@@ -64,7 +64,7 @@ static void alsa_prefs_ok(GtkButton *button, gpointer user_data)
      inifile_set("ALSAPlayDevice",(gchar *)gtk_editable_get_text(GTK_EDITABLE(ep)));
      inifile_set("ALSARecDevice",(gchar *)gtk_editable_get_text(GTK_EDITABLE(er)));
      inifile_set_gboolean("ALSAEventDriven",alsa_data.eventdriv);
-     gtk_widget_destroy(w);
+     gtk_window_destroy(GTK_WINDOW(w));
 }
 
 static void alsa_show_preferences(void)
@@ -106,7 +106,7 @@ static void alsa_show_preferences(void)
      g_signal_connect(d,"clicked",G_CALLBACK(alsa_prefs_ok),a);
      gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);     
      gtk_window_present(GTK_WINDOW(a));
 }

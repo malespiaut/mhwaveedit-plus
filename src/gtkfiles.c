@@ -119,7 +119,7 @@ static gchar *get_filename_main(gchar *current_name, gchar *title_text,
 	       inifile_set(geom_setting,d);
 	       g_free(d);
 	  }
-	  gtk_widget_destroy(w);
+	  gtk_window_destroy(GTK_WINDOW(w));
      }
      if (c != NULL) cleanup_filename(c);
      return c;

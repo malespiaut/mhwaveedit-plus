@@ -600,7 +600,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
      gtk_box_append(GTK_BOX(c),d);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_window_present(GTK_WINDOW(a));
      gtk_window_add_accel_group(GTK_WINDOW (a), ag);
 
@@ -611,7 +611,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 
      text_list_set_selection(other_dialog.preset_list,item);
 
-     g_signal_connect_object(rd,"destroy",G_CALLBACK(gtk_widget_destroy),
+     g_signal_connect_object(rd,"destroy",G_CALLBACK(gtk_window_destroy),
 			     other_dialog.wnd,G_CONNECT_SWAPPED);
 }
 
@@ -817,8 +817,8 @@ static void record_dialog_close(GtkButton *button, gpointer user_data)
      record_dialog_stopflag = TRUE;
 }
 
-static gboolean record_dialog_delete_event(GtkWidget *widget, GdkEvent *event,
-					   gpointer user_data)
+static gboolean record_dialog_close_request(GtkWindow *window, 
+					    gpointer user_data)
 {
      record_dialog_stopflag = TRUE;
      return TRUE;
@@ -857,8 +857,8 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_window_set_modal(GTK_WINDOW(obj),TRUE);
      gtk_window_set_default_size(GTK_WINDOW(obj),320,400);
 
-     g_signal_connect(obj,"delete_event",
-		      G_CALLBACK(record_dialog_delete_event),NULL);
+     g_signal_connect(obj,"close-request",
+		      G_CALLBACK(record_dialog_close_request),NULL);
 
 
 
@@ -1042,11 +1042,11 @@ Chunk *record_dialog_execute(int *noverruns, off_t overrun_locs[10])
 	  ds = tempfile_finished(rd->tf);
 	  *noverruns = rd->overruns;
 	  memcpy(overrun_locs,rd->overrun_locs,10*sizeof(off_t));
-	  gtk_widget_destroy(GTK_WIDGET(rd));
+	  gtk_window_destroy(GTK_WINDOW(rd));
 	  return ds;
      } else {
 	  input_stop();
-	  gtk_widget_destroy(GTK_WIDGET(rd));
+	  gtk_window_destroy(GTK_WINDOW(rd));
 	  return NULL;
      }
 }

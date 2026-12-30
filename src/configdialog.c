@@ -194,7 +194,7 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     sample_convert_mode = combo_selected_index(cd->convmode);
     inifile_set_guint32("sampleMode",sample_convert_mode);
 
-    gtk_widget_destroy(GTK_WIDGET(cd));
+    gtk_window_destroy(GTK_WINDOW(cd));
 
     mainwindow_update_texts();
 }
@@ -272,7 +272,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      d = gtk_button_new_with_mnemonic(_("_OK"));
      g_signal_connect(d,"clicked",G_CALLBACK(color_apply),ctable);
      g_signal_connect(d,"clicked",G_CALLBACK(save_colors),NULL);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
      gtk_widget_set_can_default(d,TRUE);
      gtk_widget_grab_default(d);
@@ -281,7 +281,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Escape, 0,
 				 (GtkAccelFlags) 0);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(set_custom_colors),NULL);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
 
      gtk_window_present(GTK_WINDOW(a));
@@ -1001,7 +1001,7 @@ static void config_dialog_init(ConfigDialog *cd)
     c = gtk_button_new_with_mnemonic(_("_Close"));
     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				(GtkAccelFlags) 0);
-    g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),cd);
+    g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),cd);
     gtk_box_append(GTK_BOX(b),c);
     gtk_widget_set_can_default(c,TRUE);
 

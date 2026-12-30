@@ -195,7 +195,7 @@ gboolean session_dialog(void)
      gtk_widget_set_sensitive(d,FALSE);
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_resume_click),
 		      &ddata);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Delete selected"));
@@ -206,12 +206,12 @@ gboolean session_dialog(void)
      gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Start new session"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Exit"));
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_exit),&ddata);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
 
      ddata.destroy_flag = ddata.resume_click_flag = FALSE;

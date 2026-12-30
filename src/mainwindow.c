@@ -432,21 +432,19 @@ static void mainwindow_dispose(GObject *obj)
      G_OBJECT_CLASS(mainwindow_parent_class)->dispose(obj);
 }
 
-static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
+static gboolean mainwindow_close_request(GtkWindow *window)
 {
-     Mainwindow *w = MAINWINDOW ( widget );
-     GtkWidgetClass *pcw = GTK_WIDGET_CLASS(mainwindow_parent_class);
+     Mainwindow *w = MAINWINDOW ( window );
      /* The running operation uses the document and the status bar, which shows
       * how to cancel it. */
      if (!w->sensitive) {
-	  gtk_widget_error_bell(widget);
+	  gtk_widget_error_bell(GTK_WIDGET(w));
 	  return TRUE;
      }
      if (change_check(w)) return TRUE;
      if (playing_document == w->doc) player_stop();
      geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
-     if (pcw->delete_event) return pcw->delete_event(widget,event);
-     else return FALSE;
+     return GTK_WINDOW_CLASS(mainwindow_parent_class)->close_request(window);
 }
 
 static void mainwindow_toggle_mark(Mainwindow *w, gchar *label)
@@ -729,7 +727,7 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 static void mainwindow_class_init(MainwindowClass *klass)
 {
      G_OBJECT_CLASS(klass)->dispose = mainwindow_dispose;
-     GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
+     GTK_WINDOW_CLASS(klass)->close_request = mainwindow_close_request;
      GTK_WIDGET_CLASS(klass)->drag_data_received = 
 	  mainwindow_drag_data_received;
 }
@@ -845,7 +843,7 @@ static void file_close(GSimpleAction *action, GVariant *parameter,
 	  list_object_remove(mainwindow_objects,w);
      } else {
 	  geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
-	  gtk_widget_destroy(GTK_WIDGET(w));
+	  gtk_window_destroy(GTK_WINDOW(w));
      }
 }
 
@@ -872,7 +870,7 @@ static void file_exit(GSimpleAction *action, GVariant *parameter,
      for (; i>0; i--) {
 	  wid = GTK_WIDGET(list_object_get(mainwindow_objects,i-1));
 	  geometry_stack_push(GTK_WINDOW(wid),NULL,&window_geometry_stack);
-	  gtk_widget_destroy(wid);
+	  gtk_window_destroy(GTK_WINDOW(wid));
      }
 }
 
@@ -1450,7 +1448,7 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
      gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
      gtk_widget_set_can_default(button,TRUE);
-     g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_widget_destroy),
+     g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_window_destroy),
 			      window);
      gtk_box_pack_start (GTK_BOX (box2), button, FALSE, FALSE, 0);
 
@@ -1504,7 +1502,7 @@ static void help_about(GSimpleAction *action, GVariant *parameter,
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(b),c);
      
      gtk_window_present(GTK_WINDOW(a));
