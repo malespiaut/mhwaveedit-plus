@@ -384,6 +384,8 @@ gboolean player_play(Chunk *chk, off_t spos, off_t epos, gboolean lp,
 {
      player_stop();
      notify_func = nf;
+     spos = CLAMP(spos,0,chk->length);
+     epos = CLAMP(epos,spos,chk->length);
      return player_play_main(chk,spos,epos,lp,0);
 }
 
@@ -419,8 +421,6 @@ static off_t get_realpos_main(off_t frames_played)
 	  /* printf(", efter: %Ld\n",o); */
      }
      if (o >= ch->length) o = ch->length;
-     /* The part between the listener and the buffer position was removed */
-     if (o < 0) o = 0;
      return o;     
 }
 
@@ -463,6 +463,8 @@ void player_change_range(off_t start, off_t end)
      off_t rp;
      gboolean flush = FALSE;
 
+     start = CLAMP(start,0,ch->length);
+     end = CLAMP(end,start,ch->length);
      if (start == loopstart && end == loopend) return;
 
      /* What is waiting to be heard must also be right for the new range. If it
@@ -484,6 +486,7 @@ void player_change_range(off_t start, off_t end)
 
 void player_set_buffer_pos(off_t pos)
 {
+     pos = CLAMP(pos,0,ch->length);
      if (restart_converter(&(ch->format))) {
 	  realpos_atstop = pos;
 	  player_stop_main(FALSE);
@@ -499,11 +502,18 @@ void player_set_buffer_pos(off_t pos)
      player_work();
 }
 
+/* Where a position ends up. The arguments are the same as in player_switch */
+static off_t move_pos(off_t pos, Chunk *chunk, off_t movestart, off_t movedist)
+{
+     if (pos >= movestart) pos = MAX(pos+movedist,movestart);
+     return MIN(pos,chunk->length);
+}
+
 void player_switch(Chunk *chunk, off_t movestart, off_t movedist)
 {
      ChunkHandle *c;
-     off_t oldpos = curpos;
-     off_t newpos, newstart, newend;
+     off_t rp, newrp, newpos, newstart, newend, dist;
+     gboolean flush;
      Chunk *x;
 
      if (ch == NULL) return;
@@ -537,19 +547,20 @@ void player_switch(Chunk *chunk, off_t movestart, off_t movedist)
 	  }
      }
      
-     newstart = loopstart;
-     if (newstart >= movestart) {
-	  newstart += movedist;
-	  if (newstart < movestart) newstart = movestart;
-	  if (newstart >= chunk->length) newstart = chunk->length;
-     }
-     newend = loopend;
-     if (newend >= movestart) {
-	  newend += movedist;
-	  if (newend < movestart) newend = movestart;
-	  if (newend >= chunk->length) newend = chunk->length;
-     }
-     
+     rp = rebase_realpos(rateest_frames_played());
+     newrp = move_pos(rp,chunk,movestart,movedist);
+     newstart = move_pos(loopstart,chunk,movestart,movedist);
+     newend = move_pos(loopend,chunk,movestart,movedist);
+
+     /* If the edit is in the audio waiting to be heard, we must flush it and go
+      * on from the listener, or the position would be wrong. */
+     dist = newpos - curpos;
+     flush = (newrp - rp != dist ||
+	      ((wrapped > 0 || small_loop) && 
+	       (newstart - loopstart != dist || newend - loopend != dist)) ||
+	      (loop && curpos < loopend && newpos >= newend));
+     if (loop && rp < loopend && newrp >= newend) newrp = newstart;
+
      c = chunk_open(chunk);
      if (c == NULL) return;
      chunk_close(ch);
@@ -562,9 +573,11 @@ void player_switch(Chunk *chunk, off_t movestart, off_t movedist)
      curpos = newpos;
      if (newstart == newend) loop = FALSE;
      
+     realpos_offset += dist;
      check_small_loop();
 
-     realpos_offset += newpos - oldpos;
+     /* An error message may have let the user stop playback */
+     if (flush && ch != NULL) player_set_buffer_pos(newrp);
 }
 
 gboolean player_playing(void)
@@ -598,12 +611,9 @@ gboolean player_looping(void)
 
 void player_nudge(gfloat seconds)
 {
-     off_t samps,newpos;
+     off_t samps;
      samps = seconds * ch->format.samplerate;
-     newpos = player_get_real_pos() + samps;
-     if (newpos < 0) newpos = 0;
-     if (newpos > ch->length) newpos = ch->length;
-     player_set_buffer_pos(newpos);
+     player_set_buffer_pos(player_get_real_pos() + samps);
 }
 
 void player_set_speed(gfloat s)

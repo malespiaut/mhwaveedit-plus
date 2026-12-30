@@ -4432,6 +4432,29 @@ static Document *new_file(gint length)
      return d;
 }
 
+static void cut_file(Document *d, gint pos, gint length)
+{
+     edit_file(pos,length,0);
+     document_update(d,chunk_remove_part(d->chunk,pos,length),pos,-length);
+}
+
+static void paste_file(Document *d, gint pos, gint length)
+{
+     Dataformat format = d->chunk->format;
+     Chunk *c;
+     edit_file(pos,0,length);
+     c = new_chunk(&format,file+pos,length*sizeof(file[0]));
+     document_update(d,chunk_insert(d->chunk,c,pos),pos,length);
+     g_object_unref(c);
+}
+
+static void crop_file(Document *d, gint pos, gint length)
+{
+     edit_file(pos+length,file_length-pos-length,0);
+     edit_file(0,pos,0);
+     document_update(d,chunk_get_part(d->chunk,pos,length),0,-pos);
+}
+
 /* The listener hears this number of samples */
 static void hear(Document *d, gint samples)
 {
@@ -4447,6 +4470,72 @@ static void end_playback(Document *d)
      stub_time = 0;
      stub_output_space = 0;
      assert_clean();
+}
+
+/* Play what isn't there, and play from the cursor right after an edit */
+static void test_player_outside(void)
+{
+     Document *d = new_file(10000);
+
+     stub_time = G_USEC_PER_SEC;
+     document_play(d,20000,30000,FALSE,1.0);
+     g_assert_false(player_playing());
+     document_play(d,9000,20000,TRUE,1.0);
+     fill_output(d,3000);
+     player_change_range(-10,20000);
+     fill_output(d,3000);
+     document_stop(d,FALSE);
+
+     /* The buffer position is not reported before the cursor is used */
+     stub_output_space = 100;
+     document_play(d,0,10000,FALSE,1.0);
+     stub_output_space = 100;
+     document_set_cursor(d,7500);
+     cut_file(d,2500,4500);
+     g_assert_cmpint(d->cursorpos,==,3000);
+     document_play_from_cursor(d,FALSE,1.0);
+     fill_output(d,5000);
+     hear(d,1000);
+     g_assert_cmpint(player_get_real_pos(),==,4000);
+
+     paste_file(d,100,50);
+     g_assert_cmpint(player_get_real_pos(),==,4050);
+     end_playback(d);
+}
+
+/* An edit between the listener and the buffer position */
+static void test_player_edit_ahead(void)
+{
+     Document *d;
+     gint loop;
+
+     for (loop=0; loop<2; loop++) {
+	  g_test_message("loop: %d",loop);
+	  d = new_file(6000);
+	  stub_time = G_USEC_PER_SEC;
+	  document_play(d,0,6000,loop,1.0);
+	  fill_output(d,5000);
+	  hear(d,1000);
+	  cut_file(d,2000,500);
+	  g_assert_cmpint(player_get_real_pos(),==,1000);
+	  fill_output(d,4000);
+	  paste_file(d,3000,700);
+	  g_assert_cmpint(player_get_real_pos(),==,1000);
+	  fill_output(d,5000);
+	  hear(d,4000);
+	  g_assert_cmpint(player_get_real_pos(),==,5000);
+	  end_playback(d);
+     }
+
+     /* The loop now ends at the buffer position */
+     d = new_file(6000);
+     stub_time = G_USEC_PER_SEC;
+     document_play(d,0,6000,TRUE,1.0);
+     fill_output(d,1000);
+     crop_file(d,0,player_get_buffer_pos());
+     fill_output(d,5000);
+     g_assert_cmpint(check_playback(d),>=,5000);
+     end_playback(d);
 }
 
 /* A loop that has been queued several times gets a new range */
@@ -4732,6 +4821,8 @@ int main(int argc, char **argv)
      g_test_add_func("/player/stop-signal",test_player_stop_signal);
      g_test_add_func("/player/wrapped-range",test_player_wrapped_range);
      g_test_add_func("/player/play-again",test_player_play_again);
+     g_test_add_func("/player/outside",test_player_outside);
+     g_test_add_func("/player/edit-ahead",test_player_edit_ahead);
      g_test_add_func("/player/short-loop",test_player_short_loop);
      g_test_add_func("/dummy/input-formats",test_dummy_input_formats);
 #ifdef HAVE_LIBSAMPLERATE
