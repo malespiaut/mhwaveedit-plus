@@ -54,6 +54,8 @@
 #include "util.h"
 #include "viewcache.h"
 #include "stubs.h"
+/* The drivers are included in sound.c, which needs GTK */
+#include "../src/sound-dummy.c"
 
 /* ---- Helpers ---- */
 
@@ -4106,6 +4108,25 @@ static void test_player_stop_signal(void)
      free_document(d);
 }
 
+/* ---- Dummy driver ---- */
+
+/* A new window asks for the input formats, also during playback */
+static void test_dummy_input_formats(void)
+{
+     gboolean complete;
+
+     g_assert_true(dummy_init(TRUE));
+     g_assert_null(dummy_input_supported_formats(&complete));
+     g_assert_cmpint(dummy_output_select_format(&s16_mono,TRUE,NULL),==,0);
+     g_assert_null(dummy_input_supported_formats(&complete));
+     g_assert_true(dummy_output_want_data());
+     dummy_output_stop(FALSE);
+     g_assert_cmpint(dummy_input_select_format(&s16_mono,TRUE,NULL),==,0);
+     g_assert_null(dummy_input_supported_formats(&complete));
+     dummy_input_stop();
+     dummy_quit();
+}
+
 #ifdef HAVE_LIBSAMPLERATE
 
 /* The driver wants data and time passes while the message is shown */
@@ -4335,6 +4356,7 @@ int main(int argc, char **argv)
      g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/player/jump",test_player_jump);
      g_test_add_func("/player/stop-signal",test_player_stop_signal);
+     g_test_add_func("/dummy/input-formats",test_dummy_input_formats);
 #ifdef HAVE_LIBSAMPLERATE
      g_test_add_func("/player/no-converter",test_player_no_converter);
 #endif

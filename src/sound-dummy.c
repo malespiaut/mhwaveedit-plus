@@ -115,7 +115,7 @@ static void dummy_output_clear_buffers(void)
 
 static GList *dummy_input_supported_formats(gboolean *complete)
 {
-     g_assert(dummy_data.state == 2);
+     g_assert(dummy_data.state >= 2 && dummy_data.state <= 4);
      *complete = FALSE;
      return NULL;
 }
