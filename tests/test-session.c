@@ -177,7 +177,8 @@ static GList *recover(guint n_docs)
      session_init();
      g_assert_cmpint(g_list_length(session_list),==,1);
      s = session_list->data;
-     g_assert_cmpint(s->state,==,SESSION_CRASHED);
+     g_assert_true(s->state == SESSION_CRASHED || 
+		   s->state == SESSION_SUSPENDED);
      g_assert_false(session_recover(s,&docs));
      g_assert_null(s->datafiles);
      g_assert_cmpint(g_list_length(docs),==,n_docs);
@@ -1221,6 +1222,57 @@ static void test_speed(void)
      finish(g_list_append(NULL,d));
 }
 
+/* Ends the program while documents are open */
+static void suspended_child(void)
+{
+     Chunk *clip;
+     Document *d[3];
+     int i;
+     session_init();
+     d[0] = open_document(home_file("unchanged.wav"));
+     document_set_mark(d[0],"1",5);
+     g_assert_false(session_unsaved());
+     session_suspend();
+     g_assert_false(datasource_keep_files);
+
+     d[1] = open_document(home_file("large.wav"));
+     edit_all(d[1]);
+     document_set_mark(d[0],"1",DOCUMENT_BAD_MARK);
+     d[2] = open_document(home_file("small.wav"));
+     do_cut(d[2],1,10,&clip);
+     g_assert_true(session_unsaved());
+     store_expected();
+     session_suspend();
+     for (i=0; i<3; i++) g_object_unref(d[i]);
+     g_object_unref(clip);
+     g_assert_cmpint(chunk_alive_count(),==,0);
+     g_assert_cmpint(datasource_count(),==,0);
+     session_quit();
+     g_assert_cmpint(stub_message_count,==,0);
+     _exit(0);
+}
+
+static void test_suspend(void)
+{
+     GList *docs;
+     siginfo_t info;
+     pid_t p;
+     make_wav("large.wav",LARGE,2);
+     make_wav("small.wav",SMALL,3);
+     make_wav("unchanged.wav",SMALL,4);
+     p = fork();
+     if (p == 0) suspended_child();
+     /* Until waitpid, it looks like another process has the number now */
+     g_assert_no_errno(waitid(P_PID,p,&info,WEXITED|WNOWAIT));
+     g_assert_cmpint(info.si_code,==,CLD_EXITED);
+     g_assert_cmpint(info.si_status,==,0);
+     g_assert_no_errno(kill(p,0));
+     docs = recover(2);
+     assert_recovered(docs);
+     g_assert_cmpint(waitpid(p,NULL,0),==,p);
+     finish(docs);
+}
+
 static void test_exit(void)
 {
      GList *docs = NULL;
@@ -1272,6 +1324,7 @@ int main(int argc, char **argv)
      g_test_add_func("/session/hostile",test_hostile);
      g_test_add_func("/session/random-damage",test_random_damage);
      g_test_add_func("/session/speed",test_speed);
+     g_test_add_func("/session/suspend",test_suspend);
      g_test_add_func("/session/exit",test_exit);
      r = g_test_run();
 

@@ -272,10 +272,8 @@ static gboolean write_session_file(void)
      for (l=document_objects?document_objects->list:NULL; l!=NULL && !b; 
 	  l=l->next) {
 	  d = DOCUMENT(l->data);
-	  /* The first two are when closing asks to save. No file format keeps
-	   * the marks. */
-	  if (d->filename == NULL || document_can_undo(d) || 
-	      d->marks.length > 0)
+	  /* No file format keeps the marks */
+	  if (document_is_unsaved(d) || d->marks.length > 0)
 	       b = describe_document(d,ids,s,&err);
      }
      if (!b) {
@@ -516,11 +514,12 @@ void session_init(void)
 
      current_id = highest_id+1;
 
-     /* Remove crashed sessions with nothing to recover */
+     /* Remove sessions with nothing to recover */
      for (list=session_list; list!=NULL; list=list2) {
 	  s = (struct session *) list->data;
 	  list2 = list->next;
-	  if (s->state != SESSION_CRASHED) continue;
+	  if (s->state != SESSION_CRASHED && s->state != SESSION_SUSPENDED)
+	       continue;
 	  read_session_file(s);
 	  if (s->datafiles == NULL && s->documents == 0 && !s->damaged) {
 	       xunlink(s->logfile);
@@ -964,6 +963,29 @@ gboolean session_recover(struct session *s, GList **docs)
 	  popup_error(c);
      }
      return FALSE;
+}
+
+gboolean session_unsaved(void)
+{
+     GList *l;
+     for (l=document_objects->list; l!=NULL; l=l->next)
+	  if (document_is_unsaved(DOCUMENT(l->data))) return TRUE;
+     return FALSE;
+}
+
+void session_suspend(void)
+{
+     g_autofree gchar *name = g_strdup(current_file);
+     if (!session_unsaved()) return;
+     datasource_keep_files = TRUE;
+     if (current_file == NULL) return;
+     /* It should be up to date, unless the disk was full */
+     write_session_file();
+     /* The next start may come after a reboot, when another process can have our 
+      * number. With this name, the session is shown anyway. */
+     name[strlen(name)-1] = 's';
+     g_rename(current_file,name);
+     g_clear_pointer(&current_file,g_free);
 }
 
 void session_quit(void)
