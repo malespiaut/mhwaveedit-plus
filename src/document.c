@@ -736,8 +736,6 @@ void document_set_selection(Document *d, off_t selstart, off_t selend)
      g_assert(selstart >= 0 && selstart < d->chunk->length &&
 	      selend >= 0 && selend <= d->chunk->length);
      if (d->selstart != selstart || d->selend != selend) {
-	  d->old_selstart = d->selstart;
-	  d->old_selend = d->selend;
 	  d->selstart = selstart;
 	  d->selend = selend;
 	  g_signal_emit(d,document_signals[SELECTION_CHANGED_SIGNAL],0);
