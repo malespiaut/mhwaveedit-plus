@@ -32,7 +32,17 @@
 #include "player.h"
 #include "mainloop.h"
 
-G_DEFINE_TYPE(ChunkView,chunk_view,GTK_TYPE_DRAWING_AREA)
+G_DEFINE_TYPE(ChunkView,chunk_view,GTK_TYPE_WIDGET)
+
+/* Width of a tile in columns */
+#define TILE_WIDTH 128
+
+/* A part of the waveform of one channel */
+typedef struct _Tile {
+     GdkTexture *texture;       /* NULL if it must be drawn again */
+     gint64 column;             /* First column, see viewcache.h */
+     gint y;                    /* First row in device pixels */
+} Tile;
 
 static guint font_height=0,font_width=0;
 
@@ -44,10 +54,28 @@ static gint calc_x(ChunkView *cv, off_t sample, off_t width);
 static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
 				 gpointer user_data);
 
+static void clear_tiles(ChunkView *cv, gint64 first, gint64 last)
+{
+     guint i;
+     for (i=0; i<cv->ntiles; i++)
+	  if (cv->tiles[i].column <= last && 
+	      cv->tiles[i].column+TILE_WIDTH > first)
+	       g_clear_object(&cv->tiles[i].texture);
+}
+
+/* Draws everything again, also the waveform */
 static void chunk_view_changed(Document *d, gpointer user_data)
 {
      ChunkView *cv = CHUNKVIEW(user_data);
+     clear_tiles(cv,0,G_MAXINT64);
      gtk_widget_queue_draw(GTK_WIDGET(cv));
+}
+
+/* The tiles stay valid. If the view moved, chunk_view_update_cache clears the 
+ * ones with new columns. */
+static void chunk_view_queue_draw(Document *d, gpointer user_data)
+{
+     gtk_widget_queue_draw(GTK_WIDGET(user_data));
 }
 
 static void chunk_view_state_changed(Document *d, gpointer user_data)
@@ -100,6 +128,9 @@ static void chunk_view_dispose(GObject *widget)
      G_OBJECT_CLASS(chunk_view_parent_class)->dispose(widget);
      if (cv->cache) view_cache_free(cv->cache);
      cv->cache = NULL;
+     clear_tiles(cv,0,G_MAXINT64);
+     g_clear_pointer(&cv->tiles,g_free);
+     cv->ntiles = 0;
 }
 
 static gint calc_x(ChunkView *cv, off_t sample, off_t width)
@@ -129,21 +160,135 @@ static gint calc_x_noclamp(ChunkView *cv, off_t sample, off_t width)
 }
 
 
-static void fill_rect(cairo_t *cr, enum Color c, gint x, gint y, gint w, 
-		      gint h)
+static void fill_rect(GtkSnapshot *snapshot, enum Color c, gint x, gint y, 
+		      gint w, gint h)
 {
-     set_source_color(cr,c);
-     cairo_rectangle(cr,x,y,w,h);
-     cairo_fill(cr);
+     gtk_snapshot_append_color(snapshot,get_color(c),
+			       &GRAPHENE_RECT_INIT(x,y,w,h));
 }
 
-static void chunk_view_update_image_main(ChunkView *cv, cairo_t *cr,
+static void draw_text(GtkSnapshot *snapshot, PangoLayout *pl, 
+		      const GdkRGBA *color, gfloat x, gfloat y)
+{
+     gtk_snapshot_save(snapshot);
+     gtk_snapshot_translate(snapshot,&GRAPHENE_POINT_INIT(x,y));
+     gtk_snapshot_append_layout(snapshot,pl,color);
+     gtk_snapshot_restore(snapshot);
+}
+
+/* Device pixels per pixel */
+static gdouble get_surface_scale(ChunkView *cv)
+{
+     GtkNative *native = gtk_widget_get_native(GTK_WIDGET(cv));
+     GdkSurface *surface = native ? gtk_native_get_surface(native) : NULL;
+     return surface ? gdk_surface_get_scale(surface) : 1.0;
+}
+
+/* The view cache has one column per device pixel. */
+static gint get_columns(ChunkView *cv)
+{
+     return ceil(gtk_widget_get_width(GTK_WIDGET(cv)) * get_surface_scale(cv));
+}
+
+/* Draws one channel in the columns from xs, without the empty rows above and 
+ * below */
+static void draw_tile(ChunkView *cv, Tile *tile, guint channel, gint xs, 
+		      gint h, gdouble scale)
+{
+     ViewCacheLine lines[TILE_WIDTH];
+     cairo_surface_t *surface;
+     cairo_t *cr;
+     GBytes *bytes;
+     gint i,stride,rows,y1=G_MAXINT,y2=0;
+
+     view_cache_get_lines(cv->cache,channel,xs,TILE_WIDTH,h,cv->scale_factor,
+			  scale,lines);
+     for (i=0; i<TILE_WIDTH; i++) {
+	  if (lines[i].height == 0) continue;
+	  y1 = MIN(y1,lines[i].y);
+	  y2 = MAX(y2,lines[i].y+lines[i].height);
+     }
+     tile->y = MIN(y1,y2);
+     rows = MAX(y2-tile->y,1);
+
+     surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,TILE_WIDTH,rows);
+     cr = cairo_create(surface);
+     set_source_color(cr,(channel&1)?WAVE2:WAVE1);
+     for (i=0; i<TILE_WIDTH; i++) {
+	  /* One path for all columns is slower, because Cairo then looks
+	   * for overlap between them. */
+	  cairo_rectangle(cr,i,lines[i].y-tile->y,1,lines[i].height);
+	  cairo_fill(cr);
+     }
+     cairo_destroy(cr);
+     cairo_surface_flush(surface);
+     stride = cairo_image_surface_get_stride(surface);
+     bytes = g_bytes_new_with_free_func
+	  (cairo_image_surface_get_data(surface),(gsize)stride*rows,
+	   (GDestroyNotify)cairo_surface_destroy,surface);
+     tile->texture = gdk_memory_texture_new(TILE_WIDTH,rows,GDK_MEMORY_DEFAULT,
+					    bytes,stride);
+     g_bytes_unref(bytes);
+}
+
+static void draw_waveform(ChunkView *cv, GtkSnapshot *snapshot, gint h)
+{
+     ViewCache *cache = cv->cache;
+     GtkNative *native = gtk_widget_get_native(GTK_WIDGET(cv));
+     gdouble scale = get_surface_scale(cv),x0,y0;
+     graphene_point_t p;
+     gint64 col;
+     guint i,j,channels;
+     Tile *tile;
+
+     if (cache->calced == NULL || h <= 0) return;
+
+     channels = cache->chunk->format.channels;
+     i = (cache->xres/TILE_WIDTH + 2) * channels;
+     if (cv->ntiles != i) {
+	  clear_tiles(cv,0,G_MAXINT64);
+	  g_free(cv->tiles);
+	  cv->tiles = g_malloc0(i * sizeof(*cv->tiles));
+	  cv->ntiles = i;
+     }
+
+     /* With a fractional scale, the corner of the view can be inside a device 
+      * pixel. Start at the edge of one, or the waveform would be blurred. */
+     gtk_native_get_surface_transform(native,&x0,&y0);
+     if (gtk_widget_compute_point(GTK_WIDGET(cv),GTK_WIDGET(native),
+				  &GRAPHENE_POINT_INIT(0,0),&p)) {
+	  x0 += p.x;
+	  y0 += p.y;
+     }
+     x0 = round(x0*scale)/scale - x0;
+     y0 = round(y0*scale)/scale - y0;
+
+     for (col = cache->column - cache->column%TILE_WIDTH;
+	  col < cache->column + cache->xres; col += TILE_WIDTH) {
+	  i = (col/TILE_WIDTH) % (cv->ntiles/channels);
+	  for (j=0; j<channels; j++) {
+	       tile = &cv->tiles[i*channels+j];
+	       if (tile->texture == NULL || tile->column != col) {
+		    g_clear_object(&tile->texture);
+		    draw_tile(cv,tile,j,col-cache->column,h,scale);
+		    tile->column = col;
+	       }
+	       gtk_snapshot_append_texture
+		    (snapshot,tile->texture,&GRAPHENE_RECT_INIT
+		     (x0+(col-cache->column)/scale,y0+tile->y/scale,
+		      TILE_WIDTH/scale,
+		      gdk_texture_get_height(tile->texture)/scale));
+	  }
+     }
+}
+
+static void chunk_view_update_image_main(ChunkView *cv, GtkSnapshot *snapshot,
 					 gint w, gint h)
 {
      int i,j,y;
      Document *d = cv->doc;
      /* Svart bakgrund */
-     fill_rect(cr,BACKGROUND,0,0,w,h);
+     fill_rect(snapshot,BACKGROUND,0,0,w,h);
      /* Om det inte finns någon sampling laddad, stanna här. */
      if (d == NULL || d->chunk->length == 0) return;
      /* Rita ut markeringen med speciell färg */
@@ -157,7 +302,7 @@ static void chunk_view_update_image_main(ChunkView *cv, cairo_t *cr,
 	       j = calc_x( cv, d->selend, w );
 	  else
 	       j = w-1;
-	  fill_rect(cr,SELECTION,i,0,1+j-i,h);
+	  fill_rect(snapshot,SELECTION,i,0,1+j-i,h);
 	  
 	  // printf("i = %d, j = %d\n",i,j);
      }
@@ -165,14 +310,14 @@ static void chunk_view_update_image_main(ChunkView *cv, cairo_t *cr,
      j = h/d->chunk->format.channels;
      for (i=0; i<d->chunk->format.channels; i++) {
 	  y = j/2 + i*j;	  
-	  fill_rect(cr,BARS,0,y,w,1);
+	  fill_rect(snapshot,BARS,0,y,w,1);
      }
-     view_cache_draw_part(cv->cache, cr, 0, w-1, h, cv->scale_factor);
+     draw_waveform(cv,snapshot,h);
 }
 
 struct draw_mark_data {
      ChunkView *view;
-     cairo_t *cr;
+     GtkSnapshot *snapshot;
      gint width,height;
 };
 
@@ -187,17 +332,16 @@ static void draw_mark(gchar *label, off_t position, gpointer user_data)
 
      if ( position >= d->viewstart && position <= d->viewend ) {
 	  i = calc_x( cv, position, dd->width );
-	  fill_rect(dd->cr,MARK,i,0,1,dd->height);
+	  fill_rect(dd->snapshot,MARK,i,0,1,dd->height);
 	  /* Render the text */
 	  pl = gtk_widget_create_pango_layout( widget, label );
-	  cairo_move_to(dd->cr,i+2,font_height+2);
-	  pango_cairo_show_layout_line(
-	       dd->cr,pango_layout_get_line_readonly(pl,0));
+	  draw_text(dd->snapshot,pl,get_color(MARK),i+2,font_height+2-
+		    pango_layout_get_baseline(pl)/(gfloat)PANGO_SCALE);
 	  g_object_unref(pl);
      }
 }
 
-static void draw_time_bars(ChunkView *view, cairo_t *cr, 
+static void draw_time_bars(ChunkView *view, GtkSnapshot *snapshot, 
 			   off_t *points, int npoints, 
 			   off_t *ignpoints, int nignpoints,
 			   gboolean small, gint text)
@@ -225,7 +369,7 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
 
 	  /* printf("draw_time_bars: f=%f, h=%f\n",f,h); */
 	  i = small?3:7;
-	  fill_rect(cr,WHITE,j,height-font_height-i,1,i+1);
+	  fill_rect(snapshot,WHITE,j,height-font_height-i,1,i+1);
 
 	  if (text >= 0) {
 
@@ -244,15 +388,13 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
 	       /* puts(buf); */
 	       pl = gtk_widget_create_pango_layout( widget, buf );
 	       pango_layout_get_pixel_size(pl, &i, NULL);
-	       gdk_cairo_set_source_rgba(cr,&color);
-	       cairo_move_to(cr,j-i/2,height-font_height);
-	       pango_cairo_show_layout(cr,pl);
+	       draw_text(snapshot,pl,&color,j-i/2,height-font_height);
 	       g_object_unref(G_OBJECT(pl));
 	  }
      } 
 }
 
-static void draw_timescale(ChunkView *view, cairo_t *cr, gint width, 
+static void draw_timescale(ChunkView *view, GtkSnapshot *snapshot, gint width,
 			   gint height)
 {
      Document *d = view->doc;
@@ -263,7 +405,7 @@ static void draw_timescale(ChunkView *view, cairo_t *cr, gint width,
      guint midtext,minortext;
 
      /* Draw the horizontal line */
-     fill_rect(cr,WHITE,0,height-font_height,width,1);
+     fill_rect(snapshot,WHITE,0,height-font_height,width,1);
      if (d->viewstart == d->viewend) return;
      /* pixels/sec */
 
@@ -303,14 +445,14 @@ static void draw_timescale(ChunkView *view, cairo_t *cr, gint width,
      else
 	  midtext = -1;
 
-     draw_time_bars(view,cr,points,npoints,NULL,0,FALSE,0);
+     draw_time_bars(view,snapshot,points,npoints,NULL,0,FALSE,0);
 
      if (midtext >= 0) {
-	  draw_time_bars(view,cr,midpoints,nmidpoints,points,npoints,FALSE,
+	  draw_time_bars(view,snapshot,midpoints,nmidpoints,points,npoints,FALSE,
 			 midtext);
      }
 
-     draw_time_bars(view,cr,minorpoints,nminorpoints,points,npoints,TRUE,
+     draw_time_bars(view,snapshot,minorpoints,nminorpoints,points,npoints,TRUE,
 		    minortext);
 
      g_free(points);
@@ -318,10 +460,9 @@ static void draw_timescale(ChunkView *view, cairo_t *cr, gint width,
      g_free(minorpoints);
 }
 
-static void chunk_view_draw(GtkDrawingArea *area, cairo_t *cr, gint width,
-			    gint height, gpointer user_data)
+static void draw_all(ChunkView *cv, GtkSnapshot *snapshot, gint width, 
+		     gint height)
 {
-     ChunkView *cv = CHUNKVIEW(area);
      Document *d = cv->doc;
      guint i;
      gint h;
@@ -331,7 +472,7 @@ static void chunk_view_draw(GtkDrawingArea *area, cairo_t *cr, gint width,
      h = height;
      if (cv->timescale) h -= font_height;
 
-     chunk_view_update_image_main( cv, cr, width, h );
+     chunk_view_update_image_main( cv, snapshot, width, h );
 
      if (d == NULL) return;
 
@@ -339,11 +480,11 @@ static void chunk_view_draw(GtkDrawingArea *area, cairo_t *cr, gint width,
      if ( (cv->show_bufpos) &&
 	  d->playbufpos >= d->viewstart && d->playbufpos <= d->viewend ) {
 	  i = calc_x( cv, d->playbufpos, width );
-	  fill_rect(cr,BUFPOS,i,0,1,h);
+	  fill_rect(snapshot,BUFPOS,i,0,1,h);
      }
      /* Draw the marks */
      dd.view = cv;
-     dd.cr = cr;
+     dd.snapshot = snapshot;
      dd.width = width;
      dd.height = h;
      document_foreach_mark( d, draw_mark, &dd );
@@ -351,22 +492,47 @@ static void chunk_view_draw(GtkDrawingArea *area, cairo_t *cr, gint width,
      if ( d->cursorpos >= d->viewstart && 
 	  d->cursorpos <= d->viewend ) {
 	  i = calc_x( cv, d->cursorpos, width );
-	  fill_rect(cr,CURSOR,i,0,1,h);
+	  fill_rect(snapshot,CURSOR,i,0,1,h);
      }
      /* Draw the time scale */
-     if (d->chunk && cv->timescale) draw_timescale( cv, cr, width, height );
+     if (d->chunk && cv->timescale) 
+	  draw_timescale( cv, snapshot, width, height );
 }
 
-static void chunk_view_resize(GtkDrawingArea *area, gint width, gint height)
+static void chunk_view_snapshot(GtkWidget *widget, GtkSnapshot *snapshot)
 {
-     ChunkView *cv = CHUNKVIEW(area);
+     gint width = gtk_widget_get_width(widget);
+     gint height = gtk_widget_get_height(widget);
+     gtk_snapshot_save(snapshot);
+     /* Sharp edges also when a pixel is not a whole number of device pixels */
+     gtk_snapshot_set_snap(snapshot,GSK_RECT_SNAP_ROUND);
+     /* Times and labels at the edges are wider than the view */
+     gtk_snapshot_push_clip(snapshot,&GRAPHENE_RECT_INIT(0,0,width,height));
+     draw_all(CHUNKVIEW(widget),snapshot,width,height);
+     gtk_snapshot_pop(snapshot);
+     gtk_snapshot_restore(snapshot);
+}
+
+static void chunk_view_measure(GtkWidget *widget, GtkOrientation orientation,
+			       int for_size, int *minimum, int *natural,
+			       int *minimum_baseline, int *natural_baseline)
+{
+     *minimum = *natural = 
+	  (orientation == GTK_ORIENTATION_HORIZONTAL) ? 300 : 50;
+}
+
+static void chunk_view_size_allocate(GtkWidget *widget, int width, int height,
+				     int baseline)
+{
+     ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
-     cv->image_width = width;
+     /* The height can be different too */
+     chunk_view_changed(d,cv);
      if (d == NULL) return;
      /* Call view_cache_update to make sure the view cache knows the new 
       * size. */
-     view_cache_update(cv->cache,d->chunk,d->viewstart,d->viewend,width,NULL,
-		       NULL);
+     view_cache_update(cv->cache,d->chunk,d->viewstart,d->viewend,
+		       get_columns(cv),NULL,NULL);
 }
 
 static off_t calc_sample(ChunkView *cv, gdouble x, gdouble xmax)
@@ -627,7 +793,9 @@ static void chunk_view_middle_released(GtkGestureClick *gesture,
 static void chunk_view_class_init(ChunkViewClass *klass)
 {
      G_OBJECT_CLASS(klass)->dispose = chunk_view_dispose;
-     GTK_DRAWING_AREA_CLASS(klass)->resize = chunk_view_resize;
+     GTK_WIDGET_CLASS(klass)->measure = chunk_view_measure;
+     GTK_WIDGET_CLASS(klass)->size_allocate = chunk_view_size_allocate;
+     GTK_WIDGET_CLASS(klass)->snapshot = chunk_view_snapshot;
      klass->double_click = NULL;
 
      chunk_view_signals[DOUBLE_CLICK_SIGNAL] = 
@@ -647,10 +815,6 @@ static void chunk_view_init(ChunkView *cv)
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
-     gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(cv),300);
-     gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(cv),50);
-     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(cv),chunk_view_draw,NULL,
-				    NULL);
      /* The last one gets the events first. When a second button is pressed, 
       * the right button must come before the others give up. */
      for (i=1; i<=3; i++) {
@@ -701,11 +865,11 @@ void chunk_view_set_document(ChunkView *cv, Document *doc)
      if (doc != NULL) { 
 	  g_object_ref_sink(doc); 
 	  g_signal_connect(doc,"view_changed",
-			   G_CALLBACK(chunk_view_changed),cv);
+			   G_CALLBACK(chunk_view_queue_draw),cv);
 	  g_signal_connect(doc,"state_changed",
 			   G_CALLBACK(chunk_view_state_changed),cv);
 	  g_signal_connect(doc,"selection_changed",
-			   G_CALLBACK(chunk_view_changed),cv);
+			   G_CALLBACK(chunk_view_queue_draw),cv);
 	  g_signal_connect(doc,"cursor_changed",
 			   G_CALLBACK(chunk_view_cursor_changed),cv);
      }
@@ -723,8 +887,15 @@ gboolean chunk_view_update_cache(ChunkView *view)
 {
      gboolean b;
      gint i,j;     
+     gint64 col = view->cache->column;
      b = view_cache_update(view->cache, view->doc->chunk, view->doc->viewstart,
-			   view->doc->viewend, view->image_width, &i, &j);
+			   view->doc->viewend, get_columns(view), &i, &j);
+
+     /* The column after the updated ones is joined to them */
+     if (b && i!=j) 
+	  clear_tiles(view,view->cache->column+i,view->cache->column+j+1);
+     /* Move the tiles */
+     if (view->cache->column != col) gtk_widget_queue_draw(GTK_WIDGET(view));
 
      if (!b && view->need_redraw_left != -1) {
 	  gtk_widget_queue_draw(GTK_WIDGET(view));
