@@ -413,12 +413,6 @@ static void other_dialog_addpreset(GtkButton *button, gpointer user_data)
      g_free(name);
 }
 
-static gboolean other_dialog_delete(GtkWidget *widget, GdkEvent *event,
-				    gpointer user_data)
-{
-     return FALSE;
-}
-
 static void other_dialog_name_changed(GtkEditable *editable, 
 				      gpointer user_data)
 {
@@ -525,7 +519,6 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 			     other_dialog.wnd,0);
 
      a = GTK_WIDGET(other_dialog.wnd);
-     g_signal_connect(a,"delete_event",G_CALLBACK(other_dialog_delete),NULL);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
      set_margins(b,10,10);
      gtk_container_add(GTK_CONTAINER(a),b);
@@ -613,8 +606,6 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      gtk_widget_show_all(a);
      gtk_window_add_accel_group(GTK_WINDOW (a), ag);
 
-     g_signal_connect(other_dialog.wnd,"delete_event",
-		      G_CALLBACK(other_dialog_delete),NULL);
      g_signal_connect(other_dialog.preset_list,"selection_changed",
 		      G_CALLBACK(other_dialog_select),rd);
      g_signal_connect(other_dialog.name_entry,"changed",

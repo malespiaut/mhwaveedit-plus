@@ -75,7 +75,6 @@ static void alsa_show_preferences(void)
      gtk_window_set_title(GTK_WINDOW(a),_("ALSA Preferences"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      set_dialog_parent(GTK_WINDOW(a));
-     g_signal_connect(a,"delete_event",G_CALLBACK(gtk_false),NULL);
      b = gtk_grid_new();
      set_margins(b,5,5);
      gtk_container_add(GTK_CONTAINER(a),b);

@@ -124,7 +124,7 @@ void text_list_remove(TextList *list, int index)
      gboolean focus;
      if (row == NULL) return;
      focus = gtk_widget_has_focus(GTK_WIDGET(row));
-     gtk_widget_destroy(GTK_WIDGET(row));
+     gtk_container_remove(GTK_CONTAINER(list),GTK_WIDGET(row));
      /* Stay in the list */
      row = get_row(list,index);
      if (row == NULL) row = get_row(list,index-1);
@@ -137,7 +137,7 @@ void text_list_clear(TextList *list)
      gboolean focus =
 	  gtk_container_get_focus_child(GTK_CONTAINER(list)) != NULL;
      while ((row = get_row(list,0)) != NULL)
-	  gtk_widget_destroy(GTK_WIDGET(row));
+	  gtk_container_remove(GTK_CONTAINER(list),GTK_WIDGET(row));
      /* Return to the list when it gets rows again */
      list->had_focus = focus;
 }
