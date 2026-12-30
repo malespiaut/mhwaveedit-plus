@@ -1725,32 +1725,23 @@ static gboolean ogg_save(Chunk *chunk, gchar *filename, gpointer settings,
 			 struct file_type *type,
 			 int dither_mode, StatusBar *bar, gboolean *fatal)
 {
-     Chunk *x=NULL,*y;
-     Dataformat fmt;
+     Chunk *x;
      gchar *c,**envp;
      gboolean b;
      off_t clipcount = 0;
      xunlink(filename);
-     if (chunk->format.type == DATAFORMAT_FLOAT) {
-	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
-	  fmt.type = DATAFORMAT_PCM;
-	  fmt.samplesize = 4;
-	  fmt.packing = 0;
-	  fmt.samplebytes = fmt.samplesize * fmt.channels;
-	  x = chunk_convert_sampletype(chunk,&fmt);
-	  g_assert(x != NULL);
-     }
-     y = (x==NULL) ? chunk : x;
-     c = g_strdup_printf("oggenc --raw -B %d -C %d -R %d --raw-endianness %d "
+     /* Oggenc 1.4.3 can't read more than 24 bits. It gives a warning for 24 bits,
+      * but reads them correctly. */
+     x = convert_for_encoder(chunk,3);
+     c = g_strdup_printf("oggenc --raw -B %d -C %d -R %d --raw-endianness 0 "
 			 "--quiet -o \"$OUTFILE\" -", 
-			 y->format.samplesize*8, 
-			 y->format.channels, y->format.samplerate,
-			 y->format.bigendian?1:0);
+			 x->format.samplesize*8, 
+			 x->format.channels, x->format.samplerate);
      envp = g_environ_setenv(g_get_environ(),"OUTFILE",filename,TRUE);
-     b = pipe_dialog_send_chunk(y,c,envp,FALSE,dither_mode,bar,&clipcount);
+     b = pipe_dialog_send_chunk(x,c,envp,FALSE,dither_mode,bar,&clipcount);
      g_strfreev(envp);
      g_free(c);     
-     if (x != NULL) object_sink(x);
+     g_object_unref(x);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;
 	  return -1;

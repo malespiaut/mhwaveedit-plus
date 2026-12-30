@@ -355,6 +355,39 @@ static void test_mp3_formats(void)
      assert_clean();
 }
 
+/* Oggenc reads raw data: unsigned with 8 bits, or signed with 16 or 24. It can't
+ * read 24 bits in big-endian order. */
+static void test_ogg_formats(void)
+{
+     gchar *filename = home_file("test.ogg"),*args,*expected,*contents;
+     Dataformat f;
+     Chunk *c,*d;
+     gsize size;
+     while ((c = next_format(&f)) != NULL) {
+	  args = save_and_get_args(c,filename,".ogg",TRUE);
+	  f.type = DATAFORMAT_PCM;
+	  f.samplesize = MIN(f.samplesize,3);
+	  f.packing = 0;
+	  f.samplebytes = f.samplesize;
+	  f.sign = (f.samplesize > 1);
+	  f.bigendian = FALSE;
+	  expected = g_strdup_printf("--raw -B %u -C 1 -R 44100 --raw-endianness 0 "
+				     "--quiet -o %s -",8*f.samplesize,filename);
+	  g_assert_cmpstr(args,==,expected);
+	  g_free(expected);
+	  g_free(args);
+	  g_assert_true(g_file_get_contents(filename,&contents,&size,NULL));
+	  d = new_chunk(contents,&f,size);
+	  g_free(contents);
+	  assert_same_samples(c,d);
+	  g_object_unref(d);
+	  g_object_unref(c);
+	  g_assert_no_errno(g_unlink(filename));
+     }
+     g_free(filename);
+     assert_clean();
+}
+
 /* The files get the wrong contents, so libsndfile doesn't try to open them */
 static void test_cancel_load(gconstpointer name)
 {
@@ -473,6 +506,7 @@ int main(int argc, char **argv)
      g_test_add_data_func("/save/cancel/mp3",".mp3",test_cancel_save);
      g_test_add_data_func("/save/cancel/ogg",".ogg",test_cancel_save);
      g_test_add_func("/save/mp3-formats",test_mp3_formats);
+     g_test_add_func("/save/ogg-formats",test_ogg_formats);
      g_test_add_data_func("/load/cancel/lame","test.mp3",test_cancel_load);
      g_test_add_data_func("/load/cancel/oggdec","test.ogg",test_cancel_load);
      g_test_add_data_func("/load/cancel/mplayer","test.xyz",test_cancel_load);
