@@ -63,8 +63,6 @@ EFILE *e_fopen(char *filename, int openmode);
 EFILE *e_fopen_fd(int fd, char *virtual_filename);
 gboolean e_fclose(EFILE *stream);
 gboolean e_fclose_remove(EFILE *stream);
-void close_all_files(void); /* Used after forking */
-void close_all_files_except(int *fds, int count);
 gboolean e_fseek(EFILE *stream, off_t offset, int whence);
 gboolean e_fread(void *data, size_t size, EFILE *stream);
 /* Returns the number of bytes read, which is lower at the end of the file, or

@@ -103,28 +103,6 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 
 static Chunk *try_mplayer(gchar *filename, int dither_mode, StatusBar *bar);
 
-static gboolean xputenv(char *string)
-{
-     if (putenv(string)) {
-	  user_error(_("putenv failed!"));
-	  return TRUE;
-     }
-     return FALSE;
-}
-
-static gboolean xunsetenv(char *varname)
-{
-#ifdef UNSETENV_RETVAL
-     if (unsetenv(varname) != 0) {
-	  console_message(_("unsetenv failed!"));
-	  return TRUE;
-     }
-#else
-     unsetenv(varname);
-#endif
-     return FALSE;
-}
-
 static struct file_type *register_file_type
 (gchar *name, gchar *ext, gboolean lossy,
  gboolean (*typecheck)(gchar *filename), 
@@ -1632,10 +1610,10 @@ int run_decoder_cs(gpointer csource, gpointer user_data)
      return 0;
 }
 
-static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar *progname, 
-			  gchar **argv, int dither_mode, StatusBar *bar)
+static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv, 
+			  gchar **envp, int dither_mode, StatusBar *bar)
 {
-     gchar *c;
+     GError *err = NULL;
      Chunk *r=NULL;
      Datasource *ds;
      pid_t p,q;
@@ -1645,17 +1623,12 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar *progname,
      /* Using oggdec in raw mode to decode to stdout, it seems there is no
       * way to determine the sample rate of the output, so we decode it to a
       * temporary wave file instead */
-     p = fork();
-     if (p == -1) {
-	  c = g_strdup_printf("Error: fork: %s",strerror(errno));
-	  user_error(c);
-	  g_free(c);
+     if (!g_spawn_async(NULL,argv,envp,G_SPAWN_SEARCH_PATH | 
+			G_SPAWN_DO_NOT_REAP_CHILD | 
+			G_SPAWN_CHILD_INHERITS_STDIN,NULL,NULL,&p,&err)) {
+	  console_message(err->message);
+	  g_error_free(err);
 	  return NULL;
-     } else if (p == 0) {
-	  close_all_files();
-	  execvp(progname,argv);
-	  fprintf(stderr,"execvp: %s: %s\n",progname,strerror(errno));
-	  _exit(1);
      }
      b = um_use_gtk;
      um_use_gtk = FALSE;
@@ -1710,7 +1683,7 @@ static Chunk *ogg_load(gchar *filename, int dither_mode, StatusBar *bar)
      gchar *tempname = get_temp_filename(0);
      gchar *argv[] = { "oggdec", "--quiet", "-o", tempname, filename, NULL };
      Chunk *c;
-     c = run_decoder(filename,tempname,"oggdec",argv,dither_mode,bar);
+     c = run_decoder(filename,tempname,argv,NULL,dither_mode,bar);
      g_free(tempname);
      return c;
 }
@@ -1721,12 +1694,10 @@ static gboolean ogg_save(Chunk *chunk, gchar *filename, gpointer settings,
 {
      Chunk *x=NULL,*y;
      Dataformat fmt;
-     gchar *c,*d;
+     gchar *c,**envp;
      gboolean b;
      off_t clipcount = 0;
      xunlink(filename);
-     d = g_strdup_printf("OUTFILE=%s",filename);     
-     if (xputenv(d)) { g_free(d); return TRUE; }
      if (chunk->format.type == DATAFORMAT_FLOAT) {
 	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
 	  fmt.type = DATAFORMAT_PCM;
@@ -1742,10 +1713,11 @@ static gboolean ogg_save(Chunk *chunk, gchar *filename, gpointer settings,
 			 y->format.samplesize*8, 
 			 y->format.channels, y->format.samplerate,
 			 y->format.bigendian?1:0);
-     b = pipe_dialog_send_chunk(y,c,FALSE,dither_mode,bar,&clipcount);
+     envp = g_environ_setenv(g_get_environ(),"OUTFILE",filename,TRUE);
+     b = pipe_dialog_send_chunk(y,c,envp,FALSE,dither_mode,bar,&clipcount);
+     g_strfreev(envp);
      g_free(c);     
      if (x != NULL) object_sink(x);
-     if (!xunsetenv("OUTFILE")) g_free(d);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;
 	  return -1;
@@ -1758,7 +1730,7 @@ static Chunk *mp3_load(gchar *filename, int dither_mode, StatusBar *bar)
      gchar *tempname = get_temp_filename(0);
      gchar *argv[] = { "lame", "--decode", filename, tempname, NULL };
      Chunk *c;
-     c = run_decoder(filename,tempname,"lame",argv,dither_mode,bar);
+     c = run_decoder(filename,tempname,argv,NULL,dither_mode,bar);
      if (c != NULL) mpeg_check_rest(filename,0,c->length+MPEG_REMOVED);
      g_free(tempname);
      return c;
@@ -1776,20 +1748,18 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 {
      Chunk *x;
      Dataformat fmt;
-     gchar *c;
+     gchar **envp;
      gboolean b;
      off_t clipcount = 0;
      xunlink(filename);
-     c = g_strdup_printf("OUTFILE=%s",filename);
-     if (xputenv(c)) { g_free(c); return -1; }
-     c = g_strdup_printf("LAMEFLAGS=%s",(settings == NULL) ? 
-			 "--preset standard" : (gchar *)settings);
-     if (xputenv(c)) { g_free(c); return -1; }
+     envp = g_environ_setenv(g_get_environ(),"OUTFILE",filename,TRUE);
+     envp = g_environ_setenv(envp,"LAMEFLAGS",(settings == NULL) ? 
+			     "--preset standard" : (gchar *)settings,TRUE);
      if (wav_regular_format(&(chunk->format)))
 	 b = pipe_dialog_send_chunk(chunk,
 				    "lame --silent $LAMEFLAGS - "
-				    "\"$OUTFILE\"",TRUE,dither_mode,bar,
-				    &clipcount);
+				    "\"$OUTFILE\"",envp,TRUE,dither_mode,
+				    bar,&clipcount);
      else {
 	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
 	  if (fmt.type == DATAFORMAT_FLOAT || fmt.samplesize == 3 || fmt.packing!=0) {
@@ -1805,12 +1775,12 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 	  else {
 	       b = pipe_dialog_send_chunk(x,
 					  "lame --silent --preset standard - "
-					  "\"$OUTFILE\"",TRUE,dither_mode,bar,
-					  &clipcount);
+					  "\"$OUTFILE\"",envp,TRUE,dither_mode,
+					  bar,&clipcount);
 	       object_sink(x);
 	  }
      }
-     if (!xunsetenv("OUTFILE")) g_free(c);
+     g_strfreev(envp);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;
 	  return -1;
@@ -1823,7 +1793,7 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 
 static Chunk *try_mplayer(gchar *filename, int dither_mode, StatusBar *bar)
 {
-     gchar *c,*d;
+     gchar **envp;
      char *tempname;
      Chunk *x;
      char *argv[] = { "sh", "-c", 
@@ -1832,21 +1802,10 @@ static Chunk *try_mplayer(gchar *filename, int dither_mode, StatusBar *bar)
 		      "\"$INFILE\"", NULL };
      if (!program_exists("mplayer")) return NULL;
      tempname = get_temp_filename(0);
-     c = g_strdup_printf("OUTFILE=%s",tempname);
-     d = g_strdup_printf("INFILE=%s",filename);
-     if (xputenv(c)) { g_free(d); g_free(c); g_free(tempname); return NULL; }
-     if (xputenv(d)) { 
-	  g_free(d); 
-	  if (!xunsetenv("OUTFILE"))
-	       g_free(c);
-	  g_free(tempname);
-	  return NULL; 
-     }
-
-     x = run_decoder(filename,tempname,"sh",argv,dither_mode,bar);
-
-     if (!xunsetenv("OUTFILE")) g_free(c);
-     if (!xunsetenv("INFILE")) g_free(d);
+     envp = g_environ_setenv(g_get_environ(),"OUTFILE",tempname,TRUE);
+     envp = g_environ_setenv(envp,"INFILE",filename,TRUE);
+     x = run_decoder(filename,tempname,argv,envp,dither_mode,bar);
+     g_strfreev(envp);
      g_free(tempname);
      
      return x;

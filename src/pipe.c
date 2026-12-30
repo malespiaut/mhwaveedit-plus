@@ -44,112 +44,31 @@ struct pipe_data {
      gpointer error_log;
 };
 
-extern char **environ;
-
-gpointer pipe_dialog_open_pipe(gchar *command, int *fds, gboolean open_out)
+gpointer pipe_dialog_open_pipe(gchar *command, gchar **envp, int *fds, 
+			       gboolean open_out)
 {
-     int cmd_in[2]={},cmd_out[2]={},cmd_err[2]={};
-     unsigned char syncbyte;
      struct pipe_data *pd;
      pid_t p;
-     gchar *c;
-     char *argv[4];
-     int i;
+     GError *err = NULL;
+     /* The first one is the file, and the second is the name in messages */
+     gchar *argv[] = { "/bin/sh", "sh", "-c", command, NULL };
      
-     /* Create pipes */
-     if (pipe(cmd_in)==-1 || (open_out && pipe(cmd_out)==-1) || 
-	 pipe(cmd_err)==-1) {
-	  c = g_strdup_printf(_("Could not create pipe: %s"),strerror(errno));
-	  user_error(c);
-	  g_free(c);
-	  if (!cmd_in[0]) close(cmd_in[0]);
-	  if (!cmd_in[1]) close(cmd_in[1]);
-	  if (!cmd_out[0]) close(cmd_out[0]);
-	  if (!cmd_out[1]) close(cmd_out[1]);
-	  if (!cmd_err[0]) close(cmd_err[0]);
+     /* We want to handle broken pipes ourselves. GLib restores the default
+      * action in the new process. */
+     signal(SIGPIPE,SIG_IGN);
+
+     fds[1] = 0;
+     if (!g_spawn_async_with_pipes(NULL,argv,envp,G_SPAWN_FILE_AND_ARGV_ZERO |
+				   G_SPAWN_DO_NOT_REAP_CHILD,NULL,NULL,&p,
+				   &fds[0],open_out ? &fds[1] : NULL,&fds[2],
+				   &err)) {
+	  user_error(err->message);
+	  g_error_free(err);
 	  return NULL;
-     }
-     /* Fork */
-     p = fork();
-
-     if (p == -1) {
-	  /* Error (parent process) */
-	  c = g_strdup_printf(_("Error: fork: %s"),strerror(errno));
-	  user_error(c);
-	  g_free(c);
-	  close(cmd_in[0]);
-	  close(cmd_in[1]);
-	  if (open_out) {
-	       close(cmd_out[0]);
-	       close(cmd_out[1]);
-	  }
-	  close(cmd_err[0]);
-	  close(cmd_err[1]);
-	  return NULL;
-     } 
-
-     if (p == 0) {
-	  /* Child process */
-	  /* Redirect streams */
-	  /* puts("Child: redirecting streams"); */
-	  /* i = dup(1); */
-	  dup2(cmd_in[0],0); 
-	  if (open_out)
-	       dup2(cmd_out[1],1);
-	  dup2(cmd_err[1],2);
-	  /* Close the streams we don't use */
-	  /* write(i,"Child: closing streams\n",23); */
-	  close(cmd_in[0]);
-	  close(cmd_in[1]);
-	  if (open_out) {
-	       close(cmd_out[0]);
-	       close(cmd_out[1]);
-	  }
-	  close(cmd_err[0]);
-	  close(cmd_err[1]);
-	  /* Synchronize */
-	  if (open_out) {
-	       i = read(0,&syncbyte,1);
-	       g_assert(i == 1 && syncbyte == 0xAB);
-	       syncbyte = 0xCD;
-	       i = write(1,&syncbyte,1);
-	       g_assert(i == 1);
-	  }
-	  /* Execute subprocess */
-	  argv[0] = "sh";
-	  argv[1] = "-c";
-	  argv[2] = command;
-	  argv[3] = NULL;
-	  /* write(i,"Child: execve!\n",15); */
-	  fflush(stdout);
-	  close_all_files();
-	  if (execve("/bin/sh",argv,environ) == -1) {
-	       console_perror("/bin/sh");
-	  } else
-	       console_message(_("Should not reach this point!"));
-	  _exit(1);
-     }	  
-
-     /* Parent process */
-     /* Close the streams we don't use. */
-     close(cmd_in[0]);
-     if (open_out)
-	  close(cmd_out[1]);
-     close(cmd_err[1]);
-     
-     /* synchronize to child */
-     if (open_out) {
-	  syncbyte = 0xAB;
-	  i = write(cmd_in[1],&syncbyte,1);
-	  g_assert(i == 1);
-	  i = read(cmd_out[0],&syncbyte,1);
-	  g_assert(i == 1 && syncbyte == 0xCD);
      }
 
      pd = g_malloc(sizeof(*pd));
-     pd->fds[0] = fds[0] = cmd_in[1];
-     pd->fds[1] = fds[1] = cmd_out[0];
-     pd->fds[2] = fds[2] = cmd_err[0];
+     memcpy(pd->fds,fds,sizeof(pd->fds));
      pd->pid = p;
      pd->error_log = NULL;
      pd->command = g_strdup(command);
@@ -205,9 +124,10 @@ void pipe_dialog_kill(gpointer handle)
 }
 
 static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command, 
-					  gboolean sendwav, gboolean do_read, 
-					  StatusBar *bar, gboolean *sent_all, 
-					  int dither_mode, off_t *clipcount)
+					  gchar **envp, gboolean sendwav, 
+					  gboolean do_read, StatusBar *bar, 
+					  gboolean *sent_all, int dither_mode, 
+					  off_t *clipcount)
 {
      int fds[3],bs,bp,i;
      gboolean writing=TRUE,failed=FALSE;
@@ -227,7 +147,7 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
      
      if (sent_all) *sent_all = FALSE;
 
-     pipehandle = pipe_dialog_open_pipe(command, fds, do_read);
+     pipehandle = pipe_dialog_open_pipe(command, envp, fds, do_read);
      if (pipehandle == NULL) return NULL;
 
      /* Open chunk and create buffer */
@@ -249,8 +169,6 @@ static Chunk *pipe_dialog_pipe_chunk_main(Chunk *chunk, gchar *command,
      outbuf = g_malloc(BZ);
      ui = 0;
      bs = bp = 0;
-     /* We want to handle broken pipes ourselves. */
-     signal(SIGPIPE,SIG_IGN);
      /* Read/write data... */
      /* If do_read is TRUE, this loop will keep running until the
       * child process closes it's standard output (=our data
@@ -388,16 +306,16 @@ Chunk *pipe_dialog_pipe_chunk(Chunk *chunk, gchar *command, gboolean sendwav,
 			      int dither_mode, StatusBar *bar, 
 			      off_t *clipcount)
 {
-     return pipe_dialog_pipe_chunk_main(chunk,command,sendwav,TRUE,
+     return pipe_dialog_pipe_chunk_main(chunk,command,NULL,sendwav,TRUE,
 					bar,NULL,dither_mode,clipcount);
 }
 
-gboolean pipe_dialog_send_chunk(Chunk *chunk, gchar *command, gboolean sendwav,
-				int dither_mode, StatusBar *bar,
-				off_t *clipcount)
+gboolean pipe_dialog_send_chunk(Chunk *chunk, gchar *command, gchar **envp,
+				gboolean sendwav, int dither_mode, 
+				StatusBar *bar, off_t *clipcount)
 {
      gboolean sent_all;
-     pipe_dialog_pipe_chunk_main(chunk,command,sendwav,FALSE,
+     pipe_dialog_pipe_chunk_main(chunk,command,envp,sendwav,FALSE,
 				 bar,&sent_all,dither_mode,clipcount);
      return !sent_all;
 }

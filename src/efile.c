@@ -34,8 +34,6 @@
 
 gboolean report_write_errors = TRUE;
 
-static int highest_fd = 2;
-
 int xopen(char *filename, int flags, int mode)
 {
      int fd;
@@ -54,7 +52,6 @@ int xopen(char *filename, int flags, int mode)
 	       g_free(c);
 	  }
      }     
-     if (fd > highest_fd) highest_fd = fd;
      return fd;
 }
 
@@ -80,24 +77,6 @@ EFILE *e_fopen_fd(int fd, gchar *virtual_filename)
      e->fd = fd;
      e->filename = g_strdup(virtual_filename);
      return e;
-}
-
-void close_all_files(void)
-{
-     close_all_files_except(NULL,0);
-}
-
-void close_all_files_except(int *fds, int count)
-{
-     /* We close one file higher than highest_fd because of some sound
-	drivers keep a file handle that wasn't opened through us. */
-     int i,j;
-     for (i=3; i<=highest_fd+1; i++) {
-	  for (j=0; j<count; j++) 
-	       if (i == fds[j]) break;	  
-	  if (j==count && close(i) == -1 && errno != EBADF) 
-	       console_perror("close_all_files");
-     }
 }
 
 gboolean e_fclose(EFILE *f)

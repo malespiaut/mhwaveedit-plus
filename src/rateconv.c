@@ -337,7 +337,7 @@ static gpointer sox_new(struct driver_data *driver, gboolean realtime,
      g_snprintf(c,sizeof(c),"sox %s - %s - %s",d,e,
 		sox_dialog_rate_effect(driver->id+4));
      /* puts(c); */
-     cd.pipehandle = pipe_dialog_open_pipe(c,cd.fds,TRUE);
+     cd.pipehandle = pipe_dialog_open_pipe(c,NULL,cd.fds,TRUE);
      if (cd.pipehandle == NULL) return NULL;
      cd.tmpbuf = g_malloc(cd.format.samplebytes);
      cd.tmpbuf_in = g_malloc(cd.format.samplebytes);

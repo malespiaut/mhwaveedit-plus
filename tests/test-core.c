@@ -2171,7 +2171,7 @@ static void test_efile_write_error(void)
 static void test_pipe_read_error(void)
 {
      int fds[3],null;
-     gpointer handle = pipe_dialog_open_pipe("true",fds,TRUE);
+     gpointer handle = pipe_dialog_open_pipe("true",NULL,fds,TRUE);
 
      g_assert_nonnull(handle);
      null = g_open("/dev/null",O_WRONLY,0);

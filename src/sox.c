@@ -22,11 +22,7 @@
 #include <config.h>
 
 #include <stdio.h>
-#include <unistd.h>
 #include <string.h>
-#include <errno.h>
-#include <sys/types.h>
-#include <sys/wait.h>
 
 #include "sox.h"
 #include "efile.h"
@@ -115,105 +111,63 @@ gboolean sox_dialog_selftest(void)
 
 gboolean sox_detect(void)
 {
-     int fd[2],fd2[2],i,j,lb_pos=0;
-     pid_t p;
-     gchar *c,*d,**s;
-     gchar linebuf[8192];
+     gchar *argv[] = { "sox", "-h", NULL };
+     gchar *out,*err,*text,*c,*d,*pos,**s;
      gboolean *map;
+     GError *error = NULL;
 
      /* Run the command 'sox -h' and try to see which effects it
       * supports. */
-     i = pipe(fd);
-     j = pipe(fd2);
-     if (i == -1 || j == -1) {
-	  console_perror(_("Error creating pipe"));
-	  if (i == 0) { close(fd[0]); close(fd[1]); }
-	  if (j == 0) { close(fd2[0]); close(fd2[1]); }
+     if (!g_spawn_sync(NULL,argv,NULL,
+		       G_SPAWN_SEARCH_PATH | G_SPAWN_CHILD_INHERITS_STDIN,
+		       NULL,NULL,&out,&err,NULL,&error)) {
+	  console_message(error->message);
+	  g_error_free(error);
 	  return TRUE;
      }
-     p = fork();
-     if (p == -1) {
-	  console_perror(_("Couldn't fork"));
-	  close(fd[0]);
-	  close(fd[1]);
-	  close(fd2[0]);
-	  close(fd2[1]);
-	  return TRUE;
-     }
-     if (p == 0) {
-	  /* Child process - run 'sox -h' and catch stdout/stderr output */
-	  /* Put stdout descriptor in fd[0] */
-	  fd[0] = fd2[1];
-	  close_all_files_except(fd,2);
-	  if (dup2(fd[0],1)==-1 || dup2(fd[1],2)==-1 || 
-	      execlp("sox","sox","-h",NULL)==-1)
-	       
-	       printf(_("Error running 'sox -h': %s\n"),strerror(errno));
-	  else 
-	       puts(_("Should not reach this point"));
-	  _exit(1);
-     } else {
-	  /* Parent process - read data */
-	  close(fd[1]);
-	  close(fd2[1]);
-	  /* Put stdout descriptor in fd array */
-	  fd[1] = fd2[0];
-	  /* Read input */
-	  j = 0;
-	  while (lb_pos < sizeof(linebuf)-1 && j<2) {
-	       i = read(fd[j],linebuf+lb_pos,sizeof(linebuf)-lb_pos-1);
-	       if (i == 0) j++; /* Read from other descriptor */
-	       if (i < 0) {
-		    if (errno == EINTR) continue;
-		    console_perror(_("Error reading sox output"));
-		    return TRUE;
-	       }
-	       lb_pos += i;
-	  }
-	  linebuf[lb_pos] = 0;
-	  if (lb_pos == 0) return TRUE;
-	  /* printf("Sox output: %s\n",linebuf); */
-	  /* Look at first line to see which SoX version it is */
-	  c = strchr(linebuf,'\n');
-	  *c = 0;
-	  sox_version = parse_version(linebuf);
-	  /* printf("SoX version %d detected\n",sox_version); */
-	  *c = '\n';
-	  /* Scan for available effects */
-	  c = strstr(linebuf,"effect: ");
+     text = g_strconcat(err,out,NULL);
+     g_free(err);
+     g_free(out);
+     if (*text == 0) { g_free(text); return TRUE; }
+     /* printf("Sox output: %s\n",text); */
+     /* Look at first line to see which SoX version it is */
+     c = strchr(text,'\n');
+     if (c) *c = 0;
+     sox_version = parse_version(text);
+     /* printf("SoX version %d detected\n",sox_version); */
+     if (c) *c = '\n';
+     /* Scan for available effects */
+     c = strstr(text,"effect: ");
+     if (c == NULL) {
+	  c = strstr(text,"effects: ");
 	  if (c == NULL) {
-	       c = strstr(linebuf,"effects: ");
+	       c = strstr(text,"SUPPORTED EFFECTS: ");
 	       if (c == NULL) {
-		    c = strstr(linebuf,"SUPPORTED EFFECTS: ");
-	            if (c == NULL) {
-			 c = strstr(linebuf,"\nEFFECTS: ");
-			 if (c == NULL) {
-			      console_message(_("Unable to detect supported "
-						"SoX effects"));
-			      return TRUE;
-			 }
-			 c += 10;
-	       	    } else
+		    c = strstr(text,"\nEFFECTS: ");
+		    if (c == NULL) {
+			 console_message(_("Unable to detect supported "
+					   "SoX effects"));
+			 g_free(text);
+			 return TRUE;
+		    }
+		    c += 10;
+	       } else
 		    c += 19;
-		} else
-		c += 9; 
 	  } else
-	    c += 8;
+	       c += 9; 
+     } else
+	  c += 8;
 
-	  d = strchr(c,'\n');
-	  if (d) *d=0;
-	  for (d=strtok(c," "); d!=NULL; d=strtok(NULL," ")) {
-	       /* printf("SoX supports effect '%s'\n",d); */
-	       for (s=supported_effects,
-			 map=sox_support_map; *s!=NULL && strcmp(*s,d); 
-		    s++,map++) { /*Empty for loop*/ }
-	       if (*s != NULL) *map = TRUE;
-	  }
-	  /* Finished.. */
-	  close(fd[0]);
-	  wait(NULL);
-	  return FALSE;
+     d = strchr(c,'\n');
+     if (d) *d=0;
+     for (d=strtok_r(c," ",&pos); d!=NULL; d=strtok_r(NULL," ",&pos)) {
+	  /* printf("SoX supports effect '%s'\n",d); */
+	  for (s=supported_effects,
+		    map=sox_support_map; *s!=NULL && strcmp(*s,d); 
+	       s++,map++) { /*Empty for loop*/ }
+	  if (*s != NULL) *map = TRUE;
      }
+     g_free(text);
      return FALSE;
 }
 
