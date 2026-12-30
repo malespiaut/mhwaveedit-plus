@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="GotoDialog" parent="AdwWindow">
+    <property name="title" translatable="yes">Position cursor</property>
+    <property name="content">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar"/>
+        </child>
+        <property name="content">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">12</property>
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <property name="margin-bottom">12</property>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label" translatable="yes">Place cursor </property>
+                    <property name="mnemonic-widget">offset</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkEntry" id="offset">
+                    <property name="width-chars">10</property>
+                    <property name="hexpand">True</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkCheckButton" id="seconds">
+                    <property name="label" translatable="yes">seconds</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkCheckButton" id="samples">
+                    <property name="label" translatable="yes">samples</property>
+                    <property name="group">seconds</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <!-- Not rows in a GtkListBox: there the arrow keys don't change the choice -->
+              <object class="AdwBin">
+                <property name="child">
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">6</property>
+                    <property name="margin-start">12</property>
+                    <property name="margin-end">12</property>
+                    <property name="margin-top">12</property>
+                    <property name="margin-bottom">12</property>
+                    <child>
+                      <object class="GtkCheckButton" id="beg_file">
+                        <property name="label" translatable="yes">after beginning of file</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkCheckButton" id="end_file">
+                        <property name="label" translatable="yes">after end of file</property>
+                        <property name="group">beg_file</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkCheckButton" id="cursor">
+                        <property name="label" translatable="yes">after current cursor position</property>
+                        <property name="group">beg_file</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkCheckButton" id="beg_sel">
+                        <property name="label" translatable="yes">after selection start</property>
+                        <property name="group">beg_file</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkCheckButton" id="end_sel">
+                        <property name="label" translatable="yes">after selection end</property>
+                        <property name="group">beg_file</property>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+                <style>
+                  <class name="card"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel">
+                <property name="label" translatable="yes">(use a negative number to place the cursor before instead of after the selected point)</property>
+                <property name="wrap">True</property>
+                <property name="max-width-chars">50</property>
+                <property name="xalign">0</property>
+                <style>
+                  <class name="dimmed"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <property name="homogeneous">True</property>
+                <property name="halign">end</property>
+                <property name="valign">end</property>
+                <property name="vexpand">True</property>
+                <child>
+                  <object class="GtkButton" id="ok_button">
+                    <property name="label" translatable="yes">OK</property>
+                    <signal name="clicked" handler="goto_dialog_ok"/>
+                    <style>
+                      <class name="suggested-action"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton">
+                    <property name="label" translatable="yes">Apply</property>
+                    <signal name="clicked" handler="goto_dialog_apply" swapped="yes"/>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="close_button">
+                    <property name="label" translatable="yes">Close</property>
+                    <signal name="clicked" handler="gtk_window_destroy" swapped="yes"/>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </template>
+</interface>

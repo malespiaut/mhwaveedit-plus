@@ -107,6 +107,22 @@ sound.h layer. This contains both the recording dialog component and a
 recording function. This module has it's own main loop and blocks the 
 rest of the application while recording.
 
+-- Dialogs --
+
+The windows are gradually being rewritten with libadwaita widgets, and with the 
+layout in a GtkBuilder file. gotodialog.c and gotodialog.ui show the pattern. To 
+add a dialog:
+- Write the layout in src/NAME.ui, as a <template> for the class of the dialog. 
+  Mark texts with translatable="yes".
+- List the file in src/mhwaveedit.gresource.xml and in po/POTFILES.in.
+- In class_init, call gtk_widget_class_set_template_from_resource(), then bind 
+  the widgets that the code needs and the functions named in <signal> elements.
+- Call gtk_widget_init_template() first in init, and 
+  gtk_widget_dispose_template() in dispose.
+- Use AdwDialog as the parent class. It always blocks its parent window, so use 
+  AdwWindow for a dialog that must stay open while the user works in the main 
+  window, like the go-to dialog.
+
 -- Utility modules --
 
 The core files are built as a static library, mhwcore, without the GTK 

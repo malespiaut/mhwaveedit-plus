@@ -22,7 +22,7 @@
 #ifndef GOTODIALOG_H_INCLUDED
 #define GOTODIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "mainwindow.h"
 
 #define GOTO_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,goto_dialog_get_type(),GotoDialog)
@@ -39,15 +39,16 @@
 #define GOTO_DIALOG_UNIT_SAMPLES 1
 
 typedef struct _GotoDialog {
-     GtkWindow parent;
+     AdwWindow parent;
      Mainwindow *mw;
      GtkEntry *offset;
      GtkCheckButton *relbuttons[5];
      GtkCheckButton *unitbuttons[2];
+     GtkWidget *ok_button, *close_button;
 } GotoDialog;
 
 typedef struct _GotoDialogClass {
-     GtkWindowClass edc;
+     AdwWindowClass edc;
 } GotoDialogClass;
 
 GType goto_dialog_get_type(void);
