@@ -822,7 +822,8 @@ gboolean rateconv_hasdata(rateconv *conv)
 void rateconv_destroy(rateconv *conv)
 {
      struct convdata_base *convdata = (struct convdata_base *)conv;
-     return convdata->driver->destroy_func(conv);
+     ringbuf_free(convdata->passthru_buffer);
+     convdata->driver->destroy_func(conv);
 }
 
 #define FLOAT(x) ((float)x)
