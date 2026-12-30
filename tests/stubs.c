@@ -34,6 +34,17 @@ guint stub_output_space = 0;
 gchar stub_output_data[65536];
 guint stub_output_size = 0;
 GVoidFunc stub_output_ready = NULL;
+gint64 stub_time = 0;
+
+/* ---- GLib ---- */
+
+/* The core gets this one instead of GLib's */
+void g_get_current_time(GTimeVal *result)
+{
+     gint64 t = (stub_time != 0) ? stub_time : g_get_real_time();
+     result->tv_sec = t / G_USEC_PER_SEC;
+     result->tv_usec = t % G_USEC_PER_SEC;
+}
 
 /* ---- coreui.h ---- */
 

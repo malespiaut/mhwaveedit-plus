@@ -48,6 +48,7 @@
 #include "pipe.h"
 #include "player.h"
 #include "rateconv.h"
+#include "rateest.h"
 #include "session.h"
 #include "sox.h"
 #include "tempfile.h"
@@ -4308,6 +4309,179 @@ static void test_player_play_again(void)
      assert_clean();
 }
 
+/* ---- Playback with a clock that only moves when the test says so ---- */
+
+/* What should be in the file. Every sample has a value of its own. */
+static guint16 file[32768];
+static gint file_length,next_value;
+/* The position of every value, or -1 if it isn't in the file */
+static gint value_pos[65536];
+
+static void edit_file(gint pos, gint removed, gint inserted)
+{
+     gint i;
+     memmove(file+pos+inserted,file+pos+removed,
+	     (file_length-pos-removed)*sizeof(file[0]));
+     for (i=0; i<inserted; i++) file[pos+i] = next_value++;
+     file_length += inserted-removed;
+     g_assert_cmpint(next_value,<=,G_N_ELEMENTS(value_pos));
+     g_assert_cmpint(file_length,<=,G_N_ELEMENTS(file));
+     for (i=0; i<G_N_ELEMENTS(value_pos); i++) value_pos[i] = -1;
+     for (i=0; i<file_length; i++) value_pos[file[i]] = i;
+}
+
+/* Returns TRUE if b can be heard right after a, or up to dist samples later */
+static gboolean follows(gint a, gint b, gint dist)
+{
+     off_t start,end;
+     player_get_range(&start,&end);
+     if (a >= end) return b >= a && b <= a+dist;
+     if (b < end && b >= a && b <= a+dist) return TRUE;
+     return player_looping() && b >= start && b < end &&
+	  (end-a) + (b-start) % (end-start) <= dist + 
+	  (dist >= end-start ? end-start : 0);
+}
+
+/* Forget what has been heard, and check the rules for what is left. Returns the
+ * number of samples waiting to be heard. */
+static gint check_playback(Document *d)
+{
+     const guint16 *out = (guint16 *)stub_output_data;
+     /* The old speed can still be heard after a smooth change */
+     const gint step = varispeed_smooth_flag ? 2 : ceil(player_get_speed());
+     off_t start,end,rp;
+     gint i,n,pos,last;
+
+     g_assert_cmpint(d->chunk->length,==,file_length);
+     g_assert_cmpint(d->cursorpos,>=,0);
+     g_assert_cmpint(d->cursorpos,<=,file_length);
+     g_assert_true(player_playing() == (playing_document == d));
+     if (!player_playing()) return 0;
+
+     player_get_range(&start,&end);
+     g_assert_cmpint(start,>=,0);
+     g_assert_cmpint(end,>=,start);
+     g_assert_cmpint(end,<=,file_length);
+     g_assert_cmpint(player_get_buffer_pos(),>=,0);
+     g_assert_cmpint(player_get_buffer_pos(),<=,file_length);
+     rp = player_get_real_pos();
+     g_assert_cmpint(rp,>=,0);
+     g_assert_cmpint(rp,<=,file_length);
+
+     n = rateest_frames_written() - rateest_frames_played();
+     i = stub_output_size/sizeof(out[0]) - n;
+     g_assert_cmpint(i,>=,0);
+     stub_output_size = n*sizeof(out[0]);
+     memmove(stub_output_data,out+i,stub_output_size);
+     for (i=0; i<n; i++) {
+	  pos = value_pos[out[i]];
+	  /* Removed samples are not heard */
+	  g_assert_cmpint(pos,>=,0);
+	  if (i == 0) {
+	       /* The position is what is heard, give or take some rounding */
+	       if (!follows(pos,rp,4) && !follows(rp,pos,4))
+		    g_error("position %d, but %d is heard",(int)rp,pos);
+	  } else if (!follows(last,pos,step))
+	       g_error("%d is heard after %d in %d-%d, loop %d",pos,last,
+		       (int)start,(int)end,player_looping());
+	  last = pos;
+     }
+     return n;
+}
+
+/* Ask for data until the given number of samples are waiting to be heard */
+static void fill_output(Document *d, gint samples)
+{
+     off_t start,end;
+     gint n = check_playback(d);
+     const gboolean endless = player_playing() && player_looping() &&
+	  player_get_buffer_pos() < (player_get_range(&start,&end),end);
+
+     while (n < samples && player_playing()) {
+	  stub_output_space = (samples-n)*sizeof(gint16);
+	  stub_output_ready();
+	  if (stub_output_space == (samples-n)*sizeof(gint16)) break;
+	  n = samples - stub_output_space/sizeof(gint16);
+     }
+     stub_output_space = 0;
+     if (endless) {
+	  g_assert_true(player_playing());
+	  g_assert_cmpint(n,>=,samples);
+     }
+     if (player_playing() && n < samples) {
+	  /* Everything has been read */
+	  player_get_range(&start,&end);
+	  if (player_get_buffer_pos() != end)
+	       g_assert_cmpint(player_get_buffer_pos(),==,file_length);
+     }
+     check_playback(d);
+}
+
+/* A new document with a sample rate of 16000 */
+static Document *new_file(gint length)
+{
+     Dataformat format = s16_mono;
+     Document *d;
+     Chunk *c;
+     format.samplerate = 16000;
+     file_length = next_value = 0;
+     edit_file(0,0,length);
+     c = new_chunk(&format,file,length*sizeof(file[0]));
+     d = g_object_ref_sink(document_new_with_chunk(c,NULL,NULL));
+     g_object_unref(c);
+     return d;
+}
+
+/* The listener hears this number of samples */
+static void hear(Document *d, gint samples)
+{
+     const gint n = check_playback(d);
+     stub_time += (samples*(gint64)G_USEC_PER_SEC + 15999)/16000;
+     g_assert_cmpint(check_playback(d),==,n-samples);
+}
+
+static void end_playback(Document *d)
+{
+     document_stop(d,FALSE);
+     g_object_unref(d);
+     stub_time = 0;
+     stub_output_space = 0;
+     assert_clean();
+}
+
+/* A loop that has been queued several times gets a new range */
+static void test_player_short_loop(void)
+{
+     Document *d = new_file(10000);
+
+     inifile_set_gboolean("varispeed",FALSE);
+     stub_time = G_USEC_PER_SEC;
+     document_set_selection(d,1000,4000);
+     document_play_selection(d,TRUE,1.0);
+     fill_output(d,8000);
+     hear(d,700);
+     g_assert_cmpint(player_get_buffer_pos(),>,1700);
+     fill_output(d,7300);
+     document_play_from_cursor(d,TRUE,1.0);
+     g_assert_cmpint(player_get_real_pos(),==,1700);
+     /* The rest of the old loop isn't played, and the position is right */
+     fill_output(d,8000);
+     hear(d,3000);
+     g_assert_cmpint(player_get_real_pos(),==,4700);
+
+     /* Finished passes don't count, so this isn't interrupted */
+     player_change_range(1000,5000);
+     fill_output(d,1500);
+     hear(d,1000);
+     g_assert_cmpint(player_get_real_pos(),==,1700);
+     player_change_range(1000,9000);
+     g_assert_cmpint(check_playback(d),==,500);
+     g_assert_cmpint(player_get_real_pos(),==,1700);
+     fill_output(d,1000);
+     inifile_set("varispeed",NULL);
+     end_playback(d);
+}
+
 /* ---- Dummy driver ---- */
 
 /* A new window asks for the input formats, also during playback */
@@ -4558,6 +4732,7 @@ int main(int argc, char **argv)
      g_test_add_func("/player/stop-signal",test_player_stop_signal);
      g_test_add_func("/player/wrapped-range",test_player_wrapped_range);
      g_test_add_func("/player/play-again",test_player_play_again);
+     g_test_add_func("/player/short-loop",test_player_short_loop);
      g_test_add_func("/dummy/input-formats",test_dummy_input_formats);
 #ifdef HAVE_LIBSAMPLERATE
      g_test_add_func("/player/no-converter",test_player_no_converter);
