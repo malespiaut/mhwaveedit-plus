@@ -164,9 +164,11 @@ static void die(void)
 
 static Document *open_document(gchar *filename)
 {
-     Document *d = document_new_with_file(filename,NULL);
-     g_assert_nonnull(d);
-     return g_object_ref_sink(d);
+     /* Not in the worker thread, because a child has no thread for it if its parent
+      * had one before fork() */
+     Chunk *c = chunk_load(filename,DITHER_NONE,NULL);
+     g_assert_nonnull(c);
+     return g_object_ref_sink(document_new_with_chunk(c,filename,NULL));
 }
 
 /* Starts a session and recovers the only earlier one */

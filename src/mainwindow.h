@@ -82,7 +82,10 @@ void mainwindow_removed(GtkApplication *app, GtkWindow *window);
 void mainwindow_close_all(GtkApplication *app);
 
 GtkWidget *mainwindow_new(void);
-GtkWidget *mainwindow_new_with_file(char *filename, gboolean log);
+/* Shows a new window and loads the file in the worker thread. The window stays if that
+ * fails. log adds the file to the recent ones. done is called at the end. */
+void mainwindow_new_with_file(char *filename, gboolean log, DocumentLoaded done,
+			      gpointer user_data);
 GtkWidget *mainwindow_new_with_document(Document *d);
 
 gboolean mainwindow_update_caches(void);

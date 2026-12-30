@@ -51,9 +51,12 @@ void worker_cancel(StatusBar *bar);
  * MR_CANCEL. For a window that is gone. */
 void worker_close(StatusBar *bar);
 
-/* Does that with any operation and waits until done has run. For
- * the end of the program. */
+/* Cancels any operation, closes its questions and waits until done has run. For the
+ * end of the program. */
 void worker_quit(void);
+
+/* TRUE after worker_quit was called. Don't start the next operation then. */
+gboolean worker_quitting(void);
 
 /* TRUE in the worker thread */
 gboolean worker_is_current(void);

@@ -123,11 +123,19 @@ typedef Chunk *(*document_apply_proc)(Chunk *chunk, StatusBar *bar,
 
 typedef void (*DocumentDone)(gboolean failed, gpointer user_data);
 
+/* d is a new document, or NULL if the file could not be loaded */
+typedef void (*DocumentLoaded)(Document *d, gpointer user_data);
+
 
 
 GType document_get_type(void);
 
-Document *document_new_with_file(gchar *filename, StatusBar *bar);
+/* Loads a file in the worker thread (see worker.h) and returns at once. done is called
+ * in the main thread, exactly once. If another operation is running, it's called
+ * right away with NULL. */
+void document_load(gchar *filename, StatusBar *bar, DocumentLoaded done, 
+		   gpointer user_data);
+
 Document *document_new_with_chunk(Chunk *chunk, gchar *sourcename, 
 				  StatusBar *bar);
 
@@ -171,7 +179,8 @@ void document_update_select(Document *d, Chunk *new_chunk, off_t movestart,
  * returned Chunk replaces the selection. After that, done (can be NULL) is called
  * in the main thread, exactly once. If another operation is running, it's called
  * right away with failed=TRUE.
- * proc must not use widgets. user_data is for proc and done. */
+ * proc must not use widgets. user_data is for proc and done. If proc returns NULL,
+ * the document doesn't change. */
 void document_run(Document *d, document_apply_proc proc, 
 		  gboolean selection_only, DocumentDone done, 
 		  gpointer user_data);

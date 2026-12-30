@@ -33,25 +33,35 @@
 #include "gettext.h"
 #include "mainwindow.h"
 #include "main.h"
+#include "worker.h"
 
-/* Returns TRUE if a window was opened */
-static gboolean session_resume(struct session *s)
+static void session_file_loaded(Document *d, gpointer user_data);
+
+/* Opens the first of s->datafiles, or ends the recovery if there are none */
+static void session_next_file(struct session *s)
 {
-     GList *l,*docs;
-     gchar *fn;
-     Mainwindow *w;
-     gboolean opened;
+     if (s->datafiles != NULL && !worker_quitting()) {
+	  mainwindow_new_with_file(s->datafiles->data,FALSE,
+				   session_file_loaded,s);
+	  return;
+     }
+     session_free(s);
 
-     if (session_recover(s,&docs)) return FALSE;
-     for (l=docs; l!=NULL; l=l->next)
-	  gtk_window_present(GTK_WINDOW(mainwindow_new_with_document(l->data)));
-     opened = (docs != NULL || s->datafiles != NULL);
-     g_list_free(docs);
-     for (l=s->datafiles; l!=NULL; l=l->next) {
-	  fn = (gchar *) l->data;
-	  w = MAINWINDOW(mainwindow_new_with_file(fn,FALSE));
-	  gtk_window_present(GTK_WINDOW(w));
-	  if (w->doc == NULL) continue;
+     /* Popup notification */
+     if (!worker_quitting() && !inifile_get_gboolean("crashMsgShown",FALSE)) {
+	  tell_user(NULL,_("The files that belonged to the crashed session have "
+			   "been recovered. Any files that are not saved will be "
+			   "removed permanently.\n\n(This notice is only shown "
+			   "once)"));
+	  inifile_set_gboolean("crashMsgShown",TRUE);
+     }
+}
+
+static void session_file_loaded(Document *d, gpointer user_data)
+{
+     struct session *s = user_data;
+     gchar *fn = s->datafiles->data;
+     if (d != NULL) {
 	  /* This will rename the file to a regular tempfile name for this 
 	   * session and change the reference from a regular to a tempfile. 
 	   * If the file was converted into a new tempfile by the loader so 
@@ -60,19 +70,28 @@ static gboolean session_resume(struct session *s)
 	  datasource_backup_unlink(fn);
 	  /* Sets the title name to "untitled X" and makes the document appear 
 	   * "changed" so the "save?" dialog pops up when closing etc. */
-	  document_forget_filename(w->doc);	  
+	  document_forget_filename(d);
      }
-     session_free(s);
+     s->datafiles = g_list_remove(s->datafiles,fn);
+     g_free(fn);
+     session_next_file(s);
+}
 
-     /* Popup notification */
-     if (opened && !inifile_get_gboolean("crashMsgShown",FALSE)) {
-	  tell_user(NULL,_("The files that belonged to the crashed session have "
-			   "been recovered. Any files that are not saved will be "
-			   "removed permanently.\n\n(This notice is only shown "
-			   "once)"));
-	  inifile_set_gboolean("crashMsgShown",TRUE);
+/* Returns TRUE if a window was opened */
+static gboolean session_resume(struct session *s)
+{
+     GList *l,*docs;
+
+     if (session_recover(s,&docs)) return FALSE;
+     if (docs == NULL && s->datafiles == NULL) {
+	  session_free(s);
+	  return FALSE;
      }
-     return opened;
+     for (l=docs; l!=NULL; l=l->next)
+	  gtk_window_present(GTK_WINDOW(mainwindow_new_with_document(l->data)));
+     g_list_free(docs);
+     session_next_file(s);
+     return TRUE;
 }
 
 /* Belongs to the window */

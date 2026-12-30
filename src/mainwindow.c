@@ -236,14 +236,35 @@ static void update_desc(Mainwindow *w)
 			      
 }
 
-static void mainwindow_open(Mainwindow *w, gchar *filename)
+struct open {
+     Mainwindow *w;
+     gboolean log;
+     DocumentLoaded done;
+     gpointer user_data;
+};
+
+static void opened(Document *d, gpointer user_data)
 {
-     Document *doc;
-     doc = document_new_with_file ( filename, w->statusbar );
-     if (doc == NULL) return;
-     mainwindow_set_document ( w, doc, filename );
-     inifile_set("lastOpenFile",filename);
-     recent_file(filename);
+     struct open *o = user_data;
+     if (d != NULL) {
+	  mainwindow_set_document(o->w,d,d->filename);
+	  if (o->log) {
+	       inifile_set("lastOpenFile",d->filename);
+	       recent_file(d->filename);
+	  }
+     }
+     if (o->done != NULL) o->done(d,o->user_data);
+     g_object_unref(o->w);
+     g_free(o);
+}
+
+/* Returns at once. done (can be NULL) is called at the end. */
+static void mainwindow_open(Mainwindow *w, gchar *filename, gboolean log,
+			    DocumentLoaded done, gpointer user_data)
+{
+     struct open *o = g_new(struct open,1);
+     *o = (struct open){ g_object_ref(w), log, done, user_data };
+     document_load(filename,w->statusbar,opened,o);
 }
 
 /* The data of a command that waits for the answer to a dialog. The dialogs block 
@@ -866,22 +887,28 @@ struct drop {
      Mainwindow *w;
      GdkDrop *drop;
      gchar **uris;
+     guint next;
 };
 
-static gboolean open_dropped(gpointer user_data)
+/* Opens the next one. Runs again when it's loaded. */
+static void open_dropped(Document *doc, gpointer user_data)
 {
      struct drop *drop = user_data;
      GFile *file;
-     gchar **u,*c,*d;
-     /* A busy window can't use its status bar for loading a file, and the window
-      * may have been closed since the drop */
-     for (u=drop->uris; *u!=NULL && drop->w->sensitive && 
-	       gtk_widget_get_realized(GTK_WIDGET(drop->w)); u++) {
-	  file = g_file_new_for_uri(*u);
+     gchar *u,*c,*d;
+     /* Another operation may have started and the window may have been closed since
+      * the drop */
+     while ((u = drop->uris[drop->next]) != NULL && !worker_busy() && 
+	    gtk_widget_get_realized(GTK_WIDGET(drop->w))) {
+	  drop->next++;
+	  file = g_file_new_for_uri(u);
 	  c = g_file_get_path(file);
-	  if (c != NULL) 
-	       mainwindow_open(drop->w,c);
-	  else {
+	  if (c != NULL) {
+	       mainwindow_open(drop->w,c,TRUE,open_dropped,drop);
+	       g_free(c);
+	       g_object_unref(file);
+	       return;
+	  } else {
 	       c = g_file_get_parse_name(file);
 	       d = g_strdup_printf(_("The file %s can't be opened because it "
 				     "is not in a local folder. Copy it to a "
@@ -895,6 +922,11 @@ static gboolean open_dropped(gpointer user_data)
      g_strfreev(drop->uris);
      g_object_unref(drop->w);
      g_free(drop);
+}
+
+static gboolean open_dropped_first(gpointer user_data)
+{
+     open_dropped(NULL,user_data);
      return FALSE;
 }
 
@@ -909,7 +941,7 @@ static void drop_done(struct drop *drop, GError *error)
      }
      /* Loading can take long, and the other program waits for the end of the 
       * drop. */
-     g_idle_add(open_dropped,drop);
+     g_idle_add(open_dropped_first,drop);
 }
 
 static void drop_got_data(GObject *source, GAsyncResult *res, 
@@ -958,8 +990,8 @@ static gboolean mainwindow_drop(GtkDropTargetAsync *target, GdkDrop *gdkdrop,
 {
      Mainwindow *w = MAINWINDOW(user_data);
      struct drop *drop;
-     if (!w->sensitive) return FALSE;
-     drop = g_malloc(sizeof(*drop));
+     if (worker_busy()) return FALSE;
+     drop = g_new0(struct drop,1);
      drop->w = g_object_ref(w);
      drop->drop = g_object_ref(gdkdrop);
      gdk_drop_read_async(gdkdrop,drop_types,G_PRIORITY_DEFAULT,NULL,
@@ -1050,7 +1082,7 @@ void mainwindow_set_speed_sensitive(gboolean sensitive)
 static void open_answered(gchar *filename, gpointer user_data)
 {
      struct question *q = user_data;
-     if (filename != NULL && q->w->sensitive) mainwindow_open(q->w,filename);
+     if (filename != NULL) mainwindow_open(q->w,filename,TRUE,NULL,NULL);
      question_free(q);
 }
 
@@ -2216,7 +2248,7 @@ static void file_recent(GSimpleAction *action, GVariant *parameter,
      gchar *fn;
      fn = g_strdup(g_list_nth_data(recent_filenames,
 				   g_variant_get_int32(parameter)));
-     mainwindow_open(MAINWINDOW(user_data),fn);
+     mainwindow_open(MAINWINDOW(user_data),fn,TRUE,NULL,NULL);
      g_free(fn);
 }
 
@@ -3047,23 +3079,14 @@ GtkWidget *mainwindow_new(void)
 				     g_application_get_default(),NULL) );
 }
 
-GtkWidget *mainwindow_new_with_file(char *filename, gboolean log)
+void mainwindow_new_with_file(char *filename, gboolean log, DocumentLoaded done,
+			      gpointer user_data)
 {
-     Mainwindow *w;
-     Document *doc;
-     gchar *d;
-     w = MAINWINDOW ( mainwindow_new() );
-     d = make_filename_rooted(filename);
-     doc = document_new_with_file(d, w->statusbar);
-     if (doc != NULL) {
-          mainwindow_set_document(w, doc, d);
-          if (log) {
-	       inifile_set("lastOpenFile",d);
-	       recent_file(d);
-	  }
-     }
+     Mainwindow *w = MAINWINDOW(mainwindow_new());
+     gchar *d = make_filename_rooted(filename);
+     mainwindow_open(w,d,log,done,user_data);
      g_free(d);
-     return GTK_WIDGET(w);
+     gtk_window_present(GTK_WINDOW(w));
 }
 
 GtkWidget *mainwindow_new_with_document(Document *d)

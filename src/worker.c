@@ -125,6 +125,11 @@ void worker_quit(void)
      }
 }
 
+gboolean worker_quitting(void)
+{
+     return quitting;
+}
+
 gboolean worker_is_current(void)
 {
      return own_operation != NULL;

@@ -183,18 +183,6 @@ static void document_class_init(DocumentClass *klass)
 		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
-Document *document_new_with_file(gchar *filename, StatusBar *bar)
-{
-     Chunk *c;
-     gboolean b;
-     Document *d;
-     c = chunk_load_x(filename,dither_editing,bar,&b);
-     if (c == NULL) return NULL;
-     d = document_new_with_chunk(c,filename,bar);
-     d->lossy = b;
-     return d;
-}
-
 static void document_set_filename(Document *d, gchar *filename, 
 				  gboolean do_notify)
 {
@@ -253,6 +241,49 @@ Document *document_new_with_chunk(Chunk *chunk, gchar *sourcename,
      list_object_add(document_objects,d);
      session_update();
      return d;
+}
+
+struct load {
+     gchar *filename;
+     StatusBar *bar;
+     gboolean lossy;
+     DocumentLoaded done;
+     gpointer user_data;
+};
+
+static Chunk *load_proc(StatusBar *bar, gpointer user_data)
+{
+     struct load *l = user_data;
+     return chunk_load_x(l->filename,dither_editing,bar,&(l->lossy));
+}
+
+static void load_done(Chunk *result, gpointer user_data)
+{
+     struct load *l = user_data;
+     Document *d = NULL;
+     if (result != NULL) {
+	  d = document_new_with_chunk(result,l->filename,l->bar);
+	  d->lossy = l->lossy;
+     }
+     l->done(d,l->user_data);
+     g_free(l->filename);
+     g_free(l);
+}
+
+void document_load(gchar *filename, StatusBar *bar, DocumentLoaded done, 
+		   gpointer user_data)
+{
+     struct load *l;
+     if (worker_busy()) {
+	  done(NULL,user_data);
+	  return;
+     }
+     l = g_new0(struct load,1);
+     l->filename = g_strdup(filename);
+     l->bar = bar;
+     l->done = done;
+     l->user_data = user_data;
+     worker_run(bar,load_proc,load_done,l);
 }
 
 gboolean document_save(Document *d, gchar *filename, gint type_id, 

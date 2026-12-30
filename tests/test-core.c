@@ -1159,7 +1159,7 @@ static void test_wav_overwrite(void)
 	  c = split_chunk();
 	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
 	  g_object_unref(c);
-	  d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	  d = g_object_ref_sink(load_document(filename));
 	  g_assert_cmpstr(d->titlename,==,"over.wav");
 	  document_update(d,chunk_remove_part(d->chunk,2,3),2,-3);
 	  document_update(d,chunk_append(d->chunk,d->chunk),d->chunk->length,0);
@@ -1656,7 +1656,7 @@ static void test_sndfile_ogg(void)
 	       g_assert_cmpint(stub_message_count,==,(pass>1));
 	       stub_message_count = 0;
 	       free_document(d);
-	       d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       d = g_object_ref_sink(load_document(filename));
 	       g_assert_true(d->lossy);
 	       g_assert_true(dataformat_equal(&(d->chunk->format),&f));
 	       g_assert_cmpint(d->chunk->length,==,n-start);
@@ -2047,7 +2047,7 @@ static void test_read_error(void)
      for (i=0; i<G_N_ELEMENTS(names); i++) {
 	  filename = g_build_filename(g_getenv("HOME"),names[i],NULL);
 	  g_assert_false(chunk_save(good,filename,-1,TRUE,DITHER_NONE,NULL));
-	  d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	  d = g_object_ref_sink(load_document(filename));
 	  bad = d->chunk;
 	  g_assert_cmpint(bad->length,==,n);
 	  g_assert_cmpint(chunk_zero_crossing_any_forward(bad,NULL,0),==,n);
@@ -2186,7 +2186,7 @@ static void test_efile_other_charset(void)
 	  g_assert_true(g_file_test(filename,G_FILE_TEST_EXISTS));
 	  g_object_unref(c);
 	  if (!g_str_has_suffix(filename,".raw")) {
-	       d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       d = g_object_ref_sink(load_document(filename));
 	       g_assert_cmpstr(d->filename,==,filename);
 	       g_assert_true(g_utf8_validate(d->titlename,-1,NULL));
 	       g_object_unref(d);
@@ -2437,8 +2437,8 @@ static void test_save_failed(void)
 
 	  if (!g_str_has_suffix(filename,".raw")) {
 	       /* The file is used by two documents */
-	       d = g_object_ref_sink(document_new_with_file(filename,NULL));
-	       d2 = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       d = g_object_ref_sink(load_document(filename));
+	       d2 = g_object_ref_sink(load_document(filename));
 	       document_update(d,chunk_remove_part(d->chunk,0,120),0,-120);
 	       stub_cancel = TRUE;
 	       g_assert_true(document_save(d,filename,-1,TRUE));
@@ -2459,7 +2459,7 @@ static void test_save_failed(void)
 	       g_assert_false(document_save(d,filename,-1,TRUE));
 	       g_assert_cmpint(stub_message_count,==,0);
 	       g_object_unref(d2);
-	       d2 = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       d2 = g_object_ref_sink(load_document(filename));
 	       g_assert_cmpint(d2->chunk->length,==,n-120);
 	       g_object_unref(d);
 	       g_object_unref(d2);
@@ -2527,9 +2527,9 @@ static void test_save_link(void)
 	  for (j=0; j<3; j++) {
 	       g_test_message("%s",names[j]);
 	       g_assert_false(chunk_save(chunk,real,-1,TRUE,DITHER_NONE,NULL));
-	       d = g_object_ref_sink(document_new_with_file(names[j],NULL));
+	       d = g_object_ref_sink(load_document(names[j]));
 	       /* The same file under another name */
-	       d2 = g_object_ref_sink(document_new_with_file(names[j+1],NULL));
+	       d2 = g_object_ref_sink(load_document(names[j+1]));
 
 	       g_assert_true(g_file_get_contents(real,&old,&oldsize,NULL));
 	       document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
@@ -2616,8 +2616,8 @@ static void test_save_sd2(void)
 	  g_assert_true(g_file_get_contents(real,&old,&oldsize,NULL));
 	  g_assert_true(g_file_get_contents(fork,&oldfork,&oldforksize,NULL));
 	  g_assert_cmpuint(oldforksize,>,oldsize);
-	  d = g_object_ref_sink(document_new_with_file(real,NULL));
-	  d2 = g_object_ref_sink(document_new_with_file(real,NULL));
+	  d = g_object_ref_sink(load_document(real));
+	  d2 = g_object_ref_sink(load_document(real));
 	  assert_s16(d->chunk,0,1,2,3,4,5,6,7,8,9);
 	  document_update(d,chunk_remove_part(d->chunk,0,1),0,-1);
 
@@ -2808,7 +2808,7 @@ static void test_save_shared(void)
      g_object_unref(c);
      g_assert_no_errno(g_chmod(a,0600));
      for (i=0; i<2; i++) {
-	  d = g_object_ref_sink(document_new_with_file(a,NULL));
+	  d = g_object_ref_sink(load_document(a));
 	  g_assert_false(document_save(d,a,-1,TRUE));
 	  if (i == 0)
 	       g_assert_false(document_save(d,a,-1,TRUE));
