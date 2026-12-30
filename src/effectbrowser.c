@@ -854,7 +854,7 @@ static void effect_browser_init(EffectBrowser *eb)
      }
      if (!geometry_stack_pop(&geometry_stack,&c,GTK_WINDOW(eb))) {
 	 gtk_window_set_position (GTK_WINDOW (eb), GTK_WIN_POS_CENTER);
-	 gtk_window_set_default_size(GTK_WINDOW(eb),700,350);	 
+	 gtk_window_set_default_size(GTK_WINDOW(eb),760,350);	 
      } else {
 	  if (c != NULL) {
 	       x = strtoul(c,&d,10);
