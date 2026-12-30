@@ -26,47 +26,64 @@
 #include "main.h"
 #include "vu_meter.h"
 
-G_DEFINE_TYPE(VuMeter,vu_meter,GTK_TYPE_DRAWING_AREA)
+G_DEFINE_TYPE(VuMeter,vu_meter,GTK_TYPE_WIDGET)
 
-static void vu_meter_draw(GtkDrawingArea *area, cairo_t *cr, int w, int h,
-			  gpointer user_data)
+static void vu_meter_snapshot(GtkWidget *widget, GtkSnapshot *snapshot)
 {
-     VuMeter *v = VU_METER(area);
-     gint i;
-     gfloat len,ang;
+     VuMeter *v = VU_METER(widget);
+     int w = gtk_widget_get_width(widget), h = gtk_widget_get_height(widget);
+     int i;
+     gfloat len,ang,edge;
+     GskPathBuilder *pb;
+     GskPath *path;
+     GskStroke *stroke;
 
      len = ((gfloat)h)*0.8;
      ang = (0.75-0.5*v->value)*G_PI;
+     edge = len*G_SQRT2/2;
 
-     cairo_set_line_width(cr,1.0);
      /* The scale */
-     set_source_color(cr,WHITE);
-     cairo_move_to(cr,w/2,h);
-     cairo_arc(cr,w/2,h,len,-0.75*G_PI,-0.25*G_PI);
-     cairo_fill(cr);
-     /* The frame */
-     set_source_color(cr,BLACK);
+     pb = gsk_path_builder_new();
+     gsk_path_builder_move_to(pb,w/2,h);
+     gsk_path_builder_line_to(pb,w/2-edge,h-edge);
+     gsk_path_builder_svg_arc_to(pb,len,len,0,FALSE,TRUE,w/2+edge,h-edge);
+     gsk_path_builder_close(pb);
+     path = gsk_path_builder_free_to_path(pb);
+     gtk_snapshot_append_fill(snapshot,path,GSK_FILL_RULE_WINDING,
+			      get_color(WHITE));
+     gsk_path_unref(path);
+     /* The frame and the needle */
+     pb = gsk_path_builder_new();
      for (i=0; i<3; i++)
-	  cairo_rectangle(cr,i+0.5,i+0.5,w-2*i,h-2*i);
-     cairo_stroke(cr);
-     /* The needle */
-     cairo_arc(cr,w/2,h,15,-G_PI,0);
-     cairo_fill(cr);
-     cairo_move_to(cr,w/2+0.5,h);
-     cairo_line_to(cr,w/2+0.5+len*cos(ang),h-len*sin(ang));
-     cairo_stroke(cr);
+	  gsk_path_builder_add_rect
+	       (pb,&GRAPHENE_RECT_INIT(i+0.5,i+0.5,w-2*i,h-2*i));
+     gsk_path_builder_move_to(pb,w/2+0.5,h);
+     gsk_path_builder_line_to(pb,w/2+0.5+len*cos(ang),h-len*sin(ang));
+     path = gsk_path_builder_free_to_path(pb);
+     stroke = gsk_stroke_new(1.0);
+     gtk_snapshot_append_stroke(snapshot,path,stroke,get_color(BLACK));
+     gsk_stroke_free(stroke);
+     gsk_path_unref(path);
+     /* The base of the needle */
+     pb = gsk_path_builder_new();
+     gsk_path_builder_add_circle(pb,&GRAPHENE_POINT_INIT(w/2,h),15);
+     path = gsk_path_builder_free_to_path(pb);
+     gtk_snapshot_append_fill(snapshot,path,GSK_FILL_RULE_WINDING,
+			      get_color(BLACK));
+     gsk_path_unref(path);
 }
 
 static void vu_meter_class_init(VuMeterClass *klass)
 {
+     GTK_WIDGET_CLASS(klass)->snapshot = vu_meter_snapshot;
 }
 
 static void vu_meter_init(VuMeter *v)
 {
-     GtkDrawingArea *da = GTK_DRAWING_AREA(v);
-     gtk_drawing_area_set_content_width(da,80);
-     gtk_drawing_area_set_content_height(da,60);
-     gtk_drawing_area_set_draw_func(da,vu_meter_draw,NULL,NULL);
+     GtkWidget *w = GTK_WIDGET(v);
+     gtk_widget_set_size_request(w,80,60);
+     /* The frame and the base of the needle reach outside the widget */
+     gtk_widget_set_overflow(w,GTK_OVERFLOW_HIDDEN);
      v->value = 0.0;
      v->goal = 0.0;
 }

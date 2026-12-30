@@ -29,14 +29,14 @@
 #define IS_VU_METER(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,vu_meter_get_type())
 
 typedef struct {
-     GtkDrawingArea da;
+     GtkWidget widget;
      gfloat value; /* Between 0 and 1 */
      gfloat goal;
      gint64 valuetime;
 } VuMeter;
 
 typedef struct {
-     GtkDrawingAreaClass dac;
+     GtkWidgetClass widget_class;
 } VuMeterClass;
 
 GType vu_meter_get_type(void);
