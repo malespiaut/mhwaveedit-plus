@@ -30,7 +30,7 @@ samplerate_dep = dependency('samplerate', version: '>= 0.2.0',
   required: get_option('libsamplerate'))
 dl_dep = dependency('dl', required: get_option('ladspa'))
 core_deps = [
-  dependency('gobject-2.0', version: '>= 2.66'),
+  dependency('gio-2.0', version: '>= 2.66'),
   m_dep, sndfile_dep, samplerate_dep, dl_dep,
 ]
 if get_option('nls')
@@ -48,9 +48,7 @@ alsa_dep = dependency('alsa', required: get_option('alsa'))
 jack_dep = dependency('jack', version: '>= 0.98.0', required: get_option('jack'))
 pulse_dep = dependency('libpulse', version: '>= 0.9.10', required: get_option('pulse'))
 gtk_x11_dep = dependency('gtk4-x11', required: false)
-gio_dep = dependency('gio-2.0', version: '>= 2.66')
 deps = core_deps + [
-  gio_dep,
   dependency('gtk4', version: '>= 4.24'),
   dependency('libadwaita-1', version: '>= 1.10'),
   gtk_x11_dep, alsa_dep, jack_dep, pulse_dep,

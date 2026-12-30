@@ -28,6 +28,7 @@
 #include "gettext.h"
 #include "util.h"
 #include "session.h"
+#include "worker.h"
 
 ListObject *document_objects = NULL;
 
@@ -499,52 +500,115 @@ void document_update_select(Document *d, Chunk *new_chunk,
      d->history_pos->selend = d->selend;
 }
 
-gboolean document_apply(Document *d, chunk_filter_proc proc, 
-			chunk_filter_proc eof_proc, gint amount,
-			gboolean convert, gchar *title)
+/* Returns a reference to the part that an operation works on, the selection or the
+ * whole file. start is -1 for the whole file. */
+static Chunk *get_part(Document *d, gboolean selection_only, off_t *start)
 {
-     Chunk *c,*p,*r;
-     off_t u,plen,rlen;
-     /* Decide if we should filter selection or the whole file */
-     if ((d->selstart == d->selend) ||
-	 (d->selstart==0 && d->selend >= d->chunk->length)) {
-	  /* procstart(w); */
-	  r = chunk_filter( d->chunk, proc, eof_proc, amount, 
-			    convert, dither_editing, d->bar, title);
-	  /* procend(w); */
-	  if (r) { 
-	       document_update(d, r, 0, 0);
-	       return FALSE;
-	  } else
-	       return TRUE;
-     } else {
-	  u = d->selstart;
-	  p = chunk_get_part(d->chunk, u, d->selend - u);
-	  plen = p->length;
-	  /* procstart(w); */
-	  r = chunk_filter( p, proc, eof_proc, amount,
-			    convert, dither_editing, d->bar, title);
-	  /* procend(w); */
-	  object_sink(p);
-	  if (r) {
-	       rlen = r->length;
-	       c = chunk_replace_part(d->chunk,u,plen,r);
-	       object_sink(r);
-	       /* If the result is longer, report the difference as an 
-		* insertion at the old selection's right endpoint
-		* If the result is shorter, report the difference as a 
-		* removal at the new selection's right endpoint */
-	       if (rlen > plen)
-		    document_update(d, c, d->selstart+plen, rlen-plen);
-	       else
-		    document_update(d, c, d->selstart+rlen, rlen-plen);
-	       return FALSE;
-	  } else
-	       return TRUE;
-     }
+     *start = -1;
+     if ((!selection_only) || 
+	 (d->selstart == d->selend) ||
+	 (d->selstart==0 && d->selend >= d->chunk->length))
+	  return g_object_ref(d->chunk);
+     *start = d->selstart;
+     return g_object_ref_sink(chunk_get_part(d->chunk,d->selstart,
+					     d->selend-d->selstart));
 }
 
+/* Puts the result of an operation in the place of the part from get_part */
+static void replace_part(Document *d, off_t start, off_t plen, Chunk *r)
+{
+     Chunk *c;
+     off_t rlen = r->length;
+     if (start < 0) {
+	  document_update(d, r, 0, 0);
+	  return;
+     }
+     c = chunk_replace_part(d->chunk,start,plen,r);
+     object_sink(r);
+     /* If the result is longer, report the difference as an 
+      * insertion at the old selection's right endpoint
+      * If the result is shorter, report the difference as a 
+      * removal at the new selection's right endpoint */
+     document_update(d, c, start+MIN(plen,rlen), rlen-plen);
+}
 
+struct run {
+     Document *d;
+     Chunk *chunk;
+     off_t start;
+     document_apply_proc proc;
+     DocumentDone done;
+     gpointer user_data;
+};
+
+static Chunk *run_proc(StatusBar *bar, gpointer user_data)
+{
+     struct run *run = user_data;
+     return run->proc(run->chunk,bar,run->user_data);
+}
+
+static void run_done(Chunk *result, gpointer user_data)
+{
+     struct run *run = user_data;
+     if (result != NULL) 
+	  replace_part(run->d,run->start,run->chunk->length,result);
+     g_object_unref(run->chunk);
+     if (run->done != NULL) run->done(result == NULL,run->user_data);
+     g_object_unref(run->d);
+     g_free(run);
+}
+
+void document_run(Document *d, document_apply_proc proc, 
+		  gboolean selection_only, DocumentDone done, 
+		  gpointer user_data)
+{
+     struct run *run;
+     if (worker_busy()) {
+	  if (done != NULL) done(TRUE,user_data);
+	  return;
+     }
+     run = g_new(struct run,1);
+     run->d = g_object_ref(d);
+     run->chunk = get_part(d,selection_only,&run->start);
+     run->proc = proc;
+     run->done = done;
+     run->user_data = user_data;
+     worker_run(d->bar,run_proc,run_done,run);
+}
+
+struct filter {
+     chunk_filter_proc proc,eof_proc;
+     gint amount;
+     gboolean convert;
+     gchar *title;
+     DocumentDone done;
+     gpointer user_data;
+};
+
+static Chunk *filter_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
+{
+     struct filter *f = user_data;
+     return chunk_filter(chunk,f->proc,f->eof_proc,f->amount,f->convert,
+			 dither_editing,bar,f->title);
+}
+
+static void filter_done(gboolean failed, gpointer user_data)
+{
+     struct filter *f = user_data;
+     if (f->done != NULL) f->done(failed,f->user_data);
+     g_free(f);
+}
+
+void document_apply(Document *d, chunk_filter_proc proc, 
+		    chunk_filter_proc eof_proc, gint amount,
+		    gboolean convert, gchar *title, DocumentDone done,
+		    gpointer user_data)
+{
+     struct filter *f = g_new(struct filter,1);
+     *f = (struct filter){ proc, eof_proc, amount, convert, title, done, 
+			   user_data };
+     document_run(d,filter_proc,TRUE,filter_done,f);
+}
 
 gboolean document_parse(Document *d, chunk_parse_proc proc, 
 			gboolean allchannels, gboolean convert, gchar *title)
@@ -573,40 +637,12 @@ gboolean document_parse(Document *d, chunk_parse_proc proc,
 gboolean document_apply_cb(Document *d, document_apply_proc proc, 
 			   gboolean selection_only, gpointer user_data)
 {
-     Chunk *c,*p,*r;
-     off_t u,plen,rlen;
-     /* Decide if we should filter selection or the whole file */
-     if ((!selection_only) || 
-	 (d->selstart == d->selend) ||
-	 (d->selstart==0 && d->selend >= d->chunk->length)) {
-	  r = proc( d->chunk, d->bar, user_data );
-	  if (r) { 
-	       document_update(d, r, 0, 0);
-	       return FALSE;
-	  } else
-	       return TRUE;
-     } else {
-	  u = d->selstart;
-	  p = chunk_get_part(d->chunk, u, d->selend - u);
-	  plen = p->length;
-	  r = proc( p, d->bar, user_data );
-	  object_sink(p);
-	  if (r) {
-	       rlen = r->length;
-	       c = chunk_replace_part(d->chunk,u,plen,r);
-	       object_sink(r);
-	       /* If the result is longer, report the difference as an 
-		* insertion at the old selection's right endpoint
-		* If the result is shorter, report the difference as a 
-		* removal at the new selection's right endpoint */
-	       if (rlen > plen)
-		    document_update(d, c, d->selstart+plen, rlen-plen);
-	       else
-		    document_update(d, c, d->selstart+rlen, rlen-plen);
-	       return FALSE;
-	  } else
-	       return TRUE;
-     }     
+     off_t start;
+     Chunk *p = get_part(d,selection_only,&start);
+     Chunk *r = proc( p, d->bar, user_data );
+     if (r) replace_part(d,start,p->length,r);
+     g_object_unref(p);
+     return r == NULL;
 }
 
 

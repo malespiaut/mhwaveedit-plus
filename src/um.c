@@ -29,7 +29,7 @@
 #include "um.h"
 #include "textlist.h"
 #include "main.h"
-#include "mainloop.h"
+#include "worker.h"
 #include "gettext.h"
 
 _Thread_local gboolean um_use_gtk = FALSE;
@@ -137,22 +137,28 @@ AdwAlertDialog *ask_user(GtkWindow *parent, int type, const gchar *heading,
      return d;
 }
 
-static void store_answer(int answer, gpointer user_data)
+struct message_data {
+     char *msg;
+     int type;
+};
+
+static void show_user_message(gpointer question, GCancellable *cancellable,
+			      gpointer user_data)
 {
-     *((int *)user_data) = answer;
+     struct message_data *m = user_data;
+     ask_user(current_window(),m->type,NULL,m->msg,NULL,cancellable,
+	      worker_answer,question);
 }
 
 int user_message(char *msg, int type)
 {
-     int r = -1;
+     struct message_data m = { msg, type };
      if (!um_use_gtk) {
 	  g_assert(type == UM_OK);
 	  console_message(msg);
 	  return MR_OK;
      }
-     ask_user(current_window(),type,NULL,msg,NULL,NULL,store_answer,&r);
-     while (r < 0) mainloop();
-     return r;
+     return worker_ask(show_user_message,&m);
 }
 
 void user_info(char *msg)
@@ -261,27 +267,51 @@ void ask_number(GtkWindow *parent, const gchar *label, const gchar *title,
 			     0);
 }
 
-gint user_choice(gchar **choices, guint def, gchar *windowtitle, 
-		 gchar *windowtext)
+struct choice {
+     gchar **choices,*title,*text;
+     guint def;
+     gpointer question;
+     GtkWidget *list;
+     int result;
+};
+
+static void choice_answered(int answer, gpointer user_data)
 {
-     GtkWidget *a,*list;
-     int i,r = -1;
+     struct choice *c = user_data;
+     c->result = answer == MR_OK ? 
+	  text_list_selected_index(TEXT_LIST(c->list)) : -1;
+     g_object_unref(c->list);
+     worker_answer(answer,c->question);
+}
+
+static void show_choice(gpointer question, GCancellable *cancellable,
+			gpointer user_data)
+{
+     struct choice *c = user_data;
+     GtkWidget *a;
+     int i;
+     c->question = question;
      a = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
 				    GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
      gtk_widget_set_size_request(a,-1,300);
      gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(a),TRUE);
-     list = g_object_ref_sink(text_list_new());
-     for (i=0; choices[i]!=NULL; i++)
-	  text_list_append(TEXT_LIST(list),choices[i],NULL);
-     text_list_set_selection(TEXT_LIST(list),def);
-     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(a),list);
-     ask_user(current_window(),UM_OKCANCEL,windowtitle,windowtext,a,NULL,
-	      store_answer,&r);
-     gtk_widget_child_focus(list,GTK_DIR_TAB_FORWARD);
-     while (r < 0) mainloop();
-     i = text_list_selected_index(TEXT_LIST(list));
-     g_object_unref(list);
-     return r == MR_OK ? i : -1;
+     c->list = g_object_ref_sink(text_list_new());
+     for (i=0; c->choices[i]!=NULL; i++)
+	  text_list_append(TEXT_LIST(c->list),c->choices[i],NULL);
+     text_list_set_selection(TEXT_LIST(c->list),c->def);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(a),c->list);
+     ask_user(current_window(),UM_OKCANCEL,c->title,c->text,a,cancellable,
+	      choice_answered,c);
+     gtk_widget_child_focus(c->list,GTK_DIR_TAB_FORWARD);
+}
+
+gint user_choice(gchar **choices, guint def, gchar *windowtitle, 
+		 gchar *windowtext)
+{
+     struct choice c = { choices, windowtitle, windowtext, def };
+     c.result = -1; /* If the program ends before it was shown */
+     worker_ask(show_choice,&c);
+     return c.result;
 }

@@ -36,6 +36,7 @@
 #include "mapchannelsdialog.h"
 #include "sandwichdialog.h"
 #include "commands.h"
+#include "worker.h"
 
 struct source {
      gchar tag;
@@ -249,26 +250,33 @@ static void effect_browser_close(EffectBrowser *eb)
 
 static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 {
-     gboolean ca,b,mwf;
+     gboolean b;
+     if (worker_busy()) return;
      if (eb->dl->selected == NULL) {
 	  tell_user(eb,_("You have no open file to apply the effect to!"));
 	  return;
      }
 
-     ca = gtk_check_button_get_active(eb->close_after);
-     mwf = inifile_get_gboolean("mainwinFront",TRUE);
-
-     if (ca) gtk_widget_set_visible(GTK_WIDGET(eb),FALSE);     
+     if (gtk_check_button_get_active(eb->close_after)) 
+	  gtk_widget_set_visible(GTK_WIDGET(eb),FALSE);     
      
      b = effect_dialog_apply(eb->dialogs[eb->current_dialog]);
      
-     if (ca) {
-	  if (b) 
+     /* If an operation is running now, the effect calls it at the end */
+     if (!worker_busy()) effect_browser_applied(b,g_object_ref(eb));
+}
+
+void effect_browser_applied(gboolean failed, gpointer user_data)
+{
+     EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     if (gtk_check_button_get_active(eb->close_after)) {
+	  if (failed) 
 	       gtk_widget_set_visible(GTK_WIDGET(eb),TRUE);
 	  else
 	       effect_browser_close(eb);
-     } else if (!mwf)
+     } else if (!inifile_get_gboolean("mainwinFront",TRUE))
 	  gtk_window_present(GTK_WINDOW(eb));
+     g_object_unref(eb);
 }
 
 static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)

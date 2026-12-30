@@ -43,6 +43,7 @@
 #include "gettext.h"
 #include "session.h"
 #include "sessiondialog.h"
+#include "worker.h"
 #include "recorddialog.h"
 
 gboolean quality_mode = TRUE;
@@ -64,7 +65,8 @@ static int idle_work(gpointer csource, gpointer user_data)
 	  idle_work_flag = TRUE;
 	  return 1;
      }     
-     if (status_bar_progress_count() > 0) return 1;
+     /* This runs again after the event that ends the operation */
+     if (status_bar_progress_count() > 0) return -1;
      if (mainwindow_update_caches()) return 1;
      return -1;
 }
@@ -170,6 +172,8 @@ static void open_files(GtkApplication *app, GFile **files, gint n_files,
  * calls g_application_quit() without asking us. */
 static void shutdown_app(GtkApplication *app, gpointer user_data)
 {
+     /* Cancels an operation while its window and questions still exist */
+     worker_quit();
      /* Don't wait for an answer to an error message */
      if (gtk_application_get_windows(app) != NULL) um_use_gtk = FALSE;
      record_dialog_close(); /* Gives the recording to a window */

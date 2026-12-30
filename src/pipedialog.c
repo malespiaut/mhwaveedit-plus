@@ -30,6 +30,7 @@
 #include "inifile.h"
 #include "effectbrowser.h"
 #include "gettext.h"
+#include "worker.h"
 
 G_DEFINE_TYPE(PipeDialog,pipe_dialog,effect_dialog_get_type())
 
@@ -91,7 +92,7 @@ static void pipe_dialog_class_init(PipeDialogClass *edc)
      EFFECT_DIALOG_CLASS(edc)->apply = pipe_dialog_apply;
 }
 
-void add_error_text(gpointer window, gchar *text)
+static void add_text(gpointer window, const gchar *text)
 {
      GtkTextBuffer *tb;
      GtkTextIter iter;
@@ -101,8 +102,29 @@ void add_error_text(gpointer window, gchar *text)
      gtk_text_buffer_insert(tb, &iter, valid, -1);
 }
 
-gpointer create_error_window(gchar *command)
+struct error_text {
+     gpointer window;
+     gchar *text;
+};
+
+static void show_error_text(gpointer question, GCancellable *cancellable,
+			    gpointer user_data)
 {
+     struct error_text *e = user_data;
+     add_text(e->window,e->text);
+     worker_answer(MR_OK,question);
+}
+
+void add_error_text(gpointer window, gchar *text)
+{
+     struct error_text e = { window, text };
+     if (window != NULL) worker_ask(show_error_text,&e);
+}
+
+static void show_error_window(gpointer question, GCancellable *cancellable,
+			      gpointer user_data)
+{
+     struct error_text *e = user_data;
      GtkWidget *a,*b,*c;
      GtkWidget *t;
      gchar *q;
@@ -125,11 +147,20 @@ gpointer create_error_window(gchar *command)
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(b),c);
 
-     q = g_strdup_printf(_("Output from command '%s':\n\n"),command);
-     add_error_text(t,q);
+     q = g_strdup_printf(_("Output from command '%s':\n\n"),e->text);
+     add_text(t,q);
      g_free(q);
      
      gtk_window_present(GTK_WINDOW(a));
      
-     return t;
+     e->window = t;
+     worker_answer(MR_OK,question);
+}
+
+/* Returns NULL if the program ends */
+gpointer create_error_window(gchar *command)
+{
+     struct error_text e = { NULL, command };
+     worker_ask(show_error_window,&e);
+     return e.window;
 }

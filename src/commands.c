@@ -21,19 +21,47 @@
 
 #include <string.h>
 #include "commands.h"
+#include "coreui.h"
 #include "gettext.h"
 
 /* The bar, its menus and their submenus */
 #define MAX_DEPTH 3
 
+/* The menus and keys are blocked during an operation, but D-Bus isn't */
+static void block_action(GSimpleAction *action, GVariant *parameter,
+			 gpointer signal)
+{
+     if (status_bar_progress_count() > 0)
+	  g_signal_stop_emission_by_name(action,signal);
+}
+
+static void connect_action(GAction *a, const gchar *signal, 
+			   void (*handler)(GSimpleAction *, GVariant *, gpointer),
+			   gpointer user_data)
+{
+     /* An action without a handler does the default of GSimpleAction */
+     if (handler == NULL) return;
+     /* block_action must run first */
+     g_signal_connect(a,signal,G_CALLBACK(block_action),(gpointer)signal);
+     g_signal_connect(a,signal,G_CALLBACK(handler),user_data);
+}
+
 void commands_add_actions(GActionMap *map, const Command *commands, guint n,
 			  gpointer user_data)
 {
      guint i;
-     for (i=0; i<n; i++)
-	  if (commands[i].entry.name != NULL)
-	       g_action_map_add_action_entries(map,&(commands[i].entry),1,
-					       user_data);
+     GActionEntry e;
+     GAction *a;
+     for (i=0; i<n; i++) {
+	  e = commands[i].entry;
+	  if (e.name == NULL) continue;
+	  e.activate = e.change_state = NULL;
+	  g_action_map_add_action_entries(map,&e,1,user_data);
+	  a = g_action_map_lookup_action(map,e.name);
+	  connect_action(a,"activate",commands[i].entry.activate,user_data);
+	  connect_action(a,"change-state",commands[i].entry.change_state,
+			 user_data);
+     }
 }
 
 void commands_set_enabled(GActionMap *map, const Command *commands, guint n,

@@ -29,9 +29,9 @@
 #include "spin.h"
 #include "main.h"
 #include "gettext.h"
-#include "mainloop.h"
+#include "worker.h"
 
-static gboolean ok_flag, destroy_flag;
+static gboolean ok_flag;
 static Dataformat fmt;
 static FormatSelector *fs;
 static GtkSpinButton *offset_box;
@@ -51,11 +51,18 @@ static void rawdialog_ok(GtkButton *button, gpointer user_data)
 
 static void rawdialog_destroy(GtkWidget *widget, gpointer user_data)
 {
-     destroy_flag = TRUE;
+     worker_answer(ok_flag ? MR_OK : MR_CANCEL,user_data);
 }
 
-Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
+struct file {
+     gchar *filename;
+     gint filesize;
+};
+
+static void show_rawdialog(gpointer question, GCancellable *cancellable,
+			   gpointer user_data)
 {
+     struct file *file = user_data;
      GtkWindow *w;
      GtkWidget *a,*b,*c;
      gchar *ch;
@@ -74,11 +81,16 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      gtk_window_set_title(w,_("Unknown file format"));
      gtk_window_set_modal(w,TRUE);
      set_dialog_parent(w);
-     g_signal_connect(w,"destroy",G_CALLBACK(rawdialog_destroy),NULL);
+     g_signal_connect(w,"destroy",G_CALLBACK(rawdialog_destroy),
+		      question);
+     if (cancellable != NULL)
+	  g_signal_connect_object(cancellable,"cancelled",
+				  G_CALLBACK(gtk_window_destroy),w,
+				  G_CONNECT_SWAPPED);
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
      set_margins(a,5,5);
      gtk_window_set_child(GTK_WINDOW(w),a);
-     g_autofree gchar *name = display_filename(filename);
+     g_autofree gchar *name = display_filename(file->filename);
      ch = g_strdup_printf(_("The format of file '%s' could not be recognized.\n\n"
 			  "Please specify the sample format below."),name);
      b = gtk_label_new(ch);
@@ -96,7 +108,7 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      c = gtk_label_new(_("Header bytes: "));
      gtk_box_append(GTK_BOX(b),c);
      c = int_spin_new(inifile_get_guint32("rawDialog_offset",0),0,
-		      filesize);
+		      file->filesize);
      offset_box = GTK_SPIN_BUTTON(c);
      gtk_box_append(GTK_BOX(b),c);
      b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
@@ -111,13 +123,14 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),w);
      gtk_box_append(GTK_BOX(b),c);
      
+     ok_flag = FALSE;
      gtk_window_present(GTK_WINDOW(w));
+}
 
-     ok_flag = destroy_flag = FALSE;
-     
-     while (!destroy_flag) mainloop();
-     
-     if (!ok_flag) return NULL;
+Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
+{
+     struct file file = { filename, filesize };
+     if (worker_ask(show_rawdialog,&file) != MR_OK) return NULL;
 
      *offset = offset_val;
      dataformat_save_to_inifile("rawDialog",&fmt,TRUE);

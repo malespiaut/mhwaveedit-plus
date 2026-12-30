@@ -27,12 +27,20 @@
 #include "mainloop.h"
 #include "gettext.h"
 #include "main.h"
+#include "worker.h"
 
 gboolean status_bar_roll_cursor;
 
 G_DEFINE_TYPE(StatusBar,status_bar,GTK_TYPE_WIDGET)
 
+/* Time in ms between updates of the progress. An operation that ends before the 
+ * first one doesn't change the look of the status bar. */
+#define PROGRESS_INTERVAL 50
+
 static int progress_count = 0;
+
+/* The worker thread writes the progress and the main thread shows it */
+G_LOCK_DEFINE_STATIC(progress);
 
 enum { PROGRESS_BEGIN_SIGNAL, PROGRESS_END_SIGNAL, LAST_SIGNAL };
 static guint status_bar_signals[LAST_SIGNAL] = { 0 };
@@ -85,10 +93,21 @@ static void status_bar_size_allocate(GtkWidget *widget, int width, int height,
 
 static void status_bar_dispose(GObject *object)
 {
+     StatusBar *sb = STATUSBAR(object);
      GtkWidget *w;
+     /* An operation can still have a reference to it */
+     if (sb->mode == 1) progress_count --;
+     sb->mode = -1;
+     g_clear_handle_id(&sb->timer,g_source_remove);
      while ((w = gtk_widget_get_first_child(GTK_WIDGET(object))) != NULL)
 	  gtk_widget_unparent(w);
      G_OBJECT_CLASS(status_bar_parent_class)->dispose(object);
+}
+
+static void status_bar_finalize(GObject *object)
+{
+     g_free(STATUSBAR(object)->new_description);
+     G_OBJECT_CLASS(status_bar_parent_class)->finalize(object);
 }
 
 static void add_child(StatusBar *sb, GtkWidget *w)
@@ -147,6 +166,7 @@ static void status_bar_init(StatusBar *sb)
 static void status_bar_class_init(StatusBarClass *klass)
 {
      G_OBJECT_CLASS(klass)->dispose = status_bar_dispose;
+     G_OBJECT_CLASS(klass)->finalize = status_bar_finalize;
      GTK_WIDGET_CLASS(klass)->measure = status_bar_measure;
      GTK_WIDGET_CLASS(klass)->size_allocate = status_bar_size_allocate;
      klass->progress_begin = NULL;
@@ -168,25 +188,52 @@ GtkWidget *status_bar_new(void)
      return GTK_WIDGET(g_object_new(status_bar_get_type(),NULL));
 }
 
+static void show_mode(StatusBar *sb)
+{
+     gtk_widget_set_visible(GTK_WIDGET(sb->info_box),sb->mode == 0);
+     gtk_widget_set_visible(GTK_WIDGET(sb->progress_bar),sb->mode == 1);
+     gtk_widget_set_visible(GTK_WIDGET(sb->progress_label),sb->mode == 1);
+     gtk_widget_set_visible(GTK_WIDGET(sb->fresh_label),sb->mode == 2);
+}
+
+static gboolean show_progress(gpointer user_data)
+{
+     StatusBar *sb = STATUSBAR(user_data);
+     gchar *description,*c;
+     gdouble f = 1.0;
+     G_LOCK(progress);
+     description = g_steal_pointer(&sb->new_description);
+     if (sb->progress_cur < sb->progress_max)
+	  f = ((gdouble)sb->progress_cur)/((gdouble)sb->progress_max);
+     G_UNLOCK(progress);
+     if (description != NULL) {
+	  c = g_strdup_printf(_("%s... (Press ESC to cancel)"),description);
+	  gtk_label_set_text(sb->progress_label,c);
+	  g_free(c);
+	  g_free(description);
+     }
+     if (f != gtk_progress_bar_get_fraction(sb->progress_bar))
+	  gtk_progress_bar_set_fraction(sb->progress_bar,f);
+     show_mode(sb);
+     return G_SOURCE_CONTINUE;
+}
+
 static void status_bar_set_mode(StatusBar *sb, gint mode)
 {
      gint old_mode;
-     if (mode == sb->mode) return;
+     if (mode == sb->mode || sb->mode < 0) return;
      old_mode = sb->mode;
-     gtk_widget_set_visible(GTK_WIDGET(sb->info_box),mode == 0);
-     gtk_widget_set_visible(GTK_WIDGET(sb->progress_bar),mode == 1);
-     gtk_widget_set_visible(GTK_WIDGET(sb->progress_label),mode == 1);
-     gtk_widget_set_visible(GTK_WIDGET(sb->fresh_label),mode == 2);
-     if (old_mode == 1) progress_count --;
+     sb->mode = mode;
+     if (old_mode == 1) {
+	  progress_count --;
+	  g_clear_handle_id(&sb->timer,g_source_remove);
+     }
      if (mode == 1) {
-	  sb->progress_cur = 0;
-	  sb->progress_max = 1;
-	  sb->bar_width = 0;
-	  gtk_progress_bar_set_fraction(sb->progress_bar,0.0);
 	  progress_count ++;
 	  sb->progress_break = FALSE;
-     }
-     sb->mode = mode;
+	  sb->timer = g_timeout_add(PROGRESS_INTERVAL,show_progress,sb);
+     } else
+	  show_mode(sb);
      if (old_mode == 1) 
 	  g_signal_emit(sb,status_bar_signals[PROGRESS_END_SIGNAL],0);
      if (mode == 1) 
@@ -323,38 +370,35 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
 void status_bar_begin_progress(StatusBar *sb, off_t progress_length, 
 			       gchar *description)
 {
-     gchar *c;
-     if (description == NULL && sb->mode != 1) description=_("Processing data");
-     if (description != NULL) {
-	  c = g_strdup_printf(_("%s... (Press ESC to cancel)"),description);
-	  gtk_label_set_text(sb->progress_label,c);
-	  g_free(c);
+     if (!worker_is_current()) {
+	  if (description == NULL && sb->mode != 1) 
+	       description=_("Processing data");
+	  status_bar_set_mode(sb,1);
      }
-     status_bar_set_mode(sb,1);
+     G_LOCK(progress);
+     if (description != NULL) {
+	  g_free(sb->new_description);
+	  sb->new_description = g_strdup(description);
+     }
      sb->progress_max = progress_length;
      sb->progress_cur = 0;
+     G_UNLOCK(progress);
 }
 
 void status_bar_end_progress(StatusBar *sb)
 {
+     /* The operation may have more parts. worker.c calls this at the end. */
+     if (worker_is_current()) return;
      /* The progress-end handler shows the current values. */
      if (sb != NULL && sb->mode == 1) status_bar_reset(sb);
 }
 
 gboolean status_bar_progress(StatusBar *sb, off_t progress)
 {
-     guint bw;
-     gdouble f;
-
-     sb->progress_cur += progress;    
-     if (sb->progress_cur < sb->progress_max)
-	  f = ((gdouble)sb->progress_cur)/((gdouble)sb->progress_max);
-     else
-	  f = 1.0;
-     /* Only when it can be seen, since this is called very often */
-     bw = (guint)(f * gtk_widget_get_width(GTK_WIDGET(sb)));
-     if (bw != sb->bar_width) gtk_progress_bar_set_fraction(sb->progress_bar,f);
-     sb->bar_width = bw;
+     G_LOCK(progress);
+     sb->progress_cur += progress;
+     G_UNLOCK(progress);
+     if (worker_is_current()) return worker_cancelled();
      /* Outside progress mode, the main loop could close the window while the 
       * caller is still using it. */
      idle_work_flag = (sb->mode != 1);
@@ -364,12 +408,17 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress)
 
 off_t status_bar_get_progress(StatusBar *sb)
 {
-     return sb->progress_cur;
+     off_t r;
+     G_LOCK(progress);
+     r = sb->progress_cur;
+     G_UNLOCK(progress);
+     return r;
 }
 
 void status_bar_break_progress(StatusBar *sb)
 {
      sb->progress_break = TRUE;
+     worker_cancel(sb);
 }
 
 int status_bar_progress_count(void)

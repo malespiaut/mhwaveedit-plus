@@ -33,6 +33,9 @@
 #include <glib.h>
 #include "dataformat.h"
 
+/* These functions also work in the worker thread, see worker.h. A question is then
+ * shown by the main thread while the worker waits for the answer. */
+
 /* ---- Progress display (statusbar.c) ---- */
 
 /* The core only passes pointers to this around. */
@@ -44,17 +47,21 @@ void status_bar_begin_progress(StatusBar *sb, off_t progress_length,
 			       gchar *description);
 
 /* When in progress mode, switches the status bar back into regular mode.
- * Otherwise, does nothing. */
+ * Otherwise, does nothing. In the worker thread it does nothing either, because
+ * the operation may have more parts. */
 void status_bar_end_progress(StatusBar *sb);
 
 /* Update progress indicator. The status bar must be in progress mode
- * when this is called. Runs the main loop. Returns TRUE if someone called 
- * status_bar_break_progress */
+ * when this is called. Runs the main loop, except in the worker thread. Returns
+ * TRUE if the user has cancelled. */
 gboolean status_bar_progress(StatusBar *sb, off_t progress);
 
 /* Returns the sum of the progress values passed to status_bar_progress since 
  * status_bar_begin_progress. */
 off_t status_bar_get_progress(StatusBar *sb);
+
+/* Returns the number of status bars in progress mode. Only for the main thread. */
+int status_bar_progress_count(void);
 
 /* ---- Messages and questions (um.c) ---- */
 
@@ -68,8 +75,8 @@ off_t status_bar_get_progress(StatusBar *sb);
 #define MR_CANCEL 3
 
 /* If FALSE, messages go to standard error instead of a dialog, and user_message 
- * may only be used with UM_OK. Each thread has its own value. Only the main 
- * thread sets it to TRUE, because only that thread can use GTK. */
+ * may only be used with UM_OK. Each thread has its own value. It's only TRUE in the
+ * main thread and in the worker thread. */
 extern _Thread_local gboolean um_use_gtk;
 
 /* These output to standard error */

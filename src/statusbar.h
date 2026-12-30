@@ -49,8 +49,9 @@ struct _StatusBar {
      /* These are used in progress mode: */
      GtkProgressBar *progress_bar;
      GtkLabel *progress_label;
-     off_t progress_cur,progress_max; 
-     guint bar_width; /* Progress bar width in pixels. */
+     off_t progress_cur,progress_max; /* Protected by the lock */
+     gchar *new_description; /* Protected by the lock, usually NULL */
+     guint timer; /* Shows the progress */
      gboolean progress_break;
 
      /* These are used in regular mode: */
@@ -89,8 +90,5 @@ void status_bar_update_color(void);
 
 /* Causes future calls to status_bar_progress to return TRUE */
 void status_bar_break_progress(StatusBar *sb);
-
-/* Returns the number of status bars in progress mode */
-int status_bar_progress_count(void);
 
 #endif

@@ -43,6 +43,7 @@
 #include "tempfile.h"
 #include "util.h"
 #include "stubs.h"
+#include "worker.h"
 
 static Dataformat s16_mono = {
      .type = DATAFORMAT_PCM, .samplerate = 44100, .samplesize = 2,
@@ -259,10 +260,16 @@ static gboolean negate(void *in, guint size, chunk_writeout_func out,
 }
 
 /* An effect. The selection must not be the whole document. */
+static void effect_done(gboolean failed, gpointer user_data)
+{
+     g_assert_false(failed);
+}
+
 static void do_effect(Document *d, off_t start, off_t length)
 {
      document_set_selection(d,start,start+length);
-     g_assert_false(document_apply(d,negate,NULL,CHUNK_FILTER_MANY,TRUE,NULL));
+     document_apply(d,negate,NULL,CHUNK_FILTER_MANY,TRUE,NULL,effect_done,NULL);
+     while (worker_busy()) g_main_context_iteration(NULL,TRUE);
 }
 
 static void edit_all(Document *d)
