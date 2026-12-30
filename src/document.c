@@ -462,18 +462,17 @@ void document_update(Document *d, Chunk *new_chunk,
 	  }
      }
 
-     /* If we're playing this document, update the playback range. If not, 
-      * update the cursor */
+     /* Update the cursor. The player may not report its position at once. */
+     if (d->cursorpos >= movestart) {
+	  d->cursorpos += movedist;
+	  if (d->cursorpos < movestart) d->cursorpos = movestart;
+     }
+     if (d->cursorpos > new_chunk->length) 
+	  d->cursorpos = new_chunk->length;
+
+     /* If we're playing this document, update the playback range */
      if (playing_document == d && player_playing()) 
 	  player_switch(new_chunk, movestart, movedist);
-     else {
-	  if (d->cursorpos >= movestart) {
-	       d->cursorpos += movedist;
-	       if (d->cursorpos < movestart) d->cursorpos = movestart;
-	  }
-	  if (d->cursorpos > new_chunk->length) 
-	       d->cursorpos = new_chunk->length;
-     }
 
      /* Make sure the current state is stored in history */
      fix_history(d);
