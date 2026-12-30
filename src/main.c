@@ -209,6 +209,10 @@ int main(int argc, char **argv)
     /* setlocale for LC_NUMERIC. */
      gtk_disable_setlocale();
 
+     /* This thread keeps these settings when a LADSPA plugin calls setlocale() in
+      * the worker thread */
+     uselocale(duplocale(LC_GLOBAL_LOCALE));
+
 #ifdef ENABLE_NLS
      /* Setup message domain */
      bindtextdomain("mhwaveedit", LOCALEDIR);
