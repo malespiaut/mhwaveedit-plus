@@ -36,18 +36,48 @@
 
 G_DEFINE_TYPE(Datasource,datasource,G_TYPE_INITIALLY_UNOWNED)
 
+G_LOCK_DEFINE_STATIC(datasource_list);
 static GList *datasource_list = NULL;
 
 
 guint datasource_count(void)
 {
-     return g_list_length(datasource_list);
+     guint i;
+     G_LOCK(datasource_list);
+     i = g_list_length(datasource_list);
+     G_UNLOCK(datasource_list);
+     return i;
+}
+
+/* Lock order: a source, the source it refers to, datasource_list */
+static void datasource_lock(Datasource *ds)
+{
+     efile_hold_errors();
+     g_rec_mutex_lock(&ds->lock);
+}
+
+static void datasource_unlock(Datasource *ds)
+{
+     g_rec_mutex_unlock(&ds->lock);
+     efile_release_errors();
+}
+
+gint datasource_kind(Datasource *ds)
+{
+     gint i;
+     datasource_lock(ds);
+     i = ds->type;
+     datasource_unlock(ds);
+     return i;
 }
 
 static void datasource_init(Datasource *obj)
 {
      /* printf("datasource_init(%p)\n",obj); */
+     g_rec_mutex_init(&obj->lock);
+     G_LOCK(datasource_list);
      datasource_list = g_list_append(datasource_list, obj);
+     G_UNLOCK(datasource_list);
      obj->type = DATASOURCE_SILENCE;
      obj->format.type = DATAFORMAT_PCM;
      obj->format.samplerate=44100;
@@ -131,14 +161,26 @@ static void datasource_dispose(GObject *obj)
 {     
      Datasource *ds = DATASOURCE(obj);
      /* printf("datasource_dispose(%p)\n",obj); */
-     datasource_clear(ds);
+     /* After this, datasource_backup_unlink can't find it */
+     G_LOCK(datasource_list);
      datasource_list = g_list_remove(datasource_list, obj);
+     G_UNLOCK(datasource_list);
+     datasource_lock(ds);
+     datasource_clear(ds);
+     datasource_unlock(ds);
      G_OBJECT_CLASS(datasource_parent_class)->dispose(obj);
+}
+
+static void datasource_finalize(GObject *obj)
+{
+     g_rec_mutex_clear(&DATASOURCE(obj)->lock);
+     G_OBJECT_CLASS(datasource_parent_class)->finalize(obj);
 }
 
 static void datasource_class_init(DatasourceClass *klass)
 {
      G_OBJECT_CLASS(klass)->dispose = datasource_dispose;
+     G_OBJECT_CLASS(klass)->finalize = datasource_finalize;
 }
 
 static char *datasource_get_temparea(struct temparea *ta, int size)
@@ -160,6 +202,7 @@ static Datasource *datasource_copy(Datasource *orig)
      Datasource *ds;
 
      ds = g_object_new(datasource_get_type(),NULL);
+     datasource_lock(orig);
      ds->type = orig->type;
      memcpy(&(ds->format),&(orig->format),sizeof(Dataformat));
      ds->length = orig->length;
@@ -193,18 +236,19 @@ static Datasource *datasource_copy(Datasource *orig)
 		 ds->format.channels*sizeof(int));
 	  break;
      }
+     datasource_unlock(orig);
      return ds;
 }
 
 Datasource *datasource_clone_df(Datasource *source, Dataformat *format)
 {
      Datasource *df;
+     gint type = datasource_kind(source);
 
-     if (source->type == DATASOURCE_REAL ||
-	 source->type == DATASOURCE_SILENCE ||
-	 source->type == DATASOURCE_CLONE) {
+     if (type == DATASOURCE_REAL || type == DATASOURCE_SILENCE ||
+	 type == DATASOURCE_CLONE) {
 	  df = datasource_copy(source);
-	  g_assert(df->type == source->type);
+	  g_assert(df->type == type);
 	  memcpy(&(df->format),format,sizeof(Dataformat));
 	  df->length = df->bytes / format->samplebytes;
 	  return df;
@@ -324,10 +368,12 @@ gboolean datasource_realize(Datasource *ds, int dither_mode)
      }
      datasource_close(ds);
      
+     datasource_lock(ds);
      datasource_clear(ds);
      ds->type = DATASOURCE_REAL;
      ds->data.real = c;     
      ds->bytes = sz;
+     datasource_unlock(ds);
 
      return FALSE;
 }
@@ -346,7 +392,7 @@ static gboolean datasource_open_sndfile(Datasource *ds)
      if (s == NULL) {	  
 	  d = g_strdup_printf(_("Couldn't open %s"),
 			      ds->data.sndfile.filename);
-	  user_error(d);
+	  efile_error(d);
 	  g_free(d);
 	  close(fd);
 	  return TRUE;
@@ -371,7 +417,7 @@ static void datasource_close_sndfile(Datasource *ds)
 #endif
 }
 
-gboolean datasource_open(Datasource *ds)
+static gboolean datasource_open_main(Datasource *ds)
 {
      if (ds->opencount == 0) 
 	  switch (ds->type) {
@@ -400,6 +446,15 @@ gboolean datasource_open(Datasource *ds)
      return FALSE;
 }
 
+gboolean datasource_open(Datasource *ds)
+{
+     gboolean b;
+     datasource_lock(ds);
+     b = datasource_open_main(ds);
+     datasource_unlock(ds);
+     return b;
+}
+
 static void clear_temparea(struct temparea *ta)
 {
      if (ta->ptr != NULL) {
@@ -409,7 +464,7 @@ static void clear_temparea(struct temparea *ta)
      }
 }
 
-void datasource_close(Datasource *ds)
+static void datasource_close_main(Datasource *ds)
 {
      g_assert(ds->opencount != 0);
      ds->opencount --;
@@ -437,6 +492,13 @@ void datasource_close(Datasource *ds)
 	  datasource_close(ds->data.chanmap.clone);
 	  break;
      }     
+}
+
+void datasource_close(Datasource *ds)
+{
+     datasource_lock(ds);
+     datasource_close_main(ds);
+     datasource_unlock(ds);
 }
 
 static guint datasource_clone_read_array(Datasource *source, off_t sampleno,
@@ -479,7 +541,7 @@ static void sndfile_read_error(Datasource *source)
      else strcpy(c,_("Unexpected end of file"));
      d = g_strdup_printf(_("Error reading %s: %s"),
 			 source->data.sndfile.filename, c);
-     user_error(d);
+     efile_error(d);
      g_free(d);
 }
 #endif
@@ -497,7 +559,7 @@ static guint datasource_sndfile_read_array(Datasource *source,
 	       sf_error_str(source->data.sndfile.handle,c,sizeof(c));
 	       d = g_strdup_printf(_("Error seeking in %s: %s"),
 				   source->data.sndfile.filename, c);
-	       user_error(d);
+	       efile_error(d);
 	       g_free(d);
 	       return 0;
 	  }
@@ -599,14 +661,14 @@ static guint datasource_read_array_main(Datasource *source,
      case DATASOURCE_SNDFILE_TEMPORARY:
 	  return datasource_sndfile_read_array(source,sampleno,size,buffer);
      case DATASOURCE_REF:
-	  return datasource_read_array_main(source->data.clone,sampleno,size,
-					    buffer,dither_mode,clipcount);
+	  return datasource_read_array(source->data.clone,sampleno,size,
+				       buffer,dither_mode,clipcount);
      case DATASOURCE_CLONE:
 	  return datasource_clone_read_array(source,sampleno,size,buffer,
 					     dither_mode,clipcount);
      case DATASOURCE_BYTESWAP:
-	  u = datasource_read_array_main(source->data.clone,sampleno,size,
-					 buffer,dither_mode,clipcount);
+	  u = datasource_read_array(source->data.clone,sampleno,size,
+				    buffer,dither_mode,clipcount);
 	  if (u>0) byteswap(buffer,source->format.samplesize,u);
 	  return u;
      case DATASOURCE_CONVERT:
@@ -632,8 +694,8 @@ static guint datasource_read_array_main(Datasource *source,
 	       source->data.chanmap.clone->format.samplebytes;
 	  c = (sample_t *)datasource_get_temparea(&(source->read_temparea),u);
 	  g_assert(c != buffer);
-	  u = datasource_read_array_main(source->data.chanmap.clone, sampleno,
-					 u, c, dither_mode,clipcount);
+	  u = datasource_read_array(source->data.chanmap.clone, sampleno,
+				    u, c, dither_mode,clipcount);
 	  s = u / source->data.chanmap.clone->format.samplebytes;
 	  if (s > 0)
 	       remap_main(c, source->data.chanmap.clone->format.samplesize,
@@ -652,6 +714,7 @@ guint datasource_read_array(Datasource *source, off_t sampleno, guint size,
 			    off_t *clipcount)
 {
      off_t o;
+     datasource_lock(source);
      g_assert(source->opencount > 0);
      /* Check sampleno */
      g_assert(sampleno <= source->length);     
@@ -660,10 +723,12 @@ guint datasource_read_array(Datasource *source, off_t sampleno, guint size,
      size = size - size % source->format.samplebytes; 
      o = (source->length - sampleno) * (off_t)(source->format.samplebytes);
      if (size > o) size = (guint)o; /* Round down to available data */
-     if (size == 0) return 0;
      /* Do it */
-     return datasource_read_array_main(source,sampleno,size,buffer,
-				       dither_mode,clipcount);
+     if (size > 0)
+	  size = datasource_read_array_main(source,sampleno,size,buffer,
+					    dither_mode,clipcount);
+     datasource_unlock(source);
+     return size;
 }
 
 gboolean datasource_read(Datasource *source, off_t sampleno, gpointer buffer, 
@@ -675,9 +740,9 @@ gboolean datasource_read(Datasource *source, off_t sampleno, gpointer buffer,
 }
 
 
-guint datasource_read_array_fp(Datasource *source, off_t sampleno,
-			       guint samples, sample_t *buffer, 
-			       int dither_mode, off_t *clipcount)
+static guint datasource_read_array_fp_main(Datasource *source, off_t sampleno,
+					   guint samples, sample_t *buffer, 
+					   int dither_mode, off_t *clipcount)
 {
      gchar *p;
      guint x,s;
@@ -724,6 +789,17 @@ guint datasource_read_array_fp(Datasource *source, off_t sampleno,
      }
 }
 
+guint datasource_read_array_fp(Datasource *source, off_t sampleno,
+			       guint samples, sample_t *buffer, 
+			       int dither_mode, off_t *clipcount)
+{
+     datasource_lock(source);
+     samples = datasource_read_array_fp_main(source,sampleno,samples,buffer,
+					     dither_mode,clipcount);
+     datasource_unlock(source);
+     return samples;
+}
+
 gboolean datasource_read_fp(Datasource *ds, off_t sampleno, sample_t *buffer,
 			    int dither_mode)
 {
@@ -732,29 +808,60 @@ gboolean datasource_read_fp(Datasource *ds, off_t sampleno, sample_t *buffer,
 
 static gboolean datasource_uses_file(Datasource *ds, gchar *filename)
 {
-     return ((ds->type==DATASOURCE_VIRTUAL && 
-	      is_same_file(ds->data.virtual.filename,filename)) ||
-	     ((ds->type==DATASOURCE_SNDFILE &&
-	       is_same_file(ds->data.sndfile.filename,filename))));
+     gboolean b;
+     datasource_lock(ds);
+     b = ((ds->type==DATASOURCE_VIRTUAL && 
+	   is_same_file(ds->data.virtual.filename,filename)) ||
+	  ((ds->type==DATASOURCE_SNDFILE &&
+	    is_same_file(ds->data.sndfile.filename,filename))));
+     datasource_unlock(ds);
+     return b;
+}
+
+/* Lets the source use tempname, a copy of its file, and takes over the string */
+static void datasource_set_tempfile(Datasource *ds, gchar *tempname)
+{
+     switch (ds->type) {
+     case DATASOURCE_VIRTUAL:
+	  g_free(ds->data.virtual.filename);
+	  ds->data.virtual.filename = tempname;
+	  ds->type = DATASOURCE_TEMPFILE;
+	  break;
+     case DATASOURCE_SNDFILE:
+	  g_free(ds->data.sndfile.filename);
+	  ds->data.sndfile.filename = tempname;
+	  ds->type = DATASOURCE_SNDFILE_TEMPORARY;
+	  break;
+     default: 
+	  /* Released by another thread in the meantime */
+	  xunlink(tempname);
+	  g_free(tempname);
+	  break;
+     }	  
 }
 
 gboolean datasource_backup_unlink(gchar *filename)
 {
-     GList *l,*q=NULL;
+     GList *l,*all,*q=NULL;
      Datasource *ds;
      gchar *t;
-     guint dirnum=0;
+     guint dirnum;
      gint i;
+     gboolean b=FALSE;
 
-     /* Find out which Datasources actually use the file. */
-     for (l=datasource_list; l!=NULL; l=l->next) {
+     /* Find out which Datasources actually use the file. A floating one may not
+      * be filled in yet by the thread that creates it. */
+     G_LOCK(datasource_list);
+     all = g_list_copy_deep(datasource_list,(GCopyFunc)g_object_ref,NULL);
+     G_UNLOCK(datasource_list);
+     for (l=all; l!=NULL; l=l->next) {
 	  ds = (Datasource *)l->data;
-	  if (datasource_uses_file(ds,filename))
+	  if (!g_object_is_floating(ds) && datasource_uses_file(ds,filename))
 	       q = g_list_append(q,ds);
      }
      
      /* Now iterate through those files. */
-     for (l=q; l!=NULL; l=l->next) {
+     for (l=q; l!=NULL && !b; l=l->next) {
 	  ds = (Datasource *)l->data;
 
 	  /* For the last affected datasource, the file is moved to a
@@ -766,57 +873,36 @@ gboolean datasource_backup_unlink(gchar *filename)
 	   * a file can only happen when the user has opened the same file
 	   * multiple times.
 	   */
+	  i = 2;
 	  if (l->next == NULL) {
 	       /* This loop first tries to move the file to each temporary 
-		* directory. If all directories fail, we copy the file. */
-	       dirnum = 0;
-	       while (1) {
-		    t = get_temp_filename(dirnum);
-		    if (t == NULL) {
-			 dirnum = 0;
-			 t = get_temp_filename(0);
-			 i = xrename(filename,t,TRUE);
-			 break;
-		    }
+		* directory. If all directories fail, we copy the file. The lock
+		* keeps other threads from opening the file under its old name in
+		* the meantime. */
+	       for (dirnum=0; i==2 && (t=get_temp_filename(dirnum))!=NULL; 
+		    dirnum++) {
+		    datasource_lock(ds);
 		    i = xrename(filename,t,FALSE);
-		    if (i!=2) break;
-		    dirnum ++;
-		    g_free(t);
+		    if (i == 0) datasource_set_tempfile(ds,t);
+		    else g_free(t);
+		    datasource_unlock(ds);
 	       } 
-	       if (i) {
-		    g_free(t);
-		    g_list_free(q);
-		    return TRUE;
-	       }		     
-	  } else {
-	       /* Special case: the same file has been opened many times. */
-	       t = get_temp_filename(0);
-	       if (errdlg_copyfile(filename,t)) {
-		    g_free(t);
-		    g_list_free(q);
-		    return TRUE;
-	       }
+	       b = (i == 1);
 	  }
-		    
-	  switch (ds->type) {
-	  case DATASOURCE_VIRTUAL:
-	       g_free(ds->data.virtual.filename);
-	       ds->data.virtual.filename = t;
-	       ds->type = DATASOURCE_TEMPFILE;
-	       break;
-	  case DATASOURCE_SNDFILE:
-	       g_free(ds->data.sndfile.filename);
-	       ds->data.sndfile.filename = t;
-	       ds->type = DATASOURCE_SNDFILE_TEMPORARY;
-	       break;
-	  default: 
-	       g_assert_not_reached(); 
-	       break;
-	  }	  
+	  if (i == 2) {
+	       t = get_temp_filename(0);
+	       b = errdlg_copyfile(filename,t);
+	       if (!b) {
+		    datasource_lock(ds);
+		    datasource_set_tempfile(ds,t);
+		    datasource_unlock(ds);
+	       } else g_free(t);
+	  }
      }
 
      g_list_free(q);
-     return xunlink(filename);
+     g_list_free_full(all,g_object_unref);
+     return b || xunlink(filename);
 }
 
 Datasource *datasource_convert(Datasource *source, Dataformat *new_format)
@@ -891,7 +977,7 @@ static gint datasource_clip_check_fp(Datasource *ds, StatusBar *bar)
 gint datasource_clip_check(Datasource *ds, StatusBar *bar)
 {
      gint i;
-     switch (ds->type) {
+     switch (datasource_kind(ds)) {
      case DATASOURCE_SNDFILE:
      case DATASOURCE_SNDFILE_TEMPORARY:
 	  /* Libsndfile is always used with normalization turned on */

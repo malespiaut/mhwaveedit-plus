@@ -90,6 +90,11 @@ struct _Datasource {
 
      GInitiallyUnowned object;
 
+     /* Protects the fields that can change after the source has been created:
+      * type, opencount, the temporary areas and most of data. Always taken from
+      * a source to the one it refers to. */
+     GRecMutex lock;
+
      gint type;
 
      Dataformat format;
@@ -288,6 +293,10 @@ gboolean datasource_realize(Datasource *ds, int dither_mode);
  */
 
 gboolean datasource_backup_unlink(gchar *filename);
+
+/* Returns ds->type. Another thread can change that field in
+ * datasource_backup_unlink. */
+gint datasource_kind(Datasource *ds);
 
 /* Returns zero if reading the datasource does not cause clipping conversion.
  * and the datasource contains normalized data.

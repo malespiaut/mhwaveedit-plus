@@ -49,11 +49,20 @@ gboolean xunlink(char *filename);
 
 gint xrename(char *oldname, char *newname, gboolean allow_copy);
 
-/* This flag is TRUE by default. If it is FALSE, e_fopen with mode!=EFILE_READ
- * and e_fwrite will not popup error dialog boxes when an error occurs. If an 
- * error other than disk full occurs, a warning message is issued to stderr. */
+/* user_error() may run the main loop, so it must not be called with a lock held.
+ * Between the first two calls, which can be nested, errors in the functions here
+ * and those given to efile_error() are kept, to be shown by the last release. */
 
-extern gboolean report_write_errors;
+void efile_hold_errors(void);
+void efile_release_errors(void);
+void efile_error(gchar *message);
+
+/* Each thread has its own flag. It is TRUE by default. If it is FALSE, e_fopen
+ * with mode!=EFILE_READ and e_fwrite will not popup error dialog boxes when an
+ * error occurs. If an error other than disk full occurs, a warning message is
+ * issued to stderr. */
+
+extern _Thread_local gboolean report_write_errors;
 
 int xopen(char *filename, int flags, int mode);
 

@@ -31,6 +31,10 @@
 #include "inifile.h"
 #include "gettext.h"
 
+/* Protects settings and settings_changed. Taken after the lock in tempfile.c. */
+G_LOCK_DEFINE_STATIC(settings);
+/* The values are interned, so that they stay valid when another thread changes
+ * the setting */
 static GHashTable *settings;
 static gchar *ininame;
 static gboolean settings_changed = FALSE;
@@ -64,7 +68,7 @@ void inifile_init(void)
      gchar *c,*d,*namestart,*nameend,*valuestart;
      size_t s = 0;
      int x;
-     settings = g_hash_table_new(g_str_hash,g_str_equal);
+     settings = g_hash_table_new_full(g_str_hash,g_str_equal,g_free,NULL);
      c = g_strjoin(NULL,get_home_directory(),"/.mhwaveedit",NULL);
      mkdir(c,CONFDIR_PERMISSION);
      g_free(c);
@@ -110,7 +114,9 @@ void inifile_init(void)
 	       d = g_strcompress(valuestart);
 	  } else
 	       d = g_strdup(valuestart);
-	  g_hash_table_insert(settings,g_strdup(namestart),d);
+	  g_hash_table_insert(settings,g_strdup(namestart),
+			      (gchar *)g_intern_string(d));
+	  g_free(d);
      }
      read_failed = (x < 0);
      e_fclose(f);
@@ -120,7 +126,9 @@ void inifile_init(void)
 gchar *inifile_get(gchar *setting, gchar *defaultValue)
 {
      gchar *c;
+     G_LOCK(settings);
      c = g_hash_table_lookup(settings, setting);
+     G_UNLOCK(settings);
      if (c == NULL) return defaultValue;
      return c;
 }
@@ -186,25 +194,19 @@ gboolean inifile_get_gboolean(gchar *setting, gboolean defaultValue)
 gboolean inifile_set(gchar *setting, gchar *value)
 {
      gboolean b;
-     gpointer c,d;
 
-     b = g_hash_table_lookup_extended(settings,setting,&c,&d);
-     if (!b && value == NULL) return FALSE;
-     if (b && value != NULL && !strcmp(d,value)) return FALSE;     
-
-     /* printf("key: '%s', from: '%s', to: '%s'\n",setting,b?d:"(none)",value);
-      */
-
+     G_LOCK(settings);
+     b = (g_strcmp0(g_hash_table_lookup(settings,setting),value) != 0);
      if (b) {
-	  g_hash_table_remove(settings,c);
-	  g_free(c);
-	  g_free(d);
+	  if (value != NULL)
+	       g_hash_table_replace(settings,g_strdup(setting),
+				    (gchar *)g_intern_string(value));
+	  else
+	       g_hash_table_remove(settings,setting);
+	  settings_changed = TRUE;
      }
-
-     if (value != NULL)
-	  g_hash_table_insert(settings,g_strdup(setting),g_strdup(value));
-     settings_changed = TRUE;
-     return TRUE;
+     G_UNLOCK(settings);
+     return b;
 }
 
 gboolean inifile_set_guint32(gchar *setting, guint32 value)
@@ -336,6 +338,7 @@ void inifile_save(void)
 {
      gchar *filename,*c;
      GString *s;
+     gboolean changed;
 
      if (read_failed) {
 	  c = g_strdup_printf(_("The settings were not saved, because "
@@ -353,23 +356,24 @@ void inifile_save(void)
 	  "# settings are saved.\n"
 	  "# Remove this file to restore default settings.\n"
 	  "\n");
+     G_LOCK(settings);
      g_hash_table_foreach(settings,(GHFunc)do_save_setting,s);
+     changed = settings_changed;
+     settings_changed = FALSE;
+     G_UNLOCK(settings);
      filename = follow_links(ininame);
-     if (!save_file(filename,s)) settings_changed = FALSE;
+     if (save_file(filename,s) && changed) {
+	  G_LOCK(settings);
+	  settings_changed = TRUE;
+	  G_UNLOCK(settings);
+     }
      g_free(filename);
      g_string_free(s,TRUE);
-}
-
-static void do_quit(gchar *setting, gchar *value)
-{
-     g_free(setting);
-     g_free(value);
 }
 
 void inifile_quit(void)
 {
      if (settings_changed) inifile_save();
-     g_hash_table_foreach(settings,(GHFunc)do_quit,NULL);
      g_hash_table_destroy(settings);
      g_free(ininame);
 }

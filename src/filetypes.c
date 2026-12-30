@@ -136,7 +136,8 @@ static void setup_types(void)
      gboolean lossy;
      gchar buf[32];
 #endif
-     if (file_types) return;
+     static gsize done = 0;
+     if (!g_once_init_enter(&done)) return;
      register_file_type(_("Microsoft WAV format"), ".wav", FALSE, wav_check, 
 			wav_load, wav_save, 0);
 #if defined(HAVE_LIBSNDFILE)
@@ -175,6 +176,7 @@ static void setup_types(void)
 				   raw_load, raw_save, 0);
      mplayer_type = register_file_type(_("Open with MPlayer"), NULL,TRUE,NULL,
 				       try_mplayer, NULL, 0);
+     g_once_init_leave(&done,1);
 }
 
 guint fileformat_count(void)
@@ -823,7 +825,8 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
      }
      if (!pad && dp != NULL && chunk->parts->next == NULL &&
 	 dp->position == 0 && dp->length == ds->length && 
-	 (ds->type == DATASOURCE_TEMPFILE) && ds->data.virtual.can_link &&
+	 (datasource_kind(ds) == DATASOURCE_TEMPFILE) && 
+	 ds->data.virtual.can_link &&
 	 (ds->data.virtual.offset == 44 || 
 	  (ieee_le_compatible && ds->data.virtual.offset == 58)) && 
 	 wav_check(ds->data.virtual.filename) &&

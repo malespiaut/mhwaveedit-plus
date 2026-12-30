@@ -651,7 +651,7 @@ static void repeat_set_outrate(gpointer convdata, guint32 outrate)
 
 static void register_drivers(void)
 {
-     static int already_run = 0;
+     static gsize done = 0;
      struct driver_data *d,d2;
 #ifdef HAVE_LIBSAMPLERATE
      const char *c;
@@ -659,8 +659,7 @@ static void register_drivers(void)
      c = NULL; 
      i = 0;
 #endif
-     if (already_run) return;
-     already_run++;
+     if (!g_once_init_enter(&done)) return;
 
 #ifdef HAVE_LIBSAMPLERATE
 
@@ -729,6 +728,7 @@ static void register_drivers(void)
      realtime_drivers = g_list_append(realtime_drivers,d);
 
      repeat_driver = d;
+     g_once_init_leave(&done,1);
 }
 
 int rateconv_driver_count(gboolean realtime)
@@ -777,6 +777,7 @@ gboolean rateconv_prefers_float(const gchar *driver_id)
 {
      GList *l;
      struct driver_data *d;
+     register_drivers();
      for (l=drivers; l!=NULL; l=l->next) {
 	  d = (struct driver_data *)l->data;
 	  if (!strcmp(d->id,driver_id))

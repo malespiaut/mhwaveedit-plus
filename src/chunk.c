@@ -43,11 +43,16 @@ gboolean chunk_filter_use_floating_tempfiles;
 
 G_DEFINE_TYPE(Chunk,chunk,G_TYPE_INITIALLY_UNOWNED)
 
+G_LOCK_DEFINE_STATIC(chunks);
 static GList *chunks = NULL;
 
 guint chunk_alive_count(void)
 {
-     return g_list_length ( chunks );
+     guint i;
+     G_LOCK(chunks);
+     i = g_list_length ( chunks );
+     G_UNLOCK(chunks);
+     return i;
 }
 
 static void chunk_dispose(GObject *object)
@@ -68,7 +73,9 @@ static void chunk_dispose(GObject *object)
      }
      c->parts = NULL;
      G_OBJECT_CLASS(chunk_parent_class)->dispose(object);
+     G_LOCK(chunks);
      chunks = g_list_remove ( chunks, object );
+     G_UNLOCK(chunks);
 }
 
 static void chunk_class_init(ChunkClass *klass)
@@ -90,7 +97,9 @@ static void chunk_init(Chunk *object)
      object->length=0;
      object->size=0;
      object->parts = 0;
+     G_LOCK(chunks);
      chunks = g_list_append( chunks, object );
+     G_UNLOCK(chunks);
 }
 
 static Chunk *chunk_new(void)
@@ -117,11 +126,12 @@ static void chunk_calc_length(Chunk *c)
      c->size = len*c->format.samplebytes;
 }
 
-static rateconv *conv;
-static const gchar *conv_driver;
-static guint32 conv_outrate;
-static int conv_dither_mode;
-static StatusBar *conv_bar;
+/* The variables of the callbacks belong to the thread that runs them */
+static _Thread_local rateconv *conv;
+static _Thread_local const gchar *conv_driver;
+static _Thread_local guint32 conv_outrate;
+static _Thread_local int conv_dither_mode;
+static _Thread_local StatusBar *conv_bar;
 
 static gboolean chunk_convert_samplerate_proc(void *in, guint sample_size,
 					      chunk_writeout_func out_func,
@@ -339,7 +349,7 @@ static gboolean has_fake_pcm(Chunk *c)
      DataPart *part;
      for (l=c->parts; l!=NULL; l=l->next) {
 	  part = (DataPart *)(l->data);
-	  if (part->ds->type == DATASOURCE_CONVERT) return TRUE;
+	  if (datasource_kind(part->ds) == DATASOURCE_CONVERT) return TRUE;
      }
      return FALSE;
 }
@@ -1013,7 +1023,7 @@ Chunk *chunk_sandwich(Chunk *c1, Chunk *c2,
 }
 
 
-static struct {
+static _Thread_local struct {
      sample_t *buf;
      int bufsize;
      /* (outchannels x (inchannels+1))-matrix */
@@ -1114,7 +1124,9 @@ Chunk *chunk_remap_channels(Chunk *chunk, int channels_out, gboolean *map,
 
 void chunk_foreach(GFunc func, gpointer user_data)
 {
+     G_LOCK(chunks);
      g_list_foreach(chunks,func,user_data);
+     G_UNLOCK(chunks);
 }
 
 Chunk *chunk_new_from_datasource(Datasource *ds)
@@ -1150,7 +1162,7 @@ ChunkHandle *chunk_open(Chunk *chunk)
 	       return NULL;
 	  }
      }
-     chunk->opencount ++;
+     g_atomic_int_inc(&chunk->opencount);
      return chunk;     
 }
 
@@ -1158,12 +1170,12 @@ void chunk_close(ChunkHandle *handle)
 {
      GList *l;
      DataPart *dp;
-     g_assert(handle->opencount > 0);
+     g_assert(g_atomic_int_get(&handle->opencount) > 0);
      for (l=handle->parts;l!=NULL;l=l->next) {
 	  dp = (DataPart *)l->data;
 	  datasource_close(dp->ds);
      }
-     handle->opencount --;     	  
+     g_atomic_int_add(&handle->opencount,-1);
 }
 
 gboolean chunk_read(ChunkHandle *handle, off_t sampleno, void *buffer,
@@ -1470,7 +1482,7 @@ Chunk *chunk_clone_df(Chunk *chunk, Dataformat *format)
 }
 
 
-static sample_t chunk_peak_level_max,chunk_peak_level_limit;
+static _Thread_local sample_t chunk_peak_level_max,chunk_peak_level_limit;
 
 static gboolean chunk_peak_level_proc(void *sample, gint sample_size, 
 				      Chunk *chunk)
@@ -1497,9 +1509,9 @@ sample_t chunk_peak_level(Chunk *c, StatusBar *bar)
 
 /* BEGIN zero-crossing search added by Forest Bond */
 
-static off_t chunk_zero_crossing_seen_samples;
-static gboolean chunk_zero_crossing_found;
-static sample_t *chunk_zero_crossing_saved_sample = NULL;
+static _Thread_local off_t chunk_zero_crossing_seen_samples;
+static _Thread_local gboolean chunk_zero_crossing_found;
+static _Thread_local sample_t *chunk_zero_crossing_saved_sample = NULL;
 
 static gboolean chunk_signal_crossed_zero(sample_t prev, sample_t current)
 {
@@ -1633,7 +1645,7 @@ off_t chunk_zero_crossing_all_reverse(Chunk *c, StatusBar *bar,off_t samplepos)
 
 /* END zero-crossing search */
 
-static sample_t chunk_amplify_factor;
+static _Thread_local sample_t chunk_amplify_factor;
 
 static gboolean chunk_amplify_proc(void *in, guint sample_size,
 				   chunk_writeout_func out_func,
@@ -1661,8 +1673,8 @@ Chunk *chunk_amplify(Chunk *c, sample_t factor, int dither_mode,
      return r;
 }
 
-static sample_t ramp_start,ramp_diff;
-static off_t samples_done,samples_total;
+static _Thread_local sample_t ramp_start,ramp_diff;
+static _Thread_local off_t samples_done,samples_total;
 
 static gboolean volume_ramp_proc(void *in, guint sample_size,
 				 chunk_writeout_func out_func,
