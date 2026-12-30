@@ -284,6 +284,7 @@ static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
      GtkWidget *w;
      ed = g_object_new(effect_dialog_get_type(),NULL);
      w = gtk_label_new(_("This effect could not be loaded."));
+     gtk_widget_set_hexpand(w,TRUE);
      gtk_container_add(ed->input_area,w);
      gtk_widget_show(w);
      return ed;
@@ -746,17 +747,18 @@ static void effect_browser_init(EffectBrowser *eb)
      b124 = gtk_button_new_from_stock(GTK_STOCK_GOTO_BOTTOM);
      g_signal_connect(b124,"clicked",G_CALLBACK(bottom_click),eb);
 
-     b12 = gtk_hbox_new(FALSE,5);
+     b12 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
      gtk_box_pack_start(GTK_BOX(b12),b121,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b122,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b123,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b124,FALSE,FALSE,0);
 
-     b1 = gtk_vbox_new(FALSE,5);
-     gtk_box_pack_start(GTK_BOX(b1),b11,TRUE,TRUE,0);
+     b1 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+     gtk_widget_set_vexpand(b11,TRUE);
+     gtk_box_pack_start(GTK_BOX(b1),b11,FALSE,TRUE,0);
      gtk_box_pack_start(GTK_BOX(b1),b12,FALSE,FALSE,0);
 
-     b21w = gtk_alignment_new(0.5,0.5,1.0,1.0);
+     b21w = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      eb->dialog_container = GTK_CONTAINER(b21w);
      
      b21 = gtk_scrolled_window_new(NULL,NULL);
@@ -764,9 +766,9 @@ static void effect_browser_init(EffectBrowser *eb)
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
      gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(b21),b21w);
   
-     b22 = gtk_hseparator_new();
+     b22 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
 
-     b23 = gtk_hbox_new(FALSE,3);
+     b23 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      eb->mw_list_box = GTK_BOX(b23);
 
      b24 = gtk_check_button_new_with_label(_("Close dialog after applying "
@@ -781,19 +783,19 @@ static void effect_browser_init(EffectBrowser *eb)
      g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
 			      eb);
 
-     b25 = gtk_hbutton_box_new();
-     gtk_button_box_set_layout(GTK_BUTTON_BOX(b25),GTK_BUTTONBOX_END);
-     gtk_box_pack_start(GTK_BOX(b25),b251,FALSE,TRUE,3);
-     gtk_box_pack_start(GTK_BOX(b25),b252,FALSE,TRUE,3);
+     b25 = button_row_new();
+     gtk_box_pack_start(GTK_BOX(b25),b251,FALSE,FALSE,0);
+     gtk_box_pack_start(GTK_BOX(b25),b252,FALSE,FALSE,0);
 
-     b2 = gtk_vbox_new(FALSE,5);     
-     gtk_box_pack_start(GTK_BOX(b2),b21,TRUE,TRUE,0);
+     b2 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+     gtk_widget_set_vexpand(b21,TRUE);
+     gtk_box_pack_start(GTK_BOX(b2),b21,FALSE,TRUE,0);
      gtk_box_pack_end(GTK_BOX(b2),b25,FALSE,FALSE,0);
      gtk_box_pack_end(GTK_BOX(b2),b24,FALSE,FALSE,0);
-     gtk_box_pack_end(GTK_BOX(b2),b23,FALSE,TRUE,0);
-     gtk_box_pack_end(GTK_BOX(b2),b22,FALSE,TRUE,0);
+     gtk_box_pack_end(GTK_BOX(b2),b23,FALSE,FALSE,0);
+     gtk_box_pack_end(GTK_BOX(b2),b22,FALSE,FALSE,0);
 
-     b = gtk_hpaned_new();
+     b = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
      /* A pane that is smaller than its contents is cut off, and geom_push would
       * save the size of the contents */
      gtk_paned_pack1(GTK_PANED(b),b1,FALSE,FALSE);
@@ -818,7 +820,7 @@ static void effect_browser_init(EffectBrowser *eb)
 	       g_free(c);
 	  }
      }
-     gtk_container_set_border_width(GTK_CONTAINER(eb),5);
+     set_margins(b,5,5);
      gtk_container_add(GTK_CONTAINER(eb),b);
      gtk_widget_set_can_default(b251,TRUE);
      gtk_widget_grab_default(GTK_WIDGET(b251));
@@ -841,7 +843,8 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
 		      G_CALLBACK(effect_browser_select),eb);
 
      w = document_list_new(doc);
-     gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,TRUE,TRUE,0);
+     gtk_widget_set_hexpand(w,TRUE);
+     gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,FALSE,TRUE,0);
      gtk_widget_show(w);
      eb->dl = DOCUMENT_LIST(w);
      w = gtk_label_new(_("Apply to: "));
