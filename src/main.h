@@ -66,9 +66,10 @@ void set_source_color(cairo_t *cr, enum Color c);
 void set_custom_colors(GdkRGBA *c);
 void save_colors(void);
 
-/* Parse a geometry string in the form  x_y_w_h */
+/* Parse a geometry string in the form  x_y_w_h. Only the size is used, GTK 4 
+ * doesn't know the position. */
 gboolean parse_geom(gchar *str, GtkAllocation *result);
-/* Get a geometry string from a window (it must be realized) */
+/* Get a geometry string from a window */
 gchar *get_geom(GtkWindow *window);
 
 /* Geometry stack functions */

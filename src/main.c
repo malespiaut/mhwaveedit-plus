@@ -208,7 +208,7 @@ int main(int argc, char **argv)
      }
 
      /* Setup GTK */
-     gtk_init(&argc,&argv);
+     gtk_init();
 
      /* Check for options. */
      for (i=1; i<argc; i++) {
@@ -421,7 +421,6 @@ GtkWidget *button_row_new(void)
 }
 
 struct geometry_stack_item {
-     gint x,y;
      gint width, height;
      gchar *extra;
 };
@@ -430,9 +429,10 @@ static gboolean parse_geom_x(gchar *str, struct geometry_stack_item *result)
 {
      struct geometry_stack_item a;
      gchar *d,*e;
-     a.x = strtoul(str,&d,10);
+     /* GTK 4 can't set the position */
+     strtoul(str,&d,10);
      if (*d != '_') return TRUE;
-     a.y = strtoul(d+1,&d,10);
+     strtoul(d+1,&d,10);
      if (*d != '_') return TRUE;
      a.width = strtoul(d+1,&d,10);
      if (*d != '_') return TRUE;
@@ -452,8 +452,6 @@ gboolean parse_geom(gchar *str, GtkAllocation *result)
      struct geometry_stack_item item;
      if (parse_geom_x(str,&item)) return TRUE;
      if (item.extra) g_free(item.extra);
-     result->x = item.x;
-     result->y = item.y;
      result->width = item.width;
      result->height = item.height;
      return FALSE;
@@ -462,13 +460,12 @@ gboolean parse_geom(gchar *str, GtkAllocation *result)
 
 static gchar *get_geom_x(GtkWindow *window, gchar *extra)
 {
-     gint x,y,width,height;
-     gtk_window_get_position(window,&x,&y);
-     gtk_window_get_size(window,&width,&height);
+     gint width,height;
+     gtk_window_get_default_size(window,&width,&height);
      if (extra == NULL)
-	  return g_strdup_printf("%d_%d_%d_%d",x,y,width,height);
+	  return g_strdup_printf("0_0_%d_%d",width,height);
      else
-	  return g_strdup_printf("%d_%d_%d_%d_%s",x,y,width,height,extra);
+	  return g_strdup_printf("0_0_%d_%d_%s",width,height,extra);
 }
 
 gchar *get_geom(GtkWindow *window)
@@ -510,11 +507,11 @@ static void stack_proc(gpointer data, gpointer user_data)
      gchar **c = (gchar **)user_data;
      gchar *d;
      if (all->extra)
-	  d = g_strdup_printf("%s%s%d_%d_%d_%d_%s",(*c)?(*c):"",(*c)?"|":"",
-			      all->x,all->y,all->width,all->height,all->extra);
+	  d = g_strdup_printf("%s%s0_0_%d_%d_%s",(*c)?(*c):"",(*c)?"|":"",
+			      all->width,all->height,all->extra);
      else
-	  d = g_strdup_printf("%s%s%d_%d_%d_%d",(*c)?(*c):"",(*c)?"|":"",
-			      all->x,all->y,all->width,all->height);
+	  d = g_strdup_printf("%s%s0_0_%d_%d",(*c)?(*c):"",(*c)?"|":"",
+			      all->width,all->height);
      g_free(*c);
      *c = d;
 }
@@ -537,16 +534,13 @@ gboolean geometry_stack_pop(GSList **stackp, gchar **extra, GtkWindow *wnd)
      ap = (struct geometry_stack_item *)((*stackp)->data);
      *stackp = g_slist_remove(*stackp,ap);
 
-     if (ap->x < -4000 || ap->x > 4000 || ap->y < -4000 || ap->y > 4000 ||
-	 ap->width > 4000 || ap->height > 4000) {
+     if (ap->width > 4000 || ap->height > 4000) {
 	  fputs(_("Ignoring extreme old window size/position values\n"),stderr);
 	  g_free(ap->extra);
 	  g_free(ap);
 	  return geometry_stack_pop(stackp,extra,wnd);
      }
      gtk_window_set_default_size(GTK_WINDOW(wnd),ap->width,ap->height);
-     /* Negative positions are left to the window manager */
-     if (ap->x >= 0 && ap->y >= 0) gtk_window_move(wnd,ap->x,ap->y);
      if (extra) *extra = ap->extra;
      g_free(ap);
 
@@ -557,8 +551,7 @@ void geometry_stack_push(GtkWindow *w, gchar *extra, GSList **stackp)
 {
      struct geometry_stack_item *all;
      all = g_malloc(sizeof(*all));
-     gtk_window_get_position(w,&all->x,&all->y);
-     gtk_window_get_size(w,&all->width,&all->height);
+     gtk_window_get_default_size(w,&all->width,&all->height);
      if (extra) all->extra = g_strdup(extra);
      else all->extra = NULL;
      *stackp = g_slist_prepend(*stackp,all);
