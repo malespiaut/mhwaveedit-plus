@@ -178,7 +178,7 @@ GtkWidget *intbox_create_scale(Intbox *box, long minval, long maxval)
 			   G_CALLBACK(intbox_adj_changed),box);
 	  gtk_adjustment_set_value(box->adj,box->val);
      }
-     w = gtk_hscale_new(box->adj);
+     w = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL,box->adj);
      gtk_scale_set_digits(GTK_SCALE(w),0);
      /* The size of a hidden widget is 0 */
      gtk_widget_show(w);
