@@ -128,9 +128,9 @@ sound, and they use a temporary home directory.
 
 um.h adds functions for getting simple input to the messages in coreui.h.
 
-rateest.h contains code for estimating the true playback sample rate and 
-detect underruns by studying the time and size of writes to the sound 
-driver.
+rateest.h calculates how much of the audio sent to the sound driver has been
+heard, using the clock and what the driver says is still waiting
+(output_delay in sound.h).
 
 ringbuf.h contains a lock-free ring buffer implementation.
 

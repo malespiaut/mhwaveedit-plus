@@ -74,6 +74,7 @@ struct sound_driver {
      guint (*output_play)(gchar *buffer, guint bufsize);
      gboolean (*output_stop)(gboolean);
      void (*output_clear_buffers)(void);
+     off_t (*output_delay)(void); /* NULL if not known */
      gboolean (*output_suggest_format)(Dataformat *format, Dataformat *result);
      gboolean (*driver_needs_polling)(void);
 
@@ -92,7 +93,7 @@ static struct sound_driver drivers[] = {
      { "ALSA", "alsa", alsa_show_preferences, alsa_init, alsa_quit, 
        alsa_output_select_format,
        alsa_output_want_data, alsa_output_play, alsa_output_stop, 
-       alsa_output_clear_buffers,NULL,alsa_needs_polling,
+       alsa_output_clear_buffers,NULL,NULL,alsa_needs_polling,
        input_supported_true,  
        alsa_input_select_format, alsa_input_store, alsa_input_stop,
        /* No stop hint: snd_pcm_drain() never returns with the pulse plugin,
@@ -104,7 +105,8 @@ static struct sound_driver drivers[] = {
      { "JACK", "jack", mhjack_preferences, mhjack_init, mhjack_quit, 
        mhjack_output_select_format,
        mhjack_output_want_data, mhjack_output_play, mhjack_output_stop, 
-       mhjack_clear_buffers, mhjack_output_suggest_format,NULL,
+       mhjack_clear_buffers, NULL,
+       mhjack_output_suggest_format,NULL,
        mhjack_input_supported_formats,  
        mhjack_input_select_format, mhjack_input_store, mhjack_input_stop,
        mhjack_input_stop, mhjack_get_xrun_count },
@@ -114,7 +116,8 @@ static struct sound_driver drivers[] = {
 
      { "PulseAudio", "pulse", pulse_preferences, pulse_init, pulse_quit,
        pulse_output_select_format, pulse_output_want_data, pulse_output_play,
-       pulse_output_stop, pulse_output_clear_buffers, NULL, 
+       pulse_output_stop, pulse_output_clear_buffers,
+       NULL, NULL,
        pulse_needs_polling, 
        pulse_input_supported_formats,
        pulse_input_select_format,pulse_input_store,pulse_input_stop,NULL,
@@ -126,7 +129,7 @@ static struct sound_driver drivers[] = {
      { N_("Dummy (no sound)"), "dummy", NULL, dummy_init, dummy_quit,
        dummy_output_select_format, 
        dummy_output_want_data, dummy_output_play, dummy_output_stop,
-       dummy_output_clear_buffers, NULL, NULL,
+       dummy_output_clear_buffers, dummy_output_delay, NULL, NULL,
        dummy_input_supported_formats,
        dummy_input_select_format, dummy_input_store, dummy_input_stop }
 
@@ -495,6 +498,15 @@ void input_store(Ringbuf *buffer)
 void output_clear_buffers(void)
 {
      drivers[current_driver].output_clear_buffers();
+}
+
+off_t output_delay(void)
+{
+     /* The driver can't answer once output_stop has been called */
+     if (output_ready_func == NULL ||
+	 drivers[current_driver].output_delay == NULL)
+	  return -1;
+     return drivers[current_driver].output_delay();
 }
 
 void input_stop_hint(void)

@@ -437,12 +437,7 @@ static off_t rebase_realpos(off_t frames_played)
      return rp;
 }
 
-/* This function calculates at what sample the listener is.
- * Since for most drivers the amount of buffering is unknown, I use clock time
- * to find out where we should be. After some time has passed, we should be
- * able to estimate the buffer amount by comparing the "clock" position and
- * the buffer position. Also, we check for overruns by checking for 
- * unreasonable values */
+/* This function calculates at what sample the listener is. */
 off_t player_get_real_pos(void)
 {
      off_t o;
@@ -499,7 +494,7 @@ void player_set_buffer_pos(off_t pos)
      }
      curpos = pos;
      output_clear_buffers();
-     rateest_init(rateest_real_samplerate());
+     rateest_reset();
      oldspeed_samples = 0;
      realpos_offset = pos;
      wrapped = 0;
@@ -595,6 +590,8 @@ static void player_stop_main(gboolean read_stoppos)
      gboolean b;
      if (ch == NULL) return;
      chunk_close(ch);
+     /* The driver can't be asked once it has stopped */
+     rateest_frames_played();
      b = output_stop(FALSE);
      if (read_stoppos)
 	  realpos_atstop = get_realpos_main(b ? rateest_frames_written() : 
@@ -650,8 +647,8 @@ void player_set_speed(gfloat s)
 	  /* Low latency version - just change the converter */
 	  
 	  rateconv_set_outrate(varispeed_conv,converter_outrate(&(ch->format)));
-	  rateest_init(rateest_real_samplerate());
-	  rateest_prelog_data(wr-pl);
+	  rateest_reset();
+	  rateest_log_data(wr-pl);
 
 	  /* The driver hasn't taken this yet, but it has the old speed too */
 	  wr += (player_bufsize-player_bufpos)/ch->format.samplebytes;
@@ -679,7 +676,7 @@ void player_set_speed(gfloat s)
 	  /* High latency version - clears buffers, restarts converter */
 	  output_clear_buffers();
 	  curpos = rp;
-	  rateest_init(rateest_real_samplerate());
+	  rateest_reset();
 	  realpos_offset = curpos;
 	  wrapped = 0;
 	  oldspeed_samples = 0;

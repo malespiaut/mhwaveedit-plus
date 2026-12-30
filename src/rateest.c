@@ -22,113 +22,117 @@
 #include <config.h>
 
 #include "rateest.h"
+#include "sound.h"
 
-#define BIN_SEC 0.25
-#define BIN_USEC 250000
-#define BIN_SEC_DIV 4
-
-#define LOW_RATIO_THRESHOLD 0.7
-#define HIGH_RATIO_THRESHOLD 1.3
-
-/* The best previous estimate we got so far */
-static off_t best_written, best_played;
-static gfloat best_seconds;
-static gfloat best_discarded_seconds;
+static guint samplerate;
 
 /* Total number of frames logged */
 static off_t total_written_frames;
 
-/* The value of total_written_frames when the current_* variables were reset */
-static off_t current_checkpoint;
-/* Time current checkpoint was taken. Also time of last underrun */
-static gint64 current_checkpoint_time;
+/* The position is the clock, in frames from start_time, plus offset */
+static gint64 start_time;
+static off_t offset;
 
-/* The current estimation we're building up */
-/* Number of frames written for all time intervals that had "normal" usage */
-static off_t current_played_frames;
-static gfloat current_played_seconds;
-/* Number of seconds that were discarded because of too high usage */
-static gfloat current_discarded_seconds;
-
-/* Last time period # */
-static gboolean is_first_period = TRUE;
-static long last_log_period;
-/* Amount of data played during this time period */
-static off_t current_period_frames;
+/* The lowest and highest offset according to the driver, in this and the last
+ * period of WINDOW_USEC. Many drivers take data in blocks, and their answers
+ * then differ by up to one block. */
+#define WINDOW_USEC G_USEC_PER_SEC
+static gboolean have_answer;
+static gint64 window_time;
+static off_t lowest[2],highest[2];
+/* The largest block since the last reset. PipeWire's answers can stay wrong by
+ * this much after its block size has changed. */
+static off_t block;
+/* The lowest offset in this and the last period of STEP_USEC. We can see a block
+ * as several smaller steps if the driver takes it while we are writing. */
+#define STEP_USEC (G_USEC_PER_SEC/100)
+static gint64 recent_time;
+static off_t recent[2];
+/* The offset before the last interruption */
+static off_t old_offset;
 
 /* Last value returned by rateest_frames_played */
 static off_t last_frames_played_value;
 
 
-static long calc_current_period(void)
+void rateest_init(guint output_samplerate)
 {
-     return g_get_monotonic_time()/BIN_USEC;
+     samplerate = output_samplerate;
+     rateest_reset();
 }
 
-void rateest_init(guint expected_samplerate)
+void rateest_reset(void)
 {
-     best_written = best_played = (gfloat)expected_samplerate;
-     best_seconds = 1.0;
      total_written_frames = 0;
-     current_checkpoint = 0;
-     current_checkpoint_time = g_get_monotonic_time();
-     current_played_frames = 0;
-     current_played_seconds = 0;
-     last_log_period = calc_current_period();
-     is_first_period = TRUE;
-     current_period_frames = 0;
+     start_time = g_get_monotonic_time();
+     offset = 0;
+     have_answer = FALSE;
+     block = 0;
+     old_offset = 0;
      last_frames_played_value = 0;     
+}
+
+/* Calculate the position when no more than max frames can have been heard */
+static off_t calc_position(off_t max)
+{
+     gint64 t;
+     off_t clock,delay,o,low,high;
+     t = g_get_monotonic_time();
+     clock = (t-start_time) * samplerate / G_USEC_PER_SEC;
+     if (clock+offset > max) {
+	  /* The driver has run out of data and is silent now */
+	  offset = max-clock;
+	  have_answer = FALSE;
+     }
+     delay = output_delay();
+     if (delay < 0 || delay > total_written_frames) return clock+offset;
+
+     o = MIN(total_written_frames-delay,max) - clock;
+     low = MIN(lowest[0],lowest[1]);
+     high = MAX(highest[0],highest[1]);
+     if (have_answer && o > high+samplerate/4) {
+	  /* The last answers were too old, so forget them */
+	  offset = CLAMP(old_offset,o,o+block);
+	  have_answer = FALSE;
+     } else if (!have_answer || o < low-(high-low)-samplerate/20) {
+	  /* This is the first answer, or the sound has been interrupted, for
+	   * example with the whole program */
+	  old_offset = offset;
+	  offset = o;
+	  have_answer = FALSE;
+     }
+     if (!have_answer) {
+	  lowest[0] = lowest[1] = recent[0] = recent[1] = o;
+	  highest[0] = highest[1] = offset;
+	  window_time = recent_time = t;
+	  have_answer = TRUE;
+     } else if (t-window_time > WINDOW_USEC) {
+	  lowest[1] = lowest[0];
+	  highest[1] = highest[0];
+	  lowest[0] = highest[0] = o;
+	  window_time = t;
+     }
+     lowest[0] = MIN(lowest[0],o);
+     highest[0] = MAX(highest[0],o);
+     if (t-recent_time > STEP_USEC) {
+	  recent[1] = recent[0];
+	  recent[0] = o;
+	  recent_time = t;
+     }
+     recent[0] = MIN(recent[0],o);
+     block = MAX(block,o-MIN(recent[0],recent[1]));
+     /* Within the last block, the clock is better than the driver */
+     high = MAX(highest[0],highest[1]);
+     offset = CLAMP(offset,high-block,high);
+     return clock+offset;
 }
 
 void rateest_log_data(guint frames)
 {
-     long l;
-     gfloat ratio;
-
-     l = calc_current_period();
-     if (l != last_log_period) {
-
-	  ratio = ((gfloat)(current_period_frames * BIN_SEC_DIV)) /
-	       (best_played / best_seconds);
-	  /* printf("Period finished: frames=%d, ratio=%f\n",
-	     (int)current_period_frames,ratio); */
-
-	  /* Ignore the first period, since it has unknown length */
-	  if (is_first_period) {
-	       current_discarded_seconds += current_period_frames / 
-		    rateest_real_samplerate();
-	  } else if (l < last_log_period || (l-last_log_period > 1) || 
-		     ratio < LOW_RATIO_THRESHOLD) {
-	       /* Store the current estimate as the best if it is */
-	       if (current_played_seconds > best_seconds) {
-		    best_written = (gfloat)(total_written_frames-
-					    current_checkpoint);
-		    best_played = current_played_frames;
-		    best_seconds = current_played_seconds;
-		    best_discarded_seconds = current_discarded_seconds;
-	       }
-	       current_checkpoint = total_written_frames;
-	       current_checkpoint_time = g_get_monotonic_time();
-	       current_played_frames = 0;
-	       current_played_seconds = 0.0;
-	       current_discarded_seconds = 0.0;
-	  } else if (ratio < HIGH_RATIO_THRESHOLD) {
-	       /* Add this period to the current estimation */
-	       current_played_frames += current_period_frames;
-	       current_played_seconds += BIN_SEC;
-	  } else
-	       current_discarded_seconds += BIN_SEC;
-	  current_period_frames = 0;
-	  last_log_period = l;
-     }
-
-     current_period_frames += frames;
+     off_t old = total_written_frames;
      total_written_frames += frames;
-}
-
-void rateest_prelog_data(guint frames)
-{
-     total_written_frames += frames;
+     /* If all the old data has been heard, the new data starts now */
+     calc_position(old);
 }
 
 off_t rateest_frames_written(void)
@@ -136,41 +140,9 @@ off_t rateest_frames_written(void)
      return total_written_frames;
 }
 
-gfloat rateest_real_samplerate(void)
-{
-     if (best_seconds > current_played_seconds)
-	  return ((gfloat)best_played)/best_seconds;
-     else
-	  return ((gfloat)current_played_frames)/current_played_seconds;
-}
-
 off_t rateest_frames_played(void)
 {
-     gint64 t;
-     gfloat f,sr;
-     off_t o,lat;
-     /* First, use clock time, checkpoint time and estimated sample
-      * rate to calculate position. 
-      * If the clock seems broken, use written frames and estimated latency. */
-     t = g_get_monotonic_time() - current_checkpoint_time;
-     sr = rateest_real_samplerate();
-     if (t >= 0) {
-	  f = t * 0.000001;
-	  f *= sr;
-	  /* printf("f: %f, sr: %f\n",f,sr); */
-	  o = current_checkpoint + (off_t)f;
-	  /* printf("First guess: %d, total_written: %d\n",(int)o,
-	     (int)total_written_frames); */
-	  if (o>total_written_frames) o=total_written_frames;
-     }
-     if (t<0) {	  
-	  if (best_seconds > current_played_seconds)
-	       lat = best_written - (best_seconds + best_discarded_seconds)*sr;
-	  else
-	       lat = (total_written_frames - current_checkpoint) - 
-		    (current_played_seconds + current_discarded_seconds)*sr;
-	  o = total_written_frames - lat;	  
-     }
-     if (o > last_frames_played_value) last_frames_played_value = o;
+     off_t o = calc_position(total_written_frames);
+     last_frames_played_value = MAX(o,last_frames_played_value);
      return last_frames_played_value;
 }
