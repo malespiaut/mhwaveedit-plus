@@ -43,6 +43,12 @@ static gboolean status_bar_draw(GtkWidget *widget, cairo_t *cr)
 {
      StatusBar *bar = STATUSBAR(widget);
      
+     /* The labels don't shrink, so in a narrow window they can be wider than
+      * the status bar. */
+     cairo_rectangle(cr,0,0,gtk_widget_get_allocated_width(widget),
+		     gtk_widget_get_allocated_height(widget));
+     cairo_clip(cr);
+
      if (bar->mode == 1) {
 	  set_source_color(cr,PROGRESS);
 	  cairo_rectangle(cr,0,0,bar->bar_width,
