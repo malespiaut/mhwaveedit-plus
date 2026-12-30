@@ -26,6 +26,15 @@ test_threads = executable('test-threads',
 
 test('threads', test_threads, args: '--tap', protocol: 'tap')
 
+test_worker = executable('test-worker',
+  'test-worker.c',
+  'stubs.c',
+  include_directories: include_directories('..', '../src'),
+  dependencies: core_deps,
+  link_with: mhwcore)
+
+test('worker', test_worker, args: '--tap', protocol: 'tap')
+
 test_programs = executable('test-programs',
   'test-programs.c',
   'stubs.c',

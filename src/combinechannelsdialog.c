@@ -29,6 +29,7 @@
 G_DEFINE_TYPE(CombineChannelsDialog,combine_channels_dialog,
 	      effect_dialog_get_type())
 
+/* Used by the operation that is running. The worker thread only reads the matrix. */
 static sample_t *combination_matrix;
 static sample_t *samples = NULL;
 
@@ -50,10 +51,17 @@ static gboolean combine_channels_dialog_apply_proc(void *in, guint sample_size,
      return out_func(id,samples,sample_size);
 }
 
+static void combine_channels_dialog_done(gboolean failed, gpointer eb)
+{
+     g_free(samples);
+     samples = NULL;
+     g_free(combination_matrix);
+     effect_browser_applied(failed,eb);
+}
+
 static gboolean combine_channels_dialog_apply(EffectDialog *ed)
 {
      guint i;
-     gboolean b;
      Document *d = EFFECT_BROWSER(ed->eb)->dl->selected;
      CombineChannelsDialog *ccd = COMBINE_CHANNELS_DIALOG(ed);
      g_assert(ccd->channels == d->chunk->format.channels);
@@ -63,12 +71,10 @@ static gboolean combine_channels_dialog_apply(EffectDialog *ed)
      for (i=0; i<ccd->channels*ccd->channels; i++)
 	  combination_matrix[i] = 
 	       spin_get_float(ccd->combination_matrix[i]) / 100.0;
-     b = document_apply(d,combine_channels_dialog_apply_proc,NULL,
-			CHUNK_FILTER_FULL,TRUE,NULL);
-     g_free(samples);
-     samples = NULL;
-     g_free(combination_matrix);
-     return b;
+     document_apply(d,combine_channels_dialog_apply_proc,NULL,
+		    CHUNK_FILTER_FULL,TRUE,NULL,combine_channels_dialog_done,
+		    g_object_ref(ed->eb));
+     return FALSE;
 }
 
 static void combine_channels_dialog_target_changed(EffectDialog *ed) 

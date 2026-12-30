@@ -121,6 +121,8 @@ extern gboolean view_follow_strict_flag;
 typedef Chunk *(*document_apply_proc)(Chunk *chunk, StatusBar *bar, 
 					 gpointer user_data);
 
+typedef void (*DocumentDone)(gboolean failed, gpointer user_data);
+
 
 
 GType document_get_type(void);
@@ -163,13 +165,25 @@ void document_update_select(Document *d, Chunk *new_chunk, off_t movestart,
 			    off_t movedist, off_t selstart, off_t selend);
 
 
-/* Apply a certain filter function on the selection (or on the whole file
- * if nothing selected). */
-gboolean document_apply(Document *d, chunk_filter_proc proc, 
-			chunk_filter_proc eof_proc, gint amount,
-			gboolean convert, gchar *title);
+/* Calls proc in the worker thread (see worker.h) with a chunk representing the 
+ * selection (or the whole file if nothing is selected or selection_only is 
+ * FALSE) and returns at once. If the operation succeeds and wasn't cancelled, the
+ * returned Chunk replaces the selection. After that, done (can be NULL) is called
+ * in the main thread, exactly once. If another operation is running, it's called
+ * right away with failed=TRUE.
+ * proc must not use widgets. user_data is for proc and done. */
+void document_run(Document *d, document_apply_proc proc, 
+		  gboolean selection_only, DocumentDone done, 
+		  gpointer user_data);
 
-/* Same as document_apply but just parses the data, doesn't change it. Returns
+/* Same as document_run for a filter function. title must stay valid. */
+void document_apply(Document *d, chunk_filter_proc proc, 
+		    chunk_filter_proc eof_proc, gint amount,
+		    gboolean convert, gchar *title, DocumentDone done, 
+		    gpointer user_data);
+
+/* Applies a function to the selection (or to the whole file if nothing selected),
+ * but just parses the data, doesn't change it. Returns
  * TRUE if it stopped early: proc returned TRUE, a read error or Esc. */
 gboolean document_parse(Document *d, chunk_parse_proc proc, 
 			gboolean allchannels, gboolean convert, gchar *title);

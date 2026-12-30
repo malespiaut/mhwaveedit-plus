@@ -40,6 +40,7 @@ solved by other means, for example forking, non-blocking IO, select
 calls, and/or clever coding. Some sound drivers use threads though.
 
 The user interface, the player and the sound drivers run on the main thread. 
+Long operations on a document should run in a worker thread, see below. 
 Several threads can use the same Chunk or Datasource object at once, and each 
 can load, save and filter audio, with these rules:
 - Each Datasource has a lock (see datasource.h). If more than one lock is 
@@ -57,16 +58,34 @@ can load, save and filter audio, with these rules:
 These parts still work only on the main thread:
 - LADSPA effects. They use global variables, and call setlocale(), which changes 
   the locale of all threads.
-- The functions in coreui.h that use GTK: progress display, questions and 
-  windows. Messages from other threads go to standard error (see um_use_gtk).
+- Everything that uses GTK, and changes to documents. The functions in coreui.h 
+  are the exception: an operation in a worker thread can call them. Messages from
+  other threads go to standard error (see um_use_gtk).
+
+worker.h runs one operation at a time in a worker thread. The usual way to use it 
+is document_apply(), or document_run() if the operation is not a chunk_filter():
+- Read the widgets and settings before the start. The function that runs in the 
+  worker must not touch them.
+- document_run() returns at once and calls a function when the operation has 
+  ended. The document is changed in the main thread, just before that. The 
+  window may be closed by then, so give the function a reference to what it uses.
+- status_bar_progress() returns TRUE in the worker after Cancel. A timer in 
+  statusbar.c shows the progress, so it can be called often.
+- user_message() and the other questions show the dialog in the main thread, and 
+  the worker waits for the answer (see worker_ask). If the window goes away, the 
+  answer is MR_CANCEL.
+- During an operation the window is modal and insensitive, and its commands are 
+  blocked (see commands.c).
+document_apply_cb() still runs in the main thread, for the operations that have 
+not been changed yet.
 
 The timers, sound driver events and background work in mainloop.h are GSources 
 in the default GLib main context, next to the events of GTK. Their priorities 
 decide which activity runs first. The AdwApplication in main.c runs the context 
 until g_application_quit() is called. mainloop() runs one iteration of the context 
 and is used to wait inside a function, for example for the answer to a question 
-from the core library. The user interface itself doesn't wait like that, see 
-below.
+from an operation that runs in the main thread. The user interface itself doesn't 
+wait like that, see below.
 
 -- File handling --
 
@@ -190,12 +209,13 @@ links it must supply them:
   preference dialogs.
 
 tests/test-*.c test the library, with replacements for those functions in 
-tests/stubs.c. Run it with "meson test". The tests need no display and no 
-sound, and they use a temporary home directory. test-programs.c puts its own 
+tests/stubs.c. test-worker.c answers the questions of an operation with a 
+main context that has no windows. Run it with "meson test". The tests need no 
+display and no sound, and they use a temporary home directory. test-programs.c puts its own 
 scripts in PATH instead of the external programs. test-jack.c includes the JACK 
 driver and calls its process callback without a server, so it is the only one 
 that needs GTK. ThreadSanitizer makes 
-test-threads more useful:
+test-threads and test-worker more useful:
   meson setup -Db_sanitize=thread -Db_lundef=false build-tsan
   meson test -C build-tsan
 

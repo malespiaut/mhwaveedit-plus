@@ -65,7 +65,8 @@ typedef struct _EffectDialogClass {
      GtkBoxClass box_class;
 
      /* This signal is emitted when the OK or Apply button is pressed. Default
-      * action: do nothing. Return TRUE if something failed. */
+      * action: do nothing. Return TRUE if something failed. An effect that uses
+      * document_run() returns FALSE and later calls effect_browser_applied. */
      gboolean (*apply)(EffectDialog *ed);
 
      /* This signal is called when the associated EffectBrowser and
@@ -89,8 +90,8 @@ void effect_dialog_setup(EffectDialog *ed, gchar *effect_name, gpointer eb);
 
 
 
-/* This "runs" the effect with the current settings. Returns TRUE on failure. 
- */
+/* This "runs" the effect with the current settings. Returns TRUE on failure. If
+ * worker_busy() is TRUE afterwards, the effect is still running. */
 gboolean effect_dialog_apply(EffectDialog *ed);
 
 

@@ -25,6 +25,7 @@
 
 #ifdef __SANITIZE_THREAD__
 #include <dlfcn.h>
+#include <gio/gio.h>
 #include <sanitizer/tsan_interface.h>
 #include "datasource.h"
 #endif
@@ -82,6 +83,82 @@ void g_mutex_unlock(GMutex *mutex)
      REAL(g_mutex_unlock)
      __tsan_release(mutex);
      real(mutex);
+}
+
+void g_cond_wait(GCond *cond, GMutex *mutex)
+{
+     REAL(g_cond_wait)
+     __tsan_release(mutex);
+     real(cond,mutex);
+     __tsan_acquire(mutex);
+}
+
+/* The thread pool of GTask frees memory that it got from another thread. This is 
+ * the only part of it that TSan sees. */
+const char *__tsan_default_suppressions(void)
+{
+     return "race:g_queue_pop_tail";
+}
+
+/* A task goes from the main thread to a worker thread and back */
+void g_task_run_in_thread(GTask *task, GTaskThreadFunc func)
+{
+     REAL(g_task_run_in_thread)
+     __tsan_release(task);
+     real(task,func);
+}
+
+gpointer g_task_get_task_data(GTask *task)
+{
+     REAL(g_task_get_task_data)
+     __tsan_acquire(task);
+     return real(task);
+}
+
+void g_task_return_pointer(GTask *task, gpointer result, 
+			   GDestroyNotify destroy)
+{
+     REAL(g_task_return_pointer)
+     __tsan_release(task);
+     real(task,result,destroy);
+}
+
+gpointer g_task_propagate_pointer(GTask *task, GError **error)
+{
+     REAL(g_task_propagate_pointer)
+     __tsan_acquire(task);
+     return real(task,error);
+}
+
+struct idle {
+     GSourceFunc func;
+     gpointer data;
+};
+
+static GMutex idle_mutex;
+
+static gboolean run_idle(gpointer data)
+{
+     struct idle *i = data;
+     /* Wait for g_idle_add_full to return */
+     g_mutex_lock(&idle_mutex);
+     g_mutex_unlock(&idle_mutex);
+     return i->func(i->data);
+}
+
+guint g_idle_add_full(gint priority, GSourceFunc func, gpointer data, 
+		      GDestroyNotify notify)
+{
+     struct idle *i = g_new(struct idle,1);
+     guint id;
+     REAL(g_idle_add_full)
+     g_assert(notify == NULL);
+     i->func = func;
+     i->data = data;
+     g_mutex_lock(&idle_mutex);
+     id = real(priority,run_idle,i,g_free);
+     g_mutex_unlock(&idle_mutex);
+     return id;
 }
 
 gboolean (g_once_init_enter)(volatile void *location)

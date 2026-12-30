@@ -49,6 +49,7 @@
 #include "ladspadialog.h"
 #include "gettext.h"
 #include "commands.h"
+#include "worker.h"
 
 #include "button_open.xpm"
 #include "button_save.xpm"
@@ -570,6 +571,7 @@ void mainwindow_removed(GtkApplication *app, GtkWindow *window)
 	  record_dialog_finish(RECORD_DIALOG(window)); /* Can open a window */
      else {
 	  g_cancellable_cancel(MAINWINDOW(window)->cancellable);
+	  worker_close(MAINWINDOW(window)->statusbar);
 	  release_document(MAINWINDOW(window));
      }
      if (gtk_application_get_windows(app) == NULL) {
@@ -1378,14 +1380,16 @@ static void debug_dummy(GSimpleAction *action, GVariant *parameter,
 			gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     document_apply(w->doc,dummy_proc,NULL,CHUNK_FILTER_MANY,FALSE,"DUMMY");
+     document_apply(w->doc,dummy_proc,NULL,CHUNK_FILTER_MANY,FALSE,"DUMMY",
+		    NULL,NULL);
 }
 
 static void debug_dummy2(GSimpleAction *action, GVariant *parameter,
 			 gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     document_apply(w->doc,dummy_proc,NULL,CHUNK_FILTER_MANY,TRUE,"DUMMY");
+     document_apply(w->doc,dummy_proc,NULL,CHUNK_FILTER_MANY,TRUE,"DUMMY",
+		    NULL,NULL);
 }
 
 static void checkoc_proc(Chunk *chunk, gpointer user_data)
@@ -1990,19 +1994,23 @@ static Chunk *effects_normalize_proc(Chunk *chunk, StatusBar *bar,
 static void effects_normalize(GSimpleAction *action, GVariant *parameter,
 			      gpointer user_data)
 {     
-     document_apply_cb(MAINWINDOW(user_data)->doc,effects_normalize_proc,
-		       TRUE,NULL);
+     document_run(MAINWINDOW(user_data)->doc,effects_normalize_proc,TRUE,NULL,
+		  NULL);
+}
+
+static void normalizeto_done(gboolean failed, gpointer user_data)
+{
+     gfloat *level = user_data;
+     if (!failed) inifile_set_gfloat("lastNormLevel",*level);
+     g_free(level);
 }
 
 static void normalizeto_answered(const gfloat *f, gpointer user_data)
 {
      struct question *q = user_data;
-     gfloat val;
-     if (f != NULL && question_valid(q)) {
-	  val = *f;
-	  if (!document_apply_cb(q->doc,effects_normalize_proc,TRUE,&val))
-	       inifile_set_gfloat("lastNormLevel",val);
-     }
+     if (f != NULL && question_valid(q))
+	  document_run(q->doc,effects_normalize_proc,TRUE,normalizeto_done,
+		       g_memdup2(f,sizeof(*f)));
      question_free(q);
 }
 
@@ -2881,7 +2889,9 @@ static void mainwindow_init(Mainwindow *obj)
      obj->statusbar = STATUSBAR(status_bar_new());
      g_signal_connect(obj->statusbar,"progress_begin",G_CALLBACK(procstart),
 		      obj);
-     g_signal_connect(obj->statusbar,"progress_end",G_CALLBACK(procend),obj);
+     /* An operation can end after the window is gone */
+     g_signal_connect_object(obj->statusbar,"progress_end",
+			     G_CALLBACK(procend),obj,G_CONNECT_DEFAULT);
      obj->sensitive = TRUE;
      obj->vzoom_icon = obj->vzoom_slider = NULL;
      obj->hzoom_icon = obj->hzoom_slider = NULL;
