@@ -77,6 +77,9 @@ struct convdata_src {
      struct convdata_base b;
      Dataformat format;
      SRC_STATE *state;
+     /* The last frame that the converter has used, then those it hasn't */
+     gfloat *inbuf;
+     gboolean started;
      long maxframes;
      SRC_DATA data;
      int dither_mode;
@@ -109,7 +112,9 @@ static gpointer rateconv_src_new(struct driver_data *driver, gboolean realtime,
      memcpy(&(cd->format),format,sizeof(Dataformat));     
      frames = 16384;
      cd->maxframes = frames;
-     cd->data.data_in = g_malloc(frames * sizeof(float) * format->channels);
+     cd->inbuf = g_malloc((frames+1) * sizeof(float) * format->channels);
+     cd->started = FALSE;
+     cd->data.data_in = cd->inbuf + format->channels;
      cd->data.input_frames = 0;
      cd->data.data_out = g_malloc(frames * sizeof(float) * format->channels);
      cd->data.src_ratio = ((double)outrate)/((double)format->samplerate);
@@ -123,7 +128,7 @@ static void rateconv_src_destroy(gpointer convdata)
 {
      struct convdata_src *cd = (struct convdata_src *)convdata;
      src_delete(cd->state);
-     g_free(cd->data.data_in);
+     g_free(cd->inbuf);
      g_free(cd->data.data_out);
      g_free(cd);
 }
@@ -141,10 +146,15 @@ static int rateconv_src_write(gpointer convdata, gpointer buf, guint bufsize)
      if (wf > l) wf = l;
      if (wf == 0) return 0;
      convert_array(buf, &(cd->format), 
-		   &(cd->data.data_in[cd->data.input_frames * 
-				      cd->format.channels]),
+		   &(cd->inbuf[(cd->data.input_frames+1) * 
+			       cd->format.channels]),
 		   &dataformat_single, wf * cd->format.channels,
 		   cd->dither_mode, NULL);
+     if (!cd->started) {
+	  /* The linear method repeats the first frame */
+	  memcpy(cd->inbuf,cd->data.data_in,cd->format.channels*sizeof(float));
+	  cd->started = TRUE;
+     }
      cd->data.input_frames += wf;
      /* puts("rateconv_src_write ends"); */
      return wf * cd->format.samplebytes;
@@ -176,15 +186,13 @@ static int rateconv_src_read(gpointer convdata, gpointer buf, guint bufsize)
 	  convert_array(cd->data.data_out, &dataformat_single, buf,
 			&(cd->format), rf * cd->format.channels, 
 			cd->dither_mode, NULL);
-     if (cd->data.input_frames_used < cd->data.input_frames) {
-	  l = cd->data.input_frames - cd->data.input_frames_used;
-	  memmove(cd->data.data_in, 
-		  &(cd->data.data_in[cd->data.input_frames_used * 
-				     cd->format.channels]),
-		  l*cd->format.channels*sizeof(float));
-	  cd->data.input_frames = l;
-     } else
-	  cd->data.input_frames = 0;
+     /* Keep the last used frame, since the linear method in libsamplerate 0.2.2
+      * reads it from there if it gets a single frame */
+     l = cd->data.input_frames - cd->data.input_frames_used;
+     memmove(cd->inbuf,&(cd->inbuf[cd->data.input_frames_used * 
+				   cd->format.channels]),
+	     (l+1)*cd->format.channels*sizeof(float));
+     cd->data.input_frames = l;
      /* puts("rateconv_src_read ends"); */
      return rf * cd->format.samplebytes;
 }

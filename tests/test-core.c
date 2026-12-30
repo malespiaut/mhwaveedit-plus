@@ -4041,6 +4041,45 @@ static void test_rateconv_speed_one(void)
 					 first[j],interval[k]);
 }
 
+/* These two calculate each sample from its neighbours, so a constant signal must
+ * stay the same. Reading a few samples at a time often leaves only the last one
+ * to convert. */
+static void test_rateconv_last_sample(void)
+{
+     static const gchar *methods[] = { "src4", "src5" };
+     static const gdouble speeds[] = { 0.7, 1.3 };
+     static const gfloat in[100] = { [0 ... 99] = 0.5 };
+     gfloat out[3];
+     Dataformat format = dataformat_single;
+     rateconv *conv;
+     guint m,s,i,len,total,bytes;
+     gint n;
+     gboolean realtime;
+
+     format.samplerate = 16000;
+     format.channels = 1;
+     format.samplebytes = sizeof(in[0]);
+     for (m=0; m<G_N_ELEMENTS(methods); m++) {
+	  if (rateconv_driver_index(TRUE,methods[m]) == -1) continue;
+	  for (s=0; s<G_N_ELEMENTS(speeds); s++)
+	       for (len=1; len<=G_N_ELEMENTS(in); len++)
+		    for (realtime=FALSE; realtime<=TRUE; realtime++) {
+			 conv = rateconv_new(realtime,methods[m],&format,
+					     16000/speeds[s],DITHER_NONE,realtime);
+			 bytes = len*sizeof(in[0]);
+			 g_assert_cmpint(rateconv_write(conv,(void *)in,bytes),==,
+					 bytes);
+			 rateconv_write(conv,NULL,0);
+			 total = 0;
+			 while ((n=rateconv_read(conv,out,sizeof(out))) > 0)
+			      for (i=0; i<n/sizeof(out[0]); i++,total++)
+				   g_assert_cmpfloat(out[i],==,0.5);
+			 g_assert_cmpfloat(fabs(total-len/speeds[s]),<,2.0);
+			 rateconv_destroy(conv);
+		    }
+     }
+}
+
 /* ---- Player ---- */
 
 static void test_player_position(void)
@@ -5088,6 +5127,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/failed",test_inifile_failed);
      g_test_add_func("/inifile/read-error",test_inifile_read_error);
      g_test_add_func("/rateconv/speed-one",test_rateconv_speed_one);
+     g_test_add_func("/rateconv/last-sample",test_rateconv_last_sample);
      g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/player/jump",test_player_jump);
