@@ -19,27 +19,26 @@
  */
 
 
-/* Code for "guessing" the real sample rate and total buffer size
- * without using any special sound driver calls, by logging time
- * and size of succesful writes. */
+/* Code for calculating how much of the written data has been heard, from what
+ * the sound driver says is still waiting and the clock. */
 
 #ifndef RATEEST_H_INCLUDED
 #define RATEEST_H_INCLUDED
 
 #include "util.h"
 
-/* Reset and setup estimator */
-void rateest_init(guint expected_samplerate);
-/* Call this whenever data has been sent to sound driver */
+/* Setup for a new sample rate and reset */
+void rateest_init(guint output_samplerate);
+/* Start counting from zero again */
+void rateest_reset(void);
+/* Call this whenever data has been sent to sound driver, or to account for
+ * data sent earlier */
 void rateest_log_data(guint frames);
-/* Call this to account for data sent earlier */
-void rateest_prelog_data(guint frames); 
 /* Number of logged written frames. */
 off_t rateest_frames_written(void);
-/* Estimate of number of actually played frames. */
+/* Number of frames that have been heard. Never goes down until the next
+ * reset. */
 off_t rateest_frames_played(void);
-/* Estimate of real sample rate */
-gfloat rateest_real_samplerate(void);
 
 
 #endif

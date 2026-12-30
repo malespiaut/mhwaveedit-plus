@@ -47,7 +47,8 @@ static struct {
      jack_port_t *inports[8],*outports[8];
      volatile guint32 procctrl;
      volatile unsigned int xrun_count;
-     volatile off_t played_bytes;
+     /* The JACK time after the last frame taken from the ring buffers */
+     volatile jack_nframes_t next_frame;
      int cb_skipcount;
      Dataformat current_format;
      size_t buffer_size;     
@@ -384,17 +385,19 @@ static int mhjack_process_callback(jack_nframes_t nframes, void *arg)
 	       if (do_skip) {
 		    mhjack_jrb_skipto(mhjack.buffers[i],skippos);
 	       }
+	       /* Always follow the same port. For simplicity, we use the first
+		* one. This must be set before reading, see
+		* mhjack_output_delay. */
+	       sz2 = MIN(jack_ringbuffer_read_space(mhjack.buffers[i]),sz);
+	       if (first && sz2 > 0)
+		    mhjack.next_frame = jack_last_frame_time(mhjack.myself) +
+			 sz2/sizeof(float);
+	       first = FALSE;
 	       p = jack_port_get_buffer(mhjack.outports[i],nframes);
 	       sz2 = jack_ringbuffer_read(mhjack.buffers[i],p,sz);
 	       if (sz2 < sz) {
 		    xrun = TRUE;
 		    memset(p+sz2,0,sz-sz2);		    
-	       }
-	       /* Make sure bytes_played always follow the same port. For 
-		* simplicity, we use the first one. */
-	       if (first) {
-		    mhjack.played_bytes += sz2;
-		    first = FALSE;
 	       }
 	  }
 	  first_silent_port = mhjack.current_format.channels;
@@ -574,7 +577,6 @@ static gint mhjack_output_select_format(Dataformat *format, gboolean silent,
 
      memcpy(&(mhjack.current_format),format,sizeof(Dataformat));
      mhjack.xrun_count = 0;
-     mhjack.played_bytes = 0;
 
      mhjack_setup_buffers();     
 
@@ -726,6 +728,27 @@ static void mhjack_clear_buffers(void)
      mhjack.refill = TRUE;
      mhjack.refillframes = 0;
      mhjack.refillpos = mhjack.buffers[0]->write_ptr;
+}
+
+static off_t mhjack_output_delay(void)
+{
+     jack_latency_range_t lat = { 0 };
+     jack_ringbuffer_t *rb = mhjack.buffers[0];
+     off_t space,cycle;
+     /* The space must be read before next_frame. If the callback runs in
+      * between, the delay gets too long, which rateest.c can handle. */
+     space = mhjack_ringbuffer_space(FALSE,TRUE);
+     /* Don't count what the callback is going to skip */
+     if (mhjack.refill ||
+	 MHJACK_SKIPREQ(mhjack.procctrl) != mhjack.cb_skipcount)
+	  space = MIN(space,(rb->write_ptr-mhjack.refillpos) & rb->size_mask);
+     space /= sizeof(float);
+     cycle = (gint32)(mhjack.next_frame - jack_frame_time(mhjack.myself));
+     if (space > 0) cycle = MAX(cycle,0);
+     if (mhjack.outports[0] != NULL)
+	  jack_port_get_latency_range(mhjack.outports[0],JackPlaybackLatency,
+				      &lat);
+     return MAX(space + cycle + lat.max,0);
 }
 
 static gboolean mhjack_output_stop(gboolean must_flush)

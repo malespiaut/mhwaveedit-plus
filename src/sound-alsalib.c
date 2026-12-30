@@ -34,7 +34,7 @@ static struct {
      gboolean eventdriv;
      gboolean inside_ready_func;
      int rw_call_count;
-     gboolean padded;
+     snd_pcm_uframes_t padded; /* Frames of silence written at the end */
      GCallback ready_func;
 } alsa_data = { 0 };
 
@@ -491,7 +491,7 @@ static void alsa_pad_output(void)
 				per*alsa_data.wfmt.channels);
      snd_pcm_writei(alsa_data.whand,silence,per);
      g_free(silence);
-     alsa_data.padded = TRUE;
+     alsa_data.padded = per;
 }
 
 static guint alsa_output_play(gchar *buffer, guint bufsize)
@@ -506,7 +506,7 @@ static guint alsa_output_play(gchar *buffer, guint bufsize)
 	  alsa_pad_output();
 	  return 0;
      }
-     alsa_data.padded = FALSE;
+     alsa_data.padded = 0;
      if (!alsa_data.inside_ready_func)
 	  alsa_start_csource();
      alsa_data.rw_call_count ++;
@@ -567,6 +567,15 @@ static void alsa_output_clear_buffers(void)
      /* signal(SIGPIPE,SIG_IGN); */
      snd_pcm_drop(alsa_data.whand);
      snd_pcm_prepare(alsa_data.whand);
+}
+
+static off_t alsa_output_delay(void)
+{
+     snd_pcm_sframes_t d;
+     int i = snd_pcm_delay(alsa_data.whand,&d);
+     if (i == -EPIPE) return 0; /* Underrun, so all has been played */
+     if (i < 0 || d < 0) return -1;
+     return MAX(d - (snd_pcm_sframes_t)alsa_data.padded,0);
 }
 
 static void alsa_input_store(Ringbuf *buffer)

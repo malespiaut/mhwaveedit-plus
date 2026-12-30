@@ -36,6 +36,7 @@ guint stub_output_space = 0;
 gchar stub_output_data[65536];
 guint stub_output_size = 0;
 GCallback stub_output_ready = NULL;
+off_t stub_delay = -1;
 gint64 stub_time = 0;
 
 /* ---- GLib ---- */
@@ -132,4 +133,4 @@ guint output_play(gchar *buffer, guint bufsize)
      return bufsize;
 }
 void output_clear_buffers(void) { stub_output_size = 0; }
-
+off_t output_delay(void) { return stub_delay; }

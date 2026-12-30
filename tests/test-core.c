@@ -5025,6 +5025,197 @@ static void test_player_random(void)
      inifile_set("varispeed",NULL);
 }
 
+/* ---- The position according to the driver ---- */
+
+#define MSEC (G_USEC_PER_SEC/1000)
+
+/* Play for the given time on a card with a buffer of 2000 frames at a nominal
+ * rate of 1000. It is ppm fast, takes data in blocks, and says that all of the
+ * last block has been heard if ahead is set, or else nothing of it. The
+ * position must not be more than maxdiff from what is heard. */
+static void play_on_card(gdouble *heard, gint msecs, gint ppm, gint block,
+			 gboolean ahead, gint maxdiff)
+{
+     off_t pos,last = rateest_frames_played(),b;
+     gint i,n;
+
+     for (i=0; i<msecs; i+=10) {
+	  stub_time += 10*MSEC;
+	  *heard = MIN(*heard + 10*(1.0+ppm*0.000001),rateest_frames_written());
+	  b = ((off_t)*heard/block + (ahead ? 1 : 0)) * block;
+	  n = 2000 - (rateest_frames_written()-(off_t)*heard);
+	  stub_delay = MAX(rateest_frames_written()-b,0) + n;
+	  rateest_log_data(n);
+	  pos = rateest_frames_played();
+	  g_assert_cmpint(pos,>=,last);
+	  g_assert_cmpint(pos,<=,rateest_frames_written());
+	  if (ABS(pos-*heard) > maxdiff)
+	       g_error("%d ms: position %d, but %f is heard",i,(int)pos,*heard);
+	  last = pos;
+     }
+}
+
+static void start_card(gdouble *heard)
+{
+     stub_time = G_USEC_PER_SEC;
+     stub_delay = 2000;
+     *heard = 0.0;
+     rateest_init(1000);
+     rateest_log_data(2000);
+     g_assert_cmpint(rateest_frames_played(),==,0);
+}
+
+static void stop_card(void)
+{
+     stub_time = 0;
+     stub_delay = -1;
+}
+
+/* The card's clock is never exactly the same as ours */
+static void test_position_drift(void)
+{
+     const gint ppm[] = { 0, 100, -100, 10000, -10000 };
+     gdouble heard;
+     gint i;
+     for (i=0; i<G_N_ELEMENTS(ppm); i++) {
+	  g_test_message("%d ppm",ppm[i]);
+	  start_card(&heard);
+	  play_on_card(&heard,600000,ppm[i],1,FALSE,
+		       2 + ABS(ppm[i])/400);
+     }
+     stop_card();
+}
+
+/* Many drivers take data in blocks. The position must still move evenly, also
+ * after the size of the blocks has changed. */
+static void test_position_blocks(void)
+{
+     gdouble heard;
+     gint ahead;
+     for (ahead=0; ahead<2; ahead++) {
+	  g_test_message("ahead: %d",ahead);
+	  start_card(&heard);
+	  play_on_card(&heard,5000,0,20,ahead,21);
+	  play_on_card(&heard,5000,0,200,ahead,21);
+	  play_on_card(&heard,5000,0,20,ahead,21);
+	  /* A fast or slow card can't be wrong by more than a block for long */
+	  start_card(&heard);
+	  play_on_card(&heard,600000,1000,100,ahead,105);
+	  start_card(&heard);
+	  play_on_card(&heard,600000,-1000,100,ahead,105);
+     }
+     stop_card();
+}
+
+/* The driver takes a large block while we are asking, so that it's seen as two
+ * smaller ones */
+static void test_position_split_block(void)
+{
+     gdouble heard;
+     off_t pos;
+     start_card(&heard);
+     play_on_card(&heard,5005,0,1,FALSE,11);
+     pos = rateest_frames_played();
+     stub_delay -= 100;
+     g_assert_cmpint(rateest_frames_played(),==,pos);
+     g_assert_cmpint(rateest_frames_played(),==,pos);
+     stub_delay -= 80;
+     g_assert_cmpint(rateest_frames_played(),==,pos);
+     stop_card();
+}
+
+/* The sound stops because the program didn't send more in time */
+static void test_position_underrun(void)
+{
+     gdouble heard;
+     gint i;
+
+     /* The driver can't say how much is left */
+     stub_time = G_USEC_PER_SEC;
+     rateest_init(1000);
+     rateest_log_data(2000);
+     for (i=0; i<5; i++) {
+	  stub_time += 3000*MSEC;
+	  g_assert_cmpint(rateest_frames_played(),==,(i+1)*2000);
+	  rateest_log_data(1000);
+	  rateest_log_data(1000);
+	  g_assert_cmpint(rateest_frames_played(),==,(i+1)*2000);
+	  stub_time += 500*MSEC;
+	  g_assert_cmpint(rateest_frames_played(),==,(i+1)*2000+500);
+     }
+
+     start_card(&heard);
+     play_on_card(&heard,5000,0,1,FALSE,1);
+     stub_time += 3000*MSEC;
+     heard = rateest_frames_written();
+     play_on_card(&heard,5000,0,1,FALSE,10);
+     stop_card();
+}
+
+/* With some drivers the sound stops when the program does, and goes on from the
+ * same place */
+static void test_position_interrupted(void)
+{
+     gdouble heard;
+     start_card(&heard);
+     play_on_card(&heard,5000,0,1,FALSE,1);
+     stub_time += 3000*MSEC;
+     play_on_card(&heard,5000,0,1,FALSE,10);
+
+     /* The first answers after that are from before the interruption, but the
+      * sound went on */
+     stub_time += 1000*MSEC;
+     stub_delay = 2000;
+     rateest_log_data(0);
+     heard += 1000;
+     play_on_card(&heard,5000,0,1,FALSE,10);
+     stop_card();
+}
+
+/* These answers are of no use, so the clock is used */
+static void test_position_bad_answer(void)
+{
+     const off_t delays[] = { -1, G_MININT64, 2001, G_MAXINT64 };
+     gint i,j;
+     for (i=0; i<G_N_ELEMENTS(delays); i++) {
+	  stub_time = G_USEC_PER_SEC;
+	  rateest_init(1000);
+	  stub_delay = delays[i];
+	  rateest_log_data(2000);
+	  for (j=0; j<=250; j++) {
+	       g_assert_cmpint(rateest_frames_played(),==,MIN(j*10,2000));
+	       stub_time += 10*MSEC;
+	  }
+     }
+     stop_card();
+}
+
+/* Playback ends when the driver says that all has been heard. The clock says so
+ * 9 ms later. */
+static void test_position_end(void)
+{
+     Document *d = new_file(1600);
+     gint heard;
+     stub_time = G_USEC_PER_SEC;
+     stub_delay = 1600;
+     stub_output_space = G_MAXINT;
+     document_play(d,0,1600,FALSE,1.0);
+     for (heard=0; heard<1600; heard+=25) {
+	  stub_delay = 1600-heard;
+	  stub_output_ready();
+	  g_assert_true(player_playing());
+	  g_assert_cmpint(ABS(d->cursorpos-heard),<=,50);
+	  stub_time += 25*(gint64)G_USEC_PER_SEC/17600;
+     }
+     stub_delay = 0;
+     stub_output_ready();
+     stub_time += 3*MSEC;
+     stub_output_ready();
+     g_assert_false(player_playing());
+     stop_card();
+     end_playback(d);
+}
+
 /* ---- Dummy driver ---- */
 
 /* A new window asks for the input formats, also during playback */
@@ -5042,6 +5233,32 @@ static void test_dummy_input_formats(void)
      g_assert_null(dummy_input_supported_formats(&complete));
      dummy_input_stop();
      dummy_quit();
+}
+
+static void test_dummy_delay(void)
+{
+     gchar buf[2000] = { 0 };
+     stub_time = g_get_monotonic_time();
+     dummy_data.state = 2;
+     g_assert_cmpint(dummy_output_select_format(&s16_mono,TRUE,NULL),==,0);
+     g_assert_cmpint(dummy_output_delay(),==,0);
+     g_assert_cmpint(dummy_output_play(buf,2000),==,2000);
+     g_assert_cmpint(dummy_output_delay(),==,1000);
+     stub_time += 10*MSEC;
+     g_assert_cmpint(dummy_output_delay(),==,1000-s16_mono.samplerate/100);
+     /* The buffer holds two seconds */
+     while (dummy_output_want_data()) dummy_output_play(buf,2000);
+     g_assert_cmpint(dummy_output_delay(),==,2*s16_mono.samplerate);
+     dummy_output_clear_buffers();
+     g_assert_cmpint(dummy_output_delay(),==,0);
+     dummy_output_play(buf,2000);
+     stub_time += 5*G_USEC_PER_SEC;
+     g_assert_cmpint(dummy_output_delay(),==,0);
+     dummy_output_play(buf,2000);
+     g_assert_cmpint(dummy_output_delay(),==,1000);
+     dummy_output_stop(FALSE);
+     dummy_quit();
+     stub_time = 0;
 }
 
 #ifdef HAVE_LIBSAMPLERATE
@@ -5288,7 +5505,15 @@ int main(int argc, char **argv)
 		     test_player_selection_at_cursor);
      g_test_add_func("/player/smooth-speed",test_player_smooth_speed);
      g_test_add_func("/player/random",test_player_random);
+     g_test_add_func("/position/drift",test_position_drift);
+     g_test_add_func("/position/blocks",test_position_blocks);
+     g_test_add_func("/position/split-block",test_position_split_block);
+     g_test_add_func("/position/underrun",test_position_underrun);
+     g_test_add_func("/position/interrupted",test_position_interrupted);
+     g_test_add_func("/position/bad-answer",test_position_bad_answer);
+     g_test_add_func("/position/end",test_position_end);
      g_test_add_func("/dummy/input-formats",test_dummy_input_formats);
+     g_test_add_func("/dummy/delay",test_dummy_delay);
 #ifdef HAVE_LIBSAMPLERATE
      g_test_add_func("/player/no-converter",test_player_no_converter);
 #endif

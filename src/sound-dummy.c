@@ -40,7 +40,9 @@ static struct {
      int lasttime;
      Dataformat format;
      gint input_bytes_available;
-     gint output_bytes_buffered;
+     /* Frames written since output_start, when the buffer was last empty */
+     gint64 output_start;
+     gint64 output_frames;
 } dummy_data = {1};
 
 
@@ -63,7 +65,7 @@ static gint dummy_output_select_format(Dataformat *format, gboolean silent,
      g_assert(dummy_data.state == 2);
      dummy_data.state = 3;
      memcpy(&dummy_data.format,format,sizeof(Dataformat));
-     dummy_data.output_bytes_buffered = 0;
+     dummy_data.output_frames = 0;
      return 0;
 }
 
@@ -74,43 +76,39 @@ static gboolean dummy_output_stop(gboolean must_flush)
      return TRUE;
 }
 
-static void dummy_output_checkbuf(void)
+static off_t dummy_output_delay(void)
 {
-     time_t t;
-     t = time(0);
-     if (t != dummy_data.lasttime) {
-	  dummy_data.output_bytes_buffered -= 
-	       dummy_data.format.samplerate*dummy_data.format.samplebytes;	  
-	  if (dummy_data.output_bytes_buffered < 0 || t > dummy_data.lasttime+1)
-	       dummy_data.output_bytes_buffered = 0;
-	  dummy_data.lasttime = t;
+     gint64 t,played;
+     t = g_get_monotonic_time();
+     played = (t-dummy_data.output_start) * dummy_data.format.samplerate /
+	  G_USEC_PER_SEC;
+     if (played >= dummy_data.output_frames) {
+	  dummy_data.output_start = t;
+	  dummy_data.output_frames = played = 0;
      }
+     return dummy_data.output_frames - played;
 }
 
 static gboolean dummy_output_want_data(void)
 {
      g_assert(dummy_data.state == 3);
-     dummy_output_checkbuf();
-     return (dummy_data.output_bytes_buffered < 
-	     2 * dummy_data.format.samplerate * dummy_data.format.samplebytes);
+     return (dummy_output_delay() < 2 * dummy_data.format.samplerate);
 }
 
 static guint dummy_output_play(gchar *buffer, guint bufsize)
 {
      gint i;
      g_assert(dummy_data.state == 3);
-     dummy_output_checkbuf();
-     i = 2*dummy_data.format.samplerate*dummy_data.format.samplebytes;
-     i -= dummy_data.output_bytes_buffered;
-     if (i > bufsize) i = bufsize;
-     dummy_data.output_bytes_buffered += i;
-     return i;
+     i = 2*dummy_data.format.samplerate - dummy_output_delay();
+     i = MIN(i,bufsize/dummy_data.format.samplebytes);
+     dummy_data.output_frames += i;
+     return i*dummy_data.format.samplebytes;
 }
 
 static void dummy_output_clear_buffers(void)
 {
      g_assert(dummy_data.state == 3);
-     dummy_data.output_bytes_buffered = 0;
+     dummy_data.output_frames = 0;
 }
 
 static GList *dummy_input_supported_formats(gboolean *complete)

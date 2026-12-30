@@ -402,6 +402,7 @@ static struct {
      gpointer ready_constsource;
      GCallback ready_func;
      gboolean stopping;
+     gint64 timing_request_time;
 } pulse_data = { 0 };
 
 static void pulse_context_state_cb(pa_context *c, void *userdata)
@@ -819,6 +820,39 @@ static void pulse_output_clear_buffers(void)
 	  p = pa_stream_flush(pulse_data.stream, NULL, NULL);
 	  pa_operation_unref(p);
      }
+}
+
+/* Uses the last answer from the server and asks for a new one, but doesn't wait
+ * for it. PulseAudio can interpolate by itself (PA_STREAM_INTERPOLATE_TIMING),
+ * but then it took about 3 seconds to follow a change of PipeWire's quantum. */
+static off_t pulse_output_delay(void)
+{
+     const pa_timing_info *info;
+     pa_operation *o;
+     gint64 t,age,delay;
+     if (pulse_data.stream == NULL) return -1;
+     if (pulse_flush_done()) return 0;
+     t = g_get_monotonic_time();
+     if (t - pulse_data.timing_request_time > 50000) {
+	  pulse_data.timing_request_time = t;
+	  o = pa_stream_update_timing_info(pulse_data.stream,NULL,NULL);
+	  if (o != NULL) pa_operation_unref(o);
+     }
+     info = pa_stream_get_timing_info(pulse_data.stream);
+     /* The start takes a while, and nothing has been read until then */
+     if (info == NULL || info->write_index_corrupt ||
+	 info->read_index_corrupt || info->read_index <= 0)
+	  return -1;
+     age = g_get_real_time() -
+	  (info->timestamp.tv_sec*(gint64)G_USEC_PER_SEC +
+	   info->timestamp.tv_usec);
+     /* An old answer doesn't tell if there has been an underrun since */
+     if (age < 0 || age > 500000) return -1;
+     delay = info->sink_usec - (info->playing ? age : 0);
+     delay = delay * pulse_data.stream_sspec.rate / G_USEC_PER_SEC +
+	  (info->write_index - info->read_index) /
+	  (gint64)pa_frame_size(&pulse_data.stream_sspec);
+     return MAX(delay,0);
 }
 
 static gboolean pulse_output_stop(gboolean must_flush)

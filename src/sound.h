@@ -264,6 +264,13 @@ guint output_play(gchar *buffer, guint bufsize);
 
 void output_clear_buffers(void);
 
+/* Returns the number of frames that have been sent with output_play but haven't
+ * been heard yet, or -1 if it isn't known. This doesn't wait for the sound
+ * server, so it can be called often.
+ */
+
+off_t output_delay(void);
+
 
 
 /* ------------------------------------------

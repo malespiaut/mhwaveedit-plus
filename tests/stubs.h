@@ -44,6 +44,9 @@ extern GCallback stub_output_ready;
 extern gchar stub_output_data[65536];
 extern guint stub_output_size;
 
+/* What output_delay returns */
+extern off_t stub_delay;
+
 /* The time in microseconds that g_get_monotonic_time returns, unless it is 0 */
 extern gint64 stub_time;
 
