@@ -44,7 +44,6 @@
 #include "help.h"
 #include "ladspadialog.h"
 #include "gettext.h"
-#include "bitmap.h"
 #include "commands.h"
 
 #include "button_open.xpm"
@@ -66,9 +65,6 @@
 #include "button_record.xpm"
 #include "button_mixer.xpm"
 #include "button_bounce.xpm"
-#include "vzoom.xbm"
-#include "hzoom.xbm"
-#include "speed.xbm"
 
 /* #define SHOW_DEBUG_MENU */
 
@@ -2274,6 +2270,21 @@ static GdkTexture *load_xpm(char **xpm)
      return t;
 }
 
+static GtkWidget *create_slider_icon(const char *name)
+{
+     GtkWidget *w;
+     gchar *c;
+     c = g_strdup_printf("/io/github/malespiaut/mhwaveedit/%s-symbolic.svg",
+			 name);
+     w = gtk_image_new_from_resource(c);
+     g_free(c);
+     gtk_image_set_pixel_size(GTK_IMAGE(w),20);
+     gtk_widget_set_halign(w,GTK_ALIGN_CENTER);
+     gtk_widget_set_valign(w,GTK_ALIGN_CENTER);
+     gtk_widget_set_opacity(w,0.8);
+     return w;
+}
+
 static void append_button(GtkWidget *toolbar, gboolean toggle,
 			  char **xpm, const gchar *tooltip,
 			  const gchar *action)
@@ -2639,18 +2650,15 @@ static void mainwindow_init(Mainwindow *obj)
 
      gtk_grid_attach(GTK_GRID(b),c,0,0,1,1);
 
-     c = bitmap_new_from_data(vzoom_bits, vzoom_width, vzoom_height);
-     bitmap_set_fg(BITMAP(c),0.8);     
+     c = create_slider_icon("vzoom");
      gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
      obj->vzoom_icon = c;
 
-     c = bitmap_new_from_data(hzoom_bits, hzoom_width, hzoom_height);
-     bitmap_set_fg(BITMAP(c),0.8);
+     c = create_slider_icon("hzoom");
      gtk_grid_attach(GTK_GRID(b),c,2,0,1,1);
      obj->hzoom_icon = c;
 
-     c = bitmap_new_from_data(speed_bits, speed_width, speed_height);
-     bitmap_set_fg(BITMAP(c),0.8);
+     c = create_slider_icon("speed");
      gtk_grid_attach(GTK_GRID(b),c,3,0,1,1);
      obj->speed_icon = c;
 
