@@ -651,7 +651,6 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 		!strcmp(ed->effect_name,"earwax") ||
 		!strcmp(ed->effect_name,"reverse")) {
 	  a = gtk_label_new(_("This effect has no options."));
-	  gtk_widget_show(a);
 	  gtk_widget_set_hexpand(a,TRUE);
 	  gtk_container_add(GTK_CONTAINER(ed->input_area),a);
 	  gtk_widget_show(a);

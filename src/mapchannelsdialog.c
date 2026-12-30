@@ -119,7 +119,6 @@ static void map_channels_setup(EffectDialog *ed)
     mcd->channels_in = channels_in;
     if (channels_in > 8) {
 	 a = gtk_label_new(_(too_many_channels));
-	 gtk_widget_show(a);
 	 gtk_box_pack_start(GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
 	 gtk_widget_show(a);
 	 return;
@@ -165,7 +164,6 @@ static void map_channels_setup(EffectDialog *ed)
     attach_label(_("Destination"),b,0,2);
     /*
     c = gtk_label_new(_("Destination"));
-    gtk_widget_show(c);
     gtk_label_set_xalign(GTK_LABEL(c),0);
     set_margins(c,10,0);
     gtk_grid_attach(GTK_GRID(b),c,2,0,1,1);
