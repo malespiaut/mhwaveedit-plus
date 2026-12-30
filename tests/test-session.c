@@ -498,6 +498,78 @@ static void test_changed_file(void)
      finish(docs);
 }
 
+static void two_child(void)
+{
+     Chunk *clip;
+     Document *d;
+     int i;
+     session_init();
+     for (i=0; i<2; i++) {
+	  d = open_document(home_file(i?"small.wav":"large.wav"));
+	  document_set_mark(d,i?"small":"large",20);
+	  do_cut(d,1,1,&clip);
+	  do_effect(d,1,100);
+     }
+     die();
+}
+
+#define CRASH_DATE 1234567890
+
+/* Recovers one of the two documents and crashes before any change */
+static void partly_child(void)
+{
+     GList *docs;
+     session_init();
+     ((struct session *)session_list->data)->date = CRASH_DATE;
+     g_assert_false(session_recover(session_list->data,&docs));
+     g_assert_cmpint(g_list_length(docs),==,1);
+     g_assert_cmpint(stub_message_count,==,1);
+     g_assert_nonnull(strstr(stub_message,"\nlarge.wav: "));
+     session_free(session_list->data);
+     kill(getpid(),SIGKILL);
+}
+
+/* After a second crash, each document is in one session only */
+static void test_partly_recovered(void)
+{
+     gchar *file = make_wav("large.wav",LARGE,2), *moved = home_file("moved");
+     struct session *s;
+     struct stat st;
+     GList *docs,*l,*next;
+     pid_t old,new;
+     int i,seen=0;
+     make_wav("small.wav",SMALL,3);
+     old = crash(two_child);
+     g_assert_no_errno(g_rename(file,moved));
+     new = crash(partly_child);
+     g_assert_no_errno(g_rename(moved,file));
+     session_init();
+     g_assert_cmpint(g_list_length(session_list),==,2);
+     for (l=session_list; l!=NULL; l=next) {
+	  next = l->next;
+	  s = l->data;
+	  i = (s->pid == new);
+	  if (!i) {
+	       g_assert_cmpint(s->pid,==,old);
+	       g_assert_no_errno(stat(s->logfile,&st));
+	       g_assert_cmpint(st.st_mtime,==,CRASH_DATE);
+	  }
+	  g_assert_cmpint(s->documents,==,1);
+	  g_assert_false(session_recover(s,&docs));
+	  g_assert_null(s->datafiles);
+	  g_assert_cmpint(g_list_length(docs),==,1);
+	  g_assert_cmpint(document_get_mark(docs->data,i?"small":"large"),==,
+			  19);
+	  assert_same_audio(DOCUMENT(docs->data)->chunk,
+			    home_file(i?"expected1":"expected0"));
+	  g_list_free_full(docs,g_object_unref);
+	  session_free(s);
+	  seen |= 1<<i;
+     }
+     g_assert_cmpint(seen,==,3);
+     finish(NULL);
+}
+
 /* The moment when chunk_save has moved the old file away, but the new one doesn't
  * have its name yet */
 static void moved_child(void)
@@ -1105,6 +1177,7 @@ int main(int argc, char **argv)
      g_test_add_func("/session/kinds",test_kinds);
      g_test_add_func("/session/names",test_names);
      g_test_add_func("/session/changed-file",test_changed_file);
+     g_test_add_func("/session/partly-recovered",test_partly_recovered);
      g_test_add_func("/session/saving",test_saving);
      g_test_add_func("/session/nothing-to-recover",test_nothing_to_recover);
      g_test_add_func("/session/leftover-files",test_leftover_files);
