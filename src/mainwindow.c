@@ -2699,9 +2699,7 @@ static void mainwindow_init(Mainwindow *obj)
      set_margins(c,2,0);
      gtk_grid_attach(GTK_GRID(b),c,1,3,3,1);
 
-     c = gtk_event_box_new();
-     gtk_container_add(GTK_CONTAINER(c),GTK_WIDGET (obj->statusbar));
-     gtk_grid_attach(GTK_GRID(b),c,0,3,1,1);
+     gtk_grid_attach(GTK_GRID(b),GTK_WIDGET(obj->statusbar),0,3,1,1);
 
      c = GTK_WIDGET(obj->vzoom_label);
      set_margins(c,2,0);

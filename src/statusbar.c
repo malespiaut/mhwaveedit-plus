@@ -54,7 +54,6 @@ static gboolean status_bar_draw(GtkWidget *widget, cairo_t *cr)
 
 static void status_bar_init(StatusBar *sb)
 {
-     GtkContainer *cont = GTK_CONTAINER(sb);
      GtkFixed *fix = GTK_FIXED(sb);
 
      sb->mode = 2;
@@ -66,8 +65,8 @@ static void status_bar_init(StatusBar *sb)
      gtk_fixed_put(fix,GTK_WIDGET(sb->fresh_label),LEFT_MARGIN,2);
      gtk_fixed_put(fix,GTK_WIDGET(sb->progress_label),LEFT_MARGIN,2);
      gtk_fixed_put(fix,GTK_WIDGET(sb->cursor),LEFT_MARGIN,2);
-     gtk_container_add(cont,GTK_WIDGET(sb->view));
-     gtk_container_add(cont,GTK_WIDGET(sb->sel));
+     gtk_fixed_put(fix,GTK_WIDGET(sb->view),0,0);
+     gtk_fixed_put(fix,GTK_WIDGET(sb->sel),0,0);
      gtk_widget_show(GTK_WIDGET(sb->fresh_label));     
 }
 
