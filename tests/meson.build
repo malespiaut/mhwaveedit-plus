@@ -42,3 +42,13 @@ test_commands = executable('test-commands',
   dependencies: core_deps + gio_dep)
 
 test('commands', test_commands, args: '--tap', protocol: 'tap')
+
+test_session = executable('test-session',
+  'test-session.c',
+  'stubs.c',
+  include_directories: include_directories('..', '../src'),
+  dependencies: core_deps,
+  link_with: mhwcore)
+
+# ThreadSanitizer makes it much slower
+test('session', test_session, args: '--tap', protocol: 'tap', timeout: 300)

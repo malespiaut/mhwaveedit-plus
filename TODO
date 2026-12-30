@@ -12,7 +12,6 @@ UI stuff:
   (windows, tempfiles, history, clipboard, marks, selections etc)
   could then be recalled another time.
   * Integrate with the LASH session handling system.
-  * Journalling so a session can be recovered fully after a crash. 
 * Do the I/O for the view with async IO or thread.
 * Logarithmic (dB) peak display. 
 * Amplitude scale

@@ -99,6 +99,26 @@ The Chunkview object is a graphical GTK component displaying a Document.
 The Mainwindow is a GtkApplicationWindow subclass containing a Chunkview and a 
 Document.
 
+-- Recovery after a crash --
+
+Each process has a session file in ~/.mhwaveedit. After every change, session.c 
+writes a new one that lists the parts of each unsaved document and the files 
+that they come from (see the comment in session.c for the format), and gives it
+the name of the old one. After a crash, session_recover() builds the documents 
+again. The undo history is not stored. Things to keep in mind:
+- Call session_update() after changing a document or the file of a Datasource. 
+  The functions in document.c and datasource_backup_unlink() do it already.
+- Audio that is only in memory gets a copy in a temporary file (Datasource.backup)
+  the first time that an unsaved document uses it.
+- A new kind of Datasource must be added to describe_source() and 
+  restore_source().
+- Files are compared by size and modification time. If one has changed, the 
+  document is not recovered and the user is told.
+- Treat everything in the session file as untrusted, and only delete files that
+  session_init() found by their names.
+- Temporary files of a crashed session that its session file doesn't mention, 
+  such as an unfinished recording, are opened as documents of their own.
+
 -- Sound handling --
 
 The sound handling is also separated into layers.

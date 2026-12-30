@@ -109,6 +109,12 @@ struct _Datasource {
 
      gint tag;                   /* Extra field... */
 
+     /* Used for recovery after a crash (see session.c) */
+     gchar *backup;              /* DATASOURCE_REAL: temporary file with the same
+				  * data, or NULL if none has been needed */
+     gint64 file_size;           /* The file (or the backup) when we started to */
+     gint64 file_mtime;          /* use it. The time is in nanoseconds. */
+
      /* Type-specific data */
      union {
 
@@ -267,6 +273,21 @@ static inline void object_sink(gpointer obj)
 
 /* Returns the number of active Datasource objects */
 guint datasource_count(void);
+
+/* Returns all Datasource objects with a reference to each. A floating one may not
+ * be filled in yet by the thread that creates it. */
+GList *datasource_get_all(void);
+
+/* Needed for reading the fields that can change. Errors from efile.h are shown
+ * when the lock is released. */
+void datasource_lock(Datasource *ds);
+void datasource_unlock(Datasource *ds);
+
+/* Sets file_size and file_mtime, if the source has a file */
+void datasource_stat_file(Datasource *ds);
+
+#define STAT_MTIME(st) ((gint64)(st).st_mtim.tv_sec * 1000000000 + \
+			(st).st_mtim.tv_nsec)
 
 
 

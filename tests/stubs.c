@@ -159,6 +159,7 @@ void user_error(char *msg)
      message(msg);
      if (stub_error_func != NULL) stub_error_func();
 }
+void popup_error(char *msg) { message(msg); }
 void user_perror(const char *msg) { message(msg); }
 void user_warning(char *msg) { message(msg); }
 

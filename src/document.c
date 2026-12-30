@@ -27,6 +27,7 @@
 #include "player.h"
 #include "gettext.h"
 #include "util.h"
+#include "session.h"
 
 ListObject *document_objects = NULL;
 
@@ -144,11 +145,13 @@ static void document_dispose(GObject *object)
      clear_history(d->history_pos);
      d->history_pos = NULL;
      list_object_remove(document_objects,object);
+     session_update();
      G_OBJECT_CLASS(document_parent_class)->dispose(object);
 }
 
 static void document_state_changed(Document *d)
 {
+     session_update();
      list_object_notify(document_objects,d);
 }
 
@@ -247,6 +250,7 @@ Document *document_new_with_chunk(Chunk *chunk, gchar *sourcename,
      d->bar = bar;
      /* The add signal will be sent here */
      list_object_add(document_objects,d);
+     session_update();
      return d;
 }
 

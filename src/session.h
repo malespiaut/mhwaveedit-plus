@@ -45,7 +45,13 @@ struct session {
      off_t size;     
      time_t date;
      gchar *logfile;
-     GList *datafiles;
+     GList *datafiles;	   /* Temporary files to open one by one */
+     GList *otherfiles;	   /* Temporary files that only the description uses, or 
+			    * nothing any more */
+     gchar *description;   /* Contents of the session file, or NULL */
+     gboolean damaged;	   /* The session file can't be used */
+     guint documents;	   /* Number of documents in the description */
+     int lock;		   /* File descriptor (see session_claim) */
 };
 
 /* Set up session handling system. */
@@ -59,6 +65,14 @@ extern GList *session_list;
 /* Removes an earlier session and its files. Returns TRUE on failure */
 gboolean session_delete(struct session *s);
 
+/* Opens the documents of an earlier session. The caller must show those in docs,
+ * open the files in s->datafiles one by one and call session_free. Returns TRUE
+ * on failure. */
+gboolean session_recover(struct session *s, GList **docs);
+
+/* Forgets an earlier session, but doesn't remove any files */
+void session_free(struct session *s);
+
 /* Called periodically from main loop */
 void session_work(void);
 
@@ -68,10 +82,8 @@ gboolean session_suspend(void);
 /* Remove all data for this session */
 void session_quit(void);
 
-/* Logging functions */
-gboolean session_log_datasource(Datasource *ds);
-gboolean session_log_chunk(Chunk *c);
-gboolean session_log_document(Document *d);
-gboolean session_log_clipboard(Chunk *clipboard);
+/* Writes the unsaved documents to the session file. Must be called when a document
+ * or the name of a file it uses has changed. Can be called from any thread. */
+void session_update(void);
 
 #endif

@@ -34,14 +34,19 @@
 #include "mainwindow.h"
 #include "main.h"
 
-static void session_resume(struct session *s)
+/* Returns TRUE if a window was opened */
+static gboolean session_resume(struct session *s)
 {
-     GList *l;
+     GList *l,*docs;
      gchar *fn;
      Mainwindow *w;
+     gboolean opened;
 
-     g_assert(s->state == SESSION_CRASHED || s->state == SESSION_LEFTOVER ||
-	      s->state == SESSION_OLD);
+     if (session_recover(s,&docs)) return FALSE;
+     for (l=docs; l!=NULL; l=l->next)
+	  gtk_window_present(GTK_WINDOW(mainwindow_new_with_document(l->data)));
+     opened = (docs != NULL || s->datafiles != NULL);
+     g_list_free(docs);
      for (l=s->datafiles; l!=NULL; l=l->next) {
 	  fn = (gchar *) l->data;
 	  w = MAINWINDOW(mainwindow_new_with_file(fn,FALSE));
@@ -57,20 +62,17 @@ static void session_resume(struct session *s)
 	   * "changed" so the "save?" dialog pops up when closing etc. */
 	  document_forget_filename(w->doc);	  
      }
-     /* Remove the session. */
-     g_list_foreach(s->datafiles, (GFunc)g_free, NULL);
-     g_list_free(s->datafiles);
-     g_free(s->logfile);
-     session_list = g_list_remove(session_list, s);
+     session_free(s);
 
      /* Popup notification */
-     if (!inifile_get_gboolean("crashMsgShown",FALSE)) {
+     if (opened && !inifile_get_gboolean("crashMsgShown",FALSE)) {
 	  tell_user(NULL,_("The files that belonged to the crashed session have "
 			   "been recovered. Any files that are not saved will be "
 			   "removed permanently.\n\n(This notice is only shown "
 			   "once)"));
 	  inifile_set_gboolean("crashMsgShown",TRUE);
      }
+     return opened;
 }
 
 /* Belongs to the window */
@@ -117,7 +119,8 @@ static void session_dialog_resume_click(GtkWidget *window)
 {
      struct session *s = get_data(window)->selected;
      gtk_window_destroy(GTK_WINDOW(window));
-     session_resume(s);
+     if (!session_resume(s))
+	  gtk_window_present(GTK_WINDOW(mainwindow_new()));
      g_application_release(g_application_get_default());
 }
 
@@ -154,9 +157,14 @@ void session_dialog(void)
 	  s = (struct session *) m->data;
 	  if (s->state == SESSION_RUNNING || s->state == SESSION_UNKNOWN)
 	       continue;
-	  ch = g_strdup_printf(_("%s on %s(%d files, %ld bytes)"),
-			       state_names[s->state],ctime(&(s->date)),
-			       g_list_length(s->datafiles),(long)s->size);
+	  if (s->documents > 0)
+	       ch = g_strdup_printf(_("%s on %s(documents: %u)"),
+				    state_names[s->state],ctime(&(s->date)),
+				    s->documents);
+	  else
+	       ch = g_strdup_printf(_("%s on %s(%d files, %ld bytes)"),
+				    state_names[s->state],ctime(&(s->date)),
+				    g_list_length(s->datafiles),(long)s->size);
 	  /* Replace the newline returned by ctime */
 	  p = strchr(ch,'\n');
 	  if (p) *p=' ';

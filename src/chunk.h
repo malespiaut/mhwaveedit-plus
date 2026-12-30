@@ -169,6 +169,11 @@ extern gboolean chunk_filter_use_floating_tempfiles;
 GType chunk_get_type(void);
 Chunk *chunk_new_from_datasource(Datasource *ds);
 
+/* Takes over the list of DataParts and the reference that each has to its
+ * Datasource. All must have the given format. */
+Chunk *chunk_new_from_parts(Dataformat *format, GList *parts);
+
+
 /** Returns a new chunk with the same data as this chunk but assumed to be in a
  * different sample format. 
  */

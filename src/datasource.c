@@ -32,6 +32,7 @@
 
 #include "datasource.h"
 #include "tempfile.h"
+#include "session.h"
 #include "gettext.h"
 
 G_DEFINE_TYPE(Datasource,datasource,G_TYPE_INITIALLY_UNOWNED)
@@ -49,14 +50,23 @@ guint datasource_count(void)
      return i;
 }
 
+GList *datasource_get_all(void)
+{
+     GList *l;
+     G_LOCK(datasource_list);
+     l = g_list_copy_deep(datasource_list,(GCopyFunc)g_object_ref,NULL);
+     G_UNLOCK(datasource_list);
+     return l;
+}
+
 /* Lock order: a source, the source it refers to, datasource_list */
-static void datasource_lock(Datasource *ds)
+void datasource_lock(Datasource *ds)
 {
      efile_hold_errors();
      g_rec_mutex_lock(&ds->lock);
 }
 
-static void datasource_unlock(Datasource *ds)
+void datasource_unlock(Datasource *ds)
 {
      g_rec_mutex_unlock(&ds->lock);
      efile_release_errors();
@@ -95,6 +105,9 @@ static void datasource_init(Datasource *obj)
      obj->readfp_temparea.ptr = NULL;
      obj->readfp_temparea.size = 0;
      obj->tag = 0;
+     obj->backup = NULL;
+     obj->file_size = -1;
+     obj->file_mtime = 0;
 }
 
 static void datasource_clear(Datasource *ds)
@@ -120,6 +133,11 @@ static void datasource_clear(Datasource *ds)
 	  if (ds->data.real) {
 	       g_free(ds->data.real);
 	       ds->data.real = NULL;
+	  }
+	  if (ds->backup) {
+	       xunlink(ds->backup);
+	       g_free(ds->backup);
+	       ds->backup = NULL;
 	  }
 	  break;
 
@@ -389,12 +407,18 @@ static gboolean datasource_open_sndfile(Datasource *ds)
      if (fd == -1) return TRUE;
      i.format = 0;
      s = sf_open_fd(fd,SFM_READ,&i,TRUE);
+     /* The buffers have the size for our number of channels */
+     if (s != NULL && i.channels != ds->format.channels) {
+	  sf_close(s);
+	  s = NULL;
+	  fd = -1;
+     }
      if (s == NULL) {	  
 	  g_autofree gchar *name = display_filename(ds->data.sndfile.filename);
 	  d = g_strdup_printf(_("Couldn't open %s"),name);
 	  efile_error(d);
 	  g_free(d);
-	  close(fd);
+	  if (fd != -1) close(fd);
 	  return TRUE;
      }
 
@@ -807,6 +831,31 @@ gboolean datasource_read_fp(Datasource *ds, off_t sampleno, sample_t *buffer,
      return (datasource_read_array_fp(ds,sampleno,1,buffer,dither_mode,NULL)!=1);
 }
 
+void datasource_stat_file(Datasource *ds)
+{
+     struct stat st;
+     gchar *name = NULL;
+     datasource_lock(ds);
+     switch (ds->type) {
+     case DATASOURCE_REAL:
+	  name = ds->backup;
+	  break;
+     case DATASOURCE_VIRTUAL:
+     case DATASOURCE_TEMPFILE:
+	  name = ds->data.virtual.filename;
+	  break;
+     case DATASOURCE_SNDFILE:
+     case DATASOURCE_SNDFILE_TEMPORARY:
+	  name = ds->data.sndfile.filename;
+	  break;
+     }
+     if (name != NULL && stat(name,&st) == 0) {
+	  ds->file_size = st.st_size;
+	  ds->file_mtime = STAT_MTIME(st);
+     }
+     datasource_unlock(ds);
+}
+
 static gboolean datasource_uses_file(Datasource *ds, gchar *filename)
 {
      gboolean b;
@@ -839,6 +888,7 @@ static void datasource_set_tempfile(Datasource *ds, gchar *tempname)
 	  g_free(tempname);
 	  break;
      }	  
+     datasource_stat_file(ds);
 }
 
 gboolean datasource_backup_unlink(gchar *filename)
@@ -852,9 +902,7 @@ gboolean datasource_backup_unlink(gchar *filename)
 
      /* Find out which Datasources actually use the file. A floating one may not
       * be filled in yet by the thread that creates it. */
-     G_LOCK(datasource_list);
-     all = g_list_copy_deep(datasource_list,(GCopyFunc)g_object_ref,NULL);
-     G_UNLOCK(datasource_list);
+     all = datasource_get_all();
      for (l=all; l!=NULL; l=l->next) {
 	  ds = (Datasource *)l->data;
 	  if (!g_object_is_floating(ds) && datasource_uses_file(ds,filename))
@@ -900,6 +948,9 @@ gboolean datasource_backup_unlink(gchar *filename)
 	       } else g_free(t);
 	  }
      }
+
+     /* The session file has the old names */
+     if (q != NULL) session_update();
 
      g_list_free(q);
      g_list_free_full(all,g_object_unref);

@@ -80,6 +80,7 @@ void mainwindow_removed(GtkApplication *app, GtkWindow *window);
 
 GtkWidget *mainwindow_new(void);
 GtkWidget *mainwindow_new_with_file(char *filename, gboolean log);
+GtkWidget *mainwindow_new_with_document(Document *d);
 
 gboolean mainwindow_update_caches(void);
 

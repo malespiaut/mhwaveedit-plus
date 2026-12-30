@@ -1144,6 +1144,7 @@ Chunk *chunk_new_from_datasource(Datasource *ds)
      Chunk *c;
      DataPart *dp;     
      if (ds==NULL) return NULL;
+     datasource_stat_file(ds);
      dp = g_malloc(sizeof(*dp));
      dp->ds = ds;
      dp->position = 0;
@@ -1155,6 +1156,15 @@ Chunk *chunk_new_from_datasource(Datasource *ds)
      c->size = c->length * c->format.samplebytes;
      c->parts = g_list_append(NULL,dp);
      /* printf("chunk_new_from_datasource(%p) -> %p\n",ds,c); */
+     return c;
+}
+
+Chunk *chunk_new_from_parts(Dataformat *format, GList *parts)
+{
+     Chunk *c = chunk_new();
+     memcpy(&(c->format),format,sizeof(Dataformat));
+     c->parts = parts;
+     chunk_calc_length(c);
      return c;
 }
 
