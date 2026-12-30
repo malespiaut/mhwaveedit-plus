@@ -709,13 +709,14 @@ static gboolean open_dropped(gpointer user_data)
      /* A busy window can't use its status bar for loading a file */
      for (l=drop->files; l!=NULL && drop->w->sensitive; l=l->next) {
 	  c = g_file_get_path(l->data);
-	  if (c == NULL) continue;
-	  if (file_exists(c)) 
+	  if (c != NULL) 
 	       mainwindow_open(drop->w,c);
 	  else {
-	       d = g_strdup_printf("Silently ignoring non-esisting "
-				   "file: %s\n",c);
-	       console_message(d);
+	       c = g_file_get_parse_name(l->data);
+	       d = g_strdup_printf(_("The file %s can't be opened because it "
+				     "is not in a local folder. Copy it to a "
+				     "local folder first."),c);
+	       user_error(d);
 	       g_free(d);
 	  }
 	  g_free(c);
