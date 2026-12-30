@@ -92,7 +92,7 @@ static void combine_channels_setup(EffectDialog *ed)
     for (i=0; i<ccd->channels; i++) {
         a=gtk_frame_new(channel_name(i,channels));
 	set_margins(a,3,3);
-        gtk_box_pack_start(GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
+        gtk_box_append(GTK_BOX(ed->input_area),a);
         b = gtk_grid_new();
         gtk_frame_set_child(GTK_FRAME(a),b);
         for (j=0; j<channels; j++) {

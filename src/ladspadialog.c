@@ -184,7 +184,7 @@ void ladspa_dialog_setup(EffectDialog *ed)
      ld->effect = eff = ladspa_find_effect(ed->effect_name);
      g_assert(eff != NULL);
      a = gtk_grid_new();
-     gtk_container_add(ed->input_area, a);
+     gtk_box_append(ed->input_area,a);
      b = gtk_label_new(eff->name);
      gtk_grid_attach(GTK_GRID(a),b,0,0,2,1);
      gtk_label_set_xalign(GTK_LABEL(b),0);
@@ -216,13 +216,17 @@ void ladspa_dialog_setup(EffectDialog *ed)
 		    gtk_toggle_button_set_active
 			 (GTK_TOGGLE_BUTTON(d),
 			  LADSPA_IS_HINT_DEFAULT_1(prhd));
-		    gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+		    gtk_box_append(GTK_BOX(c),d);
 		    ld->settings[0][i] = d;
 	       } else {
 		    d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-		    gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+		    gtk_box_append(GTK_BOX(c),d);
+		    /* Otherwise the label makes the frame expand */
+		    gtk_widget_set_hexpand(d,FALSE);
 		    e = gtk_label_new(eff->ports[0][i].name);
-		    gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
+		    gtk_label_set_xalign(GTK_LABEL(e),0);
+		    gtk_widget_set_hexpand(e,TRUE);
+		    gtk_box_append(GTK_BOX(d),e);
 
 		    u = eff->ports[0][i].prh.UpperBound;
 		    l = eff->ports[0][i].prh.LowerBound;
@@ -265,21 +269,20 @@ void ladspa_dialog_setup(EffectDialog *ed)
 			 if (want_scale) {
 			      x = intbox_create_scale(INTBOX(e),(long)l,
 						      (long)u);
-			      gtk_box_pack_end(GTK_BOX(d),x,FALSE,FALSE,0);
 			      gtk_widget_set_can_focus(x,FALSE);
 			 }
 		    } else {
 			 e = floatbox_new(f);
 			 if (want_scale) {
 			      x = floatbox_create_scale(FLOATBOX(e),l,u);
-			      gtk_box_pack_end(GTK_BOX(d),x,FALSE,FALSE,0);
 			      gtk_widget_set_can_focus(x,FALSE);
 			 }
 		    }
 			 
 		    ld->settings[0][i] = e;
 		    		    
-		    gtk_box_pack_end(GTK_BOX(d),e,FALSE,FALSE,0);
+		    gtk_box_append(GTK_BOX(d),e);
+		    if (want_scale) gtk_box_append(GTK_BOX(d),x);
 	       }
 	       g_free(ch);
 	  }
@@ -298,12 +301,15 @@ void ladspa_dialog_setup(EffectDialog *ed)
 	  set_margins(c,4,4);
 	  for (i=0; i<eff->numports[1]; i++) {
 	       d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-	       gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+	       gtk_box_append(GTK_BOX(c),d);
+	       gtk_widget_set_hexpand(d,FALSE);
 	       e = gtk_label_new(eff->ports[1][i].name);
-	       gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
+	       gtk_label_set_xalign(GTK_LABEL(e),0);
+	       gtk_widget_set_hexpand(e,TRUE);
+	       gtk_box_append(GTK_BOX(d),e);
 	       e = gtk_label_new("--");
 	       ld->settings[1][i] = e;
-	       gtk_box_pack_end(GTK_BOX(d),e,FALSE,FALSE,0);
+	       gtk_box_append(GTK_BOX(d),e);
 	  }
      } else ld->settings[1] = NULL;
 
@@ -326,12 +332,15 @@ void ladspa_dialog_setup(EffectDialog *ed)
 	  set_margins(c,4,4);
 	  for (i=0; i<eff->numports[n+2]; i++) {
 	       d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-	       gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+	       gtk_box_append(GTK_BOX(c),d);
+	       gtk_widget_set_hexpand(d,FALSE);
 	       e = gtk_label_new(eff->ports[n+2][i].name);
-	       gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
+	       gtk_label_set_xalign(GTK_LABEL(e),0);
+	       gtk_widget_set_hexpand(e,TRUE);
+	       gtk_box_append(GTK_BOX(d),e);
 	       e = combo_new();
 	       ld->settings[n+2][i] = e;
-	       gtk_box_pack_end(GTK_BOX(d),e,FALSE,FALSE,0);
+	       gtk_box_append(GTK_BOX(d),e);
 	       ch = g_strdup_printf("ladspa_%s_default%s%d",eff->id,
 				    (n==0)?"Input":"Output",i);	       
 

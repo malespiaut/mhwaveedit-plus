@@ -203,35 +203,35 @@ static void mhjack_preferences(void)
      set_margins(b,8,8);
      gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_label_new(_("Client name: "));
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_entry_new();
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      dlg->client_name = GTK_ENTRY(d);
      gtk_entry_set_max_length(dlg->client_name, jack_client_name_size());
      gtk_entry_set_text(dlg->client_name, mhjack.client_name);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
      gtk_box_set_homogeneous(GTK_BOX(c),TRUE);
      gtk_widget_set_vexpand(c,TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(b),c);
      for (i=0; i<2; i++) {
 	  d = gtk_frame_new(_(titles[i]));
 	  gtk_widget_set_hexpand(d,TRUE);
-	  gtk_box_pack_start(GTK_BOX(c),d,FALSE,TRUE,0);
+	  gtk_box_append(GTK_BOX(c),d);
 	  e = gtk_box_new(GTK_ORIENTATION_VERTICAL,4);
 	  gtk_frame_set_child(GTK_FRAME(d),e);
 	  set_margins(e,6,6);
 	  f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
 	  gtk_widget_set_vexpand(f,TRUE);
-	  gtk_box_pack_start(GTK_BOX(e),f,FALSE,TRUE,0);
+	  gtk_box_append(GTK_BOX(e),f);
 	  g = gtk_label_new(_("Number of ports (0-8): "));
-	  gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(f),g);
 	  g = intbox_new(i>0 ? mhjack.maxoutports : mhjack.maxinports);	  
-	  gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(f),g);
 	  dlg->ports[i].maxports = INTBOX(g);
 	  f = gtk_grid_new();
-	  gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(e),f);
 	  for (j=0; j<8; j++) {
 	       g_snprintf(buf,sizeof(buf),_("Port #%d"),j+1);
 	       attach_label(buf,f,j,0);
@@ -251,17 +251,17 @@ static void mhjack_preferences(void)
      dlg->ports[0].autoconnect = GTK_TOGGLE_BUTTON(c);
      gtk_toggle_button_set_active(dlg->ports[0].autoconnect,
 				  mhjack.autoconnect_input);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_check_button_new_with_label(_("Automatically connect output "
 					   "ports on startup"));
      dlg->ports[1].autoconnect = GTK_TOGGLE_BUTTON(c);
      gtk_toggle_button_set_active(dlg->ports[1].autoconnect,
 				  mhjack.autoconnect_output);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 				  
      
      c = button_row_new();
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_button_new_with_label(_("OK"));
      g_signal_connect(d,"clicked",G_CALLBACK(mhjack_preferences_ok),dlg);
      gtk_box_append(GTK_BOX(c),d);

@@ -312,12 +312,12 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
 
      b1 = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0));
      w = gtk_label_new(_("File type: "));
-     gtk_box_pack_start(b1,w,FALSE,FALSE,0);
-     gtk_box_pack_start(b1,typesel,FALSE,FALSE,0);
+     gtk_box_append(b1,w);
+     gtk_box_append(b1,typesel);
      set_margins(usedef,6,0);
-     gtk_box_pack_start(b1,usedef,FALSE,FALSE,0);
+     gtk_box_append(b1,usedef);
      b2 = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL,8));
-     gtk_box_pack_start(b2,GTK_WIDGET(b1),FALSE,FALSE,0);
+     gtk_box_append(b2,GTK_WIDGET(b1));
 
      g_object_ref(usedef);
      g_object_ref(typesel);
@@ -739,6 +739,7 @@ static Mainwindow *mainwindow_set_document(Mainwindow *w, Document *d,
 {
      if (w->doc != NULL) {
 	  w = MAINWINDOW ( mainwindow_new() );
+	  gtk_window_present ( GTK_WINDOW ( w ) );
      }
      w->doc = d;
      document_set_followmode(d,w->followmode);
@@ -1237,6 +1238,7 @@ static void mainwindow_show_effect_dialog(Mainwindow *mw, gchar *effect_name)
      eb = EFFECT_BROWSER(effect_browser_new_with_effect(mw->doc,effect_name,
 							'B',
 							(effect_name!=NULL)));
+     gtk_window_present(GTK_WINDOW(eb));
 }
 
 static void effects_volume(GSimpleAction *action, GVariant *parameter,
@@ -1390,11 +1392,11 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
 
      box2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
      set_margins (box2, 1, 1);
-     gtk_box_pack_start (GTK_BOX (box1), box2, FALSE, TRUE, 0);
+     gtk_box_append(GTK_BOX (box1),box2);
 
      notebook = gtk_notebook_new ();
      gtk_widget_set_vexpand (notebook, TRUE);
-     gtk_box_pack_start (GTK_BOX (box2), notebook, FALSE, TRUE, 0);
+     gtk_box_append(GTK_BOX (box2),notebook);
 
      for (i=0; i<help_page_count; i++)
      {
@@ -1419,7 +1421,7 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
      gtk_label_set_attributes(GTK_LABEL(label2), attrs);
      pango_attr_list_unref(attrs);
 }
-	gtk_container_add (GTK_CONTAINER (viewport1), label2);
+	gtk_viewport_set_child (GTK_VIEWPORT (viewport1), label2);
 	gtk_widget_set_can_focus(label2,TRUE);
 	gtk_label_set_justify (GTK_LABEL (label2), GTK_JUSTIFY_LEFT);
 	gtk_label_set_line_wrap (GTK_LABEL (label2), TRUE);
@@ -1471,39 +1473,39 @@ static void help_about(GSimpleAction *action, GVariant *parameter,
      set_margins(b,5,5);
      gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_label_new(PROGRAM_VERSION_STRING);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_label_new(_("Created by Magnus Hjorth (magnus.hjorth@home.se)\n"
 	  "Copyright 2002-2018, Magnus Hjorth"));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      p = g_strdup_printf(_("Current sound driver: %s"),sound_driver_name());
      c = gtk_label_new(p);
      g_free(p);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      p = g_strdup_printf(_("Compiled %s %s"), BUILD_DATE, BUILD_TIME);
      c = gtk_label_new(p);
      g_free(p);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 #ifdef USE_DOUBLE_SAMPLES
      c = gtk_label_new(_("Uses double-precision math"));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 #endif
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_label_new(_("Distributed under GNU General Public License.\n"
 		       "For information, see the file COPYING"));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("OK"));
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, (GtkAccelFlags) 0);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      
      gtk_window_present(GTK_WINDOW(a));
      gtk_window_add_accel_group(GTK_WINDOW (a), ag);
@@ -2609,14 +2611,14 @@ static void mainwindow_init(Mainwindow *obj)
      
      /* Bygg upp komponenterna */
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_container_add(GTK_CONTAINER(obj),a);
+     gtk_window_set_child(GTK_WINDOW(obj),a);
      create_actions( obj );
      b = create_menu( obj );
      obj->menubar = b;
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      b = gtk_grid_new();
      gtk_widget_set_vexpand(b,TRUE);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(a),b);
 
      c = create_toolbar();
      obj->toolbar = c;

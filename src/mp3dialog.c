@@ -128,9 +128,9 @@ gpointer mp3_get_settings(void)
      gtk_window_set_child(GTK_WINDOW(a),b);
      set_margins(b,6,6);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,6);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_label_new(_("Encoding type: "));
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      for (l=NULL, i=0; i<ARRAY_LENGTH(type_names); i++)
 	  l = g_list_append(l,type_names[i]);     
      d = combo_new();
@@ -139,32 +139,36 @@ gpointer mp3_get_settings(void)
      g_signal_connect(d,"selection_changed",
 		      G_CALLBACK(mp3_get_settings_type_changed),NULL);
      gtk_widget_set_hexpand(d,TRUE);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(c),d);
      g_list_free(l);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_label_new(_("Quality: "));
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      d = combo_new();
      mp3_get_settings_data.subtype_combo = COMBO(d);
      combo_set_items(mp3_get_settings_data.subtype_combo, 
 		     mp3_get_settings_data.preset_list, 0);
      gtk_widget_set_hexpand(d,TRUE);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(c),d);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_label_new(_("Custom argument: "));
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_entry_new();
      mp3_get_settings_data.arg_entry = GTK_ENTRY(d);
      gtk_widget_set_sensitive(d,FALSE);
      gtk_widget_set_hexpand(d,TRUE);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(c),d);
      c = gtk_check_button_new_with_label(_("Use this setting by default"));
      mp3_get_settings_data.set_default = GTK_TOGGLE_BUTTON(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
+     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+     gtk_widget_set_vexpand(c,TRUE);
+     gtk_widget_set_valign(c,GTK_ALIGN_END);
+     gtk_box_append(GTK_BOX(b),c);
      c = button_row_new();
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_button_new_with_label(_("OK"));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(set_flag),
 			      &(mp3_get_settings_data.ok_flag));
@@ -173,8 +177,6 @@ gpointer mp3_get_settings(void)
      d = gtk_button_new_with_label(_("Cancel"));
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
      gtk_window_present(GTK_WINDOW(a));
      
      g_object_ref(mp3_get_settings_data.type_combo);

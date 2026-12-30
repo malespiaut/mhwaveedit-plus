@@ -192,8 +192,8 @@ void effect_register_rebuild(void)
 static void effect_browser_remove_effect(EffectBrowser *eb)
 {
      if (eb->current_dialog >= 0) 
-	  gtk_container_remove
-	       (GTK_CONTAINER(eb->dialog_container),
+	  gtk_box_remove
+	       (eb->dialog_container,
 		GTK_WIDGET(eb->dialogs[eb->current_dialog]));
      eb->current_dialog = -1;
 }
@@ -283,7 +283,7 @@ static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
      ed = g_object_new(effect_dialog_get_type(),NULL);
      w = gtk_label_new(_("This effect could not be loaded."));
      gtk_widget_set_hexpand(w,TRUE);
-     gtk_container_add(ed->input_area,w);
+     gtk_box_append(ed->input_area,w);
      return ed;
 }
 
@@ -345,7 +345,7 @@ static void effect_browser_set_effect_main(EffectBrowser *eb, struct effect *e)
 
      eb->current_dialog = i;
 
-     gtk_container_add(eb->dialog_container,
+     gtk_box_append(eb->dialog_container,
 		       GTK_WIDGET(eb->dialogs[i]));
 
      c = g_strdup_printf("%c%s",e->source_tag,e->name);
@@ -773,18 +773,18 @@ static void effect_browser_init(EffectBrowser *eb)
      g_signal_connect(b124,"clicked",G_CALLBACK(bottom_click),eb);
 
      b12 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
-     gtk_box_pack_start(GTK_BOX(b12),b121,FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(b12),b122,FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(b12),b123,FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(b12),b124,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b12),b121);
+     gtk_box_append(GTK_BOX(b12),b122);
+     gtk_box_append(GTK_BOX(b12),b123);
+     gtk_box_append(GTK_BOX(b12),b124);
 
      b1 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
      gtk_widget_set_vexpand(b11,TRUE);
-     gtk_box_pack_start(GTK_BOX(b1),b11,FALSE,TRUE,0);
-     gtk_box_pack_start(GTK_BOX(b1),b12,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b1),b11);
+     gtk_box_append(GTK_BOX(b1),b12);
 
      b21w = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     eb->dialog_container = GTK_CONTAINER(b21w);
+     eb->dialog_container = GTK_BOX(b21w);
      
      b21 = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b21),
@@ -809,16 +809,16 @@ static void effect_browser_init(EffectBrowser *eb)
 			      eb);
 
      b25 = button_row_new();
-     gtk_box_pack_start(GTK_BOX(b25),b251,FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(b25),b252,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b25),b251);
+     gtk_box_append(GTK_BOX(b25),b252);
 
      b2 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
      gtk_widget_set_vexpand(b21,TRUE);
-     gtk_box_pack_start(GTK_BOX(b2),b21,FALSE,TRUE,0);
-     gtk_box_pack_end(GTK_BOX(b2),b25,FALSE,FALSE,0);
-     gtk_box_pack_end(GTK_BOX(b2),b24,FALSE,FALSE,0);
-     gtk_box_pack_end(GTK_BOX(b2),b23,FALSE,FALSE,0);
-     gtk_box_pack_end(GTK_BOX(b2),b22,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b2),b21);
+     gtk_box_append(GTK_BOX(b2),b22);
+     gtk_box_append(GTK_BOX(b2),b23);
+     gtk_box_append(GTK_BOX(b2),b24);
+     gtk_box_append(GTK_BOX(b2),b25);
 
      b = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
      /* A pane that is smaller than its contents is cut off, and geom_push would
@@ -846,7 +846,7 @@ static void effect_browser_init(EffectBrowser *eb)
 	  }
      }
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(eb),b);
+     gtk_window_set_child(GTK_WINDOW(eb),b);
      gtk_widget_set_can_default(b251,TRUE);
      gtk_widget_grab_default(GTK_WIDGET(b251));
 }
@@ -866,12 +866,12 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
      g_signal_connect(eb->list_widget,"selection_changed",
 		      G_CALLBACK(effect_browser_select),eb);
 
+     w = gtk_label_new(_("Apply to: "));
+     gtk_box_append(eb->mw_list_box,w);
      w = document_list_new(doc);
      gtk_widget_set_hexpand(w,TRUE);
-     gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,FALSE,TRUE,0);
+     gtk_box_append(eb->mw_list_box,w);
      eb->dl = DOCUMENT_LIST(w);
-     w = gtk_label_new(_("Apply to: "));
-     gtk_box_pack_end(GTK_BOX(eb->mw_list_box),w,FALSE,FALSE,0);
 
      if (effect == NULL) {
 	  effect = inifile_get("lastEffect","Bvolume");

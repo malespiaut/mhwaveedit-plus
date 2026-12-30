@@ -197,13 +197,13 @@ gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue,
      a = gtk_label_new(label);
      gtk_label_set_xalign(GTK_LABEL(a),0);
      set_margins(a,0,3);
-     gtk_box_pack_start(b,a,FALSE,FALSE,0);
+     gtk_box_append(b,a);
      ent = gtk_entry_new();
      format_float(defvalue,c,sizeof(c));
      gtk_entry_set_text(GTK_ENTRY(ent),c);
      gtk_entry_set_activates_default(GTK_ENTRY(ent),TRUE);
      set_margins(ent,0,3);
-     gtk_box_pack_start(b,ent,FALSE,FALSE,0);
+     gtk_box_append(b,ent);
      do {
 	  r = run_dialog(w);
 	  if (r == GTK_RESPONSE_DELETE_EVENT) return TRUE;
@@ -233,7 +233,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      gtk_label_set_line_wrap(GTK_LABEL(a),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(a),60);
      set_margins(a,0,3);
-     gtk_box_pack_start(b,a,FALSE,FALSE,0);
+     gtk_box_append(b,a);
      a = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
 				    GTK_POLICY_NEVER,
@@ -241,7 +241,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      gtk_widget_set_size_request(a,-1,300);
      gtk_widget_set_vexpand(a,TRUE);
      set_margins(a,0,3);
-     gtk_box_pack_start(b,a,FALSE,TRUE,0);
+     gtk_box_append(b,a);
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(a),GTK_SHADOW_IN);
      list = text_list_new();
      for (i=0; choices[i]!=NULL; i++)

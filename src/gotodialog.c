@@ -111,58 +111,62 @@ static void goto_dialog_init(GotoDialog *gd)
 
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      set_margins(a,8,8);
-     gtk_container_add(GTK_CONTAINER(gd),a);
+     gtk_window_set_child(GTK_WINDOW(gd),a);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
      set_margins(b,0,3);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new(_("Place cursor "));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_entry_new();
      gd->offset = GTK_ENTRY(c);
      gtk_entry_set_width_chars(gd->offset,10);
      g_snprintf(buf,sizeof(buf),"%.15g",inifile_get_gfloat("gotoOffset",0.0));
      gtk_entry_set_text(gd->offset,buf);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_radio_button_new_with_label(NULL, _("seconds"));
      gd->unitbuttons[GOTO_DIALOG_UNIT_SECONDS] = GTK_TOGGLE_BUTTON(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_radio_button_new_with_label_from_widget(
           GTK_RADIO_BUTTON(c), _("samples"));
      gd->unitbuttons[GOTO_DIALOG_UNIT_SAMPLES] = GTK_TOGGLE_BUTTON(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 
      b = gtk_radio_button_new_with_label(NULL,_("after beginning of file"));
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_FILE] = GTK_TOGGLE_BUTTON(b);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
 
      b = gtk_radio_button_new_with_label_from_widget(
 	  GTK_RADIO_BUTTON(b),_("after end of file"));
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_FILE] = GTK_TOGGLE_BUTTON(b);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
 
      b = gtk_radio_button_new_with_label_from_widget(
 	  GTK_RADIO_BUTTON(b),_("after current cursor position"));
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_CURSOR] = GTK_TOGGLE_BUTTON(b);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
 
      b = gtk_radio_button_new_with_label_from_widget(
 	  GTK_RADIO_BUTTON(b),_("after selection start"));
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_SEL] = GTK_TOGGLE_BUTTON(b);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
 
      b = gtk_radio_button_new_with_label_from_widget(
 	  GTK_RADIO_BUTTON(b),_("after selection end"));
      gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_SEL] = GTK_TOGGLE_BUTTON(b);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
 
      b = gtk_label_new(_("(use a negative number to place the cursor before "
 		       "instead of after the selected point)"));
      gtk_label_set_justify(GTK_LABEL(b),GTK_JUSTIFY_LEFT);
      gtk_label_set_line_wrap(GTK_LABEL(b),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(b),60);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
+     b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+     gtk_widget_set_vexpand(b,TRUE);
+     gtk_widget_set_valign(b,GTK_ALIGN_END);
+     gtk_box_append(GTK_BOX(a),b);
      b = button_row_new();
-     gtk_box_pack_end(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_button_new_with_label(_("OK"));
      g_signal_connect(c,"clicked",G_CALLBACK(goto_dialog_ok),gd);
      gtk_box_append(GTK_BOX(b),c);
@@ -178,8 +182,6 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_box_append(GTK_BOX(b),c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
-     b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_end(GTK_BOX(a),b,FALSE,FALSE,0);
 
      i = inifile_get_guint32("gotoRel",0);
      if (i>4) i=0;

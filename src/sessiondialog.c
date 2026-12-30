@@ -171,13 +171,13 @@ gboolean session_dialog(void)
      c = gtk_label_new(_("Earlier sessions were found. Choose one to resume or"
 			 " start a new session."));
      gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);     
+     gtk_box_append(GTK_BOX(b),c);     
    
      c = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c),GTK_POLICY_NEVER,
 				    GTK_POLICY_ALWAYS);
      gtk_widget_set_vexpand(c,TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(b),c);
 
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(c),GTK_SHADOW_IN);
      d = GTK_WIDGET(ddata.listwid);
@@ -185,8 +185,10 @@ gboolean session_dialog(void)
 		      G_CALLBACK(session_dialog_select),&ddata);
      gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(c),d);
 
+     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+     gtk_box_append(GTK_BOX(b),c);
      c = button_row_new();
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 
      d = gtk_button_new_with_label(_("Resume selected"));
      ddata.resume_button = d;
@@ -211,9 +213,6 @@ gboolean session_dialog(void)
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_exit),&ddata);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
-
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
 
      ddata.destroy_flag = ddata.resume_click_flag = FALSE;
      gtk_window_present(GTK_WINDOW(a));

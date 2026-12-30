@@ -128,23 +128,22 @@ static void sandwich_dialog_init(SandwichDialog *obj)
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new(_("Add channels from: "));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = GTK_WIDGET(obj->docsel);
      gtk_widget_set_hexpand(c,TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(b),c);
      b = gtk_frame_new(_("Alignment"));
      gtk_box_append(GTK_BOX(a),b);
      c = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      gtk_box_set_homogeneous(GTK_BOX(c),TRUE);
      gtk_frame_set_child(GTK_FRAME(b),c);
      set_margins(c,3,3);
-     gtk_box_pack_start(GTK_BOX(c),GTK_WIDGET(obj->align_begin),FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(c),GTK_WIDGET(obj->align_end),FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),GTK_WIDGET(obj->align_begin));
+     gtk_box_append(GTK_BOX(c),GTK_WIDGET(obj->align_end));
      d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(d),GTK_WIDGET(obj->align_marker),FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(d),GTK_WIDGET(obj->marker_entry),FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
+     gtk_box_append(GTK_BOX(d),GTK_WIDGET(obj->align_marker));
+     gtk_box_append(GTK_BOX(d),GTK_WIDGET(obj->marker_entry));
 
-     gtk_box_pack_start(GTK_BOX(EFFECT_DIALOG(obj)->input_area),
-			a,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(EFFECT_DIALOG(obj)->input_area),a);
 }

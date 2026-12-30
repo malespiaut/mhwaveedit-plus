@@ -69,20 +69,20 @@ static void pipe_dialog_init(PipeDialog *pd)
 {
      GtkWidget *a,*b,*c;
      c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     gtk_container_add(EFFECT_DIALOG(pd)->input_area,c);
+     gtk_box_append(EFFECT_DIALOG(pd)->input_area,c);
      a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_box_pack_start(GTK_BOX(c),a,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),a);
      b = gtk_label_new(_("Command line: "));
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      b = history_box_new("PipeDialog","");
      gtk_widget_set_hexpand(b,TRUE);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(a),b);
      pd->cmd = HISTORY_BOX(b);     
      a = gtk_check_button_new_with_label(_("Send wav header"));
      gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(a),
 				  inifile_get_gboolean("PipeDialog_sendWav",
 						       FALSE));
-     gtk_box_pack_start(GTK_BOX(c),a,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),a);
      pd->sendwav = GTK_TOGGLE_BUTTON(a);
 
 }
@@ -128,7 +128,7 @@ gpointer create_error_window(gchar *command)
 				 (GtkAccelFlags) 0);
 
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 
      q = g_strdup_printf(_("Output from command '%s':\n\n"),command);
      add_error_text(t,q);

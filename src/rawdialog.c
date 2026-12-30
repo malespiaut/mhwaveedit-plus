@@ -83,7 +83,7 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      gtk_label_set_line_wrap(GTK_LABEL(b),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(b),60);
      gtk_widget_set_vexpand(b,TRUE);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(a),b);
      g_free(ch);
      b = format_selector_new(TRUE);
      fs = FORMAT_SELECTOR(b);
@@ -92,10 +92,10 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new(_("Header bytes: "));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = intbox_new(inifile_get_guint32("rawDialog_offset",0));
      offset_box = INTBOX(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_append(GTK_BOX(a),b);
      b = button_row_new();

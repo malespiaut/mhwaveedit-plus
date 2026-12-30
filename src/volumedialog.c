@@ -89,9 +89,9 @@ static void volume_dialog_init(VolumeDialog *v)
      GtkWidget *a,*b,*c;
 
      a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_pack_start(GTK_BOX(EFFECT_DIALOG(v)->input_area),a,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(EFFECT_DIALOG(v)->input_area),a);
      b = gtk_grid_new();
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new (_("Start:"));
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_RIGHT);
      gtk_grid_attach(GTK_GRID(b),c,0,0,1,1);
@@ -113,7 +113,7 @@ static void volume_dialog_init(VolumeDialog *v)
      c = gtk_button_new_with_label(_("Find top volume"));
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(findtop),v);
      gtk_widget_set_valign(c,GTK_ALIGN_END);
-     gtk_box_pack_start(GTK_BOX(a),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),c);
 }
 
 static void volume_dialog_class_init(VolumeDialogClass *klass)

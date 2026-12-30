@@ -85,24 +85,24 @@ static void samplerate_dialog_init(SamplerateDialog *v)
      int i,j;
 
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     gtk_box_pack_start (GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(ed->input_area),a);
      b = gtk_label_new ( _("(This changes the sample rate of \n"
 			 "the entire file, not just the selection)") );
-     gtk_box_pack_start ( GTK_BOX(a),b,FALSE,FALSE,0 );
+     gtk_box_append(GTK_BOX(a),b);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_pack_start (GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new ( _("New samplerate: ") );
-     gtk_box_pack_start (GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = intbox_new(0);
      v->rate = INTBOX(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new(_("Method: "));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 
      c = combo_new();
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      i = rateconv_driver_count(FALSE);
      for (j=0; j<i; j++)
 	  l = g_list_append(l,(gpointer)rateconv_driver_name(FALSE,j));

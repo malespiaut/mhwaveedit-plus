@@ -119,7 +119,7 @@ static void map_channels_setup(EffectDialog *ed)
     mcd->channels_in = channels_in;
     if (channels_in > 8) {
 	 a = gtk_label_new(_(too_many_channels));
-	 gtk_box_pack_start(GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
+	 gtk_box_append(GTK_BOX(ed->input_area),a);
 	 return;
     }
 
@@ -127,7 +127,7 @@ static void map_channels_setup(EffectDialog *ed)
     mcd->outchannels = INTBOX(intbox_new(8));
 
     z = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-    gtk_box_pack_start(GTK_BOX(ed->input_area),z,FALSE,FALSE,0);
+    gtk_box_append(GTK_BOX(ed->input_area),z);
     
     a = gtk_label_new(_("This effect applies to the whole file, "
 			"not just the selection"));
@@ -137,11 +137,11 @@ static void map_channels_setup(EffectDialog *ed)
     gtk_box_append(GTK_BOX(z),a);
 
     b = gtk_label_new(_("Output channels: "));
-    gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+    gtk_box_append(GTK_BOX(a),b);
     b = intbox_create_scale(mcd->outchannels,1,8);
-    gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+    gtk_box_append(GTK_BOX(a),b);
     b = GTK_WIDGET(mcd->outchannels);
-    gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+    gtk_box_append(GTK_BOX(a),b);
 
     a = gtk_frame_new(_("Map"));
     gtk_box_append(GTK_BOX(z),a);
