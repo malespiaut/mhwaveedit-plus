@@ -4,6 +4,9 @@ help_c = custom_target('help.c',
   command: [gendocs, 'help', '@INPUT@'],
   capture: true)
 
+resources = import('gnome').compile_resources('resources',
+  'mhwaveedit.gresource.xml')
+
 # The core must not use GTK, so it is compiled without the GTK include paths.
 # It calls functions from coreui.h and sound.h that are not in the library.
 # Every program that links it must supply them.
@@ -34,7 +37,6 @@ mhwcore = static_library('mhwcore',
 
 # sound-*.c is included by sound.c
 mhwaveedit = executable('mhwaveedit',
-  'bitmap.c',
   'chunkview.c',
   'combinechannelsdialog.c',
   'combo.c',
@@ -71,7 +73,7 @@ mhwaveedit = executable('mhwaveedit',
   'viewcachedraw.c',
   'volumedialog.c',
   'vu_meter.c',
-  help_c,
+  help_c, resources,
   include_directories: include_directories('..'),
   dependencies: deps,
   link_with: mhwcore,

@@ -28,8 +28,6 @@
 #include "gettext.h"
 #include "main.h"
 
-#define LEFT_MARGIN 4
-
 gboolean status_bar_roll_cursor;
 
 G_DEFINE_TYPE(StatusBar,status_bar,GTK_TYPE_WIDGET)
@@ -39,22 +37,8 @@ static int progress_count = 0;
 enum { PROGRESS_BEGIN_SIGNAL, PROGRESS_END_SIGNAL, LAST_SIGNAL };
 static guint status_bar_signals[LAST_SIGNAL] = { 0 };
 
-static void status_bar_snapshot(GtkWidget *widget, GtkSnapshot *snapshot)
-{
-     StatusBar *bar = STATUSBAR(widget);
-     cairo_t *cr;
-     gint h = gtk_widget_get_height(widget);
-
-     if (bar->mode == 1 && bar->bar_width > 0) {
-	  cr = gtk_snapshot_append_cairo
-	       (snapshot,&GRAPHENE_RECT_INIT(0,0,bar->bar_width,h));
-	  set_source_color(cr,PROGRESS);
-	  cairo_paint(cr);
-	  cairo_destroy(cr);
-     }
-     GTK_WIDGET_CLASS(status_bar_parent_class)->snapshot(widget,snapshot);
-}
-
+/* The labels can be wider than the status bar in a narrow window. They must not
+ * widen the window, so the width isn't requested here. */
 static void status_bar_measure(GtkWidget *widget, GtkOrientation orientation,
 			       int for_size, int *minimum, int *natural,
 			       int *minimum_baseline, int *natural_baseline)
@@ -66,31 +50,37 @@ static void status_bar_measure(GtkWidget *widget, GtkOrientation orientation,
 	  for (w=gtk_widget_get_first_child(widget); w!=NULL;
 	       w=gtk_widget_get_next_sibling(w)) {
 	       gtk_widget_measure(w,orientation,-1,&i,NULL,NULL,NULL);
-	       *minimum = MAX(*minimum,i+2);
+	       *minimum = MAX(*minimum,i);
 	  }
      *natural = *minimum;
-}
-
-static void place_label(GtkLabel *label, gint x)
-{
-     GtkAllocation al = { x, 2 };
-     GtkRequisition req;
-     if (!gtk_widget_should_layout(GTK_WIDGET(label))) return;
-     gtk_widget_get_preferred_size(GTK_WIDGET(label),&req,NULL);
-     al.width = req.width;
-     al.height = req.height;
-     gtk_widget_size_allocate(GTK_WIDGET(label),&al,-1);
 }
 
 static void status_bar_size_allocate(GtkWidget *widget, int width, int height,
 				     int baseline)
 {
      StatusBar *sb = STATUSBAR(widget);
-     place_label(sb->fresh_label,LEFT_MARGIN);
-     place_label(sb->progress_label,LEFT_MARGIN);
-     place_label(sb->cursor,LEFT_MARGIN);
-     place_label(sb->view,sb->view_x);
-     place_label(sb->sel,sb->sel_x);
+     GtkWidget *w;
+     GtkAllocation al = { 0, 0, 0, height };
+     int i;
+     for (w=gtk_widget_get_first_child(widget); w!=NULL;
+	  w=gtk_widget_get_next_sibling(w)) {
+	  if (!gtk_widget_should_layout(w)) continue;
+	  if (w == GTK_WIDGET(sb->progress_bar)) {
+	       /* GtkProgressBar doesn't fill its height, so scale it. */
+	       gtk_widget_measure(w,GTK_ORIENTATION_VERTICAL,-1,&i,NULL,NULL,
+				  NULL);
+	       gtk_widget_allocate(w,width,i,-1,
+				   gsk_transform_scale(NULL,1,
+						       (float)height/i));
+	       continue;
+	  }
+	  gtk_widget_measure(w,GTK_ORIENTATION_HORIZONTAL,-1,&i,NULL,NULL,NULL);
+	  al.width = MAX(i,width);
+	  /* Clip the end of the text */
+	  if (gtk_widget_get_direction(widget) == GTK_TEXT_DIR_RTL)
+	       al.x = width - al.width;
+	  gtk_widget_size_allocate(w,&al,-1);
+     }
 }
 
 static void status_bar_dispose(GObject *object)
@@ -101,30 +91,62 @@ static void status_bar_dispose(GObject *object)
      G_OBJECT_CLASS(status_bar_parent_class)->dispose(object);
 }
 
+static void add_child(StatusBar *sb, GtkWidget *w)
+{
+     gtk_widget_set_parent(w,GTK_WIDGET(sb));
+     gtk_widget_set_visible(w,FALSE);
+}
+
+static void add_text(StatusBar *sb, GtkWidget *w)
+{
+     gtk_widget_set_margin_start(w,4);
+     gtk_widget_set_margin_top(w,2);
+     gtk_widget_set_halign(w,GTK_ALIGN_START);
+     gtk_widget_set_valign(w,GTK_ALIGN_START);
+     add_child(sb,w);
+}
+
+static GtkLabel *new_info_label(StatusBar *sb)
+{
+     PangoAttrList *attrs = pango_attr_list_new();
+     GtkLabel *label = GTK_LABEL(gtk_label_new(""));
+     /* The width must not depend on the digits. Some fonts have kerning between
+      * tabular digits. */
+     pango_attr_list_insert(attrs,
+			    pango_attr_font_features_new("tnum, kern=0"));
+     gtk_label_set_attributes(label,attrs);
+     pango_attr_list_unref(attrs);
+     gtk_label_set_xalign(label,0);
+     gtk_box_append(sb->info_box,GTK_WIDGET(label));
+     return label;
+}
+
 static void status_bar_init(StatusBar *sb)
 {
-     GtkWidget *w = GTK_WIDGET(sb);
-
      sb->mode = 2;
      sb->fresh_label = GTK_LABEL(gtk_label_new(_("(no file loaded)")));
+     add_text(sb,GTK_WIDGET(sb->fresh_label));
+     gtk_widget_set_visible(GTK_WIDGET(sb->fresh_label),TRUE);
+
+     /* The label is drawn on top of the bar */
+     sb->progress_bar = GTK_PROGRESS_BAR(gtk_progress_bar_new());
+     gtk_widget_set_name(GTK_WIDGET(sb->progress_bar),"status-progress");
+     add_child(sb,GTK_WIDGET(sb->progress_bar));
      sb->progress_label = GTK_LABEL(gtk_label_new(""));
-     sb->cursor = GTK_LABEL(gtk_label_new(""));
-     sb->view = GTK_LABEL(gtk_label_new(""));
-     sb->sel = GTK_LABEL(gtk_label_new(""));
-     gtk_widget_set_parent(GTK_WIDGET(sb->fresh_label),w);
-     gtk_widget_set_parent(GTK_WIDGET(sb->progress_label),w);
-     gtk_widget_set_parent(GTK_WIDGET(sb->cursor),w);
-     gtk_widget_set_parent(GTK_WIDGET(sb->view),w);
-     gtk_widget_set_parent(GTK_WIDGET(sb->sel),w);
-     /* The labels don't shrink, so in a narrow window they can be wider than
-      * the status bar. */
-     gtk_widget_set_overflow(w,GTK_OVERFLOW_HIDDEN);
+     add_text(sb,GTK_WIDGET(sb->progress_label));
+
+     sb->info_box = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL,10));
+     add_text(sb,GTK_WIDGET(sb->info_box));
+     sb->cursor = new_info_label(sb);
+     sb->view = new_info_label(sb);
+     sb->sel = new_info_label(sb);
+
+     gtk_widget_set_overflow(GTK_WIDGET(sb),GTK_OVERFLOW_HIDDEN);
 }
 
 static void status_bar_class_init(StatusBarClass *klass)
 {
      G_OBJECT_CLASS(klass)->dispose = status_bar_dispose;
-     GTK_WIDGET_CLASS(klass)->snapshot = status_bar_snapshot;
      GTK_WIDGET_CLASS(klass)->measure = status_bar_measure;
      GTK_WIDGET_CLASS(klass)->size_allocate = status_bar_size_allocate;
      klass->progress_begin = NULL;
@@ -151,49 +173,74 @@ static void status_bar_set_mode(StatusBar *sb, gint mode)
      gint old_mode;
      if (mode == sb->mode) return;
      old_mode = sb->mode;
-     switch (sb->mode) {
-     case 0:
-	  gtk_widget_set_visible(GTK_WIDGET(sb->cursor),FALSE);
-	  gtk_widget_set_visible(GTK_WIDGET(sb->view),FALSE);
-	  gtk_widget_set_visible(GTK_WIDGET(sb->sel),FALSE);
-	  break;
-     case 1:
-	  gtk_widget_set_visible(GTK_WIDGET(sb->progress_label),FALSE);
-	  progress_count --;
-	  break;
-     case 2:
-	  gtk_widget_set_visible(GTK_WIDGET(sb->fresh_label),FALSE);
-	  break;
-     }
-     switch (mode) {
-     case 0:
-	  /* The labels aren't shown here since they may need to be
-	   * laid out one by one. Instead, that is handled in
-	   * status_bar_set_info. */
-	  break;
-     case 1:
-	  gtk_widget_set_visible(GTK_WIDGET(sb->progress_label),TRUE);
+     gtk_widget_set_visible(GTK_WIDGET(sb->info_box),mode == 0);
+     gtk_widget_set_visible(GTK_WIDGET(sb->progress_bar),mode == 1);
+     gtk_widget_set_visible(GTK_WIDGET(sb->progress_label),mode == 1);
+     gtk_widget_set_visible(GTK_WIDGET(sb->fresh_label),mode == 2);
+     if (old_mode == 1) progress_count --;
+     if (mode == 1) {
 	  sb->progress_cur = 0;
 	  sb->progress_max = 1;
 	  sb->bar_width = 0;
+	  gtk_progress_bar_set_fraction(sb->progress_bar,0.0);
 	  progress_count ++;
 	  sb->progress_break = FALSE;
-	  break;
-     case 2:
-	  gtk_widget_set_visible(GTK_WIDGET(sb->fresh_label),TRUE);
-	  break;
      }
      sb->mode = mode;
      if (old_mode == 1) 
 	  g_signal_emit(sb,status_bar_signals[PROGRESS_END_SIGNAL],0);
      if (mode == 1) 
 	  g_signal_emit(sb,status_bar_signals[PROGRESS_BEGIN_SIGNAL],0);
-     gtk_widget_queue_draw(GTK_WIDGET(sb));
 }
 
 void status_bar_reset(StatusBar *sb)
 {
      status_bar_set_mode(sb,2);
+}
+
+void status_bar_update_color(void)
+{
+     static GtkCssProvider *provider = NULL;
+     gchar *color,*css;
+     if (provider == NULL) {
+	  provider = gtk_css_provider_new();
+	  gtk_style_context_add_provider_for_display
+	       (gdk_display_get_default(),GTK_STYLE_PROVIDER(provider),
+		GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+     }
+     color = gdk_rgba_to_string(get_color(PROGRESS));
+     css = g_strdup_printf("#status-progress > trough,"
+			   "#status-progress > trough > progress "
+			   "{ all: unset; min-height: 1px; }"
+			   "#status-progress > trough > progress "
+			   "{ background-color: %s; }",color);
+     gtk_css_provider_load_from_string(provider,css);
+     g_free(css);
+     g_free(color);
+}
+
+/* Makes the label at least as wide as this text */
+static void reserve_width(GtkLabel *label, const gchar *text)
+{
+     int i;
+     gtk_label_set_text(label,text);
+     gtk_widget_measure(GTK_WIDGET(label),GTK_ORIENTATION_HORIZONTAL,-1,&i,
+			NULL,NULL,NULL);
+     gtk_widget_set_size_request(GTK_WIDGET(label),i,-1);
+}
+
+static void set_cursor_text(gchar *buf, off_t samplerate, off_t pos, off_t max)
+{
+     strcpy(buf,_("Cursor: "));
+     get_time(samplerate,pos,max,buf+strlen(buf),default_time_mode);
+}
+
+static void set_view_text(gchar *buf, off_t samplerate, off_t start, off_t end,
+			  off_t max)
+{
+     g_snprintf(buf,150,_("View: [ %s - %s ]"),
+		get_time(samplerate,start,max,buf+150,default_time_mode),
+		get_time(samplerate,end,max,buf+200,default_time_mode));
 }
 
 void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
@@ -202,8 +249,6 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
 {
      gchar buf[256];
      gboolean cdif=FALSE,vdif=FALSE,sdif=FALSE,mdif;
-     guint p;
-     GtkRequisition req;
 
      /* What needs to be updated? */
      if (sb->mode != 0) {	  
@@ -230,51 +275,32 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      /* Hide other labels */
      status_bar_set_mode(sb,0);
 
-     p = LEFT_MARGIN;
+     /* The labels keep their places until there are longer times to show */
+     if (mdif) {
+	  gtk_widget_set_size_request(GTK_WIDGET(sb->cursor),-1,-1);
+	  reserve_width(sb->cursor,_("Cursor: running"));
+	  set_cursor_text(buf,samplerate,maxvalue,maxvalue);
+	  reserve_width(sb->cursor,buf);
+	  gtk_widget_set_size_request(GTK_WIDGET(sb->view),-1,-1);
+	  set_view_text(buf,samplerate,maxvalue,maxvalue,maxvalue);
+	  reserve_width(sb->view,buf);
+     }
      /* Update cursor info */
      if (cdif || mdif) {
 	  if (is_rolling && !status_bar_roll_cursor)
 	       strcpy(buf,_("Cursor: running"));
-	  else {
-	       strcpy(buf,_("Cursor: "));
-	       get_time(samplerate,cursorpos,maxvalue,buf+strlen(buf),
-			default_time_mode);
-	  }
+	  else
+	       set_cursor_text(buf,samplerate,cursorpos,maxvalue);
 	  gtk_label_set_text(sb->cursor,buf);
 	  sb->cur = cursorpos;
 	  sb->rolling = is_rolling;
      }
-     if (mdif) {
-	  gtk_widget_set_visible(GTK_WIDGET(sb->cursor),TRUE);
-	  gtk_widget_get_preferred_size(GTK_WIDGET(sb->cursor),&req,NULL);
-	  /* add some extra margin to be able to handle
-	   * larger values and a LOT of extra margin if using
-	   * 'Samples' display mode (slightly hackish I admit)
-	   */
-	  if (default_time_mode != 2) 
-	       p = p + req.width + req.width/4;
-	  else
-	       p = p + req.width + req.width/2;
-     }
      /* Update view info */
      if (vdif || mdif) {
-	  g_snprintf(buf,150,_("View: [ %s - %s ]"),
-		     get_time(samplerate,viewstart,maxvalue,buf+150,
-			      default_time_mode),
-		     get_time(samplerate,viewend,maxvalue,buf+200,
-			      default_time_mode));
+	  set_view_text(buf,samplerate,viewstart,viewend,maxvalue);
 	  gtk_label_set_text(sb->view,buf);
 	  sb->vs = viewstart;
 	  sb->ve = viewend;
-     }
-     if (mdif) {
-	  sb->view_x = p;
-	  gtk_widget_set_visible(GTK_WIDGET(sb->view),TRUE);
-	  gtk_widget_get_preferred_size(GTK_WIDGET(sb->view),&req,NULL);
-	  if (default_time_mode != 2)
-	       p = p + req.width + 10;
-	  else
-	       p = p + req.width + req.width/4;
      }
      /* Update selection info */
      if (sdif || mdif) {
@@ -289,11 +315,6 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
 	       gtk_label_set_text(sb->sel,"");
 	  sb->ss = selstart;
 	  sb->se = selend;
-     }
-     if (mdif) {
-	  sb->sel_x = p;
-	  gtk_widget_set_visible(GTK_WIDGET(sb->sel),TRUE);
-	  gtk_widget_queue_allocate(GTK_WIDGET(sb));
      }
      /* Update the max value */
      sb->max = maxvalue;
@@ -323,14 +344,16 @@ void status_bar_end_progress(StatusBar *sb)
 gboolean status_bar_progress(StatusBar *sb, off_t progress)
 {
      guint bw;
-     gfloat f;
+     gdouble f;
 
      sb->progress_cur += progress;    
-     f = ((gfloat)sb->progress_cur)/((gfloat)sb->progress_max);
-     if (f > 1.0) f = 1.0;
-     f *= (gfloat)gtk_widget_get_width(GTK_WIDGET(sb));
-     bw = (guint)f;
-     if (bw != sb->bar_width) gtk_widget_queue_draw(GTK_WIDGET(sb));
+     if (sb->progress_cur < sb->progress_max)
+	  f = ((gdouble)sb->progress_cur)/((gdouble)sb->progress_max);
+     else
+	  f = 1.0;
+     /* Only when it can be seen, since this is called very often */
+     bw = (guint)(f * gtk_widget_get_width(GTK_WIDGET(sb)));
+     if (bw != sb->bar_width) gtk_progress_bar_set_fraction(sb->progress_bar,f);
      sb->bar_width = bw;
      /* Outside progress mode, the main loop could close the window while the 
       * caller is still using it. */

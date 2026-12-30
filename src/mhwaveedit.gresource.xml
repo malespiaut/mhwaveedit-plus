@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/malespiaut/mhwaveedit">
+    <file>vzoom-symbolic.svg</file>
+    <file>hzoom-symbolic.svg</file>
+    <file>speed-symbolic.svg</file>
+  </gresource>
+</gresources>

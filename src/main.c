@@ -330,6 +330,7 @@ void set_custom_colors(GdkRGBA *c)
      } else 
 	  memcpy(&color_table[FIRST_CUSTOM_COLOR],c,
 		 CUSTOM_COLOR_COUNT*sizeof(GdkRGBA));
+     status_bar_update_color();
      mainwindow_repaint_views();
 }
 
