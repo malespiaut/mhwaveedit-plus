@@ -96,7 +96,7 @@ The other messages in the app use the same dialogs from `um.c`.
 | Record a few seconds | Works: record, pause, finish and save gave 4 seconds of silence, which is all the dummy driver delivers. The wrong RMS value (#54) has been fixed since. |
 | Save, close, reopen and compare | Works: a copy saved after reopening is identical, byte for byte |
 | Change a preference and restart | Works for "Show time scale by default". The missing checkbox for the horizontal zoom slider (#55) has been added since. |
-| Kill the app during an edit, then recover the session | Works only for an effect on the whole file (tested with Normalize): it comes back as an untitled 32-bit float file and matches a normal 16-bit save of the same edit within 2 steps of 16 bit (dithering). **Broken (#58):** after Cut, or Copy and Paste, nothing is offered and the edit is lost without a message. After Normalize on a selection, only that part comes back, as its own file. |
+| Kill the app during an edit, then recover the session | Works only for an effect on the whole file (tested with Normalize): it comes back as an untitled 32-bit float file and matches a normal 16-bit save of the same edit within 2 steps of 16 bit (dithering). **Broken (#58):** after Cut, or Copy and Paste, nothing is offered and the edit is lost without a message. After Normalize on a selection, only that part comes back, as its own file. Fixed since. |
 | Exit with two unsaved files: Save, Discard and Cancel | Works: Cancel kept both files open, Save wrote the first file, Discard left the second unchanged |
 
 ALSA, JACK, PulseAudio and real sound hardware were not tested here.
