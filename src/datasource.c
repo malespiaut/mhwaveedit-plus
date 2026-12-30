@@ -32,6 +32,7 @@
 
 #include "datasource.h"
 #include "tempfile.h"
+#include "session.h"
 #include "gettext.h"
 
 G_DEFINE_TYPE(Datasource,datasource,G_TYPE_INITIALLY_UNOWNED)
@@ -947,6 +948,9 @@ gboolean datasource_backup_unlink(gchar *filename)
 	       } else g_free(t);
 	  }
      }
+
+     /* The session file has the old names */
+     if (q != NULL) session_update();
 
      g_list_free(q);
      g_list_free_full(all,g_object_unref);

@@ -2872,6 +2872,12 @@ GtkWidget *mainwindow_new_with_file(char *filename, gboolean log)
      return GTK_WIDGET(w);
 }
 
+GtkWidget *mainwindow_new_with_document(Document *d)
+{
+     return GTK_WIDGET(mainwindow_set_document(MAINWINDOW(mainwindow_new()),d,
+					       NULL));
+}
+
 static void reset_statusbar(Mainwindow *w)
 {
      if (w->sensitive) status_bar_reset(w->statusbar);
