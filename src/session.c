@@ -29,6 +29,7 @@
 #include <fcntl.h>
 #include <sys/file.h>
 #include <unistd.h>
+#include <utime.h>
 #include <glib/gstdio.h>
 
 #include "session.h"
@@ -64,6 +65,11 @@ static gboolean recovering = FALSE;
 
 #define SESSION_HEADER "mhwaveedit-session 1 "
 
+/* The functions that read audio from a source call themselves for the one it 
+ * refers to, and so do those that open, close and free it. That takes up to 250 
+ * bytes of the stack for each level. */
+#define MAX_DEPTH 1000
+
 static void describe_format(GString *s, Dataformat *f)
 {
      g_string_append_printf(s," %d %u %u %d %d %d %d",f->type,f->samplerate,
@@ -93,8 +99,8 @@ static gboolean make_backup(Datasource *ds, GError **err)
      return !b;
 }
 
-/* Adds ds, and those it refers to, unless they are in ids already. Returns its 
- * number or -1 on error. */
+/* Adds ds, and those it refers to, unless they are in ids already. Sets the tag to
+ * the number of levels below it. Returns its number or -1 on error. */
 static gint describe_source(Datasource *ds, GHashTable *ids, GString *s,
 			    GError **err)
 {
@@ -109,6 +115,7 @@ static gint describe_source(Datasource *ds, GHashTable *ids, GString *s,
 	  return GPOINTER_TO_INT(p);
      datasource_lock(ds);
      type = ds->type;
+     ds->tag = 0;
      switch (type) {
      case DATASOURCE_REAL:
 	  if (ds->backup == NULL) {
@@ -131,16 +138,19 @@ static gint describe_source(Datasource *ds, GHashTable *ids, GString *s,
      case DATASOURCE_REF:
 	  /* The same as the other one */
 	  r = describe_source(ds->data.clone,ids,s,err);
+	  ds->tag = ds->data.clone->tag;
 	  goto done;
      case DATASOURCE_CLONE:
      case DATASOURCE_BYTESWAP:
      case DATASOURCE_CONVERT:
 	  ref = describe_source(ds->data.clone,ids,s,err);
 	  if (ref < 0) goto done;
+	  ds->tag = ds->data.clone->tag+1;
 	  break;
      case DATASOURCE_CHANMAP:
 	  ref = describe_source(ds->data.chanmap.clone,ids,s,err);
 	  if (ref < 0) goto done;
+	  ds->tag = ds->data.chanmap.clone->tag+1;
 	  map = g_string_new(NULL);
 	  for (i=0; i<ds->format.channels; i++)
 	       g_string_append_printf(map,"%d ",ds->data.chanmap.map[i]);
@@ -177,6 +187,12 @@ static gboolean describe_document(Document *d, GHashTable *ids, GString *s,
 	  dp = (DataPart *)l->data;
 	  i = describe_source(dp->ds,ids,s,err);
 	  if (i < 0) return TRUE;
+	  if (dp->ds->tag > MAX_DEPTH) {
+	       g_set_error(err,G_FILE_ERROR,G_FILE_ERROR_FAILED,
+			   _("%s has been converted too many times. Save it, "
+			     "close it and open it again."),d->titlename);
+	       return TRUE;
+	  }
 	  g_string_append_printf(t,"p %d %" G_GINT64_FORMAT " %" 
 				 G_GINT64_FORMAT "\n",i,(gint64)dp->position,
 				 (gint64)dp->length);
@@ -220,20 +236,39 @@ static void describe_unused(GHashTable *ids, GString *s)
      g_list_free_full(all,g_object_unref);
 }
 
-/* Replaces the session file. If that fails, the old one is kept. */
+/* Replaces a session file. If that fails, the old one is kept. */
+static gboolean replace_session_file(gchar *file, gchar *text, GError **err)
+{
+     g_autofree gchar *newfile = g_strdup(file);
+     g_autofree gchar *sum = 
+	  g_compute_checksum_for_string(G_CHECKSUM_SHA256,text,-1);
+     g_autofree gchar *c = g_strconcat(SESSION_HEADER,sum,"\n",text,NULL);
+     gboolean b;
+
+     newfile[strlen(newfile)-1] = 'n';
+     b = !g_file_set_contents_full(newfile,c,-1,G_FILE_SET_CONTENTS_NONE,0600,
+				   err);
+     if (!b && g_rename(newfile,file) != 0) {
+	  g_set_error_literal(err,G_FILE_ERROR,G_FILE_ERROR_FAILED,
+			      g_strerror(errno));
+	  b = TRUE;
+     }
+     if (b) g_unlink(newfile);
+     return b;
+}
+
+/* Writes the unsaved documents to our own session file */
 static gboolean write_session_file(void)
 {
      static gboolean warned = FALSE;
      g_autoptr(GHashTable) ids = g_hash_table_new(NULL,NULL);
      g_autoptr(GString) s = g_string_new(NULL);
      g_autoptr(GError) err = NULL;
-     g_autofree gchar *newfile = g_strdup(current_file);
      GList *l;
      Document *d;
-     gchar *c,*sum;
+     gchar *c;
      gboolean b = FALSE;
 
-     newfile[strlen(newfile)-1] = 'n';
      for (l=document_objects?document_objects->list:NULL; l!=NULL && !b; 
 	  l=l->next) {
 	  d = DOCUMENT(l->data);
@@ -245,18 +280,7 @@ static gboolean write_session_file(void)
      }
      if (!b) {
 	  describe_unused(ids,s);
-	  sum = g_compute_checksum_for_string(G_CHECKSUM_SHA256,s->str,s->len);
-	  c = g_strconcat(SESSION_HEADER,sum,"\n",s->str,NULL);
-	  b = !g_file_set_contents_full(newfile,c,-1,G_FILE_SET_CONTENTS_NONE,
-					0600,&err);
-	  if (!b && g_rename(newfile,current_file) != 0) {
-	       g_set_error_literal(&err,G_FILE_ERROR,G_FILE_ERROR_FAILED,
-				   g_strerror(errno));
-	       b = TRUE;
-	  }
-	  if (b) g_unlink(newfile);
-	  g_free(c);
-	  g_free(sum);
+	  b = replace_session_file(current_file,s->str,&err);
      }
      if (b && !warned) {
 	  warned = TRUE;
@@ -589,10 +613,6 @@ gboolean session_delete(struct session *s)
 
 /* ---- Recovery ---- */
 
-/* The functions that read audio from a source call themselves for the one it 
- * refers to */
-#define MAX_DEPTH 100
-
 /* With larger frames, the buffer sizes in datasource.c could overflow */
 #define MAX_MAPPED_BYTES 16384
 
@@ -865,14 +885,15 @@ static void source_free(gpointer p)
      if (p != NULL) g_object_unref(p);
 }
 
-/* Returns the reasons if some documents can't be opened, otherwise NULL */
+/* Returns the reasons if some documents can't be opened, otherwise NULL. Removes 
+ * the others from s->description. */
 static gchar *restore_documents(struct session *s, GList **docs)
 {
      struct recovery r;
      g_auto(GStrv) lines = g_strsplit(s->description,"\n",-1);
-     GString *failed = g_string_new(NULL);
+     GString *failed = g_string_new(NULL), *left = g_string_new(NULL);
      GList *l;
-     Document *d;
+     Document *d = NULL;
      gchar *name,*error;
      guint i;
 
@@ -883,6 +904,8 @@ static gchar *restore_documents(struct session *s, GList **docs)
      for (l=s->datafiles; l!=NULL; l=l->next) g_hash_table_add(r.files,l->data);
 
      for (i=0; lines[i]!=NULL; i++) {
+	  /* The parts and marks go with the document before them */
+	  if (lines[i][0] != 'p' && lines[i][0] != 'm') d = NULL;
 	  if (lines[i][0] == 's') restore_source(&r,lines[i]+1);
 	  else if (lines[i][0] == 'd') {
 	       d = restore_document(&r,lines+i,&name,&error);
@@ -893,8 +916,12 @@ static gchar *restore_documents(struct session *s, GList **docs)
 	       }
 	       g_free(name);
 	  }
+	  if (d == NULL && lines[i][0] != 0)
+	       g_string_append_printf(left,"%s\n",lines[i]);
      }
 
+     g_free(s->description);
+     s->description = g_string_free(left,FALSE);
      set_files_aside(s,r.used);
      g_hash_table_destroy(r.files);
      g_hash_table_destroy(r.used);
@@ -906,6 +933,7 @@ static gchar *restore_documents(struct session *s, GList **docs)
 gboolean session_recover(struct session *s, GList **docs)
 {
      g_autofree gchar *failed = NULL, *c = NULL;
+     struct utimbuf date = { s->date, s->date };
      
      *docs = NULL;
      if (session_claim(s)) return TRUE;
@@ -914,10 +942,15 @@ gboolean session_recover(struct session *s, GList **docs)
 	  failed = restore_documents(s,docs);
 	  recovering = FALSE;
      }
-     /* From here on, a crash leaves the documents in our own session */
-     if (failed == NULL && s->logfile != NULL && !write_session_file()) {
-	  xunlink(s->logfile);
-	  unlink_files(s->otherfiles);
+     /* From here on, a crash leaves the documents in our own session. The earlier
+      * one keeps those that failed, with its files and the date of the crash. */
+     if (s->logfile != NULL && (failed == NULL || *docs != NULL) && 
+	 !write_session_file()) {
+	  if (failed == NULL) {
+	       xunlink(s->logfile);
+	       unlink_files(s->otherfiles);
+	  } else if (!replace_session_file(s->logfile,s->description,NULL))
+	       g_utime(s->logfile,&date);
      }
      if (s->damaged)
 	  popup_error(_("The session file is damaged. Only the temporary files of "
@@ -925,9 +958,9 @@ gboolean session_recover(struct session *s, GList **docs)
 		       "or incomplete."));
      if (failed != NULL) {
 	  c = g_strdup_printf(_("Some documents could not be recovered:\n%s\n\n"
-				"The session is kept, so that you can try again "
-				"the next time that the program starts, for "
-				"example after putting back a file."),failed);
+				"They are kept, so that you can try again the "
+				"next time that the program starts, for example "
+				"after putting back a file."),failed);
 	  popup_error(c);
      }
      return FALSE;

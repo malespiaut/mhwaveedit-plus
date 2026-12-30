@@ -114,6 +114,10 @@ again. The undo history is not stored. Things to keep in mind:
   restore_source().
 - Files are compared by size and modification time. If one has changed, the 
   document is not recovered and the user is told.
+- If only some documents can be recovered, the session file of the crashed session
+  is replaced by one without those. So each document is in one session only.
+- Sources that refer to each other can be at most MAX_DEPTH levels deep, because
+  reading them is recursive. Both writing and reading the session file check it.
 - Treat everything in the session file as untrusted, and only delete files that
   session_init() found by their names.
 - Temporary files of a crashed session that its session file doesn't mention, 
