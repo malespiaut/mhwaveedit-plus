@@ -28,28 +28,13 @@
 
 G_DEFINE_TYPE(VuMeter,vu_meter,GTK_TYPE_DRAWING_AREA)
 
-static void vu_meter_get_preferred_width(GtkWidget *widget, gint *minimum,
-					 gint *natural)
+static void vu_meter_draw(GtkDrawingArea *area, cairo_t *cr, int w, int h,
+			  gpointer user_data)
 {
-     *minimum = *natural = 80;
-}
-
-static void vu_meter_get_preferred_height(GtkWidget *widget, gint *minimum,
-					  gint *natural)
-{
-     *minimum = *natural = 60;
-}
-
-static gboolean vu_meter_draw(GtkWidget *widget, cairo_t *cr)
-{
-     VuMeter *v = VU_METER(widget);
-     GtkAllocation al;
-     gint w,h,i;
+     VuMeter *v = VU_METER(area);
+     gint i;
      gfloat len,ang;
 
-     gtk_widget_get_allocation(widget,&al);
-     w = al.width;
-     h = al.height;
      len = ((gfloat)h)*0.8;
      ang = (0.75-0.5*v->value)*G_PI;
 
@@ -70,19 +55,18 @@ static gboolean vu_meter_draw(GtkWidget *widget, cairo_t *cr)
      cairo_move_to(cr,w/2+0.5,h);
      cairo_line_to(cr,w/2+0.5+len*cos(ang),h-len*sin(ang));
      cairo_stroke(cr);
-     return TRUE;
 }
 
 static void vu_meter_class_init(VuMeterClass *klass)
 {
-     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     wc->get_preferred_width = vu_meter_get_preferred_width;
-     wc->get_preferred_height = vu_meter_get_preferred_height;
-     wc->draw = vu_meter_draw;
 }
 
 static void vu_meter_init(VuMeter *v)
 {
+     GtkDrawingArea *da = GTK_DRAWING_AREA(v);
+     gtk_drawing_area_set_content_width(da,80);
+     gtk_drawing_area_set_content_height(da,60);
+     gtk_drawing_area_set_draw_func(da,vu_meter_draw,NULL,NULL);
      v->value = 0.0;
      v->goal = 0.0;
 }
