@@ -39,6 +39,26 @@ harder to debug. Most problems that are solved by threads can be
 solved by other means, for example forking, non-blocking IO, select 
 calls, and/or clever coding. Some sound drivers use threads though.
 
+The user interface, the player and the sound drivers run on the main thread. 
+Several threads can use the same Chunk or Datasource object at once, and each 
+can load, save and filter audio, with these rules:
+- Each Datasource has a lock (see datasource.h). If more than one lock is 
+  needed, take them in this order: a Datasource, the one it refers to, the lock 
+  in tempfile.c, and then one of those for a list or for the settings.
+- Never call user_error(), the status bar or a callback with a lock held. Code
+  that holds the lock of a Datasource uses efile_error() instead. The exception 
+  is chunk_foreach(), so its callback must not create or release chunks.
+- Variables for the callbacks of chunk_filter() and chunk_parse() are 
+  _Thread_local.
+- Don't use fork() or putenv(). GLib has g_spawn_*, which take the environment.
+These parts still work only on the main thread:
+- Opening files with lame, oggdec or mplayer, because run_decoder() in 
+  filetypes.c calls mainloop().
+- LADSPA effects. They use global variables, and call setlocale(), which changes 
+  the locale of all threads.
+- The functions in coreui.h that use GTK: progress display, questions and 
+  windows. Messages from other threads go to standard error (see um_use_gtk).
+
 The timers, sound driver events and background work in mainloop.h are GSources 
 in the default GLib main context, next to the events of GTK. Their priorities 
 decide which activity runs first. The AdwApplication in main.c runs the context 
@@ -140,7 +160,10 @@ links it must supply them:
 
 tests/test-*.c test the library, with replacements for those functions in 
 tests/stubs.c. Run it with "meson test". The tests need no display and no 
-sound, and they use a temporary home directory.
+sound, and they use a temporary home directory. ThreadSanitizer makes 
+test-threads more useful:
+  meson setup -Db_sanitize=thread -Db_lundef=false build-tsan
+  meson test -C build-tsan
 
 um.h adds functions for getting simple input to the messages in coreui.h.
 

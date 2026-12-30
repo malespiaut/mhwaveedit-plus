@@ -32,6 +32,8 @@
 
 #define MAX_REAL_SIZE inifile_get_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT)
 
+/* Protects tempdirs, private_dirs and tempfile_count */
+G_LOCK_DEFINE_STATIC(tempfile);
 static int tempfile_count = 0;
 
 
@@ -199,15 +201,19 @@ gchar *try_tempdir(gchar *dir)
      return f?dir:NULL;
 }
 
+/* Interned strings, since get_temp_directory returns them */
 static GList *tempdirs = NULL;
+
+static void add_tempdir(gchar *dir)
+{
+     if (try_tempdir(dir))
+	  tempdirs = g_list_append(tempdirs,(gchar *)g_intern_string(dir));
+}
 
 void set_temp_directories(GList *l)
 {
      guint i;
      gchar *c,*d;
-     g_list_foreach(tempdirs,(GFunc)g_free,NULL);
-     g_list_free(tempdirs);
-     tempdirs = NULL;
      i = 1;
      while (l != NULL) {
 	  c = (gchar *)l->data;
@@ -225,6 +231,11 @@ void set_temp_directories(GList *l)
 	  i++;
      }
      g_free(d);
+     /* Another thread may use the old ones until all settings are changed */
+     G_LOCK(tempfile);
+     g_list_free(tempdirs);
+     tempdirs = NULL;
+     G_UNLOCK(tempfile);
 }
 
 gchar *get_temp_directory(guint num)
@@ -232,11 +243,11 @@ gchar *get_temp_directory(guint num)
      gchar *c,*d;
      gint i=1;
 
+     G_LOCK(tempfile);
      if (!tempdirs) {
 	  c = inifile_get("tempDir1",NULL);
 	  while (c!=NULL) {
-	       if (try_tempdir(c))
-		    tempdirs = g_list_append(tempdirs,g_strdup(c));
+	       add_tempdir(c);
 	       i++;
 	       d = g_strdup_printf("tempDir%d",i);
 	       c = inifile_get(d,NULL);
@@ -246,16 +257,16 @@ gchar *get_temp_directory(guint num)
 	  if (!tempdirs) {
 	       c = getenv("TEMP");
 	       if (c==NULL) c=getenv("TMP");
-	       if (try_tempdir(c)) 
-		    tempdirs = g_list_append(tempdirs,g_strdup(c));
+	       add_tempdir(c);
 	       c = g_strjoin("/",get_home_directory(),".mhwaveedit",NULL);
 	       mkdir(c,CONFDIR_PERMISSION);
-	       if (try_tempdir(c))
-		    tempdirs = g_list_append(tempdirs,g_strdup(c));
+	       add_tempdir(c);
 	       g_free(c);
 	  }
      }
-     return (gchar *)g_list_nth_data(tempdirs,num);
+     c = (gchar *)g_list_nth_data(tempdirs,num);
+     G_UNLOCK(tempfile);
+     return c;
 }
 
 gchar *get_configured_temp_directory(guint num)
@@ -267,8 +278,6 @@ gchar *get_configured_temp_directory(guint num)
      g_free(d);
      return c;
 }
-
-G_LOCK_DEFINE_STATIC(tempfile);
 
 struct private_dir {
      gchar *name;
@@ -381,9 +390,8 @@ TempFile tempfile_init(Dataformat *format, gboolean realtime)
      t->realtime = realtime;
      memcpy(&(t->format),format,sizeof(Dataformat));
 
-     if (!tempdirs) get_temp_directory(0);
-     g_assert(tempdirs != NULL);
-     t->dirs = g_list_length(tempdirs);
+     for (t->dirs=0; get_temp_directory(t->dirs)!=NULL; t->dirs++) { }
+     g_assert(t->dirs > 0);
      t->handles = g_malloc0(t->dirs*sizeof(EFILE *));
      if (realtime)
 	  for (i=0; i<t->dirs; i++) tempfile_open_dir(t,i,FALSE);

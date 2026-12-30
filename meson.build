@@ -79,10 +79,6 @@ foreach function : ['ceill', 'fseeko', 'ftello', 'lrint', 'lrintf', 'sched_yield
   endif
 endforeach
 
-conf.set('UNSETENV_RETVAL', cc.compiles('''#include <stdlib.h>
-  int main(void) { int i; i = unsetenv("dummy"); return i; }''',
-  name: 'unsetenv returns a value'))
-
 configure_file(output: 'config.h', configuration: conf)
 
 subdir('docgen')

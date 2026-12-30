@@ -68,8 +68,9 @@ off_t status_bar_get_progress(StatusBar *sb);
 #define MR_CANCEL 3
 
 /* If FALSE, messages go to standard error instead of a dialog, and user_message 
- * may only be used with UM_OK. */
-extern gboolean um_use_gtk;
+ * may only be used with UM_OK. Each thread has its own value. Only the main 
+ * thread sets it to TRUE, because only that thread can use GTK. */
+extern _Thread_local gboolean um_use_gtk;
 
 /* These output to standard error */
 void console_message(const char *msg);

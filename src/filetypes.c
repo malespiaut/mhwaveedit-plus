@@ -103,28 +103,6 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 
 static Chunk *try_mplayer(gchar *filename, int dither_mode, StatusBar *bar);
 
-static gboolean xputenv(char *string)
-{
-     if (putenv(string)) {
-	  user_error(_("putenv failed!"));
-	  return TRUE;
-     }
-     return FALSE;
-}
-
-static gboolean xunsetenv(char *varname)
-{
-#ifdef UNSETENV_RETVAL
-     if (unsetenv(varname) != 0) {
-	  console_message(_("unsetenv failed!"));
-	  return TRUE;
-     }
-#else
-     unsetenv(varname);
-#endif
-     return FALSE;
-}
-
 static struct file_type *register_file_type
 (gchar *name, gchar *ext, gboolean lossy,
  gboolean (*typecheck)(gchar *filename), 
@@ -158,7 +136,8 @@ static void setup_types(void)
      gboolean lossy;
      gchar buf[32];
 #endif
-     if (file_types) return;
+     static gsize done = 0;
+     if (!g_once_init_enter(&done)) return;
      register_file_type(_("Microsoft WAV format"), ".wav", FALSE, wav_check, 
 			wav_load, wav_save, 0);
 #if defined(HAVE_LIBSNDFILE)
@@ -197,6 +176,7 @@ static void setup_types(void)
 				   raw_load, raw_save, 0);
      mplayer_type = register_file_type(_("Open with MPlayer"), NULL,TRUE,NULL,
 				       try_mplayer, NULL, 0);
+     g_once_init_leave(&done,1);
 }
 
 guint fileformat_count(void)
@@ -281,14 +261,16 @@ Chunk *chunk_load_x(gchar *filename, int dither_mode, StatusBar *bar,
 
      /* First, see if the file exists */
      if (!file_exists(filename)) {
-	  c = g_strdup_printf(_("The file %s does not exist!"),filename);
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf(_("The file %s does not exist!"),name);
 	  user_error(c);
 	  g_free(c);
 	  return NULL;
      }
 
      if (!file_is_normal(filename)) {
-	  c = g_strdup_printf(_("The file %s is not a regular file!"),filename);
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf(_("The file %s is not a regular file!"),name);
 	  user_error(c);
 	  g_free(c);
 	  return NULL;	  
@@ -341,9 +323,10 @@ static struct file_type *choose_format(gchar *filename)
 	  *z2 = ft->name;
      }
      *z2 = NULL;
+     g_autofree gchar *name = display_filename(filename);
      c = g_strdup_printf(_("The file name '%s' has an extension unknown to the "
 			 "program. Please specify in which format this file "
-			 "should be saved."),filename);
+			 "should be saved."),name);
      i = (guint)inifile_get_guint32("lastSaveFileType",0);
      if (i>=g_list_length(file_types)) i=0;
      x = user_choice(z, (guint)i, _("Unknown file type"), c);
@@ -372,7 +355,7 @@ static gboolean copy_permissions(gchar *from, gchar *to)
      struct stat old,new;
      mode_t mode;
      gboolean group_kept;
-     gchar *c;
+     gchar *c,*name;
      gint i;
 #ifdef __linux__
      static const gchar acl_name[] = "system.posix_acl_access";
@@ -408,10 +391,12 @@ static gboolean copy_permissions(gchar *from, gchar *to)
      errno = i;
 
 fail:
-     c = g_strdup_printf(_("Could not set the permissions of %s: %s"),to,
+     name = display_filename(to);
+     c = g_strdup_printf(_("Could not set the permissions of %s: %s"),name,
 			 strerror(errno));
      user_error(c);
      g_free(c);
+     g_free(name);
      return TRUE;
 }
 
@@ -443,9 +428,10 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
      
      if (!file_exists(filename) && 
 	 g_file_test(filename,G_FILE_TEST_IS_SYMLINK)) {
+	  g_autofree gchar *name = display_filename(filename);
 	  d = g_strdup_printf(_("The file was not saved, because %s is a "
 				"symbolic link to a file that does not "
-				"exist."),filename);
+				"exist."),name);
 	  user_error(d);
 	  g_free(d);
 	  return TRUE;
@@ -483,7 +469,8 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
            * to. */
           target = realpath(filename,NULL);
           if (target == NULL) {
-	       d = g_strdup_printf(_("Could not open %s: %s"),filename,
+	       g_autofree gchar *name = display_filename(filename);
+	       d = g_strdup_printf(_("Could not open %s: %s"),name,
 				   strerror(errno));
 	       user_error(d);
 	       g_free(d);
@@ -498,7 +485,8 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
 	  savedir = g_strdup_printf("%s/mhwaveedit-save-XXXXXX",d);
 	  g_free(d);
 	  if (g_mkdtemp(savedir) == NULL) {
-	       d = g_strdup_printf(_("Could not create %s: %s"),savedir,
+	       g_autofree gchar *name = display_filename(savedir);
+	       d = g_strdup_printf(_("Could not create %s: %s"),name,
 				   strerror(errno));
 	       user_error(d);
 	       g_free(d);
@@ -517,11 +505,12 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
      res = ft->save(chunk,savename,settings,ft,dither_mode,bar,&b);
 
      if (res && b && !status_bar_progress(bar,0)) {
+	  g_autofree gchar *name = display_filename(filename);
 	  d = g_strdup_printf(_("The file %s was not saved since the saving "
 				"failed. If the file existed before, it has not "
 				"been changed. If the disk is full, free up "
 				"some space and save again. Otherwise, try "
-				"another file format."),filename);
+				"another file format."),name);
 	  user_warning(d);
 	  g_free(d);
      }
@@ -610,9 +599,10 @@ static off_t find_wav_chunk(EFILE *f, char *chunkname, gboolean be,
 
 static void warn_framebytes(char *filename)
 {
+     g_autofree gchar *name = display_filename(filename);
      char *c = g_strdup_printf(_("The header of the file %s is damaged (0 "
 				 "bytes per frame). The file is opened "
-				 "anyway."),filename);
+				 "anyway."),name);
      user_warning(c);
      g_free(c);
 }
@@ -636,7 +626,8 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
      if (!f) return NULL;
      if (e_fread(buf,12,f)) { e_fclose(f); return NULL; }
      if ((memcmp(buf,"RIFF",4) && memcmp(buf,"RIFX",4)) || memcmp(buf+8,"WAVE",4)) {
-	  c = g_strdup_printf (_("%s is not a valid wav file"),filename);
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf (_("%s is not a valid wav file"),name);
 	  user_error(c);
 	  g_free(c);
 	  e_fclose(f);
@@ -662,9 +653,10 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	       warn_framebytes(filename);
 	  return chunk;
 #else
+	  g_autofree gchar *name = display_filename(filename);
 	  c = g_strdup_printf (_("The file %s is a compressed wav file. This "
 			       "program can only work with uncompressed wav "
-			       "files."),filename);
+			       "files."),name);
 	  user_error(c);
 	  free(c);
 	  return NULL;
@@ -709,10 +701,11 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	 (fmt.type == DATAFORMAT_PCM ? fmt.samplesize > 4 :
 	  (fmt.samplesize != sizeof(float) && 
 	   fmt.samplesize != sizeof(double)))) {
+	  g_autofree gchar *name = display_filename(filename);
 	  c = g_strdup_printf(_("The file %s can't be opened, because its "
 				"header is damaged or the format is not "
 				"supported (%u channels, %u Hz, %u bits per "
-				"sample)."),filename,channels,samplerate,bits);
+				"sample)."),name,channels,samplerate,bits);
 	  user_error(c);
 	  g_free(c);
 	  return NULL;
@@ -845,7 +838,8 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
      }
      if (!pad && dp != NULL && chunk->parts->next == NULL &&
 	 dp->position == 0 && dp->length == ds->length && 
-	 (ds->type == DATASOURCE_TEMPFILE) && ds->data.virtual.can_link &&
+	 (datasource_kind(ds) == DATASOURCE_TEMPFILE) && 
+	 ds->data.virtual.can_link &&
 	 (ds->data.virtual.offset == 44 || 
 	  (ieee_le_compatible && ds->data.virtual.offset == 58)) && 
 	 wav_check(ds->data.virtual.filename) &&
@@ -995,10 +989,11 @@ static void mpeg_check_rest(gchar *filename, off_t pos, off_t max)
      }
      fclose(f);
      if (max >= 0) return;
+     g_autofree gchar *name = display_filename(filename);
      c = g_strdup_printf(_("The file %s can't be read completely. It contains "
 			   "more audio after the part that was opened. If you "
 			   "save over the file, the rest will be lost."),
-			 filename);
+			 name);
      user_warning(c);
      g_free(c);
 }
@@ -1076,7 +1071,8 @@ static gboolean mpeg_feed_end(struct mpeg_feed *feed, gchar *filename)
      close(feed->file);
      feed->thread = NULL;
      if (err == 0) return FALSE;
-     c = g_strdup_printf(_("Could not read from %s: %s"),filename,
+     g_autofree gchar *name = display_filename(filename);
+     c = g_strdup_printf(_("Could not read from %s: %s"),name,
 			 strerror(err));
      user_error(c);
      g_free(c);
@@ -1174,7 +1170,8 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      TempFile tmp;
      s = sf_open(filename, SFM_READ, &info);
      if (!s) {
-          ch = g_strdup_printf(_("Failed to open '%s'!"),filename);
+          g_autofree gchar *name = display_filename(filename);
+          ch = g_strdup_printf(_("Failed to open '%s'!"),name);
           user_error(ch);
           g_free(ch);
           return NULL;
@@ -1458,7 +1455,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      
      s = sf_open(filename, SFM_WRITE, &info);
      if (!s) {
-          c = g_strdup_printf(_("Failed to open '%s'!"),filename);
+          g_autofree gchar *name = display_filename(filename);
+          c = g_strdup_printf(_("Failed to open '%s'!"),name);
           user_error(c);
           g_free(c);
           return -1;
@@ -1534,7 +1532,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 
 	  /* A full disk is only seen in sf_error() for SDS files */
 	  if (wc != n || sf_error(s)) {
-	       c = g_strdup_printf(_("Failed to write to '%s'!"),filename);
+	       g_autofree gchar *name = display_filename(filename);
+	       c = g_strdup_printf(_("Failed to write to '%s'!"),name);
 	       user_error(c);
 	       g_free(c);
 	       chunk_close(ch);
@@ -1595,7 +1594,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 			    "samples."));
 	       return -1;
 	  }
-	  c = g_strdup_printf(_("Failed to write to '%s'!"),filename);
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf(_("Failed to write to '%s'!"),name);
 	  user_error(c);
 	  g_free(c);
 	  *fatal = TRUE;
@@ -1632,10 +1632,10 @@ int run_decoder_cs(gpointer csource, gpointer user_data)
      return 0;
 }
 
-static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar *progname, 
-			  gchar **argv, int dither_mode, StatusBar *bar)
+static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv, 
+			  gchar **envp, int dither_mode, StatusBar *bar)
 {
-     gchar *c;
+     GError *err = NULL;
      Chunk *r=NULL;
      Datasource *ds;
      pid_t p,q;
@@ -1645,17 +1645,12 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar *progname,
      /* Using oggdec in raw mode to decode to stdout, it seems there is no
       * way to determine the sample rate of the output, so we decode it to a
       * temporary wave file instead */
-     p = fork();
-     if (p == -1) {
-	  c = g_strdup_printf("Error: fork: %s",strerror(errno));
-	  user_error(c);
-	  g_free(c);
+     if (!g_spawn_async(NULL,argv,envp,G_SPAWN_SEARCH_PATH | 
+			G_SPAWN_DO_NOT_REAP_CHILD | 
+			G_SPAWN_CHILD_INHERITS_STDIN,NULL,NULL,&p,&err)) {
+	  console_message(err->message);
+	  g_error_free(err);
 	  return NULL;
-     } else if (p == 0) {
-	  close_all_files();
-	  execvp(progname,argv);
-	  fprintf(stderr,"execvp: %s: %s\n",progname,strerror(errno));
-	  _exit(1);
      }
      b = um_use_gtk;
      um_use_gtk = FALSE;
@@ -1710,7 +1705,7 @@ static Chunk *ogg_load(gchar *filename, int dither_mode, StatusBar *bar)
      gchar *tempname = get_temp_filename(0);
      gchar *argv[] = { "oggdec", "--quiet", "-o", tempname, filename, NULL };
      Chunk *c;
-     c = run_decoder(filename,tempname,"oggdec",argv,dither_mode,bar);
+     c = run_decoder(filename,tempname,argv,NULL,dither_mode,bar);
      g_free(tempname);
      return c;
 }
@@ -1721,12 +1716,10 @@ static gboolean ogg_save(Chunk *chunk, gchar *filename, gpointer settings,
 {
      Chunk *x=NULL,*y;
      Dataformat fmt;
-     gchar *c,*d;
+     gchar *c,**envp;
      gboolean b;
      off_t clipcount = 0;
      xunlink(filename);
-     d = g_strdup_printf("OUTFILE=%s",filename);     
-     if (xputenv(d)) { g_free(d); return TRUE; }
      if (chunk->format.type == DATAFORMAT_FLOAT) {
 	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
 	  fmt.type = DATAFORMAT_PCM;
@@ -1742,10 +1735,11 @@ static gboolean ogg_save(Chunk *chunk, gchar *filename, gpointer settings,
 			 y->format.samplesize*8, 
 			 y->format.channels, y->format.samplerate,
 			 y->format.bigendian?1:0);
-     b = pipe_dialog_send_chunk(y,c,FALSE,dither_mode,bar,&clipcount);
+     envp = g_environ_setenv(g_get_environ(),"OUTFILE",filename,TRUE);
+     b = pipe_dialog_send_chunk(y,c,envp,FALSE,dither_mode,bar,&clipcount);
+     g_strfreev(envp);
      g_free(c);     
      if (x != NULL) object_sink(x);
-     if (!xunsetenv("OUTFILE")) g_free(d);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;
 	  return -1;
@@ -1758,7 +1752,7 @@ static Chunk *mp3_load(gchar *filename, int dither_mode, StatusBar *bar)
      gchar *tempname = get_temp_filename(0);
      gchar *argv[] = { "lame", "--decode", filename, tempname, NULL };
      Chunk *c;
-     c = run_decoder(filename,tempname,"lame",argv,dither_mode,bar);
+     c = run_decoder(filename,tempname,argv,NULL,dither_mode,bar);
      if (c != NULL) mpeg_check_rest(filename,0,c->length+MPEG_REMOVED);
      g_free(tempname);
      return c;
@@ -1776,20 +1770,18 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 {
      Chunk *x;
      Dataformat fmt;
-     gchar *c;
+     gchar **envp;
      gboolean b;
      off_t clipcount = 0;
      xunlink(filename);
-     c = g_strdup_printf("OUTFILE=%s",filename);
-     if (xputenv(c)) { g_free(c); return -1; }
-     c = g_strdup_printf("LAMEFLAGS=%s",(settings == NULL) ? 
-			 "--preset standard" : (gchar *)settings);
-     if (xputenv(c)) { g_free(c); return -1; }
+     envp = g_environ_setenv(g_get_environ(),"OUTFILE",filename,TRUE);
+     envp = g_environ_setenv(envp,"LAMEFLAGS",(settings == NULL) ? 
+			     "--preset standard" : (gchar *)settings,TRUE);
      if (wav_regular_format(&(chunk->format)))
 	 b = pipe_dialog_send_chunk(chunk,
 				    "lame --silent $LAMEFLAGS - "
-				    "\"$OUTFILE\"",TRUE,dither_mode,bar,
-				    &clipcount);
+				    "\"$OUTFILE\"",envp,TRUE,dither_mode,
+				    bar,&clipcount);
      else {
 	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
 	  if (fmt.type == DATAFORMAT_FLOAT || fmt.samplesize == 3 || fmt.packing!=0) {
@@ -1805,12 +1797,12 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 	  else {
 	       b = pipe_dialog_send_chunk(x,
 					  "lame --silent --preset standard - "
-					  "\"$OUTFILE\"",TRUE,dither_mode,bar,
-					  &clipcount);
+					  "\"$OUTFILE\"",envp,TRUE,dither_mode,
+					  bar,&clipcount);
 	       object_sink(x);
 	  }
      }
-     if (!xunsetenv("OUTFILE")) g_free(c);
+     g_strfreev(envp);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;
 	  return -1;
@@ -1823,7 +1815,7 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 
 static Chunk *try_mplayer(gchar *filename, int dither_mode, StatusBar *bar)
 {
-     gchar *c,*d;
+     gchar **envp;
      char *tempname;
      Chunk *x;
      char *argv[] = { "sh", "-c", 
@@ -1832,21 +1824,10 @@ static Chunk *try_mplayer(gchar *filename, int dither_mode, StatusBar *bar)
 		      "\"$INFILE\"", NULL };
      if (!program_exists("mplayer")) return NULL;
      tempname = get_temp_filename(0);
-     c = g_strdup_printf("OUTFILE=%s",tempname);
-     d = g_strdup_printf("INFILE=%s",filename);
-     if (xputenv(c)) { g_free(d); g_free(c); g_free(tempname); return NULL; }
-     if (xputenv(d)) { 
-	  g_free(d); 
-	  if (!xunsetenv("OUTFILE"))
-	       g_free(c);
-	  g_free(tempname);
-	  return NULL; 
-     }
-
-     x = run_decoder(filename,tempname,"sh",argv,dither_mode,bar);
-
-     if (!xunsetenv("OUTFILE")) g_free(c);
-     if (!xunsetenv("INFILE")) g_free(d);
+     envp = g_environ_setenv(g_get_environ(),"OUTFILE",tempname,TRUE);
+     envp = g_environ_setenv(envp,"INFILE",filename,TRUE);
+     x = run_decoder(filename,tempname,argv,envp,dither_mode,bar);
+     g_strfreev(envp);
      g_free(tempname);
      
      return x;

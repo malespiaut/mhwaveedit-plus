@@ -32,9 +32,42 @@
 #include "coreui.h"
 #include "gettext.h"
 
-gboolean report_write_errors = TRUE;
+_Thread_local gboolean report_write_errors = TRUE;
 
-static int highest_fd = 2;
+static _Thread_local guint hold_count = 0;
+static _Thread_local GSList *held_errors = NULL;
+
+void efile_hold_errors(void)
+{
+     hold_count++;
+}
+
+void efile_release_errors(void)
+{
+     GSList *l,*m;
+     if (--hold_count > 0) return;
+     /* user_error may run the main loop, which can come back here */
+     l = held_errors;
+     held_errors = NULL;
+     for (m=l; m!=NULL; m=m->next) user_error(m->data);
+     g_slist_free_full(l,g_free);
+}
+
+void efile_error(gchar *message)
+{
+     if (hold_count > 0)
+	  held_errors = g_slist_append(held_errors,g_strdup(message));
+     else
+	  user_error(message);
+}
+
+gchar *display_filename(gchar *filename)
+{
+     int i = errno;
+     gchar *c = g_filename_display_name(filename);
+     errno = i;
+     return c;
+}
 
 int xopen(char *filename, int flags, int mode)
 {
@@ -43,18 +76,18 @@ int xopen(char *filename, int flags, int mode)
      fd = open(filename,flags,mode);
      if (fd == -1) {
 	  if (report_write_errors || mode==EFILE_READ) {
-	       c = g_strdup_printf(_("Could not open %s: %s"),filename,
+	       g_autofree gchar *name = display_filename(filename);
+	       c = g_strdup_printf(_("Could not open %s: %s"),name,
 				   strerror(errno));
-	       user_error(c);
+	       efile_error(c);
 	       g_free(c);
 	  } else if (errno != ENOSPC) {
-	       c = g_strdup_printf(_("Warning: Unexpected error: %s"),
-				   filename);
+	       g_autofree gchar *name = display_filename(filename);
+	       c = g_strdup_printf(_("Warning: Unexpected error: %s"),name);
 	       user_perror(c);
 	       g_free(c);
 	  }
      }     
-     if (fd > highest_fd) highest_fd = fd;
      return fd;
 }
 
@@ -82,31 +115,14 @@ EFILE *e_fopen_fd(int fd, gchar *virtual_filename)
      return e;
 }
 
-void close_all_files(void)
-{
-     close_all_files_except(NULL,0);
-}
-
-void close_all_files_except(int *fds, int count)
-{
-     /* We close one file higher than highest_fd because of some sound
-	drivers keep a file handle that wasn't opened through us. */
-     int i,j;
-     for (i=3; i<=highest_fd+1; i++) {
-	  for (j=0; j<count; j++) 
-	       if (i == fds[j]) break;	  
-	  if (j==count && close(i) == -1 && errno != EBADF) 
-	       console_perror("close_all_files");
-     }
-}
-
 gboolean e_fclose(EFILE *f)
 {
      gchar *c;
      gboolean b=FALSE;
      if (close(f->fd) != 0) {
-	  c = g_strdup_printf(_("Error closing %s: %s"), f->filename, strerror(errno));
-	  user_error(c);
+	  g_autofree gchar *name = display_filename(f->filename);
+	  c = g_strdup_printf(_("Error closing %s: %s"), name, strerror(errno));
+	  efile_error(c);
 	  g_free(c);
 	  b = TRUE;
      }
@@ -120,8 +136,9 @@ gboolean e_fclose_remove(EFILE *f)
      gchar *c;
      gboolean b=FALSE;
      if (close(f->fd) != 0) {
-	  c = g_strdup_printf(_("Error closing %s: %s"), f->filename, strerror(errno));
-	  user_error(c);	  
+	  g_autofree gchar *name = display_filename(f->filename);
+	  c = g_strdup_printf(_("Error closing %s: %s"), name, strerror(errno));
+	  efile_error(c);	  
 	  g_free(c);
 	  b=TRUE;
      }
@@ -135,9 +152,10 @@ gboolean e_fseek(EFILE *stream, off_t offset, int whence)
 {
      char *c;
      if (lseek(stream->fd,offset,whence) == (off_t)-1) {
-	  c = g_strdup_printf(_("Could not seek in %s: %s"),stream->filename,
+	  g_autofree gchar *name = display_filename(stream->filename);
+	  c = g_strdup_printf(_("Could not seek in %s: %s"),name,
 			      strerror(errno));
-	  user_error(c);
+	  efile_error(c);
 	  g_free(c);
 	  return TRUE;
      }
@@ -154,9 +172,10 @@ gssize e_fread_upto(void *data, size_t size, EFILE *stream)
 	  if (i == 0) return r;
 	  if (i < 0) {
 	       if (errno == EINTR) continue;
+	       g_autofree gchar *name = display_filename(stream->filename);
 	       c = g_strdup_printf(_("Could not read from %s: %s"),
-				   stream->filename,strerror(errno));
-	       user_error(c);
+				   name,strerror(errno));
+	       efile_error(c);
 	       g_free(c);
 	       return -1;
 	  }
@@ -173,9 +192,10 @@ gboolean e_fread(void *data, size_t size, EFILE *stream)
      i = e_fread_upto(data,size,stream);
      if (i < 0 || (size_t)i < size) {
 	  if (i >= 0) {
+	       g_autofree gchar *name = display_filename(stream->filename);
 	       c = g_strdup_printf(_("Unexpected end of file reading from %s"),
-				   stream->filename);
-	       user_error(c);
+				   name);
+	       efile_error(c);
 	       g_free(c);
 	  }
 	  return TRUE;
@@ -191,17 +211,18 @@ gboolean e_fwrite(void *data, size_t size, EFILE *stream)
      while (size > 0) {
 	  i = write(stream->fd, (void *)(((char *)data)+w), size);
 	  if (i == 0) {
-	       c = g_strdup_printf(_("Unable to write data to %s"),
-				   stream->filename);
-	       user_error(c);
+	       g_autofree gchar *name = display_filename(stream->filename);
+	       c = g_strdup_printf(_("Unable to write data to %s"),name);
+	       efile_error(c);
 	       g_free(c);
 	       return TRUE;
 	  }
 	  if (i < 0) {
 	       if (errno == EINTR) continue;
+	       g_autofree gchar *name = display_filename(stream->filename);
 	       c = g_strdup_printf(_("Could not write to %s: %s"),
-				   stream->filename,strerror(errno));
-	       user_error(c);
+				   name,strerror(errno));
+	       efile_error(c);
 	       g_free(c);
 	       return TRUE;
 	  }
@@ -243,10 +264,8 @@ gboolean e_fread_bswap(void *data, size_t size, EFILE *stream)
 
 gboolean e_fwrite_bswap(void *data, size_t size, EFILE *stream)
 {
-     static gchar *buf = NULL;
-     static size_t bufsize = 0;
+     g_autofree gchar *buf = g_malloc(size);
      size_t i;
-     if (size>bufsize) { buf=g_realloc(buf,size); bufsize=size; }
      for (i=0; i<size; i++) buf[i]=((gchar *)data)[size-(1+i)];
      return e_fwrite(buf,size,stream);
 }
@@ -257,9 +276,10 @@ off_t e_ftell(EFILE *stream)
      char *c;
      l = lseek(stream->fd, 0, SEEK_CUR);
      if (l == -1) {
+	  g_autofree gchar *name = display_filename(stream->filename);
 	  c = g_strdup_printf(_("Could not get file position in %s: %s"),
-			      stream->filename, strerror(errno));
-	  user_error(c);
+			      name, strerror(errno));
+	  efile_error(c);
 	  g_free(c);
      }
      return l;
@@ -353,11 +373,11 @@ gboolean file_exists(char *filename)
 
 gboolean program_exists(char *progname)
 {
-     gchar *c,*d,*e;
+     gchar *c,*d,*e,*pos;
      c = getenv("PATH");
      if (c == NULL) c="/bin:/usr/bin";
      c = g_strdup(c);
-     for (d=strtok(c,":"); d!=NULL; d=strtok(NULL,":")) {
+     for (d=strtok_r(c,":",&pos); d!=NULL; d=strtok_r(NULL,":",&pos)) {
 	  e = g_strdup_printf("%s/%s",d,progname);
 	  if (file_exists(e)) {
 	       g_free(e);
@@ -397,9 +417,10 @@ static int e_fgetc(EFILE *stream)
 	  if (i == 0) return -1;
 	  if (i == -1) {
 	       if (errno == EINTR) continue;
+	       g_autofree gchar *name = display_filename(stream->filename);
 	       m = g_strdup_printf(_("Error reading from %s: %s"),
-				   stream->filename,strerror(errno));
-	       user_error(m);
+				   name,strerror(errno));
+	       efile_error(m);
 	       g_free(m);
 	       return -2;
 	  }
@@ -430,9 +451,10 @@ gboolean xunlink(gchar *filename)
      gchar *c;
 
      if (unlink(filename) == -1 && errno != ENOENT) {
-	  c = g_strdup_printf(_("Could not remove '%s': %s"),filename,
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf(_("Could not remove '%s': %s"),name,
 			      strerror(errno));
-	  user_error(c);
+	  efile_error(c);
 	  g_free(c);
 	  return TRUE;
      }
@@ -450,9 +472,10 @@ gint xrename(gchar *oldname, gchar *newname, gboolean allow_copy)
 	  if (allow_copy) return errdlg_copyfile(oldname,newname)?1:0;
 	  else return 2;
      } else {
-	  c = g_strdup_printf(_("Error creating link to '%s': %s"),oldname,
+	  g_autofree gchar *name = display_filename(oldname);
+	  c = g_strdup_printf(_("Error creating link to '%s': %s"),name,
 			      strerror(errno));
-	  user_error(c);
+	  efile_error(c);
 	  g_free(c);
 	  return 1;
      }

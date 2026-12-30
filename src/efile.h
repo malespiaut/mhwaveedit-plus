@@ -49,11 +49,20 @@ gboolean xunlink(char *filename);
 
 gint xrename(char *oldname, char *newname, gboolean allow_copy);
 
-/* This flag is TRUE by default. If it is FALSE, e_fopen with mode!=EFILE_READ
- * and e_fwrite will not popup error dialog boxes when an error occurs. If an 
- * error other than disk full occurs, a warning message is issued to stderr. */
+/* user_error() may run the main loop, so it must not be called with a lock held.
+ * Between the first two calls, which can be nested, errors in the functions here
+ * and those given to efile_error() are kept, to be shown by the last release. */
 
-extern gboolean report_write_errors;
+void efile_hold_errors(void);
+void efile_release_errors(void);
+void efile_error(gchar *message);
+
+/* Each thread has its own flag. It is TRUE by default. If it is FALSE, e_fopen
+ * with mode!=EFILE_READ and e_fwrite will not popup error dialog boxes when an
+ * error occurs. If an error other than disk full occurs, a warning message is
+ * issued to stderr. */
+
+extern _Thread_local gboolean report_write_errors;
 
 int xopen(char *filename, int flags, int mode);
 
@@ -63,8 +72,6 @@ EFILE *e_fopen(char *filename, int openmode);
 EFILE *e_fopen_fd(int fd, char *virtual_filename);
 gboolean e_fclose(EFILE *stream);
 gboolean e_fclose_remove(EFILE *stream);
-void close_all_files(void); /* Used after forking */
-void close_all_files_except(int *fds, int count);
 gboolean e_fseek(EFILE *stream, off_t offset, int whence);
 gboolean e_fread(void *data, size_t size, EFILE *stream);
 /* Returns the number of bytes read, which is lower at the end of the file, or
@@ -94,6 +101,10 @@ gboolean program_exists(char *progname);
 gchar *make_filename_rooted(gchar *name);
 /* Removes double slashes */
 void cleanup_filename(gchar *fn);
+
+/* Returns the name in a form that can be shown (UTF-8), and keeps errno. Free it
+ * with g_free. */
+gchar *display_filename(gchar *filename);
 
 gboolean fd_canread(int fd);
 gboolean fd_canwrite(int fd);

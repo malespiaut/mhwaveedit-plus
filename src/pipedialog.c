@@ -95,9 +95,10 @@ void add_error_text(gpointer window, gchar *text)
 {
      GtkTextBuffer *tb;
      GtkTextIter iter;
+     g_autofree gchar *valid = g_utf8_make_valid(text,-1);
      tb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(window));
      gtk_text_buffer_get_end_iter(tb,&iter);
-     gtk_text_buffer_insert(tb, &iter, text, -1);
+     gtk_text_buffer_insert(tb, &iter, valid, -1);
 }
 
 gpointer create_error_window(gchar *command)

@@ -57,13 +57,14 @@ static void scan_file(gchar *filename, gchar *basename, gboolean do_check)
 
      p = dlopen(filename,RTLD_NOW);
      if (p == NULL) {
-	  console_message(dlerror());
+	  g_autofree gchar *error = display_filename(dlerror());
+	  console_message(error);
 	  return;
      }
      func = dlsym(p,"ladspa_descriptor");
      if (func == NULL) {	       
-	  msg = g_strdup_printf("%s: ladspa_descriptor: %s",
-				basename,dlerror());
+	  g_autofree gchar *name = display_filename(basename);
+	  msg = g_strdup_printf("%s: ladspa_descriptor: %s",name,dlerror());
 	  console_message(msg);
 	  g_free(msg);
 	  dlclose(p);
@@ -137,7 +138,8 @@ static void scan_directory(gchar *dir, gpointer dummy)
      d = opendir(dir);
      if (d == NULL) {
 	  if (errno != ENOENT) {
-	       msg = g_strdup_printf(_("Ladspa: Error scanning %s"),dir);
+	       g_autofree gchar *name = display_filename(dir);
+	       msg = g_strdup_printf(_("Ladspa: Error scanning %s"),name);
 	       console_perror(msg);
 	       g_free(msg);
 	  }
@@ -365,12 +367,14 @@ Chunk *ladspa_run_effect(Chunk *chunk, StatusBar *bar, LadspaEffect *eff,
      /* Open plugin */
      p = dlopen(eff->filename,RTLD_LAZY);
      if (p == NULL) {
-	  user_error(dlerror());
+	  g_autofree gchar *error = display_filename(dlerror());
+	  user_error(error);
 	  return NULL;
      }
      func = dlsym(p,"ladspa_descriptor");
      if (func == NULL) {
-	  c = g_strdup_printf("%s: ladspa_descriptor: %s",eff->filename,
+	  g_autofree gchar *name = display_filename(eff->filename);
+	  c = g_strdup_printf("%s: ladspa_descriptor: %s",name,
 			      dlerror());
 	  user_error(c);
 	  g_free(c);
