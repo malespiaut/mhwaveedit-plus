@@ -52,7 +52,8 @@ static gfloat file_output_ratio = 1.0; /* file_rate/output_rate */
 static off_t loopstart, loopend, curpos;
 static off_t realpos_offset;
 /* The total length of the passes of the loop between realpos_offset and
- * curpos. After rebase_realpos, 0 unless the listener is in an earlier pass. */
+ * curpos. After rebase_realpos, above 0 only if the listener is in an earlier
+ * pass. */
 static off_t wrapped;
 static gboolean loop, small_loop;
 
@@ -433,7 +434,6 @@ static off_t rebase_realpos(off_t frames_played)
      dist = rp - get_unwrapped_pos(frames_played);
      realpos_offset += dist;
      wrapped += dist;
-     if (rp >= loopstart+wrapped) wrapped = 0;
      return rp;
 }
 
