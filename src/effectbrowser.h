@@ -45,14 +45,13 @@ typedef struct {
      int clicked_index;
      GtkPopover *popup;
 
-     GtkToggleButton *close_after;
+     GtkCheckButton *close_after;
 
      gint current_dialog;
      EffectDialog *dialogs[EFFECT_BROWSER_CACHE_SIZE];
      gpointer dialog_effects[EFFECT_BROWSER_CACHE_SIZE];
 
-     GtkContainer *effect_list_container;
-     GtkContainer *dialog_container;
+     GtkBox *dialog_container;
 } EffectBrowser;
 
 

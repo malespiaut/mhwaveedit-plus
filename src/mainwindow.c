@@ -26,7 +26,6 @@
 #include <math.h>
 #include <sys/time.h>
 #include <gtk/gtk.h>
-#include <gdk/gdkkeysyms.h>
 #include "gtkfiles.h"
 #include "filetypes.h"
 #include "chunkview.h"
@@ -67,7 +66,6 @@
 #include "button_record.xpm"
 #include "button_mixer.xpm"
 #include "button_bounce.xpm"
-#include "icon.xpm"
 #include "vzoom.xbm"
 #include "hzoom.xbm"
 #include "speed.xbm"
@@ -192,7 +190,8 @@ static void procstart(StatusBar *bar, gpointer user_data)
      mainwindow_set_sensitive(w,FALSE);
      w->esc_pressed_flag = FALSE;
      gtk_window_present(GTK_WINDOW(w));
-     gtk_grab_add(GTK_WIDGET(w));
+     /* The other windows can't be used during the operation */
+     gtk_window_set_modal(GTK_WINDOW(w),TRUE);
 }
 
 static void procend(StatusBar *bar, gpointer user_data)
@@ -200,7 +199,7 @@ static void procend(StatusBar *bar, gpointer user_data)
      Mainwindow *w = MAINWINDOW(user_data);
      mainwindow_set_sensitive(w,TRUE);
      mainwindow_update_texts();
-     gtk_grab_remove(GTK_WIDGET(w));
+     gtk_window_set_modal(GTK_WINDOW(w),FALSE);
 }
 
 static void fix_title(Mainwindow *wnd)
@@ -249,7 +248,7 @@ static void typesel_changed(Combo *obj, GtkWidget *user_data)
 	  if (fileformat_has_options(i-1)) {
 	       gtk_widget_set_sensitive(user_data,TRUE);
 	  } else {
-	       gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(user_data),TRUE);
+	       gtk_check_button_set_active(GTK_CHECK_BUTTON(user_data),TRUE);
 	       gtk_widget_set_sensitive(user_data,FALSE);
 	  }
      }
@@ -293,8 +292,7 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
 
      /* Create the custom widget */
      usedef = gtk_check_button_new_with_label(_("Use default settings"));
-     gtk_widget_show(usedef);
-     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(usedef),TRUE);
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(usedef),TRUE);
      typesel = combo_new();
      
      l = g_list_append(NULL,g_strdup(_("Auto-detect from extension")));
@@ -312,16 +310,13 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
      g_list_free(l);
 
      b1 = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0));
-     gtk_widget_show(GTK_WIDGET(b1));
      w = gtk_label_new(_("File type: "));
-     gtk_widget_show(w);
-     gtk_box_pack_start(b1,w,FALSE,FALSE,0);
-     gtk_box_pack_start(b1,typesel,FALSE,FALSE,0);
+     gtk_box_append(b1,w);
+     gtk_box_append(b1,typesel);
      set_margins(usedef,6,0);
-     gtk_box_pack_start(b1,usedef,FALSE,FALSE,0);
+     gtk_box_append(b1,usedef);
      b2 = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL,8));
-     gtk_widget_show(GTK_WIDGET(b2));
-     gtk_box_pack_start(b2,GTK_WIDGET(b1),FALSE,FALSE,0);
+     gtk_box_append(b2,GTK_WIDGET(b1));
 
      g_object_ref(usedef);
      g_object_ref(typesel);
@@ -343,7 +338,7 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
 	  g_free(d);
      }
 
-     *use_defaults = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(usedef));
+     *use_defaults = gtk_check_button_get_active(GTK_CHECK_BUTTON(usedef));
      *type_id = combo_selected_index(COMBO(typesel)) - 1;
 
      g_free(lsd);
@@ -392,24 +387,23 @@ static gboolean change_check ( Mainwindow *w )
 {
      gint i;
      gchar *c;
-     gboolean b,had_grab;
+     gboolean b,was_modal;
      if (w->doc == NULL || 
 	 (w->doc->filename != NULL && !document_can_undo(w->doc))) 
 	  return FALSE;
      c = g_strdup_printf( _("Save changes to %s?"),
 			  w->doc->titlename );
-     /* Another window may have the focus. With the grab, this one becomes the 
-      * parent of the dialogs. A busy window has the grab already and must 
-      * keep it. */
-     had_grab = gtk_widget_has_grab(GTK_WIDGET(w));
-     gtk_grab_add(GTK_WIDGET(w));
+     /* Another window may have the focus. A modal one becomes the parent of the
+      * dialogs. A busy window is modal already and must stay so. */
+     was_modal = gtk_window_get_modal(GTK_WINDOW(w));
+     gtk_window_set_modal(GTK_WINDOW(w),TRUE);
      i = user_message ( c, UM_YESNOCANCEL );
      g_free(c);
      if (i == MR_YES) 
 	  b = mainwindow_save ( w, w->doc->filename );
      else 
 	  b = (i != MR_NO);
-     if (!had_grab) gtk_grab_remove(GTK_WIDGET(w));
+     gtk_window_set_modal(GTK_WINDOW(w),was_modal);
      return b;
 }
 
@@ -434,23 +428,22 @@ static void mainwindow_dispose(GObject *obj)
      }
 
      G_OBJECT_CLASS(mainwindow_parent_class)->dispose(obj);
+     g_clear_weak_pointer(&w->last_focus);
 }
 
-static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
+static gboolean mainwindow_close_request(GtkWindow *window)
 {
-     Mainwindow *w = MAINWINDOW ( widget );
-     GtkWidgetClass *pcw = GTK_WIDGET_CLASS(mainwindow_parent_class);
+     Mainwindow *w = MAINWINDOW ( window );
      /* The running operation uses the document and the status bar, which shows
       * how to cancel it. */
      if (!w->sensitive) {
-	  gtk_widget_error_bell(widget);
+	  gtk_widget_error_bell(GTK_WIDGET(w));
 	  return TRUE;
      }
      if (change_check(w)) return TRUE;
      if (playing_document == w->doc) player_stop();
      geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
-     if (pcw->delete_event) return pcw->delete_event(widget,event);
-     else return FALSE;
+     return GTK_WINDOW_CLASS(mainwindow_parent_class)->close_request(window);
 }
 
 static void mainwindow_toggle_mark(Mainwindow *w, gchar *label)
@@ -504,16 +497,69 @@ static void edit_playselection(GSimpleAction *action, GVariant *parameter,
 static void edit_stop(GSimpleAction *action, GVariant *parameter,
 		      gpointer user_data);
 
+/* Returns the menu or menu bar that has the keyboard focus, or NULL */
+static GtkWidget *focused_menu(Mainwindow *w)
+{
+     GtkWidget *f = gtk_window_get_focus(GTK_WINDOW(w));
+     GtkWidget *menu = focused_popover(GTK_WIDGET(w));
+     if (menu == NULL && f != NULL)
+	  menu = gtk_widget_get_ancestor(f,GTK_TYPE_POPOVER_MENU_BAR);
+     return menu;
+}
+
+static void mainwindow_focus_changed(Mainwindow *w)
+{
+     if (focused_menu(w) == NULL)
+	  g_set_weak_pointer(&w->last_focus,
+			     gtk_window_get_focus(GTK_WINDOW(w)));
+}
+
+/* GTK leaves the focus in the menu bar when a menu is closed */
+static gboolean leave_menu_bar(gpointer user_data)
+{
+     Mainwindow *w = MAINWINDOW(user_data);
+     if (focused_menu(w) == w->menubar) {
+	  gtk_widget_unset_state_flags(gtk_window_get_focus(GTK_WINDOW(w)),
+				       GTK_STATE_FLAG_SELECTED);
+	  gtk_window_set_focus(GTK_WINDOW(w),w->last_focus);
+     }
+     g_object_unref(w);
+     return FALSE;
+}
+
+static void menu_closed(Mainwindow *w)
+{
+     /* Another menu may open now */
+     g_idle_add(leave_menu_bar,g_object_ref(w));
+}
+
 static gboolean mainwindow_keypress(GtkEventControllerKey *controller, 
 				    guint keyval, guint keycode,
 				    GdkModifierType state, gpointer user_data)
 {     
      Mainwindow *w = MAINWINDOW(user_data);
+     GtkWidget *menu;
      off_t o;
      /* printf("%d\n",keyval); */
      if (!w->sensitive) {
 	  if (keyval == GDK_KEY_Escape) 
 	       status_bar_break_progress(w->statusbar);
+	  return TRUE;
+     }
+     menu = focused_menu(w);
+     if (menu != NULL) {
+	  if (menu == w->menubar && keyval == GDK_KEY_Escape) {
+	       menu_closed(w);
+	       return TRUE;
+	  }
+	  if ((state & GDK_ALT_MASK) != 0 || keyval == GDK_KEY_F10 ||
+	      ((state & GDK_CONTROL_MASK) == 0 && 
+	       gdk_keyval_to_unicode(keyval) <= ' ' &&
+	       (keyval < GDK_KEY_F1 || keyval > GDK_KEY_F35)))
+	       return FALSE;
+	  /* The letters are for the menu, and the shortcuts of the window don't
+	   * work in it */
+	  gtk_event_controller_key_forward(controller,menu);
 	  return TRUE;
      }
      if (w->doc == NULL) return FALSE;
@@ -654,88 +700,55 @@ static gboolean mainwindow_keypress(GtkEventControllerKey *controller,
      return FALSE;
 }
 
-static void urldecode(char *str)
+struct drop {
+     Mainwindow *w;
+     GSList *files;
+};
+
+static gboolean open_dropped(gpointer user_data)
 {
-     char *s,*d;
-     int i,j;
-     s = d = str;
-     while (*s != 0) {
-	  if (*s != '%' || s[1] == 0 || s[2] == 0) {
-	       *d = *s;
-	       d ++;
-	       s ++;
-	  } else {
-	       i = hexval(s[1]);
-	       j = hexval(s[2]);
-	       if (i < 0 || j < 0) { 
-		    *d = *s;
-		    d ++;
-		    s ++;
-		    continue;
-	       } 
-	       *d = (char)(i*16+j);
-	       d ++;
-	       s += 3;
+     struct drop *drop = user_data;
+     GSList *l;
+     gchar *c,*d;
+     /* A busy window can't use its status bar for loading a file */
+     for (l=drop->files; l!=NULL && drop->w->sensitive; l=l->next) {
+	  c = g_file_get_path(l->data);
+	  if (c == NULL) continue;
+	  if (file_exists(c)) 
+	       mainwindow_open(drop->w,c);
+	  else {
+	       d = g_strdup_printf("Silently ignoring non-esisting "
+				   "file: %s\n",c);
+	       console_message(d);
+	       g_free(d);
 	  }
-	  
+	  g_free(c);
      }
-     *d = 0;
+     g_slist_free_full(drop->files,g_object_unref);
+     g_object_unref(drop->w);
+     g_free(drop);
+     return FALSE;
 }
 
-static void mainwindow_drag_data_received(GtkWidget *widget, 
-					  GdkDragContext *dc, gint x, gint y, 
-					  GtkSelectionData *selection_data, 
-					  guint info, guint t)
+static gboolean mainwindow_drop(GtkDropTarget *target, const GValue *value,
+				gdouble x, gdouble y, gpointer user_data)
 {
-     gchar *c,*d,*e,*f,*pos;
-     gint len = gtk_selection_data_get_length(selection_data);
-     /* A busy window can't use its status bar for loading a file */
-     if (len > 0 && MAINWINDOW(widget)->sensitive) {
-	  
-	  /* Copy and add extra null for safety */
-	  c = g_malloc(len+1);
-	  memcpy(c,gtk_selection_data_get_data(selection_data),len);
-	  c[len] = 0;
-
-	  gtk_drag_finish(dc, TRUE, FALSE, t);
-	  
-	  /* Split into files */
-	  for (d=strtok_r(c,"\n\r",&pos); d!=NULL; 
-	       d=strtok_r(NULL,"\n\r",&pos)) {
-	       e = strchr(d,':');
-	       if (e == NULL) continue;
-	       *e = 0;
-	       if (strcmp(d,"file")) continue;
-	       while (e[1] == '/') e++;
-	       
-	       urldecode(e);
-	       
-	       if (!file_exists(e)) {
-		    f = g_strdup_printf("Silently ignoring non-esisting "
-					"file: %s\n",e);
-		    console_message(f);
-		    g_free(f);
-		    continue;
-	       }
-
-	       mainwindow_open(MAINWINDOW(widget),e);
-	       /* printf("Dropped: %s\n",e); */
-	       
-	  }
-
-	  g_free(c);
-
-     } else
-
-	  gtk_drag_finish(dc, FALSE, FALSE, t);
+     Mainwindow *w = MAINWINDOW(user_data);
+     struct drop *drop;
+     if (!w->sensitive) return FALSE;
+     drop = g_malloc(sizeof(*drop));
+     drop->w = g_object_ref(w);
+     drop->files = g_value_dup_boxed(value);
+     /* Loading can take long, and the other program waits for the end of the 
+      * drop. */
+     g_idle_add(open_dropped,drop);
+     return TRUE;
 }
 
 static void mainwindow_class_init(MainwindowClass *klass)
 {
      G_OBJECT_CLASS(klass)->dispose = mainwindow_dispose;
-     GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
-     GTK_WIDGET_CLASS(klass)->drag_data_received = 
-	  mainwindow_drag_data_received;
+     GTK_WINDOW_CLASS(klass)->close_request = mainwindow_close_request;
 }
 
 static Mainwindow *mainwindow_set_document(Mainwindow *w, Document *d,
@@ -743,7 +756,7 @@ static Mainwindow *mainwindow_set_document(Mainwindow *w, Document *d,
 {
      if (w->doc != NULL) {
 	  w = MAINWINDOW ( mainwindow_new() );
-	  gtk_widget_show ( GTK_WIDGET ( w ) );
+	  gtk_window_present ( GTK_WINDOW ( w ) );
      }
      w->doc = d;
      document_set_followmode(d,w->followmode);
@@ -849,7 +862,7 @@ static void file_close(GSimpleAction *action, GVariant *parameter,
 	  list_object_remove(mainwindow_objects,w);
      } else {
 	  geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
-	  gtk_widget_destroy(GTK_WIDGET(w));
+	  gtk_window_destroy(GTK_WINDOW(w));
      }
 }
 
@@ -876,7 +889,7 @@ static void file_exit(GSimpleAction *action, GVariant *parameter,
      for (; i>0; i--) {
 	  wid = GTK_WIDGET(list_object_get(mainwindow_objects,i-1));
 	  geometry_stack_push(GTK_WINDOW(wid),NULL,&window_geometry_stack);
-	  gtk_widget_destroy(wid);
+	  gtk_window_destroy(GTK_WINDOW(wid));
      }
 }
 
@@ -1242,7 +1255,7 @@ static void mainwindow_show_effect_dialog(Mainwindow *mw, gchar *effect_name)
      eb = EFFECT_BROWSER(effect_browser_new_with_effect(mw->doc,effect_name,
 							'B',
 							(effect_name!=NULL)));
-     gtk_widget_show(GTK_WIDGET(eb));
+     gtk_window_present(GTK_WINDOW(eb));
 }
 
 static void effects_volume(GSimpleAction *action, GVariant *parameter,
@@ -1375,51 +1388,41 @@ static gchar *get_help_page_contents(int page)
 static void help_readme(GSimpleAction *action, GVariant *parameter,
 			gpointer user_data)
 {
-     GtkAccelGroup* ag;
      GtkWidget *window,*notebook,*frame,*label,*button,*box1,*box2;
      int i;
      GtkWidget *scrolledwindow1, *viewport1, *label2;
      gchar *c;
      Mainwindow *mw = MAINWINDOW(user_data);
      PangoAttrList *attrs;
-     ag = gtk_accel_group_new();
+     window = gtk_window_new ();
 
-     window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
-
-     gtk_window_set_position (GTK_WINDOW (window), GTK_WIN_POS_CENTER);	// Centre the window
      gtk_window_set_default_size (GTK_WINDOW (window), 700, 400);	// Make readable
      gtk_window_set_title (GTK_WINDOW (window), _("mhWaveEdit Help"));
 
      box1 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
      set_margins (box1, 10, 10);
-     gtk_container_add (GTK_CONTAINER (window), box1);
-     gtk_widget_show (box1);
+     gtk_window_set_child(GTK_WINDOW(window),box1);
 
      box2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
      set_margins (box2, 1, 1);
-     gtk_box_pack_start (GTK_BOX (box1), box2, FALSE, TRUE, 0);
-     gtk_widget_show (box2);
+     gtk_box_append(GTK_BOX (box1),box2);
 
      notebook = gtk_notebook_new ();
      gtk_widget_set_vexpand (notebook, TRUE);
-     gtk_box_pack_start (GTK_BOX (box2), notebook, FALSE, TRUE, 0);
-     gtk_widget_show (notebook);
+     gtk_box_append(GTK_BOX (box2),notebook);
 
      for (i=0; i<help_page_count; i++)
      {
 	frame = gtk_frame_new (NULL);
 	set_margins (frame, 10, 10);
-	gtk_widget_show (frame);
 
-	scrolledwindow1 = gtk_scrolled_window_new (NULL, NULL);
-	gtk_widget_show (scrolledwindow1);
-	gtk_container_add (GTK_CONTAINER (frame), scrolledwindow1);
+	scrolledwindow1 = gtk_scrolled_window_new ();
+	gtk_frame_set_child(GTK_FRAME(frame),scrolledwindow1);
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow1), 
 					GTK_POLICY_NEVER, GTK_POLICY_ALWAYS);
 
 	viewport1 = gtk_viewport_new (NULL, NULL);
-	gtk_widget_show (viewport1);
-	gtk_container_add (GTK_CONTAINER (scrolledwindow1), viewport1);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolledwindow1),viewport1);
 
 	c = get_help_page_contents(i);
 	label2 = gtk_label_new (c);
@@ -1431,14 +1434,13 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
      gtk_label_set_attributes(GTK_LABEL(label2), attrs);
      pango_attr_list_unref(attrs);
 }
-	gtk_container_add (GTK_CONTAINER (viewport1), label2);
-	gtk_widget_set_can_focus(label2,TRUE);
+	gtk_viewport_set_child (GTK_VIEWPORT (viewport1), label2);
+	gtk_widget_set_focusable(label2,TRUE);
 	gtk_label_set_justify (GTK_LABEL (label2), GTK_JUSTIFY_LEFT);
-	gtk_label_set_line_wrap (GTK_LABEL (label2), TRUE);
+	gtk_label_set_wrap (GTK_LABEL (label2), TRUE);
 	gtk_label_set_xalign (GTK_LABEL (label2), 0);
 	gtk_label_set_yalign (GTK_LABEL (label2), 0);
 	set_margins (label2, 5, 5);
-	gtk_widget_show (label2);
 
 
 	label = gtk_label_new (_(help_page_titles[i]));
@@ -1451,89 +1453,67 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 
      box2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
      set_margins (box2, 1, 1);
-     gtk_box_pack_start (GTK_BOX (box1), box2, FALSE, FALSE, 0);
-     gtk_widget_show (box2);
+     gtk_box_append (GTK_BOX (box1), box2);
 
      button = gtk_button_new_with_label (_("Close"));
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_KP_Enter, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_Return, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_Escape, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_set_can_default(button,TRUE);
-     g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_widget_destroy),
+     add_button_key(button,GDK_KEY_KP_Enter);
+     add_button_key(button,GDK_KEY_Return);
+     add_button_key(button,GDK_KEY_Escape);
+     g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_window_destroy),
 			      window);
-     gtk_box_pack_start (GTK_BOX (box2), button, FALSE, FALSE, 0);
-     gtk_widget_show (button);
+     gtk_box_append (GTK_BOX (box2), button);
 
-     gtk_widget_show (window);
-     gtk_window_add_accel_group(GTK_WINDOW (window), ag);
+     gtk_window_present (GTK_WINDOW (window));
 }
 
 static void help_about(GSimpleAction *action, GVariant *parameter,
 		       gpointer user_data)
 {
-     GtkAccelGroup* ag;
      gchar *p;
      GtkWidget *a,*b,*c;
-     ag = gtk_accel_group_new();
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_title(GTK_WINDOW(a),_("About mhWaveEdit"));
      set_dialog_parent(GTK_WINDOW(a));
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,10);
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(a),b);
-     gtk_widget_show(b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_label_new(PROGRAM_VERSION_STRING);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_label_new(_("Created by Magnus Hjorth (magnus.hjorth@home.se)\n"
 	  "Copyright 2002-2018, Magnus Hjorth"));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);     
+     gtk_box_append(GTK_BOX(b),c);
      p = g_strdup_printf(_("Current sound driver: %s"),sound_driver_name());
      c = gtk_label_new(p);
      g_free(p);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
      p = g_strdup_printf(_("Compiled %s %s"), BUILD_DATE, BUILD_TIME);
      c = gtk_label_new(p);
      g_free(p);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
 #ifdef USE_DOUBLE_SAMPLES
      c = gtk_label_new(_("Uses double-precision math"));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
 #endif
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_label_new(_("Distributed under GNU General Public License.\n"
 		       "For information, see the file COPYING"));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("OK"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     add_button_key(c,GDK_KEY_KP_Enter);
+     add_button_key(c,GDK_KEY_Return);
+     add_button_key(c,GDK_KEY_Escape);
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
+     gtk_box_append(GTK_BOX(b),c);
      
-     gtk_widget_show(a);
-     gtk_window_add_accel_group(GTK_WINDOW (a), ag);
+     gtk_window_present(GTK_WINDOW(a));
 }
 
 static void edit_play(GSimpleAction *action, GVariant *parameter,
@@ -1597,7 +1577,7 @@ static void edit_record(GSimpleAction *action, GVariant *parameter,
 static void edit_preferences(GSimpleAction *action, GVariant *parameter,
 			     gpointer user_data)
 {
-    gtk_widget_show(config_dialog_new());
+    gtk_window_present(GTK_WINDOW(config_dialog_new()));
 }
 
 static void effects_combinechannels(GSimpleAction *action, GVariant *parameter,
@@ -1628,11 +1608,11 @@ static void view_horizoom(GSimpleAction *action, GVariant *value,
      g_simple_action_set_state(action,value);
      if (w->hzoom_icon == NULL) return;
      if (g_variant_get_boolean(value)) {
-	  gtk_widget_show(w->hzoom_icon);
-	  gtk_widget_show(w->hzoom_slider);
+	  gtk_widget_set_visible(w->hzoom_icon,TRUE);
+	  gtk_widget_set_visible(w->hzoom_slider,TRUE);
      } else {
-	  gtk_widget_hide(w->hzoom_icon);
-	  gtk_widget_hide(w->hzoom_slider);
+	  gtk_widget_set_visible(w->hzoom_icon,FALSE);
+	  gtk_widget_set_visible(w->hzoom_slider,FALSE);
      }
 }
 
@@ -1643,13 +1623,13 @@ static void view_vertzoom(GSimpleAction *action, GVariant *value,
      g_simple_action_set_state(action,value);
      if (w->vzoom_icon == NULL) return;
      if (g_variant_get_boolean(value)) {
-	  gtk_widget_show(w->vzoom_icon);
-	  gtk_widget_show(w->vzoom_slider);
-	  gtk_widget_show(GTK_WIDGET(w->vzoom_label));
+	  gtk_widget_set_visible(w->vzoom_icon,TRUE);
+	  gtk_widget_set_visible(w->vzoom_slider,TRUE);
+	  gtk_widget_set_visible(GTK_WIDGET(w->vzoom_label),TRUE);
      } else {
-	  gtk_widget_hide(w->vzoom_icon);
-	  gtk_widget_hide(w->vzoom_slider);
-	  gtk_widget_hide(GTK_WIDGET(w->vzoom_label));
+	  gtk_widget_set_visible(w->vzoom_icon,FALSE);
+	  gtk_widget_set_visible(w->vzoom_slider,FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(w->vzoom_label),FALSE);
      }
 }
 
@@ -1660,13 +1640,13 @@ static void view_speed(GSimpleAction *action, GVariant *value,
      g_simple_action_set_state(action,value);
      if (w->speed_icon == NULL) return;
      if (g_variant_get_boolean(value)) {
-	  gtk_widget_show(w->speed_icon);
-	  gtk_widget_show(w->speed_slider);
-	  if (w->show_labels) gtk_widget_show(GTK_WIDGET(w->speed_label));
+	  gtk_widget_set_visible(w->speed_icon,TRUE);
+	  gtk_widget_set_visible(w->speed_slider,TRUE);
+	  if (w->show_labels) gtk_widget_set_visible(GTK_WIDGET(w->speed_label),TRUE);
      } else {
-	  gtk_widget_hide(w->speed_icon);
-	  gtk_widget_hide(w->speed_slider);
-	  gtk_widget_hide(GTK_WIDGET(w->speed_label));
+	  gtk_widget_set_visible(w->speed_icon,FALSE);
+	  gtk_widget_set_visible(w->speed_slider,FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(w->speed_label),FALSE);
      }
 }
 
@@ -1679,12 +1659,12 @@ static void view_sliderlabels(GSimpleAction *action, GVariant *value,
      if (w->vzoom_slider == NULL) return;
      if (w->show_labels) {
 	  if (gtk_widget_get_visible(w->vzoom_slider))
-	       gtk_widget_show(GTK_WIDGET(w->vzoom_label));
+	       gtk_widget_set_visible(GTK_WIDGET(w->vzoom_label),TRUE);
 	  if (gtk_widget_get_visible(w->speed_slider))
-	       gtk_widget_show(GTK_WIDGET(w->speed_label));
+	       gtk_widget_set_visible(GTK_WIDGET(w->speed_label),TRUE);
      } else {
-	  gtk_widget_hide(GTK_WIDGET(w->vzoom_label));
-	  gtk_widget_hide(GTK_WIDGET(w->speed_label));	  
+	  gtk_widget_set_visible(GTK_WIDGET(w->vzoom_label),FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(w->speed_label),FALSE);	  
      }
 }
 
@@ -1729,7 +1709,7 @@ static void edit_clearclipboard(GSimpleAction *action, GVariant *parameter,
 static void edit_positioncursor(GSimpleAction *action, GVariant *parameter,
 				gpointer user_data)
 {
-     gtk_widget_show(goto_dialog_new(MAINWINDOW(user_data)));
+     gtk_window_present(GTK_WINDOW(goto_dialog_new(MAINWINDOW(user_data))));
 }
 
 static Chunk *effects_normalize_proc(Chunk *chunk, StatusBar *bar, 
@@ -2174,7 +2154,6 @@ static void update_actions(Mainwindow *w)
 {
      Document *d = w->doc;
      guint available = 0;
-     GtkAllocation al;
 
      if (clipboard != NULL) available |= NEED_CLIPBOARD;
      if (d != NULL) {
@@ -2182,9 +2161,8 @@ static void update_actions(Mainwindow *w)
 	  if (d->selstart != d->selend) available |= NEED_SELECTION;
 	  if (document_can_undo(d)) available |= NEED_UNDO;
 	  if (document_can_redo(d)) available |= NEED_REDO;
-	  gtk_widget_get_allocation(GTK_WIDGET(w->view),&al);
 	  if (d->viewend-d->viewstart < d->chunk->length ||
-	      d->chunk->length > al.width)
+	      d->chunk->length > gtk_widget_get_width(GTK_WIDGET(w->view)))
 	       available |= NEED_ZOOM;
      }
      commands_set_enabled(G_ACTION_MAP(w),commands,ARRAY_LENGTH(commands),
@@ -2255,7 +2233,7 @@ void mainwindow_register_shortcuts(GtkApplication *app)
 
 static GtkWidget *create_menu(Mainwindow *w)
 {
-     GtkWidget *bar;
+     GtkWidget *bar,*item;
      GMenu *menu = commands_menu_new(commands,ARRAY_LENGTH(commands));
      GMenuModel *file;
 
@@ -2266,60 +2244,65 @@ static GtkWidget *create_menu(Mainwindow *w)
      g_menu_insert_section(G_MENU(file),1,NULL,G_MENU_MODEL(recent_menu));
      g_object_unref(file);
 
-     bar = gtk_menu_bar_new_from_model(G_MENU_MODEL(menu));
+     bar = gtk_popover_menu_bar_new_from_model(G_MENU_MODEL(menu));
      g_object_unref(menu);
-     gtk_widget_show(bar);
+     for (item=gtk_widget_get_first_child(bar); item!=NULL;
+	  item=gtk_widget_get_next_sibling(item))
+	  g_signal_connect_swapped(gtk_widget_get_last_child(item),"closed",
+				   G_CALLBACK(menu_closed),w);
      return bar;
 }
 
-static GdkPixbuf *load_xpm(char **xpm)
+static GdkTexture *load_xpm(char **xpm)
 {
+     GdkPixbuf *p;
+     GBytes *b;
+     GdkTexture *t;
      /* The replacement for this deprecated function depends on an image loader
       * that may not be installed. */
      G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-     return gdk_pixbuf_new_from_xpm_data((const char **)xpm);
+     p = gdk_pixbuf_new_from_xpm_data((const char **)xpm);
      G_GNUC_END_IGNORE_DEPRECATIONS
+     b = gdk_pixbuf_read_pixel_bytes(p);
+     t = gdk_memory_texture_new(gdk_pixbuf_get_width(p),
+				gdk_pixbuf_get_height(p),
+				gdk_pixbuf_get_has_alpha(p) ?
+				GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8,
+				b,gdk_pixbuf_get_rowstride(p));
+     g_bytes_unref(b);
+     g_object_unref(p);
+     return t;
 }
 
 static void append_button(GtkWidget *toolbar, gboolean toggle,
 			  char **xpm, const gchar *tooltip,
 			  const gchar *action)
 {
-     GdkPixbuf *p = load_xpm(xpm);
+     GdkTexture *t = load_xpm(xpm);
      gchar *c = g_strconcat("win.",action,NULL);
-     GtkToolItem *b = toggle ? gtk_toggle_tool_button_new() :
-	  gtk_tool_button_new(NULL,NULL);
-     /* Shown behind the arrow if the window is too narrow */
-     GtkWidget *item = toggle ? gtk_check_menu_item_new_with_label(tooltip) :
-	  gtk_menu_item_new_with_label(tooltip);
-     GtkWidget *image = gtk_image_new_from_pixbuf(p);
-     g_object_unref(p);
-     gtk_widget_show(image);
-     gtk_tool_button_set_icon_widget(GTK_TOOL_BUTTON(b),image);
-     gtk_widget_show(GTK_WIDGET(b));
-     gtk_tool_item_set_tooltip_text(b,tooltip);
-     gtk_toolbar_insert(GTK_TOOLBAR(toolbar),b,-1);
+     GtkWidget *b = toggle ? gtk_toggle_button_new() : gtk_button_new();
+     GtkWidget *image = gtk_image_new_from_paintable(GDK_PAINTABLE(t));
+     gtk_image_set_pixel_size(GTK_IMAGE(image),gdk_texture_get_height(t));
+     g_object_unref(t);
+     gtk_button_set_child(GTK_BUTTON(b),image);
+     gtk_widget_set_tooltip_text(b,tooltip);
+     gtk_button_set_has_frame(GTK_BUTTON(b),FALSE);
+     gtk_widget_set_focus_on_click(b,FALSE);
      gtk_actionable_set_action_name(GTK_ACTIONABLE(b),c);
-     gtk_actionable_set_action_name(GTK_ACTIONABLE(item),c);
-     gtk_tool_item_set_proxy_menu_item(b,action,item);
-     /* Without this, the button replaces the menu item with its own */
-     g_signal_connect(b,"create-menu-proxy",G_CALLBACK(gtk_true),NULL);
+     gtk_box_append(GTK_BOX(toolbar),b);
      g_free(c);
 }
 
 static void append_separator(GtkWidget *toolbar)
 {
-     GtkToolItem *item = gtk_separator_tool_item_new();
-     gtk_widget_show(GTK_WIDGET(item));
-     gtk_toolbar_insert(GTK_TOOLBAR(toolbar),item,-1);
+     gtk_box_append(GTK_BOX(toolbar),
+		    gtk_separator_new(GTK_ORIENTATION_VERTICAL));
 }
 
 static GtkWidget *create_toolbar(void)
 {
-     GtkWidget *t;
-     t = gtk_toolbar_new();
-     gtk_widget_show(t);
-     gtk_toolbar_set_style(GTK_TOOLBAR(t),GTK_TOOLBAR_ICONS);
+     GtkWidget *t,*w;
+     t = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      append_button(t,FALSE,button_open_xpm,
 		   _("Load a file from disk"),
 		   "open");
@@ -2385,20 +2368,23 @@ static GtkWidget *create_toolbar(void)
      append_button(t,FALSE,button_mixer_xpm,
 		   _("Launch mixer"),
 		   "mixer");
-     return t;
+     /* In a narrow window the toolbar scrolls */
+     w = gtk_scrolled_window_new();
+     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(w),
+				    GTK_POLICY_AUTOMATIC,GTK_POLICY_NEVER);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(w),t);
+     return w;
 }
 
 static void mainwindow_view_changed(Document *d, gpointer user_data)
 {
      float max_samp,min_samp,current_samp;
      gdouble page_size = d->viewend - d->viewstart, zoom_page = 0.2;
-     GtkAllocation al;
      Mainwindow *w = MAINWINDOW(user_data);
      gtk_adjustment_configure ( w->view_adj, d->viewstart, 0, d->chunk->length,
 				16, page_size / 2, page_size );
-     gtk_widget_get_allocation(GTK_WIDGET(w->view),&al);
      max_samp = w->doc->chunk->length;
-     min_samp = al.width;
+     min_samp = gtk_widget_get_width(GTK_WIDGET(w->view));
      current_samp = w->doc->viewend - w->doc->viewstart;
      if (current_samp <= min_samp) {
 	  if (current_samp < w->doc->chunk->length) {
@@ -2408,7 +2394,8 @@ static void mainwindow_view_changed(Document *d, gpointer user_data)
 	  } else {
 	       /* We're viewing the whole chunk and can't zoom in or out */
 	       w->zoom_pos = 0.0;
-	       zoom_page = 1.2;
+	       /* GtkScale divides by the rest of the range */
+	       zoom_page = 1.2 - 1e-9;
 	  }
      } else
 	  w->zoom_pos = log(current_samp/max_samp)/log(min_samp/max_samp);
@@ -2462,17 +2449,15 @@ static void mainwindow_zoom_changed(GtkAdjustment *adjustment,
 {
      gboolean follow_cursor;
      float max_samp,min_samp,target_samp,current_samp;
-     GtkAllocation al;
      Mainwindow *w = MAINWINDOW(user_data);
      gdouble value = gtk_adjustment_get_value(adjustment);
 
      /* puts("mainwindow_zoom_changed"); */
      /* Set by mainwindow_view_changed. A flag isn't enough: if the user moved
       * the slider, GTK runs this function again after it returns. */
-     if (value == w->zoom_pos) return;
-     gtk_widget_get_allocation(GTK_WIDGET(w->view),&al);
+     if (fabs(value - w->zoom_pos) < 1e-6) return;
      current_samp = w->doc->viewend - w->doc->viewstart;
-     min_samp = al.width;
+     min_samp = gtk_widget_get_width(GTK_WIDGET(w->view));
      max_samp = w->doc->chunk->length;
      target_samp = max_samp * pow(min_samp/max_samp,value);
      follow_cursor = target_samp <= current_samp;
@@ -2551,22 +2536,21 @@ static void speed_scale_press(GtkGesture *gesture, gint n_press, gdouble x,
 static void connect_right_click(GtkWidget *scale, GCallback cb, 
 				Mainwindow *w)
 {
-     GtkGesture *gesture = gtk_gesture_multi_press_new(scale);
+     GtkGesture *gesture = gtk_gesture_click_new();
      gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),3);
      /* The slider must not see the click */
      gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(gesture),
 						GTK_PHASE_CAPTURE);
      g_signal_connect(gesture,"pressed",cb,w);
-     give_controller(scale,gesture);
+     gtk_widget_add_controller(scale,GTK_EVENT_CONTROLLER(gesture));
 }
 
 static void mainwindow_init(Mainwindow *obj)
 {
      GtkWidget *a,*b,*c;
      GtkRequisition req;
-     GtkTargetEntry gte;
      GtkEventController *keys;
-     GdkPixbuf *icon;
+     GtkDropTarget *target;
      guint32 vzoom_max;
 
      if (!window_geometry_stack_inited) {
@@ -2578,11 +2562,13 @@ static void mainwindow_init(Mainwindow *obj)
 	  recent_menu = g_menu_new();
      }
 
-     keys = gtk_event_controller_key_new(GTK_WIDGET(obj));
-     /* Before the focused widget, but after an open menu */
-     gtk_event_controller_set_propagation_phase(keys,GTK_PHASE_TARGET);
+     keys = gtk_event_controller_key_new();
+     /* Before the focused widget */
+     gtk_event_controller_set_propagation_phase(keys,GTK_PHASE_CAPTURE);
      g_signal_connect(keys,"key-pressed",G_CALLBACK(mainwindow_keypress),obj);
-     give_controller(GTK_WIDGET(obj),keys);
+     gtk_widget_add_controller(GTK_WIDGET(obj),keys);
+     g_signal_connect(obj,"notify::focus-widget",
+		      G_CALLBACK(mainwindow_focus_changed),NULL);
 
      /* Ställ in datastrukturen */
      obj->view = CHUNKVIEW(chunk_view_new());
@@ -2621,14 +2607,12 @@ static void mainwindow_init(Mainwindow *obj)
      obj->hzoom_icon = obj->hzoom_slider = NULL;
      obj->speed_icon = obj->speed_slider = NULL;
      obj->speed_label = GTK_LABEL(gtk_label_new("S: 500%"));
-     gtk_widget_show(GTK_WIDGET(obj->speed_label));
      gtk_label_set_xalign(obj->speed_label,0);
      gtk_label_set_yalign(obj->speed_label,0);
      gtk_widget_get_preferred_size(GTK_WIDGET(obj->speed_label),&req,NULL);
      gtk_widget_set_size_request(GTK_WIDGET(obj->speed_label),
 				  req.width,req.height);
      obj->vzoom_label = GTK_LABEL(gtk_label_new("V: 1.000"));
-     gtk_widget_show(GTK_WIDGET(obj->vzoom_label));
      gtk_label_set_xalign(obj->vzoom_label,0);
      gtk_label_set_yalign(obj->vzoom_label,0);
      gtk_widget_get_preferred_size(GTK_WIDGET(obj->vzoom_label),&req,NULL);
@@ -2637,22 +2621,18 @@ static void mainwindow_init(Mainwindow *obj)
 
      
      fix_title ( obj );
-     icon = load_xpm(icon_xpm);
-     gtk_window_set_icon(GTK_WINDOW(obj),icon);
-     g_object_unref(icon);
+     gtk_window_set_icon_name(GTK_WINDOW(obj),"mhwaveedit");
      
      /* Bygg upp komponenterna */
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_widget_show(a);
-     gtk_container_add(GTK_CONTAINER(obj),a);
+     gtk_window_set_child(GTK_WINDOW(obj),a);
      create_actions( obj );
      b = create_menu( obj );
      obj->menubar = b;
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      b = gtk_grid_new();
-     gtk_widget_show(b);
      gtk_widget_set_vexpand(b,TRUE);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(a),b);
 
      c = create_toolbar();
      obj->toolbar = c;
@@ -2679,7 +2659,6 @@ static void mainwindow_init(Mainwindow *obj)
      gtk_grid_attach(GTK_GRID(b),GTK_WIDGET(obj->view),0,1,1,1);
 
      c = gtk_scale_new(GTK_ORIENTATION_VERTICAL,obj->zoom_adj);
-     gtk_widget_show(c);
      connect_right_click(c,G_CALLBACK(hzoom_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
@@ -2689,7 +2668,6 @@ static void mainwindow_init(Mainwindow *obj)
      obj->hzoom_slider = c;
 
      c = gtk_scale_new(GTK_ORIENTATION_VERTICAL,obj->vertical_zoom_adj);
-     gtk_widget_show(c);
      connect_right_click(c,G_CALLBACK(vzoom_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
@@ -2699,7 +2677,6 @@ static void mainwindow_init(Mainwindow *obj)
      obj->vzoom_slider = c;
 
      c = gtk_scale_new(GTK_ORIENTATION_VERTICAL,obj->speed_adj);
-     gtk_widget_show(c);
      connect_right_click(c,G_CALLBACK(speed_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),2);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
@@ -2711,7 +2688,6 @@ static void mainwindow_init(Mainwindow *obj)
      obj->speed_slider = c;
 
      c = gtk_scrollbar_new(GTK_ORIENTATION_HORIZONTAL,obj->view_adj);
-     gtk_widget_show(c);
      gtk_grid_attach(GTK_GRID(b),c,0,2,1,1);
 
      c = GTK_WIDGET(obj->speed_label);
@@ -2728,26 +2704,26 @@ static void mainwindow_init(Mainwindow *obj)
      g_signal_emit_by_name(obj->vertical_zoom_adj,"value-changed");
 
      if (!inifile_get_gboolean(INI_SETTING_VZOOM,INI_SETTING_VZOOM_DEFAULT)) {
-	  gtk_widget_hide(obj->vzoom_icon);
-	  gtk_widget_hide(obj->vzoom_slider);
-	  gtk_widget_hide(GTK_WIDGET(obj->vzoom_label));
+	  gtk_widget_set_visible(obj->vzoom_icon,FALSE);
+	  gtk_widget_set_visible(obj->vzoom_slider,FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(obj->vzoom_label),FALSE);
      }
 
      if (!inifile_get_gboolean(INI_SETTING_HZOOM,INI_SETTING_HZOOM_DEFAULT)) {
-	  gtk_widget_hide(obj->hzoom_icon);
-	  gtk_widget_hide(obj->hzoom_slider);
+	  gtk_widget_set_visible(obj->hzoom_icon,FALSE);
+	  gtk_widget_set_visible(obj->hzoom_slider,FALSE);
      }
      
      if (!inifile_get_gboolean(INI_SETTING_SPEED,INI_SETTING_SPEED_DEFAULT)) {
-	  gtk_widget_hide(obj->speed_icon);
-	  gtk_widget_hide(obj->speed_slider);
-	  gtk_widget_hide(GTK_WIDGET(obj->speed_label));
+	  gtk_widget_set_visible(obj->speed_icon,FALSE);
+	  gtk_widget_set_visible(obj->speed_slider,FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(obj->speed_label),FALSE);
      }
 
      obj->show_labels = inifile_get_gboolean(INI_SETTING_SLABELS,INI_SETTING_SLABELS_DEFAULT);
      if (!obj->show_labels) {
-	  gtk_widget_hide(GTK_WIDGET(obj->vzoom_label));
-	  gtk_widget_hide(GTK_WIDGET(obj->speed_label));
+	  gtk_widget_set_visible(GTK_WIDGET(obj->vzoom_label),FALSE);
+	  gtk_widget_set_visible(GTK_WIDGET(obj->speed_label),FALSE);
      }
 
      update_actions(obj);
@@ -2758,10 +2734,9 @@ static void mainwindow_init(Mainwindow *obj)
 	  gtk_window_set_default_size(GTK_WINDOW(obj),920,230);
 
      /* Setup drag'n'drop target */
-     gte.target = "text/uri-list";
-     gte.flags = gte.info = 0;
-     gtk_drag_dest_set(GTK_WIDGET(obj), GTK_DEST_DEFAULT_ALL, &gte, 1, 
-		       GDK_ACTION_COPY | GDK_ACTION_MOVE);
+     target = gtk_drop_target_new(GDK_TYPE_FILE_LIST,GDK_ACTION_COPY);
+     g_signal_connect(target,"drop",G_CALLBACK(mainwindow_drop),obj);
+     gtk_widget_add_controller(GTK_WIDGET(obj),GTK_EVENT_CONTROLLER(target));
 }
 
 GtkWidget *mainwindow_new(void)

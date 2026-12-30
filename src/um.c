@@ -65,36 +65,26 @@ void user_perror(const char *msg){
 
 static GtkWindow *current_window(void)
 {
-     GtkWidget *w;
-     GtkWindow *r = NULL;
-     GList *l,*list;
+     GtkWindow *w,*r = NULL,*modal = NULL;
+     GListModel *list = gtk_window_get_toplevels(); /* The newest is last */
+     guint i;
      /* If another program has the focus, use the newest window */
-     list = gtk_window_list_toplevels();
-     for (l=list; l!=NULL; l=l->next) {
-	  if (!gtk_widget_get_visible(l->data) ||
-	      gtk_window_get_window_type(l->data) != GTK_WINDOW_TOPLEVEL) 
-	       continue;
-	  r = l->data;
-	  if (gtk_window_is_active(r)) break;
+     for (i=0; i<g_list_model_get_n_items(list); i++) {
+	  w = g_list_model_get_item(list,i);
+	  g_object_unref(w); /* The list still has it */
+	  if (!gtk_widget_get_visible(GTK_WIDGET(w))) continue;
+	  if (gtk_window_get_modal(w)) modal = w;
+	  if (r == NULL || !gtk_window_is_active(r)) r = w;
      }
-     g_list_free(list);
      /* A modal window or a busy main window comes first. It doesn't block 
       * windows that have a group of their own. */
-     w = gtk_grab_get_current();
-     if (w == NULL || r == NULL || gtk_window_has_group(r)) return r;
-     w = gtk_widget_get_toplevel(w);
-     if (GTK_IS_WINDOW(w) && gtk_widget_get_visible(w) &&
-	 gtk_window_get_window_type(GTK_WINDOW(w)) == GTK_WINDOW_TOPLEVEL)
-	  return GTK_WINDOW(w);
-     return r;
+     if (modal == NULL || r == NULL || gtk_window_has_group(r)) return r;
+     return modal;
 }
 
 void set_dialog_parent(GtkWindow *dialog)
 {
-     GtkWindow *parent = current_window();
-     gtk_window_set_transient_for(dialog,parent);
-     gtk_window_set_position(dialog,parent != NULL ? 
-			     GTK_WIN_POS_CENTER_ON_PARENT : GTK_WIN_POS_CENTER);
+     gtk_window_set_transient_for(dialog,current_window());
 }
 
 static void response(GtkDialog *dialog, gint arg1, gpointer user_data)
@@ -110,7 +100,7 @@ static gint run_dialog(GtkWidget *w)
      gulong id;
      g_object_ref(w);
      id = g_signal_connect(w,"response",G_CALLBACK(response),&r);
-     gtk_widget_show(w);
+     gtk_window_present(GTK_WINDOW(w));
      while (r == 0) mainloop();
      if (r != GTK_RESPONSE_DELETE_EVENT) g_signal_handler_disconnect(w,id);
      g_object_unref(w);
@@ -137,12 +127,12 @@ static int showdlg(GtkMessageType mt, GtkButtonsType bt, char *msg,
 				 GTK_RESPONSE_CANCEL,NULL);
      set_dialog_parent(GTK_WINDOW(w));
      if (!block) {
-	  g_signal_connect(w,"response",G_CALLBACK(gtk_widget_destroy),NULL);
-	  gtk_widget_show(w);
+	  g_signal_connect(w,"response",G_CALLBACK(gtk_window_destroy),NULL);
+	  gtk_window_present(GTK_WINDOW(w));
 	  return MR_OK;
      }
      r = run_dialog(w);
-     if (r != GTK_RESPONSE_DELETE_EVENT) gtk_widget_destroy(w);
+     if (r != GTK_RESPONSE_DELETE_EVENT) gtk_window_destroy(GTK_WINDOW(w));
      if (r == GTK_RESPONSE_OK) return MR_OK;
      if (r == GTK_RESPONSE_CANCEL) return MR_CANCEL;
      if (r == GTK_RESPONSE_YES) return MR_YES;
@@ -195,24 +185,22 @@ gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue,
      b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
      set_margins(GTK_WIDGET(b),5,5);
      a = gtk_label_new(label);
-     gtk_widget_show(a);
      gtk_label_set_xalign(GTK_LABEL(a),0);
      set_margins(a,0,3);
-     gtk_box_pack_start(b,a,FALSE,FALSE,0);
+     gtk_box_append(b,a);
      ent = gtk_entry_new();
-     gtk_widget_show(ent);
      format_float(defvalue,c,sizeof(c));
-     gtk_entry_set_text(GTK_ENTRY(ent),c);
+     gtk_editable_set_text(GTK_EDITABLE(ent),c);
      gtk_entry_set_activates_default(GTK_ENTRY(ent),TRUE);
      set_margins(ent,0,3);
-     gtk_box_pack_start(b,ent,FALSE,FALSE,0);
+     gtk_box_append(b,ent);
      do {
 	  r = run_dialog(w);
 	  if (r == GTK_RESPONSE_DELETE_EVENT) return TRUE;
 	  errno = 0;
-	  f = (gfloat)strtod(gtk_entry_get_text(GTK_ENTRY(ent)),&d);
+	  f = (gfloat)strtod(gtk_editable_get_text(GTK_EDITABLE(ent)),&d);
      } while (r == GTK_RESPONSE_OK && (errno != 0 || *d != 0));
-     gtk_widget_destroy(w);
+     gtk_window_destroy(GTK_WINDOW(w));
      if (r != GTK_RESPONSE_OK) return TRUE;
      *result = f;
      return FALSE;     
@@ -232,35 +220,28 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
      set_margins(GTK_WIDGET(b),5,5);
      a = gtk_label_new(windowtext);
-     gtk_widget_show(a);
-     gtk_label_set_line_wrap(GTK_LABEL(a),TRUE);
+     gtk_label_set_wrap(GTK_LABEL(a),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(a),60);
      set_margins(a,0,3);
-     gtk_box_pack_start(b,a,FALSE,FALSE,0);
-     a = gtk_scrolled_window_new(NULL,NULL);
-     gtk_widget_show(a);
+     gtk_box_append(b,a);
+     a = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
 				    GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
      gtk_widget_set_size_request(a,-1,300);
      gtk_widget_set_vexpand(a,TRUE);
      set_margins(a,0,3);
-     gtk_box_pack_start(b,a,FALSE,TRUE,0);
-     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(a),GTK_SHADOW_IN);
+     gtk_box_append(b,a);
+     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(a),TRUE);
      list = text_list_new();
      for (i=0; choices[i]!=NULL; i++)
 	  text_list_append(TEXT_LIST(list),choices[i],NULL);
      text_list_set_selection(TEXT_LIST(list),def);
-     gtk_container_add(GTK_CONTAINER(a),list);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(a),list);
 
      r = run_dialog(w);
      if (r == GTK_RESPONSE_DELETE_EVENT) return -1;
      i = text_list_selected_index(TEXT_LIST(list));
-     gtk_widget_destroy(w);
+     gtk_window_destroy(GTK_WINDOW(w));
      return r == GTK_RESPONSE_OK ? i : -1;
-}
-
-void give_controller(GtkWidget *widget, gpointer controller)
-{
-     g_object_weak_ref(G_OBJECT(widget),(GWeakNotify)g_object_unref,controller);
 }

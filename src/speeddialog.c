@@ -58,13 +58,10 @@ static void speed_dialog_init(SpeedDialog *v)
      EffectDialog *ed = EFFECT_DIALOG(v);
      GtkWidget *c;
      c = gtk_label_new (_("Speed:"));
-     gtk_box_pack_start( GTK_BOX(ed->input_area), c, FALSE, FALSE, 0 );
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(ed->input_area),c);
      c = floatbox_new(100.0);
      v->speed = FLOATBOX(c);
-     gtk_box_pack_start( GTK_BOX(ed->input_area), c, FALSE, FALSE, 0 );
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(ed->input_area),c);
      c = gtk_label_new("%");
-     gtk_box_pack_start( GTK_BOX(ed->input_area), c, FALSE, FALSE, 0 );
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(ed->input_area),c);
 }

@@ -43,7 +43,7 @@ typedef struct {
 
      RecordFormatCombo *format_combo;
      gboolean format_changed;
-     GtkBin *vu_frame;
+     GtkFrame *vu_frame;
      GtkLabel *status_label,*time_label,*overruns_label,*overruns_title;
      GtkLabel *bytes_label,*bytes_text_label,*limit_label,*limit_text_label;
      GtkWidget *record_button,*reset_button,*close_button;     

@@ -68,10 +68,10 @@ static void samplesize_dialog_class_init(SamplesizeDialogClass *klass)
      EFFECT_DIALOG_CLASS(klass)->setup = samplesize_setup;
 }
 
-static void gurumode_toggle(GtkToggleButton *togglebutton, gpointer user_data)
+static void gurumode_toggle(GtkCheckButton *togglebutton, gpointer user_data)
 {
      SamplesizeDialog *ssd = SAMPLESIZE_DIALOG(user_data);
-     ssd->gurumode = gtk_toggle_button_get_active(togglebutton);
+     ssd->gurumode = gtk_check_button_get_active(togglebutton);
 }
 
 static void samplesize_dialog_init(SamplesizeDialog *ssd)
@@ -84,23 +84,19 @@ static void samplesize_dialog_init(SamplesizeDialog *ssd)
      ssd->fs = FORMAT_SELECTOR(format_selector_new(FALSE));
 
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     gtk_box_pack_start(ia,b,FALSE,FALSE,0);
-     gtk_widget_show(b);
+     gtk_box_append(ia,b);
      c = gtk_label_new ( _("(This changes the sample type of "
 			 "the entire file, not just the selection)") );
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_LEFT);
      gtk_label_set_xalign(GTK_LABEL(c),0);
-     gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_label_set_wrap(GTK_LABEL(c),TRUE);
+     gtk_box_append(GTK_BOX(b),c);
 
      c = GTK_WIDGET(ssd->fs);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
 
      c=gtk_check_button_new_with_label(_("Don't actually change the data "
 				       "(for repairing bad files etc)"));
      g_signal_connect(c,"toggled",G_CALLBACK(gurumode_toggle),ssd);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     gtk_widget_show(c);
+     gtk_box_append(GTK_BOX(b),c);
 }

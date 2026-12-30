@@ -20,7 +20,6 @@
 
 
 #include <config.h>
-#include <gdk/gdkkeysyms.h>
 
 #include <gtk/gtk.h>
 
@@ -43,7 +42,7 @@ static Chunk *pipe_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
      Chunk *r;
      off_t clipcount = 0;
      cmd = history_box_get_value(pd->cmd);
-     sendwav = gtk_toggle_button_get_active(pd->sendwav);
+     sendwav = gtk_check_button_get_active(pd->sendwav);
      inifile_set_gboolean("PipeDialog_sendWav",sendwav);
      r = pipe_dialog_pipe_chunk(chunk,cmd,sendwav,dither_editing,bar,
 				&clipcount);
@@ -69,26 +68,21 @@ static void pipe_dialog_init(PipeDialog *pd)
 {
      GtkWidget *a,*b,*c;
      c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     gtk_container_add(EFFECT_DIALOG(pd)->input_area,c);
-     gtk_widget_show(c);
+     gtk_box_append(EFFECT_DIALOG(pd)->input_area,c);
      a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_box_pack_start(GTK_BOX(c),a,FALSE,FALSE,0);
-     gtk_widget_show(a);
+     gtk_box_append(GTK_BOX(c),a);
      b = gtk_label_new(_("Command line: "));
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
-     gtk_widget_show(b);
+     gtk_box_append(GTK_BOX(a),b);
      b = history_box_new("PipeDialog","");
      gtk_widget_set_hexpand(b,TRUE);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
-     gtk_widget_show(b);
+     gtk_box_append(GTK_BOX(a),b);
      pd->cmd = HISTORY_BOX(b);     
      a = gtk_check_button_new_with_label(_("Send wav header"));
-     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(a),
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(a),
 				  inifile_get_gboolean("PipeDialog_sendWav",
 						       FALSE));
-     gtk_box_pack_start(GTK_BOX(c),a,FALSE,FALSE,0);
-     gtk_widget_show(a);
-     pd->sendwav = GTK_TOGGLE_BUTTON(a);
+     gtk_box_append(GTK_BOX(c),a);
+     pd->sendwav = GTK_CHECK_BUTTON(a);
 
 }
 
@@ -111,39 +105,30 @@ gpointer create_error_window(gchar *command)
      GtkWidget *a,*b,*c;
      GtkWidget *t;
      gchar *q;
-     GtkAccelGroup* ag;
 
-     ag = gtk_accel_group_new();
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      gtk_window_set_title(GTK_WINDOW(a),_("Process output"));
-     gtk_window_set_position (GTK_WINDOW (a), GTK_WIN_POS_CENTER);
      gtk_window_set_default_size(GTK_WINDOW(a),470,200);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_widget_show(b);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_text_view_new();
-     gtk_widget_show(c);
+     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(c),GTK_WRAP_WORD_CHAR);
      t = c;
      gtk_widget_set_vexpand(c,TRUE);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Close"));
-     gtk_widget_show(c);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
-				 (GtkAccelFlags) 0);
+     add_button_key(c,GDK_KEY_KP_Enter);
+     add_button_key(c,GDK_KEY_Return);
+     add_button_key(c,GDK_KEY_Escape);
 
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
+     gtk_box_append(GTK_BOX(b),c);
 
      q = g_strdup_printf(_("Output from command '%s':\n\n"),command);
      add_error_text(t,q);
      g_free(q);
      
-     gtk_widget_show(a);
-     gtk_window_add_accel_group(GTK_WINDOW (a), ag);
+     gtk_window_present(GTK_WINDOW(a));
      
      return t;
 }

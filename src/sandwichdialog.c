@@ -43,13 +43,13 @@ static gboolean sandwich_dialog_apply(EffectDialog *ed)
      c1 = d1->chunk;
      c2 = d2->chunk;
 
-     if (gtk_toggle_button_get_active(sd->align_begin)) {
+     if (gtk_check_button_get_active(sd->align_begin)) {
 	  c1ap = c2ap = 0;
-     } else if (gtk_toggle_button_get_active(sd->align_end)) {
+     } else if (gtk_check_button_get_active(sd->align_end)) {
 	  c1ap = c1->length-1;
 	  c2ap = c2->length-1;
-     } else if (gtk_toggle_button_get_active(sd->align_marker)) {
-	  c = gtk_entry_get_text(sd->marker_entry);
+     } else if (gtk_check_button_get_active(sd->align_marker)) {
+	  c = gtk_editable_get_text(GTK_EDITABLE(sd->marker_entry));
 	  c1ap = document_get_mark(d1,c);
 	  c2ap = document_get_mark(d2,c);
 	  if (c1ap == DOCUMENT_BAD_MARK || c2ap == DOCUMENT_BAD_MARK) {
@@ -97,7 +97,7 @@ static void sandwich_dialog_class_init(SandwichDialogClass *klass)
 static void marker_entry_changed(GtkEditable *editable, gpointer user_data)
 {
      SandwichDialog *obj = SANDWICH_DIALOG(user_data);
-     gtk_toggle_button_set_active(obj->align_marker,TRUE);
+     gtk_check_button_set_active(obj->align_marker,TRUE);
 }
 
 static void sandwich_dialog_init(SandwichDialog *obj)
@@ -106,55 +106,44 @@ static void sandwich_dialog_init(SandwichDialog *obj)
 
      a = document_list_new(NULL);
      obj->docsel = DOCUMENT_LIST(a);
-     a = gtk_radio_button_new_with_label(NULL,_("Align beginning of files"));
-     gtk_widget_show(a);
-     obj->align_begin = GTK_TOGGLE_BUTTON(a);
-     a = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(a),
-						     _("Align end of files"));
-     gtk_widget_show(a);
-     obj->align_end = GTK_TOGGLE_BUTTON(a);
-     a = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(a),
-						     _("Align at marker: "));
-     gtk_widget_show(a);  
-     obj->align_marker = GTK_TOGGLE_BUTTON(a);
-     gtk_toggle_button_set_active(obj->align_begin,TRUE);
+     a = gtk_check_button_new_with_label(_("Align beginning of files"));
+     obj->align_begin = GTK_CHECK_BUTTON(a);
+     a = gtk_check_button_new_with_label(_("Align end of files"));
+     obj->align_end = GTK_CHECK_BUTTON(a);
+     a = gtk_check_button_new_with_label(_("Align at marker: "));
+     obj->align_marker = GTK_CHECK_BUTTON(a);
+     gtk_check_button_set_group(obj->align_end,obj->align_begin);
+     gtk_check_button_set_group(obj->align_marker,obj->align_begin);
+     gtk_check_button_set_active(obj->align_begin,TRUE);
      a = gtk_entry_new();
-     gtk_widget_show(a);
      obj->marker_entry = GTK_ENTRY(a);
-     gtk_entry_set_width_chars(obj->marker_entry, 7);
-     gtk_entry_set_text(obj->marker_entry, "0");
+     gtk_editable_set_width_chars(GTK_EDITABLE(obj->marker_entry), 7);
+     gtk_editable_set_text(GTK_EDITABLE(obj->marker_entry), "0");
      g_signal_connect(obj->marker_entry,"changed",
 		      G_CALLBACK(marker_entry_changed),obj);
      
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     gtk_widget_show(a);
      /* Otherwise the list below makes the whole dialog expand */
      gtk_widget_set_hexpand(a,FALSE);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_widget_show(b);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new(_("Add channels from: "));
-     gtk_widget_show(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = GTK_WIDGET(obj->docsel);
      gtk_widget_set_hexpand(c,TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(b),c);
      b = gtk_frame_new(_("Alignment"));
-     gtk_widget_show(b);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_widget_show(c);
      gtk_box_set_homogeneous(GTK_BOX(c),TRUE);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_frame_set_child(GTK_FRAME(b),c);
      set_margins(c,3,3);
-     gtk_box_pack_start(GTK_BOX(c),GTK_WIDGET(obj->align_begin),FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(c),GTK_WIDGET(obj->align_end),FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),GTK_WIDGET(obj->align_begin));
+     gtk_box_append(GTK_BOX(c),GTK_WIDGET(obj->align_end));
      d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_widget_show(d);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(d),GTK_WIDGET(obj->align_marker),FALSE,FALSE,0);
-     gtk_box_pack_start(GTK_BOX(d),GTK_WIDGET(obj->marker_entry),FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
+     gtk_box_append(GTK_BOX(d),GTK_WIDGET(obj->align_marker));
+     gtk_box_append(GTK_BOX(d),GTK_WIDGET(obj->marker_entry));
 
-     gtk_box_pack_start(GTK_BOX(EFFECT_DIALOG(obj)->input_area),
-			a,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(EFFECT_DIALOG(obj)->input_area),a);
 }

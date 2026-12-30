@@ -31,9 +31,6 @@
 #include "inifile.h"
 #include "player.h"
 #include "mainloop.h"
-#ifdef GDK_WINDOWING_X11
-#include <gdk/gdkx.h>
-#endif
 
 G_DEFINE_TYPE(ChunkView,chunk_view,GTK_TYPE_DRAWING_AREA)
 
@@ -43,7 +40,6 @@ enum { VIEW_CHANGED_SIGNAL, SELECTION_CHANGED_SIGNAL, CURSOR_CHANGED_SIGNAL,
        CHUNK_CHANGED_SIGNAL, DOUBLE_CLICK_SIGNAL, LAST_SIGNAL };
 static guint chunk_view_signals[LAST_SIGNAL] = { 0 };
 
-static void chunk_view_redraw_samples(ChunkView *cv, off_t start, off_t end);
 static gint calc_x(ChunkView *cv, off_t sample, off_t width);
 static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
 				 gpointer user_data);
@@ -62,60 +58,14 @@ static void chunk_view_state_changed(Document *d, gpointer user_data)
      chunk_view_changed(d,cv);
 }
 
-static void chunk_view_selection_changed(Document *d, gpointer user_data)
-{
-     off_t os,oe,ns,ne;
-
-     ChunkView *cv = CHUNKVIEW(user_data);
-
-     /* Calculate the user-visible part of the old selection */
-     os = MAX(d->viewstart, d->old_selstart);
-     oe = MIN(d->viewend,   d->old_selend);
-     
-     /* Calculate user-visible part of the new selection */
-     ns = MAX(d->viewstart, d->selstart);
-     ne = MIN(d->viewend,   d->selend);
-
-     /* Different cases:
-      *  1. Neither the old nor the new selection is in view.
-      *  2. The old selection wasn't in view but the new is..
-      *  3. The new selection is in view but the old wasn't..
-      *  4. Both are in view and overlap
-      *  5. Both are in view and don't overlap
-      */
-
-     if (os >= oe && ns >= ne) {
-	  /* Case 1 - Do nothing */
-     } else if (os >= oe) {
-	  /* Case 2 - Draw the entire new sel. */
-	  chunk_view_redraw_samples(cv,ns,ne);
-     } else if (ns >= ne) {
-	  /* Case 3 - Redraw the old sel. */
-	  chunk_view_redraw_samples(cv,os,oe);
-     } else if ((ns >= os && ns < oe) || (os >= ns && os < ne)) {
-	  /* Case 4 - Redraw the changes on both sides */
-	  if (os != ns)
-	       chunk_view_redraw_samples(cv,MIN(os,ns),MAX(os,ns));
-	  if (oe != ne)
-	       chunk_view_redraw_samples(cv,MIN(oe,ne),MAX(oe,ne));
-     } else {
-	  /* Case 5 - Redraw both selections */
-	  chunk_view_redraw_samples(cv,os,oe);
-	  chunk_view_redraw_samples(cv,ns,ne);
-     }
-     
-}
-
 static void chunk_view_cursor_changed(Document *d, gboolean rolling, 
 				      gpointer user_data)
 {     
      ChunkView *cv = CHUNKVIEW(user_data);
-     GtkAllocation al;
      off_t pos[4];
-     int npos,pix[4],npix,i,p,j, w;
+     int npos,pix[4],i,w;
 
-     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
-     w = al.width;
+     w = gtk_widget_get_width(GTK_WIDGET(cv));
      npos = 0;
      pos[npos++] = d->old_cursorpos;
      pos[npos++] = d->cursorpos;
@@ -123,18 +73,10 @@ static void chunk_view_cursor_changed(Document *d, gboolean rolling,
 	  pos[npos++] = d->old_playbufpos;
 	  pos[npos++] = d->playbufpos;
      }
-     npix = npos;
      for (i=0; i<npos; i++)
 	  pix[i]=calc_x(cv,pos[i],w);
-     while (npix > 0 && pix[0] == pix[1]) {
-	  pix[0] = pix[2]; pix[1] = pix[3];
-	  npix -= 2;
-     }
-     for (i=0; i<npix; i++) {
-	  if (pix[i] > -1 && pix[i] < w)
-	       gtk_widget_queue_draw_area(GTK_WIDGET(cv),pix[i],0,1,
-					  cv->image_height);
-     }
+     for (i=0; i<npos; i+=2)
+	  if (pix[i] != pix[i+1]) gtk_widget_queue_draw(GTK_WIDGET(cv));
 }
 
 static void stop_drag(ChunkView *cv)
@@ -196,20 +138,12 @@ static void fill_rect(cairo_t *cr, enum Color c, gint x, gint y, gint w,
 }
 
 static void chunk_view_update_image_main(ChunkView *cv, cairo_t *cr,
-					 guint xs, guint xe)
+					 gint w, gint h)
 {
      int i,j,y;
-     gint w,h;
-     GtkWidget *wid = GTK_WIDGET(cv);
      Document *d = cv->doc;
-     GtkAllocation al;
-     gtk_widget_get_allocation(wid,&al);
-     w = al.width;
-     h = al.height;
-     if (cv->timescale) h-=font_height;
-     if (xe < xs) return;
      /* Svart bakgrund */
-     fill_rect(cr,BACKGROUND,xs,0,1+xe-xs,h);
+     fill_rect(cr,BACKGROUND,0,0,w,h);
      /* Om det inte finns någon sampling laddad, stanna här. */
      if (d == NULL || d->chunk->length == 0) return;
      /* Rita ut markeringen med speciell färg */
@@ -219,15 +153,11 @@ static void chunk_view_update_image_main(ChunkView *cv, cairo_t *cr,
 	       i = calc_x( cv, d->selstart, w );
 	  else 
 	       i = 0;
-	  if (i < xs) i=xs;
-	  if (i <= xe) {
-	       if (d->selend < d->viewend)
-		    j = calc_x( cv, d->selend, w );
-	       else
-		    j = xe;
-	       if (j > xe) j = xe;
-	       if (j >= xs) fill_rect(cr,SELECTION,i,0,1+j-i,h);
-	  }
+	  if (d->selend < d->viewend)
+	       j = calc_x( cv, d->selend, w );
+	  else
+	       j = w-1;
+	  fill_rect(cr,SELECTION,i,0,1+j-i,h);
 	  
 	  // printf("i = %d, j = %d\n",i,j);
      }
@@ -235,45 +165,35 @@ static void chunk_view_update_image_main(ChunkView *cv, cairo_t *cr,
      j = h/d->chunk->format.channels;
      for (i=0; i<d->chunk->format.channels; i++) {
 	  y = j/2 + i*j;	  
-	  fill_rect(cr,BARS,xs,y,1+xe-xs,1);
+	  fill_rect(cr,BARS,0,y,w,1);
      }
-     /* Drawing one pixel to the left of xs is a workaround. Some part of the
-      * code seems to draw one pixel wrong to the left. */
-     view_cache_draw_part(cv->cache, cr, (xs==0)?0:xs-1, xe, h, 
-			  cv->scale_factor);
+     view_cache_draw_part(cv->cache, cr, 0, w-1, h, cv->scale_factor);
 }
 
 struct draw_mark_data {
      ChunkView *view;
-     const GdkRectangle *area;
      cairo_t *cr;
-     gint height;
+     gint width,height;
 };
 
 static void draw_mark(gchar *label, off_t position, gpointer user_data)
 {
      struct draw_mark_data *dd = (struct draw_mark_data *)user_data;
      ChunkView *cv = dd->view;
-     const GdkRectangle *area = dd->area;
      GtkWidget *widget = GTK_WIDGET(cv);
      PangoLayout *pl;
-     GtkAllocation al;
      Document *d = cv->doc;
      guint i;
 
-     gtk_widget_get_allocation(widget,&al);
      if ( position >= d->viewstart && position <= d->viewend ) {
-	  i = calc_x( cv, position, al.width );
-	  /* The label is one digit, font_width is the width of ten */
-	  if (area->x <= i+2+font_width/10 && area->x+area->width > i) {
-	       fill_rect(dd->cr,MARK,i,0,1,dd->height);
-	       /* Render the text */
-	       pl = gtk_widget_create_pango_layout( widget, label );
-	       cairo_move_to(dd->cr,i+2,font_height+2);
-	       pango_cairo_show_layout_line(
-		    dd->cr,pango_layout_get_line_readonly(pl,0));
-	       g_object_unref(pl);
-	  }
+	  i = calc_x( cv, position, dd->width );
+	  fill_rect(dd->cr,MARK,i,0,1,dd->height);
+	  /* Render the text */
+	  pl = gtk_widget_create_pango_layout( widget, label );
+	  cairo_move_to(dd->cr,i+2,font_height+2);
+	  pango_cairo_show_layout_line(
+	       dd->cr,pango_layout_get_line_readonly(pl,0));
+	  g_object_unref(pl);
      }
 }
 
@@ -287,14 +207,13 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
      PangoLayout *pl;
      GtkWidget *widget = GTK_WIDGET(view);
      GdkRGBA color;
-     GtkAllocation al;
+     gint width = gtk_widget_get_width(widget);
+     gint height = gtk_widget_get_height(widget);
      Document *d = view->doc;
      char *s;
      int ignctr = 0;
      
-     gtk_widget_get_allocation(widget,&al);
-     gtk_style_context_get_color(gtk_widget_get_style_context(widget),
-				 gtk_widget_get_state_flags(widget),&color);
+     gtk_widget_get_color(widget,&color);
      for (c=0; c<npoints; c++) {
 	  
 	  while (ignctr < nignpoints && ignpoints[ignctr] < points[c])
@@ -302,11 +221,11 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
 	  if (ignctr < nignpoints && ignpoints[ignctr] == points[c]) 
 	       continue;
 
-	  j = calc_x_noclamp(view, points[c], al.width);
+	  j = calc_x_noclamp(view, points[c], width);
 
 	  /* printf("draw_time_bars: f=%f, h=%f\n",f,h); */
 	  i = small?3:7;
-	  fill_rect(cr,WHITE,j,al.height-font_height-i,1,i+1);
+	  fill_rect(cr,WHITE,j,height-font_height-i,1,i+1);
 
 	  if (text >= 0) {
 
@@ -326,18 +245,16 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
 	       pl = gtk_widget_create_pango_layout( widget, buf );
 	       pango_layout_get_pixel_size(pl, &i, NULL);
 	       gdk_cairo_set_source_rgba(cr,&color);
-	       cairo_move_to(cr,j-i/2,al.height-font_height);
+	       cairo_move_to(cr,j-i/2,height-font_height);
 	       pango_cairo_show_layout(cr,pl);
 	       g_object_unref(G_OBJECT(pl));
 	  }
      } 
 }
 
-static void draw_timescale(ChunkView *view, const GdkRectangle *area,
-			   cairo_t *cr, gboolean text)
+static void draw_timescale(ChunkView *view, cairo_t *cr, gint width, 
+			   gint height)
 {
-     GtkWidget *widget = GTK_WIDGET(view);
-     GtkAllocation al;
      Document *d = view->doc;
 
      off_t *points,*midpoints,*minorpoints;
@@ -345,19 +262,17 @@ static void draw_timescale(ChunkView *view, const GdkRectangle *area,
 
      guint midtext,minortext;
 
-     gtk_widget_get_allocation(widget,&al);
-
      /* Draw the horizontal line */
-     fill_rect(cr,WHITE,area->x,al.height-font_height,area->width,1);
+     fill_rect(cr,WHITE,0,height-font_height,width,1);
      if (d->viewstart == d->viewend) return;
      /* pixels/sec */
 
      /* We want at least font_width pixels/major point 
       * and 8 pixels/minor point*/
-     npoints = al.width / font_width + 1;
+     npoints = width / font_width + 1;
      if (npoints < 3) npoints = 3;
      nmidpoints = npoints;
-     nminorpoints = al.width / 8 + 1;
+     nminorpoints = width / 8 + 1;
      if (nminorpoints < npoints) nminorpoints = npoints;
      points = g_malloc(npoints * sizeof(off_t));
      midpoints = g_malloc(nmidpoints * sizeof(off_t));
@@ -372,123 +287,86 @@ static void draw_timescale(ChunkView *view, const GdkRectangle *area,
 			   
      /*
      printf("npoints: %d, pixels/point: %d\n",npoints,
-	    al.width / npoints); 
+	    width / npoints); 
      printf("nmidpoints: %d, pixels/midpoint: %d\n",nmidpoints,
-	    (nmidpoints > 0) ? al.width / nmidpoints : 0); 
+	    (nmidpoints > 0) ? width / nmidpoints : 0); 
      printf("nminorpoints: %d, pixels/minorpoint: %d\n",nminorpoints,
-	    (nminorpoints > 0) ? al.width / nminorpoints : 0); 
+	    (nminorpoints > 0) ? width / nminorpoints : 0); 
      printf("font_width: %d\n",font_width);
      */
 
      midtext = minortext;
 
      if (nminorpoints > 0 && 
-	 (al.width / nminorpoints) < font_width) 
+	 (width / nminorpoints) < font_width) 
 	  minortext = -1;
      else
 	  midtext = -1;
 
-     draw_time_bars(view,cr,points,npoints,NULL,0,FALSE,text ? 0 : -1);
+     draw_time_bars(view,cr,points,npoints,NULL,0,FALSE,0);
 
      if (midtext >= 0) {
 	  draw_time_bars(view,cr,midpoints,nmidpoints,points,npoints,FALSE,
-			 text ? midtext : -1);
+			 midtext);
      }
 
      draw_time_bars(view,cr,minorpoints,nminorpoints,points,npoints,TRUE,
-		    text ? minortext : -1);
+		    minortext);
 
      g_free(points);
      g_free(midpoints);
      g_free(minorpoints);
 }
 
-static gboolean chunk_view_draw(GtkWidget *widget, cairo_t *cr)
+static void chunk_view_draw(GtkDrawingArea *area, cairo_t *cr, gint width,
+			    gint height, gpointer user_data)
 {
-     ChunkView *cv = CHUNKVIEW(widget);
+     ChunkView *cv = CHUNKVIEW(area);
      Document *d = cv->doc;
-     GtkAllocation al;
-     GdkRectangle area;
      guint i;
      gint h;
      struct draw_mark_data dd;
-     gboolean redraw_timescale=FALSE, redraw_text=FALSE;
-
-     /* Only a part of the view may need redrawing */
-     if (!gdk_cairo_get_clip_rectangle(cr,&area)) return FALSE;
-
-     gtk_widget_get_allocation(widget,&al);
-     /* printf("Draw: (%d,%d)+(%d,%d)\n",area.x,area.y,area.width,
-	area.height); */
-     chunk_view_update_image_main( cv, cr, area.x, area.x + area.width - 1 );
-
-     if (d == NULL) return FALSE;
-
-     /* Determine if the time scale or text/bars at the bottom needs
-      * redrawing */
-     if (cv->timescale) 
-	  if (area.y+area.height > cv->image_height-7) {
-	       redraw_timescale=TRUE;
-	       if (area.y+area.height > cv->image_height)
-		    redraw_text = TRUE;
-	  }
 
      /* The lines end above the time scale */
-     h = al.height;
+     h = height;
      if (cv->timescale) h -= font_height;
+
+     chunk_view_update_image_main( cv, cr, width, h );
+
+     if (d == NULL) return;
 
      /* Draw playback indicator */
      if ( (cv->show_bufpos) &&
 	  d->playbufpos >= d->viewstart && d->playbufpos <= d->viewend ) {
-	  i = calc_x( cv, d->playbufpos, al.width );
-	  if (area.x <= i && area.x+area.width > i)
-	       fill_rect(cr,BUFPOS,i,0,1,h);
+	  i = calc_x( cv, d->playbufpos, width );
+	  fill_rect(cr,BUFPOS,i,0,1,h);
      }
      /* Draw the marks */
      dd.view = cv;
-     dd.area = &area;
      dd.cr = cr;
+     dd.width = width;
      dd.height = h;
      document_foreach_mark( d, draw_mark, &dd );
      /* Draw the cursor */
      if ( d->cursorpos >= d->viewstart && 
 	  d->cursorpos <= d->viewend ) {
-	  i = calc_x( cv, d->cursorpos, al.width );
-	  if (area.x <= i && area.x+area.width > i)
-	       fill_rect(cr,CURSOR,i,0,1,h);
+	  i = calc_x( cv, d->cursorpos, width );
+	  fill_rect(cr,CURSOR,i,0,1,h);
      }
      /* Draw the time scale */
-     if (d->chunk && cv->timescale && redraw_timescale) 
-	  draw_timescale( cv, &area, cr, redraw_text );
-     return FALSE;
+     if (d->chunk && cv->timescale) draw_timescale( cv, cr, width, height );
 }
 
-
-static void chunk_view_get_preferred_width(GtkWidget *widget, gint *minimum,
-					   gint *natural)
+static void chunk_view_resize(GtkDrawingArea *area, gint width, gint height)
 {
-     *minimum = *natural = 300;
-}
-
-static void chunk_view_get_preferred_height(GtkWidget *widget, gint *minimum,
-					    gint *natural)
-{
-     *minimum = *natural = 50;
-}
-
-static void chunk_view_size_allocate(GtkWidget *widget, GtkAllocation *all)
-{
-     ChunkView *cv = CHUNKVIEW(widget);
+     ChunkView *cv = CHUNKVIEW(area);
      Document *d = cv->doc;
-     GTK_WIDGET_CLASS(chunk_view_parent_class)->size_allocate(widget,all);
-     cv->image_width = all->width;
-     cv->image_height = all->height;
-     if (cv->timescale) cv->image_height -= font_height;
+     cv->image_width = width;
      if (d == NULL) return;
      /* Call view_cache_update to make sure the view cache knows the new 
       * size. */
-     view_cache_update(cv->cache,d->chunk,d->viewstart,d->viewend,
-		       all->width,NULL,NULL);
+     view_cache_update(cv->cache,d->chunk,d->viewstart,d->viewend,width,NULL,
+		       NULL);
 }
 
 static off_t calc_sample(ChunkView *cv, gdouble x, gdouble xmax)
@@ -498,19 +376,18 @@ static off_t calc_sample(ChunkView *cv, gdouble x, gdouble xmax)
 	  (cv->doc->viewend-cv->doc->viewstart);
 }
 
-static void scroll_wheel(ChunkView *cv, gdouble mouse_x, int direction)
+static void scroll_wheel(ChunkView *cv, int direction)
 {
      Document *d = cv->doc;
-     GtkAllocation al;
+     gint width = gtk_widget_get_width(GTK_WIDGET(cv));
      gdouble zf;
      off_t ui1,ui2;
      if (d == NULL) return;
-     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
-     cv->dragstart = cv->dragend = calc_sample(cv,mouse_x,al.width);
+     cv->dragstart = cv->dragend = calc_sample(cv,cv->mouse_x,width);
 	
      if (direction == -1)	// Scroll wheel down
      {
-       if (d->viewend - d->viewstart == al.width)
+       if (d->viewend - d->viewstart == width)
 	    return;
        zf = 1.0/1.4;
      }
@@ -530,59 +407,28 @@ static void scroll_wheel(ChunkView *cv, gdouble mouse_x, int direction)
      document_set_view(d,ui1,ui2);
 }
 
-/* Converts the delta of a wheel event to clicks. */
-static gdouble wheel_clicks(gdouble delta)
-{
-     gdouble d = fabs(delta);
-     /* Under Wayland, a click is 1.0 (Mutter, Weston) or 1.5 (KWin, wlroots, 
-      * Smithay). 3.0 can be both, so it counts as two clicks. */
-     if (d >= 1.0)
-	  d = (fmod(d,1.0) == 0.0 && fmod(d,1.5) != 0.0) ? d :
-	       MAX(1.0,trunc(d/1.5));
-     /* KWin sends 0.7 for a whole click of a high resolution wheel */
-     else if (fabs(d-0.7) < 0.001)
-	  d = 1.0;
-     /* Smithay sends each part of a click */
-     else
-	  d /= 1.5;
-     return copysign(d,delta);
-}
-
 static void chunk_view_scroll(GtkEventControllerScroll *controller, 
 			      gdouble dx, gdouble dy, ChunkView *cv)
 {
-     GdkEvent *event = gtk_get_current_event();
-     GdkDevice *device = gdk_event_get_source_device(event);
-     gdouble x,y;
-     int step;
-     gdk_event_get_coords(event,&x,&y);
-     if (gdk_device_get_source(device) == GDK_SOURCE_MOUSE) {
-	  dy = wheel_clicks(dy);
-	  if (fabs(dy) >= 1.0) cv->scroll = 0.0;
-     }
-     gdk_event_free(event);
-     /* Not 1.0, because the sum of ten times 0.1 is slightly less */
-     for (cv->scroll += dy; fabs(cv->scroll) > 0.999; cv->scroll -= step) {
-	  step = cv->scroll > 0.0 ? 1 : -1;
-	  scroll_wheel(cv,x,-step);
-     }
+     int i;
+     for (i=0; i<abs((int)dy); i++) scroll_wheel(cv,dy > 0.0 ? -1 : 1);
 }
 
 static void button_press(ChunkView *cv, GtkGesture *gesture, gdouble x)
 {     
      guint button = 
 	  gtk_gesture_single_get_button(GTK_GESTURE_SINGLE(gesture));
-     GdkModifierType state = 0;
+     GdkModifierType state = gtk_event_controller_get_current_event_state
+	  (GTK_EVENT_CONTROLLER(gesture));
      gdouble sp,ep;
-     GtkAllocation al;
+     gint width = gtk_widget_get_width(GTK_WIDGET(cv));
      Document *d = cv->doc;
-     gtk_get_current_event_state(&state);
-     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
-     cv->dragstart = cv->dragend = calc_sample(cv,x,al.width);
+     cv->dragstart = cv->dragend = calc_sample(cv,x,width);
+     cv->drag_x = x;
 
      /* Snap to sel start/end */
-     sp = (gdouble)calc_x(cv,d->selstart,al.width);
-     ep = (gdouble)calc_x(cv,d->selend,al.width);
+     sp = (gdouble)calc_x(cv,d->selstart,width);
+     ep = (gdouble)calc_x(cv,d->selend,width);
      if (fabs(x - sp) < 3.0)
 	  cv->dragstart = cv->dragend = d->selstart;
      else if (fabs(x - ep) < 3.0)
@@ -634,7 +480,7 @@ static void button_press(ChunkView *cv, GtkGesture *gesture, gdouble x)
      }
 }
 
-static void chunk_view_pressed(GtkGestureMultiPress *gesture, gint n_press,
+static void chunk_view_pressed(GtkGestureClick *gesture, gint n_press,
 			       gdouble x, gdouble y, ChunkView *cv)
 {
      off_t o;
@@ -643,8 +489,7 @@ static void chunk_view_pressed(GtkGestureMultiPress *gesture, gint n_press,
      /* Like GDK, start over after a triple click */
      if (gtk_gesture_single_get_button(GTK_GESTURE_SINGLE(gesture)) == 1 && 
 	 n_press % 3 == 2) {
-	  o = calc_sample(cv,x,gtk_widget_get_allocated_width
-			  (GTK_WIDGET(cv)));
+	  o = calc_sample(cv,x,gtk_widget_get_width(GTK_WIDGET(cv)));
 	  g_signal_emit(cv,chunk_view_signals[DOUBLE_CLICK_SIGNAL],0,&o);
      }
 }
@@ -653,20 +498,23 @@ static void chunk_view_drag_update(GtkGesture *gesture,
 				   GdkEventSequence *sequence, ChunkView *cv)
 {
      Document *d = cv->doc;
-     GtkAllocation al;
+     gint width = gtk_widget_get_width(GTK_WIDGET(cv));
      gdouble x,y;
      if (gesture != cv->drag) return;
      gtk_gesture_get_point(gesture,sequence,&x,&y);
-     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
-     cv->dragend = calc_sample(cv,x,al.width);
+     /* GTK repeats the last motion after a redraw. That must not undo what a 
+      * key or another button did to the selection. */
+     if (x == cv->drag_x) return;
+     cv->drag_x = x;
+     cv->dragend = calc_sample(cv,x,width);
      document_set_selection ( d, cv->dragstart, cv->dragend );
-     if (x < 0.0 || x > al.width) {
+     if (x < 0.0 || x > width) {
 	  if (!cv->autoscroll) {
 	       cv->autoscroll = TRUE;
 	       cv->autoscroll_start = g_get_monotonic_time();
 	  }
 	  if (x < 0.0) cv->autoscroll_amount = x;
-	  else cv->autoscroll_amount = x - al.width;
+	  else cv->autoscroll_amount = x - width;
 	  chunk_view_autoscroll(NULL,cv->autoscroll_start,cv);
      } else {
 	  cv->autoscroll = FALSE;
@@ -683,28 +531,21 @@ static void chunk_view_motion(GtkEventControllerMotion *controller,
 			      gdouble x, gdouble y, ChunkView *cv)
 {
      gint x1,x2;
-     static GdkCursor *arrows=NULL;
-     GtkWidget *widget = GTK_WIDGET(cv);
      Document *d = cv->doc;
-     GtkAllocation al;
+     gint width = gtk_widget_get_width(GTK_WIDGET(cv));
+     cv->mouse_x = x;
      if (d == NULL || cv->drag != NULL || d->selstart == d->selend) return;
-     gtk_widget_get_allocation(widget,&al);
      if (d->selstart >= d->viewstart) 
-	  x1 = calc_x(cv,d->selstart,al.width);
+	  x1 = calc_x(cv,d->selstart,width);
      else
 	  x1 = -500;
      if (d->selend <= d->viewend)
-	  x2 = calc_x(cv,d->selend,al.width);
+	  x2 = calc_x(cv,d->selend,width);
      else
 	  x2 = -500;
-     if (fabs(x-(double)x1)<3.0 || fabs(x-(double)x2)<3.0) {
-	  if (arrows == NULL)
-	       arrows = gdk_cursor_new_from_name
-		    (gtk_widget_get_display(widget),"ew-resize");
-	  gdk_window_set_cursor(gtk_widget_get_window(widget),arrows);
-     } else {
-	  gdk_window_set_cursor(gtk_widget_get_window(widget),NULL);
-     }
+     gtk_widget_set_cursor_from_name
+	  (GTK_WIDGET(cv),(fabs(x-(double)x1)<3.0 || fabs(x-(double)x2)<3.0) ?
+	   "ew-resize" : NULL);
 }
 
 #define FLOAT(x) ((gfloat)(x))
@@ -716,7 +557,7 @@ static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
      gint64 diff,new_time;
      gfloat smp;
      off_t ismp;
-     GtkAllocation al;
+     gint width = gtk_widget_get_width(GTK_WIDGET(cv));
 
      /* puts("chunk_view_autoscroll"); */
 
@@ -734,11 +575,10 @@ static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
 	       cv->doc->viewstart : cv->doc->viewend;
 	  
 	  /* Convert diff -> smp */
-	  gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
 	  smp = 0.2 * FLOAT(diff/10000) * 
 	       cv->autoscroll_amount *
 	       FLOAT(cv->doc->viewend-cv->doc->viewstart)/
-	       FLOAT(al.width);
+	       FLOAT(width);
 	  /* Convert smp->ismp, update view and selection */
 	  if (smp < 0.0) {
 	       ismp = (off_t)(-smp);
@@ -777,34 +617,17 @@ static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
      return 0;
 }
 
-static void chunk_view_middle_released(GtkGestureMultiPress *gesture, 
+static void chunk_view_middle_released(GtkGestureClick *gesture, 
 				       gint n_press, gdouble x, gdouble y, 
 				       ChunkView *cv)
 {
      if (cv->doc != NULL) document_play_selection(cv->doc,FALSE,1.0);
 }
 
-#ifdef GDK_WINDOWING_X11
-/* With smooth scrolling, GDK loses the first wheel step after the pointer
- * enters the window. Without it, the X server sends whole steps, also for
- * touchpads. */
-static void chunk_view_realize(GtkWidget *widget, gpointer user_data)
-{
-     GdkWindow *w = gtk_widget_get_window(widget);
-     if (GDK_IS_X11_WINDOW(w))
-	  gdk_window_set_events(w,gdk_window_get_events(w) & 
-				~GDK_SMOOTH_SCROLL_MASK);
-}
-#endif
-
 static void chunk_view_class_init(ChunkViewClass *klass)
 {
-     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
      G_OBJECT_CLASS(klass)->dispose = chunk_view_dispose;
-     wc->draw = chunk_view_draw;
-     wc->get_preferred_width = chunk_view_get_preferred_width;
-     wc->get_preferred_height = chunk_view_get_preferred_height;
-     wc->size_allocate = chunk_view_size_allocate;
+     GTK_DRAWING_AREA_CLASS(klass)->resize = chunk_view_resize;
      klass->double_click = NULL;
 
      chunk_view_signals[DOUBLE_CLICK_SIGNAL] = 
@@ -824,11 +647,14 @@ static void chunk_view_init(ChunkView *cv)
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
-     gtk_widget_show(w);
+     gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(cv),300);
+     gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(cv),50);
+     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(cv),chunk_view_draw,NULL,
+				    NULL);
      /* The last one gets the events first. When a second button is pressed, 
       * the right button must come before the others give up. */
      for (i=1; i<=3; i++) {
-	  gesture = gtk_gesture_multi_press_new(w);
+	  gesture = gtk_gesture_click_new();
 	  gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),i);
 	  g_signal_connect(gesture,"pressed",G_CALLBACK(chunk_view_pressed),
 			   cv);
@@ -838,20 +664,17 @@ static void chunk_view_init(ChunkView *cv)
 	  g_signal_connect(gesture,"update",
 			   G_CALLBACK(chunk_view_drag_update),cv);
 	  g_signal_connect(gesture,"end",G_CALLBACK(chunk_view_drag_end),cv);
-	  give_controller(w,gesture);
+	  gtk_widget_add_controller(w,GTK_EVENT_CONTROLLER(gesture));
      }
      c = gtk_event_controller_scroll_new
-	  (w,GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
+	  (GTK_EVENT_CONTROLLER_SCROLL_VERTICAL | 
+	   GTK_EVENT_CONTROLLER_SCROLL_DISCRETE);
      g_signal_connect(c,"scroll",G_CALLBACK(chunk_view_scroll),cv);
-     give_controller(w,c);
-#ifdef GDK_WINDOWING_X11
-     g_signal_connect(w,"realize",G_CALLBACK(chunk_view_realize),NULL);
-#endif
-     /* In GTK 3, the motion controller doesn't ask for the events */
-     gtk_widget_add_events(w,GDK_POINTER_MOTION_MASK);
-     c = gtk_event_controller_motion_new(w);
+     gtk_widget_add_controller(w,c);
+     c = gtk_event_controller_motion_new();
+     g_signal_connect(c,"enter",G_CALLBACK(chunk_view_motion),cv);
      g_signal_connect(c,"motion",G_CALLBACK(chunk_view_motion),cv);
-     give_controller(w,c);
+     gtk_widget_add_controller(w,c);
      if (!font_height) {
 	  PangoLayout *pl;
 	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );
@@ -882,37 +705,17 @@ void chunk_view_set_document(ChunkView *cv, Document *doc)
 	  g_signal_connect(doc,"state_changed",
 			   G_CALLBACK(chunk_view_state_changed),cv);
 	  g_signal_connect(doc,"selection_changed",
-			   G_CALLBACK(chunk_view_selection_changed),cv);
+			   G_CALLBACK(chunk_view_changed),cv);
 	  g_signal_connect(doc,"cursor_changed",
 			   G_CALLBACK(chunk_view_cursor_changed),cv);
      }
      chunk_view_changed(cv->doc,cv);
 }
 
-static void chunk_view_redraw_samples(ChunkView *cv, off_t start, off_t end)
-{
-     guint startpix,endpix;
-     GtkAllocation al;
-
-     gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
-     startpix = calc_x(cv,start,al.width);
-     endpix = calc_x(cv,end,al.width);
-
-     /* printf("Calling queue_draw on: (%d,%d)+(%d,%d)\n",startpix,0,
-	    1+endpix-startpix,al.height-
-	    (cv->timescale?font_height:0)); */
-
-     gtk_widget_queue_draw_area(GTK_WIDGET(cv),startpix,0,1+endpix-startpix,
-				al.height-
-				(cv->timescale?font_height:0));
-}
-
 void chunk_view_set_timescale(ChunkView *cv, gboolean scale_visible)
 {
      if (cv->timescale == scale_visible) return;
      cv->timescale = scale_visible;
-     if (scale_visible) cv->image_height -= font_height;
-     else cv->image_height += font_height;
      chunk_view_changed(cv->doc,cv);
 }
 
@@ -924,11 +727,7 @@ gboolean chunk_view_update_cache(ChunkView *view)
 			   view->doc->viewend, view->image_width, &i, &j);
 
      if (!b && view->need_redraw_left != -1) {
-	  gtk_widget_queue_draw_area(GTK_WIDGET(view),
-				     view->need_redraw_left,
-				     0,view->need_redraw_right-
-				     view->need_redraw_left,
-				     view->image_height);	      
+	  gtk_widget_queue_draw(GTK_WIDGET(view));
 	  view->need_redraw_left = -1;
      }
 
@@ -945,11 +744,7 @@ gboolean chunk_view_update_cache(ChunkView *view)
 	  if (view->need_redraw_right-view->need_redraw_left > 20 || 
 	      (view->last_redraw_time != time(0)) ||
 	      view_cache_uptodate(view->cache)) {
-	       gtk_widget_queue_draw_area(GTK_WIDGET(view),
-					  view->need_redraw_left,
-					  0,view->need_redraw_right-
-					  view->need_redraw_left,
-					  view->image_height);
+	       gtk_widget_queue_draw(GTK_WIDGET(view));
 	       view->last_redraw_time = time(0);
 	       view->need_redraw_left = -1;
 	  }

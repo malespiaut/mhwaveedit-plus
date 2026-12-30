@@ -1107,7 +1107,7 @@ static int pulse_input_overrun_count(void)
 
 struct pulse_prefs_ui {
      GtkWidget *wnd;
-     GtkToggleButton *reconn;
+     GtkCheckButton *reconn;
      Intbox *pblat;
 };
 
@@ -1118,8 +1118,8 @@ static void pulse_prefs_ok(GtkButton *button, gpointer user_data)
 	  return;
      inifile_set_guint32("pulseLatency",up->pblat->val);
      inifile_set_gboolean("pulseReconnect",
-			  gtk_toggle_button_get_active(up->reconn));
-     gtk_widget_destroy(up->wnd);
+			  gtk_check_button_get_active(up->reconn));
+     gtk_window_destroy(GTK_WINDOW(up->wnd));
 }
 
 static void pulse_preferences(void)
@@ -1127,46 +1127,40 @@ static void pulse_preferences(void)
      GtkWidget *a,*b,*c,*d;
      struct pulse_prefs_ui *up;
      up = g_malloc(sizeof(*up));
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      up->wnd = a;
      gtk_window_set_title(GTK_WINDOW(a),_("PulseAudio Preferences"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      set_dialog_parent(GTK_WINDOW(a));
      g_signal_connect_swapped(a,"destroy",G_CALLBACK(g_free),up);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     gtk_widget_show(b);
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_widget_show(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_label_new(_("Playback latency: "));
-     gtk_widget_show(d);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      d = intbox_new(inifile_get_guint32("pulseLatency",0));
      up->pblat = INTBOX(d);
      gtk_widget_set_hexpand(d,TRUE);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_label_new(_("ms (0 for maximum)"));
-     gtk_widget_show(d);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      c = gtk_check_button_new_with_label(_("Reconnect when moving playback"));
-     gtk_widget_show(c);
-     up->reconn = GTK_TOGGLE_BUTTON(c);
-     gtk_toggle_button_set_active(up->reconn,inifile_get_gboolean("pulseReconnect",TRUE));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_widget_show(c);
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
+     up->reconn = GTK_CHECK_BUTTON(c);
+     gtk_check_button_set_active(up->reconn,inifile_get_gboolean("pulseReconnect",TRUE));
+     gtk_box_append(GTK_BOX(b),c);
      c = button_row_new();
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_widget_set_vexpand(c,TRUE);
+     gtk_widget_set_valign(c,GTK_ALIGN_END);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_button_new_with_label(_("OK"));
-     gtk_widget_show(d);
      g_signal_connect(d,"clicked",G_CALLBACK(pulse_prefs_ok),up);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
-     gtk_widget_show(d);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
-     gtk_widget_show(a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
+     gtk_box_append(GTK_BOX(c),d);
+     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+     gtk_box_append(GTK_BOX(b),c);
+     gtk_window_present(GTK_WINDOW(a));
 }

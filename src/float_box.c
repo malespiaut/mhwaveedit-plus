@@ -41,14 +41,14 @@ static void floatbox_update_text(Floatbox *box)
 {
      char e[30];
      format_float(box->val, e, sizeof(e));
-     gtk_entry_set_text(GTK_ENTRY(box),e);
+     gtk_editable_set_text(GTK_EDITABLE(box),e);
 }
 
 static void floatbox_activate(GtkEntry *editable)
 {
      float f;
      char *c,*d;
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(editable));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(editable));
      f=strtod(c,&d);
      if (*d==0)
 	  floatbox_set(FLOATBOX(editable),f);
@@ -58,24 +58,22 @@ static void floatbox_activate(GtkEntry *editable)
 	  GTK_ENTRY_CLASS(floatbox_parent_class)->activate(editable);
 }
 
-static gint floatbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
+static void floatbox_focus_out(GtkEventController *controller)
 {
      char *c,*d;
      float f;
-     Floatbox *b = FLOATBOX(widget);
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(widget));
+     Floatbox *b = FLOATBOX(gtk_event_controller_get_widget(controller));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(b));
      f=strtod(c,&d);
      if (*d==0 && b->adj!=NULL && f>=gtk_adjustment_get_lower(b->adj) &&
 	 f<=gtk_adjustment_get_upper(b->adj)) {
 	  floatbox_set(b,f);
      }
-     return GTK_WIDGET_CLASS(floatbox_parent_class)->focus_out_event(widget,event);
 }
 
 static void floatbox_class_init(FloatboxClass *klass)
 {
      GTK_ENTRY_CLASS(klass)->activate = floatbox_activate;
-     GTK_WIDGET_CLASS(klass)->focus_out_event = floatbox_focus_out;
      klass->numchange=NULL;
 
      floatbox_signals[NUMCHANGED_SIGNAL] = 
@@ -87,9 +85,11 @@ static void floatbox_class_init(FloatboxClass *klass)
 
 static void floatbox_init(Floatbox *fbox)
 {
-     gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
+     GtkEventController *c = gtk_event_controller_focus_new();
+     g_signal_connect(c,"leave",G_CALLBACK(floatbox_focus_out),NULL);
+     gtk_widget_add_controller(GTK_WIDGET(fbox),c);
+     gtk_editable_set_width_chars(GTK_EDITABLE(fbox),10);
      fbox->adj = NULL;
-     gtk_widget_show(GTK_WIDGET(fbox));
 }
 
 void floatbox_set(Floatbox *box, float val)
@@ -126,7 +126,7 @@ gboolean floatbox_check(Floatbox *box)
 {
      gfloat f;
      char *c,*d;
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(box));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(box));
      f=strtod(c,&d);
      if (*d==0) {
 	  floatbox_set(box,f);
@@ -144,7 +144,7 @@ gboolean floatbox_check_limit(Floatbox *box, float lowest, float highest,
 {
      gfloat f;
      char *c,*d;
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(box));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(box));
      f=strtod(c,&d);
      if (*d==0 && f >= lowest && f <= highest) {
 	  floatbox_set(box,f);
@@ -183,8 +183,8 @@ GtkWidget *floatbox_create_scale(Floatbox *box, float minval, float maxval)
 	  gtk_adjustment_set_value(box->adj,box->val);
      }
      w = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL,box->adj);
+     gtk_scale_set_draw_value(GTK_SCALE(w),TRUE);
      /* The size of a hidden widget is 0 */
-     gtk_widget_show(w);
      gtk_widget_get_preferred_size(w,&req,NULL);
      gtk_widget_set_size_request(w,req.width*5,req.height);
      return w;

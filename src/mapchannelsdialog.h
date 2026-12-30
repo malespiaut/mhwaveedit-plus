@@ -33,7 +33,7 @@
 typedef struct {
      EffectDialog ed;
      guint channels_in,channels_out;
-     GtkToggleButton *channel_map[8*8];
+     GtkCheckButton *channel_map[8*8];
      Intbox *outchannels;
      GtkWidget *outnames[8];
 } MapChannelsDialog;

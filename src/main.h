@@ -40,6 +40,13 @@ GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x);
 /* Space at the left and right (x) and above and below (y) of a widget */
 void set_margins(GtkWidget *w, gint x, gint y);
 
+/* Returns the popover (menu or list of a combo box) that has the keyboard focus
+ * in the window of w, or NULL */
+GtkWidget *focused_popover(GtkWidget *w);
+
+/* Makes a key of the whole window click the button */
+void add_button_key(GtkWidget *button, guint key);
+
 /* Box for the buttons at the bottom of a dialog. They get the same width. */
 GtkWidget *button_row_new(void);
 
@@ -59,9 +66,10 @@ void set_source_color(cairo_t *cr, enum Color c);
 void set_custom_colors(GdkRGBA *c);
 void save_colors(void);
 
-/* Parse a geometry string in the form  x_y_w_h */
+/* Parse a geometry string in the form  x_y_w_h. Only the size is used, GTK 4 
+ * doesn't know the position. */
 gboolean parse_geom(gchar *str, GtkAllocation *result);
-/* Get a geometry string from a window (it must be realized) */
+/* Get a geometry string from a window */
 gchar *get_geom(GtkWindow *window);
 
 /* Geometry stack functions */

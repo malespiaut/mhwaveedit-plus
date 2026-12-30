@@ -56,48 +56,44 @@ static void alsa_prefs_ok(GtkButton *button, gpointer user_data)
 {
      GtkWidget *w = GTK_WIDGET(user_data);
      GtkWidget *ep,*er;
-     GtkToggleButton *tb;
+     GtkCheckButton *tb;
      ep = g_object_get_data(G_OBJECT(w),"playentry");
      er = g_object_get_data(G_OBJECT(w),"recentry");
      tb = g_object_get_data(G_OBJECT(w),"eventtb");
-     alsa_data.eventdriv = gtk_toggle_button_get_active(tb);
-     inifile_set("ALSAPlayDevice",(gchar *)gtk_entry_get_text(GTK_ENTRY(ep)));
-     inifile_set("ALSARecDevice",(gchar *)gtk_entry_get_text(GTK_ENTRY(er)));
+     alsa_data.eventdriv = gtk_check_button_get_active(tb);
+     inifile_set("ALSAPlayDevice",(gchar *)gtk_editable_get_text(GTK_EDITABLE(ep)));
+     inifile_set("ALSARecDevice",(gchar *)gtk_editable_get_text(GTK_EDITABLE(er)));
      inifile_set_gboolean("ALSAEventDriven",alsa_data.eventdriv);
-     gtk_widget_destroy(w);
+     gtk_window_destroy(GTK_WINDOW(w));
 }
 
 static void alsa_show_preferences(void)
 {
      GtkWidget *a,*b,*c,*d;
      alsa_init(TRUE); /* Read config */
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      gtk_window_set_title(GTK_WINDOW(a),_("ALSA Preferences"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      set_dialog_parent(GTK_WINDOW(a));
      b = gtk_grid_new();
-     gtk_widget_show(b);
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      attach_label(_("Playback device: "),b,0,0);
      c = gtk_entry_new();
-     gtk_widget_show(c);
-     gtk_entry_set_text(GTK_ENTRY(c),inifile_get("ALSAPlayDevice","default"));
+     gtk_editable_set_text(GTK_EDITABLE(c),inifile_get("ALSAPlayDevice","default"));
      gtk_widget_set_hexpand(c,TRUE);
      set_margins(c,5,5);
      gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
      attach_label(_("Recording device: "),b,1,0);
      g_object_set_data(G_OBJECT(a),"playentry",c);
      c = gtk_entry_new();
-     gtk_widget_show(c);
-     gtk_entry_set_text(GTK_ENTRY(c),inifile_get("ALSARecDevice","default"));
+     gtk_editable_set_text(GTK_EDITABLE(c),inifile_get("ALSARecDevice","default"));
      gtk_widget_set_hexpand(c,TRUE);
      set_margins(c,5,5);
      gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
      g_object_set_data(G_OBJECT(a),"recentry",c);
      c = gtk_check_button_new_with_label(_("Event driven I/O"));
-     gtk_widget_show(c);
-     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c),alsa_data.eventdriv);
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(c),alsa_data.eventdriv);
      set_margins(c,5,5);
      gtk_grid_attach(GTK_GRID(b),c,0,2,2,1);
      g_object_set_data(G_OBJECT(a),"eventtb",c);     
@@ -107,14 +103,12 @@ static void alsa_show_preferences(void)
      set_margins(c,0,5);
      gtk_grid_attach(GTK_GRID(b),c,0,3,2,1);
      d = gtk_button_new_with_label(_("OK"));
-     gtk_widget_show(d);
      g_signal_connect(d,"clicked",G_CALLBACK(alsa_prefs_ok),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
-     gtk_widget_show(d);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);     
-     gtk_widget_show(a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
+     gtk_box_append(GTK_BOX(c),d);     
+     gtk_window_present(GTK_WINDOW(a));
 }
 
 static gboolean alsa_open_rw(snd_pcm_t **handp, Dataformat *fmtp, 

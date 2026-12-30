@@ -50,7 +50,7 @@ pulse_dep = dependency('libpulse', version: '>= 0.9.10', required: get_option('p
 gio_dep = dependency('gio-2.0', version: '>= 2.66')
 deps = core_deps + [
   gio_dep,
-  dependency('gtk+-3.0', version: '>= 3.24'),
+  dependency('gtk4', version: '>= 4.24'),
   alsa_dep, jack_dep, pulse_dep,
 ]
 

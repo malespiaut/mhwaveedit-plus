@@ -39,7 +39,7 @@ typedef struct {
      Floatbox **fba[4];
      Combo **ca,*c1,*c2;
      Intbox *ib1,*ib2,*ib3;
-     GtkToggleButton *tb1;
+     GtkCheckButton *tb1;
 } SoxDialog;
 
 typedef struct {

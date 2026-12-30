@@ -130,7 +130,7 @@ static void startup(GtkApplication *app, gpointer user_data)
 
 static void activate(GtkApplication *app, gpointer user_data)
 {
-     if (!session_dialog()) gtk_widget_show(mainwindow_new());
+     if (!session_dialog()) gtk_window_present(GTK_WINDOW(mainwindow_new()));
 }
 
 static void open_files(GtkApplication *app, GFile **files, gint n_files, 
@@ -140,7 +140,7 @@ static void open_files(GtkApplication *app, GFile **files, gint n_files,
      gchar *c;
      for (i=0; i<n_files; i++) {
 	  c = g_file_get_path(files[i]);
-	  gtk_widget_show(mainwindow_new_with_file(c,TRUE));
+	  gtk_window_present(GTK_WINDOW(mainwindow_new_with_file(c,TRUE)));
 	  g_free(c);
      }
 }
@@ -208,7 +208,7 @@ int main(int argc, char **argv)
      }
 
      /* Setup GTK */
-     gtk_init(&argc,&argv);
+     gtk_init();
 
      /* Check for options. */
      for (i=1; i<argc; i++) {
@@ -371,7 +371,6 @@ GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x)
      GtkWidget *l;
      l = gtk_label_new(text);
      gtk_label_set_xalign(GTK_LABEL(l),0);
-     gtk_widget_show(l);
      gtk_grid_attach(GTK_GRID(grid),l,x,y,1,1);
      return GTK_LABEL(l);
 }
@@ -384,17 +383,44 @@ void set_margins(GtkWidget *w, gint x, gint y)
      gtk_widget_set_margin_bottom(w,y);
 }
 
+GtkWidget *focused_popover(GtkWidget *w)
+{
+     GtkWidget *f = gtk_root_get_focus(gtk_widget_get_root(w));
+     return f != NULL ? gtk_widget_get_ancestor(f,GTK_TYPE_POPOVER) : NULL;
+}
+
+static gboolean button_key(GtkWidget *button, GVariant *args, 
+			   gpointer user_data)
+{
+     /* An open list of a combo box uses the same keys */
+     if (focused_popover(button) != NULL) return FALSE;
+     g_signal_emit_by_name(button,"clicked");
+     return TRUE;
+}
+
+void add_button_key(GtkWidget *button, guint key)
+{
+     GtkEventController *c = gtk_shortcut_controller_new();
+     gtk_shortcut_controller_add_shortcut
+	  (GTK_SHORTCUT_CONTROLLER(c),
+	   gtk_shortcut_new(gtk_keyval_trigger_new(key,0),
+			    gtk_callback_action_new(button_key,NULL,NULL)));
+     gtk_shortcut_controller_set_scope(GTK_SHORTCUT_CONTROLLER(c),
+				       GTK_SHORTCUT_SCOPE_GLOBAL);
+     /* Before the focused widget */
+     gtk_event_controller_set_propagation_phase(c,GTK_PHASE_CAPTURE);
+     gtk_widget_add_controller(button,c);
+}
+
 GtkWidget *button_row_new(void)
 {
      GtkWidget *b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_set_homogeneous(GTK_BOX(b),TRUE);
      gtk_widget_set_halign(b,GTK_ALIGN_END);
-     gtk_widget_show(b);
      return b;
 }
 
 struct geometry_stack_item {
-     gint x,y;
      gint width, height;
      gchar *extra;
 };
@@ -403,9 +429,10 @@ static gboolean parse_geom_x(gchar *str, struct geometry_stack_item *result)
 {
      struct geometry_stack_item a;
      gchar *d,*e;
-     a.x = strtoul(str,&d,10);
+     /* GTK 4 can't set the position */
+     strtoul(str,&d,10);
      if (*d != '_') return TRUE;
-     a.y = strtoul(d+1,&d,10);
+     strtoul(d+1,&d,10);
      if (*d != '_') return TRUE;
      a.width = strtoul(d+1,&d,10);
      if (*d != '_') return TRUE;
@@ -425,8 +452,6 @@ gboolean parse_geom(gchar *str, GtkAllocation *result)
      struct geometry_stack_item item;
      if (parse_geom_x(str,&item)) return TRUE;
      if (item.extra) g_free(item.extra);
-     result->x = item.x;
-     result->y = item.y;
      result->width = item.width;
      result->height = item.height;
      return FALSE;
@@ -435,13 +460,12 @@ gboolean parse_geom(gchar *str, GtkAllocation *result)
 
 static gchar *get_geom_x(GtkWindow *window, gchar *extra)
 {
-     gint x,y,width,height;
-     gtk_window_get_position(window,&x,&y);
-     gtk_window_get_size(window,&width,&height);
+     gint width,height;
+     gtk_window_get_default_size(window,&width,&height);
      if (extra == NULL)
-	  return g_strdup_printf("%d_%d_%d_%d",x,y,width,height);
+	  return g_strdup_printf("0_0_%d_%d",width,height);
      else
-	  return g_strdup_printf("%d_%d_%d_%d_%s",x,y,width,height,extra);
+	  return g_strdup_printf("0_0_%d_%d_%s",width,height,extra);
 }
 
 gchar *get_geom(GtkWindow *window)
@@ -483,11 +507,11 @@ static void stack_proc(gpointer data, gpointer user_data)
      gchar **c = (gchar **)user_data;
      gchar *d;
      if (all->extra)
-	  d = g_strdup_printf("%s%s%d_%d_%d_%d_%s",(*c)?(*c):"",(*c)?"|":"",
-			      all->x,all->y,all->width,all->height,all->extra);
+	  d = g_strdup_printf("%s%s0_0_%d_%d_%s",(*c)?(*c):"",(*c)?"|":"",
+			      all->width,all->height,all->extra);
      else
-	  d = g_strdup_printf("%s%s%d_%d_%d_%d",(*c)?(*c):"",(*c)?"|":"",
-			      all->x,all->y,all->width,all->height);
+	  d = g_strdup_printf("%s%s0_0_%d_%d",(*c)?(*c):"",(*c)?"|":"",
+			      all->width,all->height);
      g_free(*c);
      *c = d;
 }
@@ -510,16 +534,13 @@ gboolean geometry_stack_pop(GSList **stackp, gchar **extra, GtkWindow *wnd)
      ap = (struct geometry_stack_item *)((*stackp)->data);
      *stackp = g_slist_remove(*stackp,ap);
 
-     if (ap->x < -4000 || ap->x > 4000 || ap->y < -4000 || ap->y > 4000 ||
-	 ap->width > 4000 || ap->height > 4000) {
+     if (ap->width > 4000 || ap->height > 4000) {
 	  fputs(_("Ignoring extreme old window size/position values\n"),stderr);
 	  g_free(ap->extra);
 	  g_free(ap);
 	  return geometry_stack_pop(stackp,extra,wnd);
      }
      gtk_window_set_default_size(GTK_WINDOW(wnd),ap->width,ap->height);
-     /* Negative positions are left to the window manager */
-     if (ap->x >= 0 && ap->y >= 0) gtk_window_move(wnd,ap->x,ap->y);
      if (extra) *extra = ap->extra;
      g_free(ap);
 
@@ -530,8 +551,7 @@ void geometry_stack_push(GtkWindow *w, gchar *extra, GSList **stackp)
 {
      struct geometry_stack_item *all;
      all = g_malloc(sizeof(*all));
-     gtk_window_get_position(w,&all->x,&all->y);
-     gtk_window_get_size(w,&all->width,&all->height);
+     gtk_window_get_default_size(w,&all->width,&all->height);
      if (extra) all->extra = g_strdup(extra);
      else all->extra = NULL;
      *stackp = g_slist_prepend(*stackp,all);

@@ -1,6 +1,6 @@
 Installation
 
-mhWaveEdit is built with Meson (0.62 or newer) and requires GTK+ 3.24. The help pages and translations also need a POSIX shell and GNU gettext.
+mhWaveEdit is built with Meson (0.62 or newer) and requires GTK 4.24 or newer. The help pages and translations also need a POSIX shell and GNU gettext.
 
  * Unpack the source:                 tar xf mhwaveedit-1.4.25.tar.gz
  * Go into the source directory:      cd mhwaveedit-1.4.25

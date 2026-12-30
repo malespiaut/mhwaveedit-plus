@@ -46,6 +46,7 @@ typedef struct _Mainwindow {
 
      gboolean sensitive;
      GtkWidget *menubar,*toolbar;          
+     GtkWidget *last_focus; /* Not a menu */
 
      GtkWidget *vzoom_icon,*vzoom_slider,*hzoom_icon,*hzoom_slider;
      GtkWidget *speed_icon,*speed_slider;

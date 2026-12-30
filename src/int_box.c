@@ -41,14 +41,14 @@ static void intbox_update_text(Intbox *box)
 {
      gchar e[30];
      g_snprintf(e,sizeof(e),"%ld",box->val);
-     gtk_entry_set_text(GTK_ENTRY(box),e);
+     gtk_editable_set_text(GTK_EDITABLE(box),e);
 }
 
 static void intbox_activate(GtkEntry *editable)
 {
      long l;
      char *c,*d;
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(editable));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(editable));
      l=strtol(c,&d,10);
      if (*d==0)
 	  intbox_set(INTBOX(editable),l);
@@ -58,23 +58,21 @@ static void intbox_activate(GtkEntry *editable)
 	  GTK_ENTRY_CLASS(intbox_parent_class)->activate(editable);
 }
 
-static gint intbox_focus_out(GtkWidget *widget, GdkEventFocus *event)
+static void intbox_focus_out(GtkEventController *controller)
 {
      long l;
      char *c,*d;
-     Intbox *b = INTBOX(widget);
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(widget));
+     Intbox *b = INTBOX(gtk_event_controller_get_widget(controller));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(b));
      l=strtol(c,&d,10);
      if (*d==0 && b->adj!=NULL && l>=(long)gtk_adjustment_get_lower(b->adj) &&
 	 l<=(long)gtk_adjustment_get_upper(b->adj))
 	  intbox_set(b,l);
-     return GTK_WIDGET_CLASS(intbox_parent_class)->focus_out_event(widget,event);
 }
 
 static void intbox_class_init(IntboxClass *klass)
 {
      GTK_ENTRY_CLASS(klass)->activate = intbox_activate;
-     GTK_WIDGET_CLASS(klass)->focus_out_event = intbox_focus_out;
      klass->numchange=NULL;
      intbox_signals[NUMCHANGED_SIGNAL] = 
 	  g_signal_new("numchanged", G_OBJECT_CLASS_TYPE(klass),
@@ -85,9 +83,11 @@ static void intbox_class_init(IntboxClass *klass)
 
 static void intbox_init(Intbox *fbox)
 {
-     gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
+     GtkEventController *c = gtk_event_controller_focus_new();
+     g_signal_connect(c,"leave",G_CALLBACK(intbox_focus_out),NULL);
+     gtk_widget_add_controller(GTK_WIDGET(fbox),c);
+     gtk_editable_set_width_chars(GTK_EDITABLE(fbox),10);
      fbox->adj = NULL;
-     gtk_widget_show(GTK_WIDGET(fbox));
 }
 
 void intbox_set(Intbox *box, long val)
@@ -123,7 +123,7 @@ gboolean intbox_check(Intbox *box)
 {
      long l;
      char *c,*d;
-     c=(char *)gtk_entry_get_text(GTK_ENTRY(box));
+     c=(char *)gtk_editable_get_text(GTK_EDITABLE(box));
      l=strtol(c,&d,10);
      if (*d==0) {
 	  intbox_set(box,l);
@@ -141,7 +141,7 @@ gboolean intbox_check_limit(Intbox *box, long int lowest, long int highest,
 {
      long l;
      char *c,*d;
-     c = (char *)gtk_entry_get_text(GTK_ENTRY(box));
+     c = (char *)gtk_editable_get_text(GTK_EDITABLE(box));
      l = strtol(c,&d,10);
      if (*d == 0 && l >= lowest && l <= highest) {
 	  intbox_set(box,l);
@@ -180,9 +180,9 @@ GtkWidget *intbox_create_scale(Intbox *box, long minval, long maxval)
 	  gtk_adjustment_set_value(box->adj,box->val);
      }
      w = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL,box->adj);
+     gtk_scale_set_draw_value(GTK_SCALE(w),TRUE);
      gtk_scale_set_digits(GTK_SCALE(w),0);
      /* The size of a hidden widget is 0 */
-     gtk_widget_show(w);
      gtk_widget_get_preferred_size(w,&req,NULL);
      gtk_widget_set_size_request(w,req.width*5,req.height);
      return w;

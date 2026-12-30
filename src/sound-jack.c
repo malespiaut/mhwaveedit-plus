@@ -63,7 +63,7 @@ struct mhjack_prefdlg {
      struct { 
 	  Intbox *maxports; 
 	  GtkEntry *portnames[8]; 
-	  GtkToggleButton *autoconnect;
+	  GtkCheckButton *autoconnect;
      } ports[2];
 };
 
@@ -124,7 +124,7 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 	  return;
      }
      /* Apply settings */
-     c = gtk_entry_get_text(dlg->client_name);
+     c = gtk_editable_get_text(GTK_EDITABLE(dlg->client_name));
      if (strcmp(c, mhjack.client_name)) {
 	  g_free(mhjack.client_name);
 	  mhjack.client_name = g_strdup(c);
@@ -140,7 +140,7 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
      for (i=0; i<8; i++) {
 	  g_free(mhjack.inportnames[i]);
 	  mhjack.inportnames[i] = 
-	       g_strdup(gtk_entry_get_text(dlg->ports[0].portnames[i]));
+	       g_strdup(gtk_editable_get_text(GTK_EDITABLE(dlg->ports[0].portnames[i])));
 	  g_snprintf(buf,sizeof(buf),"jackInport%d",i+1);
 	  inifile_set(buf,mhjack.inportnames[i]);
 	  if (mhjack.myself != NULL && mhjack.inports[i] != NULL) {
@@ -157,7 +157,7 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 	  }
 	  g_free(mhjack.outportnames[i]);
 	  mhjack.outportnames[i] = 
-	       g_strdup(gtk_entry_get_text(dlg->ports[1].portnames[i]));
+	       g_strdup(gtk_editable_get_text(GTK_EDITABLE(dlg->ports[1].portnames[i])));
 	  g_snprintf(buf,sizeof(buf),"jackOutport%d",i+1);
 	  inifile_set(buf,mhjack.outportnames[i]);
 	  if (mhjack.myself != NULL && mhjack.outports[i] != NULL) {
@@ -171,15 +171,15 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 	  }
      }
      mhjack.autoconnect_input = 
-	  gtk_toggle_button_get_active(dlg->ports[0].autoconnect);
+	  gtk_check_button_get_active(dlg->ports[0].autoconnect);
      mhjack.autoconnect_output = 
-	  gtk_toggle_button_get_active(dlg->ports[1].autoconnect);
+	  gtk_check_button_get_active(dlg->ports[1].autoconnect);
      inifile_set_gboolean("jackAutoconnectInput",mhjack.autoconnect_input);
      inifile_set_gboolean("jackAutoconnectOutput",mhjack.autoconnect_output);
 
      if (mhjack.myself != NULL) mhjack_register_ports();
 
-     gtk_widget_destroy(GTK_WIDGET(dlg->wnd));
+     gtk_window_destroy(GTK_WINDOW(dlg->wnd));
 }
 
 static void mhjack_preferences(void)
@@ -194,65 +194,54 @@ static void mhjack_preferences(void)
      gchar buf[16];
      mhjack_read_config();
      dlg = g_malloc(sizeof(*dlg));     
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      dlg->wnd = GTK_WINDOW(a);
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_title(GTK_WINDOW(a),_("Jack Preferences"));
      set_dialog_parent(GTK_WINDOW(a));
      g_signal_connect_swapped(a,"destroy",G_CALLBACK(g_free),dlg);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     gtk_widget_show(b);
      set_margins(b,8,8);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_widget_show(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_label_new(_("Client name: "));
-     gtk_widget_show(d);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_entry_new();
-     gtk_widget_show(d);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(c),d);
      dlg->client_name = GTK_ENTRY(d);
      gtk_entry_set_max_length(dlg->client_name, jack_client_name_size());
-     gtk_entry_set_text(dlg->client_name, mhjack.client_name);
+     gtk_editable_set_text(GTK_EDITABLE(dlg->client_name), mhjack.client_name);
      c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
-     gtk_widget_show(c);
      gtk_box_set_homogeneous(GTK_BOX(c),TRUE);
      gtk_widget_set_vexpand(c,TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(b),c);
      for (i=0; i<2; i++) {
 	  d = gtk_frame_new(_(titles[i]));
-	  gtk_widget_show(d);
 	  gtk_widget_set_hexpand(d,TRUE);
-	  gtk_box_pack_start(GTK_BOX(c),d,FALSE,TRUE,0);
+	  gtk_box_append(GTK_BOX(c),d);
 	  e = gtk_box_new(GTK_ORIENTATION_VERTICAL,4);
-	  gtk_widget_show(e);
-	  gtk_container_add(GTK_CONTAINER(d),e);
+	  gtk_frame_set_child(GTK_FRAME(d),e);
 	  set_margins(e,6,6);
 	  f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-	  gtk_widget_show(f);
 	  gtk_widget_set_vexpand(f,TRUE);
-	  gtk_box_pack_start(GTK_BOX(e),f,FALSE,TRUE,0);
+	  gtk_box_append(GTK_BOX(e),f);
 	  g = gtk_label_new(_("Number of ports (0-8): "));
-	  gtk_widget_show(g);
-	  gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(f),g);
 	  g = intbox_new(i>0 ? mhjack.maxoutports : mhjack.maxinports);	  
-	  gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(f),g);
 	  dlg->ports[i].maxports = INTBOX(g);
 	  f = gtk_grid_new();
-	  gtk_widget_show(f);
-	  gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(e),f);
 	  for (j=0; j<8; j++) {
 	       g_snprintf(buf,sizeof(buf),_("Port #%d"),j+1);
 	       attach_label(buf,f,j,0);
 	       g = gtk_entry_new();
-	       gtk_widget_show(g);
 	       gtk_widget_set_hexpand(g,TRUE);
 	       gtk_grid_attach(GTK_GRID(f),g,1,j,1,1);
 	       dlg->ports[i].portnames[j] = GTK_ENTRY(g);
 	       gtk_entry_set_max_length(GTK_ENTRY(g),jack_port_name_size());
-	       gtk_entry_set_text(GTK_ENTRY(g),i>0 ? mhjack.outportnames[j] :
+	       gtk_editable_set_text(GTK_EDITABLE(g),i>0 ? mhjack.outportnames[j] :
 				  mhjack.inportnames[j]);
 	  }
 	  gtk_grid_set_row_spacing(GTK_GRID(f),2);
@@ -260,31 +249,27 @@ static void mhjack_preferences(void)
      }
      c = gtk_check_button_new_with_label(_("Automatically connect input "
 					   "ports on startup"));
-     gtk_widget_show(c);
-     dlg->ports[0].autoconnect = GTK_TOGGLE_BUTTON(c);
-     gtk_toggle_button_set_active(dlg->ports[0].autoconnect,
+     dlg->ports[0].autoconnect = GTK_CHECK_BUTTON(c);
+     gtk_check_button_set_active(dlg->ports[0].autoconnect,
 				  mhjack.autoconnect_input);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      c = gtk_check_button_new_with_label(_("Automatically connect output "
 					   "ports on startup"));
-     gtk_widget_show(c);
-     dlg->ports[1].autoconnect = GTK_TOGGLE_BUTTON(c);
-     gtk_toggle_button_set_active(dlg->ports[1].autoconnect,
+     dlg->ports[1].autoconnect = GTK_CHECK_BUTTON(c);
+     gtk_check_button_set_active(dlg->ports[1].autoconnect,
 				  mhjack.autoconnect_output);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 				  
      
      c = button_row_new();
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      d = gtk_button_new_with_label(_("OK"));
-     gtk_widget_show(d);
      g_signal_connect(d,"clicked",G_CALLBACK(mhjack_preferences_ok),dlg);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_label(_("Close"));
-     gtk_widget_show(d);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);     
-     gtk_widget_show(a);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
+     gtk_box_append(GTK_BOX(c),d);     
+     gtk_window_present(GTK_WINDOW(a));
 }
 
 static void mhjack_register_ports(void)

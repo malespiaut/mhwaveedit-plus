@@ -46,7 +46,7 @@ static void session_resume(struct session *s)
      for (l=s->datafiles; l!=NULL; l=l->next) {
 	  fn = (gchar *) l->data;
 	  w = MAINWINDOW(mainwindow_new_with_file(fn,FALSE));
-	  gtk_widget_show(GTK_WIDGET(w));
+	  gtk_window_present(GTK_WINDOW(w));
 	  if (w->doc == NULL) continue;
 	  /* This will rename the file to a regular tempfile name for this 
 	   * session and change the reference from a regular to a tempfile. 
@@ -159,73 +159,64 @@ gboolean session_dialog(void)
 	  return FALSE;
      }
 
-     a = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+     a = gtk_window_new();
      gtk_window_set_title(GTK_WINDOW(a),_("Sessions"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_default_size(GTK_WINDOW(a),400,200);
      g_signal_connect(a,"destroy",G_CALLBACK(session_dialog_destroy),&ddata);
      
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     gtk_widget_show(b);
      set_margins(b,5,5);
-     gtk_container_add(GTK_CONTAINER(a),b);
+     gtk_window_set_child(GTK_WINDOW(a),b);
      
      c = gtk_label_new(_("Earlier sessions were found. Choose one to resume or"
 			 " start a new session."));
-     gtk_widget_show(c);
-     gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);     
+     gtk_label_set_wrap(GTK_LABEL(c),TRUE);
+     gtk_box_append(GTK_BOX(b),c);     
    
-     c = gtk_scrolled_window_new(NULL,NULL);
-     gtk_widget_show(c);
+     c = gtk_scrolled_window_new();
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c),GTK_POLICY_NEVER,
 				    GTK_POLICY_ALWAYS);
      gtk_widget_set_vexpand(c,TRUE);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,TRUE,0);
+     gtk_box_append(GTK_BOX(b),c);
 
-     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(c),GTK_SHADOW_IN);
+     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(c),TRUE);
      d = GTK_WIDGET(ddata.listwid);
      g_signal_connect(d,"selection_changed",
 		      G_CALLBACK(session_dialog_select),&ddata);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(c),d);
 
+     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+     gtk_box_append(GTK_BOX(b),c);
      c = button_row_new();
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
 
      d = gtk_button_new_with_label(_("Resume selected"));
-     gtk_widget_show(d);
      ddata.resume_button = d;
      gtk_widget_set_sensitive(d,FALSE);
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_resume_click),
 		      &ddata);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
+     gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Delete selected"));
-     gtk_widget_show(d);
      ddata.delete_button = d;
      gtk_widget_set_sensitive(d,FALSE);
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_delete_click),
 		      &ddata);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Start new session"));
-     gtk_widget_show(d);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
+     gtk_box_append(GTK_BOX(c),d);
 
      d = gtk_button_new_with_label(_("Exit"));
-     gtk_widget_show(d);
      g_signal_connect(d,"clicked",G_CALLBACK(session_dialog_exit),&ddata);
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
-     gtk_container_add(GTK_CONTAINER(c),d);
-
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_widget_show(c);
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
+     gtk_box_append(GTK_BOX(c),d);
 
      ddata.destroy_flag = ddata.resume_click_flag = FALSE;
-     gtk_widget_show(a);
+     gtk_window_present(GTK_WINDOW(a));
      while (!ddata.destroy_flag) mainloop();
 
      if (ddata.resume_click_flag)

@@ -25,7 +25,7 @@
 #include "historybox.h"
 #include "inifile.h"
 
-G_DEFINE_TYPE(HistoryBox,history_box,GTK_TYPE_COMBO_BOX_TEXT)
+G_DEFINE_TYPE(HistoryBox,history_box,GTK_TYPE_COMBO_BOX)
 
 #define HISTORY_BOX_MAXENTRIES 20
 
@@ -38,16 +38,9 @@ static GHashTable *history_hash = NULL; /* key=gchar* (malloc'd), value=GList* *
 
 static void history_box_init(HistoryBox *box)
 {
-     /* A list marks the current command and can scroll to the end of a long
-      * one, a menu can't. */
-     GtkCssProvider *p = gtk_css_provider_new();
-     gtk_css_provider_load_from_data(
-	  p,"* { -GtkComboBox-appears-as-list: 1; }",-1,NULL);
-     gtk_style_context_add_provider(
-	  gtk_widget_get_style_context(GTK_WIDGET(box)),GTK_STYLE_PROVIDER(p),
-	  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-     g_object_unref(p);
-     gtk_widget_show(GTK_WIDGET(box));
+     GtkListStore *store = gtk_list_store_new(1,G_TYPE_STRING);
+     gtk_combo_box_set_model(GTK_COMBO_BOX(box),GTK_TREE_MODEL(store));
+     g_object_unref(store);
 }
 
 static void history_box_class_init(HistoryBoxClass *klass)
@@ -56,16 +49,18 @@ static void history_box_class_init(HistoryBoxClass *klass)
 
 static GtkEntry *get_entry(HistoryBox *box)
 {
-     return GTK_ENTRY(gtk_bin_get_child(GTK_BIN(box)));
+     return GTK_ENTRY(gtk_combo_box_get_child(GTK_COMBO_BOX(box)));
 }
 
 /* Shows the history in the list and the newest entry in the text field. */
 static void update_list(HistoryBox *box, HistoryBoxHistory *hist)
 {
      GList *l;
-     gtk_list_store_clear(GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(box))));
+     GtkListStore *store = 
+	  GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(box)));
+     gtk_list_store_clear(store);
      for (l=hist->entries; l!=NULL; l=l->next)
-	  gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(box),l->data);
+	  gtk_list_store_insert_with_values(store,NULL,-1,0,l->data,-1);
      gtk_combo_box_set_active(GTK_COMBO_BOX(box),0);
 }
 
@@ -120,7 +115,7 @@ GtkWidget *history_box_new(gchar *historyname, gchar *value)
 
 gchar *history_box_get_value(HistoryBox *box)
 {
-     return (gchar *)gtk_entry_get_text(get_entry(box));
+     return (gchar *)gtk_editable_get_text(GTK_EDITABLE(get_entry(box)));
 }
 
 void history_box_set_history(HistoryBox *box, gchar *historyname)
@@ -141,7 +136,7 @@ void history_box_set_history(HistoryBox *box, gchar *historyname)
 
 void history_box_set_value(HistoryBox *box, gchar *value)
 {
-     gtk_entry_set_text(get_entry(box),value);
+     gtk_editable_set_text(GTK_EDITABLE(get_entry(box)),value);
 }
 
 void history_box_rotate_history(HistoryBox *box)

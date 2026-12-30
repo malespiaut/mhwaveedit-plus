@@ -42,9 +42,7 @@ typedef struct _ChunkView {
 
      GtkDrawingArea parent;
 
-     /* Size of the sample view, not including the time scale */
-     guint image_width,image_height;     
-
+     guint image_width;
 
      ViewCache *cache;
      int last_redraw_time,need_redraw_left,need_redraw_right;
@@ -53,11 +51,12 @@ typedef struct _ChunkView {
 
      GtkGesture *drag;          /* Dragging a selection, or NULL */
      off_t dragstart,dragend;
+     gdouble drag_x;            /* Last position of the pointer */
      gboolean autoscroll;
      gpointer autoscroll_source;
      gfloat autoscroll_amount;
      gint64 autoscroll_start;
-     gdouble scroll;            /* Part of a step of the scroll wheel */
+     gdouble mouse_x;           /* A scroll event has no position */
 
      /* READ-ONLY PUBLIC MEMBERS */
      /* To change these, use the public functions below. */

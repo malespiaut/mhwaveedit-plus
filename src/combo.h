@@ -20,7 +20,7 @@
 
 
 /* This is a dropdown read-only combo box with text items.
- * It's a simple subclass of GtkComboBoxText. */
+ * It's a simple subclass of GtkComboBox. */
 
 
 #ifndef COMBO_H_INCLUDED
@@ -33,12 +33,13 @@
 #define IS_COMBO(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,combo_get_type())
 
 typedef struct {
-     GtkComboBoxText parent;
+     GtkComboBox parent;
+     GtkCellRenderer *cell;
      int max_request_width;
 } Combo;
 
 typedef struct {
-     GtkComboBoxTextClass parent_class;
+     GtkComboBoxClass parent_class;
      void (*selection_changed)(Combo *obj);
 } ComboClass;
 

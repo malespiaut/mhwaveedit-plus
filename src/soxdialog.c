@@ -142,10 +142,10 @@ static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar,
 	  }
 	  if (sd->tb1 != NULL)
 	       inifile_set_gboolean("sox_band_noisemode",
-				    gtk_toggle_button_get_active(sd->tb1));
+				    gtk_check_button_get_active(sd->tb1));
 	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"%s %s %f",
 		     ed->effect_name,
-		     (sd->tb1!=NULL && gtk_toggle_button_get_active(sd->tb1))?
+		     (sd->tb1!=NULL && gtk_check_button_get_active(sd->tb1))?
 		     "-n":"",sd->fb1->val);
 	  if (sd->fb2 != NULL) {
 	       c = strchr(c,0);
@@ -184,7 +184,7 @@ static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar,
 	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf)," %f %f %f",sd->fb3->val,
 		     sd->fb4->val,sd->fb5->val);
      } else if (!strcmp(ed->effect_name,"dcshift")) {
-	  b = gtk_toggle_button_get_active(sd->tb1);
+	  b = gtk_check_button_get_active(sd->tb1);
 	  inifile_set_gfloat("sox_dcshift_amount",sd->fb1->val);
 	  inifile_set_gboolean("sox_dcshift_limiter",b);
 	  if (b) inifile_set_gfloat("sox_dcshift_gain",sd->fb2->val);
@@ -297,8 +297,7 @@ static void setup_filter(EffectDialog *ed, gchar *bw_name, gboolean nm)
      GtkWidget *a,*b;
      gchar c[64];
      a = gtk_grid_new();
-     gtk_widget_show(a);
-     gtk_container_add(GTK_CONTAINER(ed->input_area),a);
+     gtk_box_append(GTK_BOX(ed->input_area),a);
      attach_label(_("Frequency: "),a,0,0);
      g_snprintf(c,sizeof(c),"sox_%s_freq",ed->effect_name);
      b = floatbox_new(inifile_get_gfloat(c,440.0));
@@ -315,13 +314,12 @@ static void setup_filter(EffectDialog *ed, gchar *bw_name, gboolean nm)
      }
      if (nm) {
 	  b = gtk_check_button_new_with_label(_("Noise mode"));
-	  gtk_widget_show(b);
-	  gtk_toggle_button_set_active
-	       (GTK_TOGGLE_BUTTON(b),
+	  gtk_check_button_set_active
+	       (GTK_CHECK_BUTTON(b),
 		inifile_get_gboolean("sox_band_noisemode",FALSE));
 	  gtk_widget_set_halign(b,GTK_ALIGN_CENTER);
 	  gtk_grid_attach(GTK_GRID(a),b,0,2,3,1);
-	  sd->tb1 = GTK_TOGGLE_BUTTON(b);
+	  sd->tb1 = GTK_CHECK_BUTTON(b);
      }
 }
 
@@ -362,36 +360,29 @@ static void setup_echos(EffectDialog *ed, gchar *gain_name, gint lines,
 
      sd->i1 = lines;
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,8);
-     gtk_widget_show(a);
      gtk_widget_set_hexpand(a,TRUE);
-     gtk_container_add(GTK_CONTAINER(ed->input_area),a);
+     gtk_box_append(GTK_BOX(ed->input_area),a);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,2);
-     gtk_widget_show(b);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new(gain_name);
-     gtk_widget_show(c);
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      g_snprintf(buf,sizeof(buf),"sox_%s_gain",ed->effect_name);
      c = floatbox_new(inifile_get_gfloat(buf,1.0));
-     gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(b),c);
      sd->fb1 = FLOATBOX(c);
      if (!strcmp(ed->effect_name,"reverb")) {
 	  b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,2);
-	  gtk_widget_show(b);
-	  gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(a),b);
 	  c = gtk_label_new(_("Reverb time: "));
-	  gtk_widget_show(c);
-	  gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);	  
+	  gtk_box_append(GTK_BOX(b),c);	  
 	  c = floatbox_new(inifile_get_gfloat("sox_reverb_rtime",500.0));
-	  gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(b),c);
 	  sd->fb2 = FLOATBOX(c);
 	  c = gtk_label_new(_("ms"));
-	  gtk_widget_show(c);
-	  gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);	  
+	  gtk_box_append(GTK_BOX(b),c);	  
      }
      b = gtk_grid_new();
-     gtk_widget_show(b);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
      attach_label(_("Delay (ms)  "),b,0,0);
      setup_echo_column(sd,GTK_GRID(b),0,lines);
      if (show_decay) {
@@ -421,14 +412,13 @@ static void setup_echos(EffectDialog *ed, gchar *gain_name, gint lines,
 	  g_list_free(l);
      }
      b = gtk_label_new(_("(Lines with delay=0 will be ignored.)"));
-     gtk_widget_show(b);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_box_append(GTK_BOX(a),b);
 }
 
-static void toggle_sensitive(GtkToggleButton *togglebutton, gpointer user_data)
+static void toggle_sensitive(GtkCheckButton *togglebutton, gpointer user_data)
 {
      gtk_widget_set_sensitive(GTK_WIDGET(user_data),
-			      gtk_toggle_button_get_active(togglebutton));
+			      gtk_check_button_get_active(togglebutton));
 }
 
 static void sox_dialog_browser_setup(EffectDialog *ed)
@@ -470,8 +460,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  if  (sd->i1 < 0 || sd->i1 > 2) sd->i1=0;	  
 	  
 	  a = gtk_grid_new();
-	  gtk_widget_show(a);
-	  gtk_container_add(GTK_CONTAINER(ed->input_area),a);
+	  gtk_box_append(GTK_BOX(ed->input_area),a);
 
 	  attach_label(_("Filter type: "),a,0,0);
 	  attach_label(_("Low 6dB corner: "),a,1,0);
@@ -501,7 +490,6 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  gtk_grid_attach(GTK_GRID(a),b,1,2,1,1);
 	  
 	  b = gtk_fixed_new();
-	  gtk_widget_show(b);
 	  set_margins(b,0,4);
 	  gtk_grid_attach(GTK_GRID(a),b,0,3,3,1);
 
@@ -518,11 +506,9 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  combo_set_selection(COMBO(w1),sd->i1);
      } else if (!strcmp(ed->effect_name,"compand")) {
 	  a = gtk_box_new(GTK_ORIENTATION_VERTICAL,8);
-	  gtk_widget_show(a);
-	  gtk_container_add(GTK_CONTAINER(ed->input_area),a);
+	  gtk_box_append(GTK_BOX(ed->input_area),a);
 	  b = gtk_grid_new();
-	  gtk_widget_show(b);
-	  gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(a),b);
 	  attach_label(_("Attack integration time: "),b,0,0);
 	  c = floatbox_new(inifile_get_gfloat("sox_compand_attack",0.3));
 	  gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
@@ -534,8 +520,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  sd->fb2 = FLOATBOX(c);
 	  attach_label(_(" seconds"),b,1,2);
 	  b = gtk_grid_new();
-	  gtk_widget_show(b);
-	  gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(a),b);
 	  attach_label(_("Input level (dB)"),b,0,0);
 	  attach_label(_("Output level (dB)"),b,1,0);
 	  sd->i1 = COMPAND_LINES;
@@ -550,8 +535,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	       gtk_grid_attach(GTK_GRID(b),c,i+1,1,1,1);
 	  }
 	  b = gtk_grid_new();
-	  gtk_widget_show(b);
-	  gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+	  gtk_box_append(GTK_BOX(a),b);
 	  attach_label(_("Post-processing gain: "),b,0,0);
 	  c = floatbox_new(inifile_get_gfloat("sox_compand_gain",0.0));
 	  gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
@@ -568,29 +552,26 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  attach_label(_(" seconds"),b,2,2);
      } else if (!strcmp(ed->effect_name,"dcshift")) {
 	  a = gtk_grid_new();
-	  gtk_widget_show(a);
-	  gtk_container_add(GTK_CONTAINER(ed->input_area),a);
+	  gtk_box_append(GTK_BOX(ed->input_area),a);
 	  attach_label(_("Shift amount: "),a,0,0);
 	  b = floatbox_new(inifile_get_gfloat("sox_dcshift_amount",0.0));
 	  gtk_grid_attach(GTK_GRID(a),b,1,0,1,1);
 	  sd->fb1 = FLOATBOX(b);
 	  b = w1 = gtk_check_button_new_with_label(_("Peak limiter"));
-	  gtk_widget_show(b);
 	  gtk_grid_attach(GTK_GRID(a),b,0,1,2,1);
-	  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(b),TRUE);
-	  sd->tb1 = GTK_TOGGLE_BUTTON(b);
+	  gtk_check_button_set_active(GTK_CHECK_BUTTON(b),TRUE);
+	  sd->tb1 = GTK_CHECK_BUTTON(b);
 	  attach_label(_("Limiter gain: "),a,2,0);
 	  b = floatbox_new(inifile_get_gfloat("sox_dcshift_gain",0.05));
 	  gtk_grid_attach(GTK_GRID(a),b,1,2,1,1);
 	  sd->fb2 = FLOATBOX(b);
 	  g_signal_connect(w1,"toggled",G_CALLBACK(toggle_sensitive),sd->fb2);
-	  gtk_toggle_button_set_active
-	       (GTK_TOGGLE_BUTTON(w1),
+	  gtk_check_button_set_active
+	       (GTK_CHECK_BUTTON(w1),
 		inifile_get_gboolean("sox_dcshift_limiter",FALSE));
      } else if (!strcmp(ed->effect_name,"pitch")) {
 	  a = gtk_grid_new();
-	  gtk_widget_show(a);
-	  gtk_container_add(GTK_CONTAINER(ed->input_area),a);
+	  gtk_box_append(GTK_BOX(ed->input_area),a);
 	  attach_label(_("Amount: "),a,0,0);
 	  attach_label(_(" cents"),a,0,2);
 	  attach_label(_("Window width: "),a,1,0);
@@ -623,8 +604,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  sd->c2 = COMBO(b);
      } else if (!strcmp(ed->effect_name,"stretch")) {
 	  a = gtk_grid_new();
-	  gtk_widget_show(a);
-	  gtk_container_add(GTK_CONTAINER(ed->input_area),a);
+	  gtk_box_append(GTK_BOX(ed->input_area),a);
 	  attach_label(_("Factor: "),a,0,0);
 	  attach_label(_("Window size: "),a,1,0);
 	  attach_label(_(" ms"),a,1,2);
@@ -636,8 +616,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  sd->fb2 = FLOATBOX(b);
      } else if (!strcmp(ed->effect_name,"vibro")) {
 	  a = gtk_grid_new();
-	  gtk_widget_show(a);
-	  gtk_container_add(GTK_CONTAINER(ed->input_area),a);
+	  gtk_box_append(GTK_BOX(ed->input_area),a);
 	  attach_label(_("Speed: "),a,0,0);
 	  attach_label(_(" Hz"),a,0,2);
 	  attach_label(_("Depth: "),a,1,0);
@@ -652,8 +631,7 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 		!strcmp(ed->effect_name,"reverse")) {
 	  a = gtk_label_new(_("This effect has no options."));
 	  gtk_widget_set_hexpand(a,TRUE);
-	  gtk_container_add(GTK_CONTAINER(ed->input_area),a);
-	  gtk_widget_show(a);
+	  gtk_box_append(GTK_BOX(ed->input_area),a);
      } else {
 	  /* The effect name doesn't match any of the known ones. This
 	     shouldn't happen. */

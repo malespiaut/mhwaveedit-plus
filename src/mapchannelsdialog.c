@@ -67,7 +67,7 @@ static gboolean map_channels_dialog_apply(EffectDialog *ed)
      for (i=0; i<mcd->channels_in; i++)
 	  for (j=0; j<mcd->channels_out; j++)
 	       map_matrix[i*mcd->channels_out + j] = 
-		    gtk_toggle_button_get_active(mcd->channel_map[i*8+j]);
+		    gtk_check_button_get_active(mcd->channel_map[i*8+j]);
      
      b = document_apply_cb(d,map_channels_dialog_apply_proc,FALSE,mcd);
 
@@ -95,15 +95,15 @@ static void numchannels_changed(Intbox *box, long int val, gpointer user_data)
      for (i=0; i<8; i++) {
 
 	  if (i < val)
-	       gtk_widget_show(mcd->outnames[i]);
+	       gtk_widget_set_visible(mcd->outnames[i],TRUE);
 	  else
-	       gtk_widget_hide(mcd->outnames[i]);
+	       gtk_widget_set_visible(mcd->outnames[i],FALSE);
 
 	  for (j=0; j<mcd->channels_in; j++) {
 	       if (i < val)
-		    gtk_widget_show(GTK_WIDGET(mcd->channel_map[j*8+i]));
+		    gtk_widget_set_visible(GTK_WIDGET(mcd->channel_map[j*8+i]),TRUE);
 	       else
-		    gtk_widget_hide(GTK_WIDGET(mcd->channel_map[j*8+i]));
+		    gtk_widget_set_visible(GTK_WIDGET(mcd->channel_map[j*8+i]),FALSE);
 	  }
      }      
 }
@@ -119,8 +119,7 @@ static void map_channels_setup(EffectDialog *ed)
     mcd->channels_in = channels_in;
     if (channels_in > 8) {
 	 a = gtk_label_new(_(too_many_channels));
-	 gtk_box_pack_start(GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
-	 gtk_widget_show(a);
+	 gtk_box_append(GTK_BOX(ed->input_area),a);
 	 return;
     }
 
@@ -128,37 +127,30 @@ static void map_channels_setup(EffectDialog *ed)
     mcd->outchannels = INTBOX(intbox_new(8));
 
     z = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-    gtk_widget_show(z);
-    gtk_box_pack_start(GTK_BOX(ed->input_area),z,FALSE,FALSE,0);
+    gtk_box_append(GTK_BOX(ed->input_area),z);
     
     a = gtk_label_new(_("This effect applies to the whole file, "
 			"not just the selection"));
-    gtk_widget_show(a);
-    gtk_container_add(GTK_CONTAINER(z),a);
+    gtk_box_append(GTK_BOX(z),a);
 
     a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-    gtk_widget_show(a);
-    gtk_container_add(GTK_CONTAINER(z),a);
+    gtk_box_append(GTK_BOX(z),a);
 
     b = gtk_label_new(_("Output channels: "));
-    gtk_widget_show(b);
-    gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+    gtk_box_append(GTK_BOX(a),b);
     b = intbox_create_scale(mcd->outchannels,1,8);
-    gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+    gtk_box_append(GTK_BOX(a),b);
     b = GTK_WIDGET(mcd->outchannels);
-    gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+    gtk_box_append(GTK_BOX(a),b);
 
     a = gtk_frame_new(_("Map"));
-    gtk_widget_show(a);
-    gtk_container_add(GTK_CONTAINER(z),a);
+    gtk_box_append(GTK_BOX(z),a);
 
 
     b = gtk_grid_new();
-    gtk_widget_show(b);
-    gtk_container_add(GTK_CONTAINER(a),b);
+    gtk_frame_set_child(GTK_FRAME(a),b);
     attach_label("x",b,1,1);
     c = gtk_label_new(_("Source"));
-    gtk_widget_show(c);
     set_margins(c,4,0);
     gtk_grid_attach(GTK_GRID(b),c,0,2,1,channels_in);
     attach_label(_("Destination"),b,0,2);
@@ -170,7 +162,6 @@ static void map_channels_setup(EffectDialog *ed)
     */
     
     c = gtk_grid_new();
-    gtk_widget_show(c);
     /* To stay beside the names of the source channels */
     gtk_grid_set_row_homogeneous(GTK_GRID(c),TRUE);
     gtk_grid_attach(GTK_GRID(b),c,2,1,1,1+channels_in);
@@ -183,10 +174,9 @@ static void map_channels_setup(EffectDialog *ed)
 	 attach_label(channel_name(i,channels_in),b,2+i,1);
 	 for (j=0; j<8; j++) {
 	      d = gtk_check_button_new();
-	      gtk_widget_show(d);
 	      if (i == j)
-		   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(d),TRUE);
-	      mcd->channel_map[i*8+j] = GTK_TOGGLE_BUTTON(d);
+		   gtk_check_button_set_active(GTK_CHECK_BUTTON(d),TRUE);
+	      mcd->channel_map[i*8+j] = GTK_CHECK_BUTTON(d);
 	      gtk_grid_attach(GTK_GRID(c),d,j,1+i,1,1);
 	 }
     }

@@ -42,8 +42,8 @@ typedef struct _GotoDialog {
      GtkWindow parent;
      Mainwindow *mw;
      GtkEntry *offset;
-     GtkToggleButton *relbuttons[5];
-     GtkToggleButton *unitbuttons[2];
+     GtkCheckButton *relbuttons[5];
+     GtkCheckButton *unitbuttons[2];
 } GotoDialog;
 
 typedef struct _GotoDialogClass {

@@ -2,7 +2,7 @@ Installation
 ============
 
 mhWaveEdit is built with Meson (0.62 or newer) and Ninja. It requires
-GTK+ 3.24. All other libraries are optional and detected automatically.
+GTK 4.24 or newer. All other libraries are optional and detected automatically.
 
      meson setup build
      meson compile -C build

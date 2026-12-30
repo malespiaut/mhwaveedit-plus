@@ -23,7 +23,7 @@
  * Mainwindow. During normal editing, it displays cursor position, view
  * start and endpoint and selection start/end. It can be switch into
  * progress mode, then it displays a progress bar with a string over
- * it. It's built as a GtkFixed with labels inside it. 
+ * it. The labels are its children. 
  */
 
 #ifndef STATUSBAR_H_INCLUDED
@@ -37,7 +37,7 @@
 #define IS_STATUSBAR(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,status_bar_get_type())
 
 struct _StatusBar {
-     GtkFixed fixed;
+     GtkWidget widget;
 
      /* This flag decides whether we're in regular mode (0),  progress
       * mode (1), or newly started (2). */
@@ -54,12 +54,13 @@ struct _StatusBar {
 
      /* These are used in regular mode: */
      GtkLabel *cursor,*view,*sel;
+     gint view_x,sel_x; /* Their positions */
      off_t cur,vs,ve,ss,se,max;
      gboolean rolling;
 };
 
 typedef struct {
-     GtkFixedClass fixed_class;
+     GtkWidgetClass widget_class;
      
      void (*progress_begin)(StatusBar *bar);
      void (*progress_end)(StatusBar *bar);

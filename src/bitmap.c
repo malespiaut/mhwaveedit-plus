@@ -26,18 +26,22 @@
 
 G_DEFINE_TYPE(Bitmap,bitmap,GTK_TYPE_WIDGET)
 
-static gboolean bitmap_draw(GtkWidget *widget, cairo_t *cr)
+static void bitmap_snapshot(GtkWidget *widget, GtkSnapshot *snapshot)
 {
      Bitmap *b = BITMAP(widget);
      GdkRGBA c;
-     gint ox,oy,x,y;
+     cairo_t *cr;
+     gint w,h,ox,oy,x,y;
+     w = gtk_widget_get_width(widget);
+     h = gtk_widget_get_height(widget);
+     cr = gtk_snapshot_append_cairo(snapshot,
+				    &GRAPHENE_RECT_INIT(0,0,w,h));
      /* The background shows through the rest */
-     gtk_style_context_get_color(gtk_widget_get_style_context(widget),
-				 gtk_widget_get_state_flags(widget),&c);
+     gtk_widget_get_color(widget,&c);
      c.alpha *= b->alpha / 256.0;
      gdk_cairo_set_source_rgba(cr,&c);
-     ox = (gtk_widget_get_allocated_width(widget)-b->bmpw) / 2;
-     oy = (gtk_widget_get_allocated_height(widget)-b->bmph) / 2;
+     ox = (w-b->bmpw) / 2;
+     oy = (h-b->bmph) / 2;
 
      /* Each row starts at a new byte, with the leftmost pixel in bit 0 */
      for (y=0; y<b->bmph; y++)
@@ -45,22 +49,19 @@ static gboolean bitmap_draw(GtkWidget *widget, cairo_t *cr)
 	       if (b->data[y*((b->bmpw+7)/8) + x/8] & (1 << (x%8)))
 		    cairo_rectangle(cr,ox+x,oy+y,1,1);
      cairo_fill(cr);
-     return FALSE;
+     cairo_destroy(cr);
 }
 
 static void bitmap_class_init(BitmapClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     wc->draw = bitmap_draw;
+     wc->snapshot = bitmap_snapshot;
 }
 
 static void bitmap_init(Bitmap *b)
 {
-     gtk_widget_set_has_window(GTK_WIDGET(b),FALSE);
-
      b->data = NULL;
      b->alpha = 256;
-     gtk_widget_show(GTK_WIDGET(b));
 }
 
 GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height)

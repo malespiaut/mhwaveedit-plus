@@ -48,7 +48,7 @@ typedef struct _EffectDialog {
      GtkBox box;
 
      /* Input area - subclasses can add their own widgets here. */
-     GtkContainer *input_area;
+     GtkBox *input_area;
 
      /* Associated effect browser. Read-only, set this once with the
       * effect_dialog_setup function. */

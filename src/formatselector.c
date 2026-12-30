@@ -102,7 +102,6 @@ static void format_selector_init(FormatSelector *fs)
      fs->channel_combo = NULL;
      fs->rate_box = NULL;
 
-     gtk_widget_show(a);
 }
 
 /* Show channel and sample rate items */
@@ -119,13 +118,11 @@ static void format_selector_show_full(FormatSelector *fs)
      g_list_free(l);
      gtk_grid_attach(GTK_GRID(fs),b,1,0,1,1);
      fs->channel_combo = COMBO(b);
-     gtk_widget_show(b);
      attach_label(_("Sample rate: "),a,5,0);
      b = intbox_new(DEFAULT_RATE);
      gtk_widget_set_halign(b,GTK_ALIGN_START);
      gtk_grid_attach(GTK_GRID(fs),b,1,5,1,1);
      fs->rate_box = INTBOX(b);
-     gtk_widget_show(b);
 }
 
 GtkWidget *format_selector_new(gboolean show_full)
