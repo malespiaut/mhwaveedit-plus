@@ -720,13 +720,10 @@ static void effect_browser_init(EffectBrowser *eb)
 {
      GtkWidget *b,*b1,*b11,*b11w,*b12,*b121,*b122,*b123,*b124,*b2,*b21;
      GtkWidget *b21w,*b22,*b23,*b24,*b25,*b251,*b252;
-     GtkAccelGroup* ag;
      GtkGesture *gesture;
      GtkEventController *keys;
      gchar *c,*d;
      gint x,h;
-
-     ag = gtk_accel_group_new();
 
      memset(eb->dialogs,0,sizeof(eb->dialogs));
      memset(eb->dialog_effects,0,sizeof(eb->dialog_effects));
@@ -801,7 +798,7 @@ static void effect_browser_init(EffectBrowser *eb)
      g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
 
      b252 = gtk_button_new_with_mnemonic(C_("Stock label","_Close"));
-     gtk_widget_add_accelerator (b252, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
+     add_button_key(b252,GDK_KEY_Escape);
      g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
 			      eb);
 
@@ -824,7 +821,6 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_paned_pack2(GTK_PANED(b),b2,TRUE,FALSE);
 
      gtk_window_set_title(GTK_WINDOW(eb),_("Effects"));
-     gtk_window_add_accel_group(GTK_WINDOW (eb), ag);
 
      if (!geometry_stack_inited) {
 	  if (inifile_get_gboolean("useGeometry",FALSE))
@@ -844,8 +840,7 @@ static void effect_browser_init(EffectBrowser *eb)
      }
      set_margins(b,5,5);
      gtk_window_set_child(GTK_WINDOW(eb),b);
-     gtk_widget_set_can_default(b251,TRUE);
-     gtk_widget_grab_default(GTK_WIDGET(b251));
+     gtk_window_set_default_widget(GTK_WINDOW(eb),b251);
 }
 
 GtkWidget *effect_browser_new(Document *doc)

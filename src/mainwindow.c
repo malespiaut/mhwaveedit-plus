@@ -1369,15 +1369,12 @@ static gchar *get_help_page_contents(int page)
 static void help_readme(GSimpleAction *action, GVariant *parameter,
 			gpointer user_data)
 {
-     GtkAccelGroup* ag;
      GtkWidget *window,*notebook,*frame,*label,*button,*box1,*box2;
      int i;
      GtkWidget *scrolledwindow1, *viewport1, *label2;
      gchar *c;
      Mainwindow *mw = MAINWINDOW(user_data);
      PangoAttrList *attrs;
-     ag = gtk_accel_group_new();
-
      window = gtk_window_new ();
 
      gtk_window_set_position (GTK_WINDOW (window), GTK_WIN_POS_CENTER);	// Centre the window
@@ -1441,28 +1438,21 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
      gtk_box_pack_start (GTK_BOX (box1), box2, FALSE, FALSE, 0);
 
      button = gtk_button_new_with_label (_("Close"));
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_KP_Enter, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_Return, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_Escape, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_set_can_default(button,TRUE);
+     add_button_key(button,GDK_KEY_KP_Enter);
+     add_button_key(button,GDK_KEY_Return);
+     add_button_key(button,GDK_KEY_Escape);
      g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_window_destroy),
 			      window);
      gtk_box_pack_start (GTK_BOX (box2), button, FALSE, FALSE, 0);
 
      gtk_window_present (GTK_WINDOW (window));
-     gtk_window_add_accel_group(GTK_WINDOW (window), ag);
 }
 
 static void help_about(GSimpleAction *action, GVariant *parameter,
 		       gpointer user_data)
 {
-     GtkAccelGroup* ag;
      gchar *p;
      GtkWidget *a,*b,*c;
-     ag = gtk_accel_group_new();
      a = gtk_window_new();
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_title(GTK_WINDOW(a),_("About mhWaveEdit"));
@@ -1499,14 +1489,13 @@ static void help_about(GSimpleAction *action, GVariant *parameter,
 		       "For information, see the file COPYING"));
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("OK"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
+     add_button_key(c,GDK_KEY_KP_Enter);
+     add_button_key(c,GDK_KEY_Return);
+     add_button_key(c,GDK_KEY_Escape);
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(b),c);
      
      gtk_window_present(GTK_WINDOW(a));
-     gtk_window_add_accel_group(GTK_WINDOW (a), ag);
 }
 
 static void edit_play(GSimpleAction *action, GVariant *parameter,

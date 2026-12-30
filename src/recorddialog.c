@@ -491,13 +491,10 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 {
      GtkWidget *a,*b,*c,*d,*e,*f;
      int item;
-     GtkAccelGroup* ag;
      GtkRequisition req;
      static GtkWindowGroup *wg = NULL;
      
     
-     ag = gtk_accel_group_new();
-
      other_dialog.wnd = GTK_WINDOW(gtk_window_new());
      gtk_window_set_title(other_dialog.wnd,_("Custom format"));
      if (wg == NULL) wg = gtk_window_group_new();
@@ -583,10 +580,8 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      gtk_box_set_homogeneous(GTK_BOX(c),FALSE);
      gtk_box_append(GTK_BOX(b),c);
      d = gtk_button_new_with_label(_("Set format"));
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_KP_Enter, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Return, 0, 
-				 (GtkAccelFlags) 0);
+     add_button_key(d,GDK_KEY_KP_Enter);
+     add_button_key(d,GDK_KEY_Return);
      gtk_box_append(GTK_BOX(c),d);
      g_signal_connect(d,"clicked",G_CALLBACK(other_dialog_ok),rd);
      d = gtk_button_new_with_label(_("Add/Update preset"));
@@ -597,12 +592,10 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      g_signal_connect(d,"clicked",G_CALLBACK(other_dialog_addpreset),rd);
      other_dialog.set_button_button = GTK_BUTTON(d);
      d = gtk_button_new_with_label(_("Close"));
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Escape, 0, 
-				 (GtkAccelFlags) 0);
+     add_button_key(d,GDK_KEY_Escape);
      gtk_box_append(GTK_BOX(c),d);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_window_present(GTK_WINDOW(a));
-     gtk_window_add_accel_group(GTK_WINDOW (a), ag);
 
      g_signal_connect(other_dialog.preset_list,"selection_changed",
 		      G_CALLBACK(other_dialog_select),rd);
@@ -827,15 +820,12 @@ static gboolean record_dialog_close_request(GtkWindow *window,
 static void record_dialog_init(RecordDialog *obj)
 {
      GtkWidget *a,*b,*c,*d,*e;
-     GtkAccelGroup* ag;
      GtkRequisition req;  
      gchar limitbuf[64];
      gchar *s1;
      GList *dp;
      gboolean complete;
      Dataformat df,*dfp;
-
-     ag = gtk_accel_group_new();
 
      obj->format_changed = FALSE;
      obj->current_format = NULL;
@@ -947,10 +937,8 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_box_set_homogeneous(GTK_BOX(b),FALSE);
      gtk_box_append(GTK_BOX(a),b);
      c = gtk_button_new_with_label(_("Start recording"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
-				 (GtkAccelFlags) 0);
+     add_button_key(c,GDK_KEY_KP_Enter);
+     add_button_key(c,GDK_KEY_Return);
      gtk_widget_set_sensitive(c,FALSE);
      g_signal_connect(c,"clicked",G_CALLBACK(record_dialog_start),obj);
      obj->record_button = GTK_WIDGET(c);
@@ -966,13 +954,11 @@ static void record_dialog_init(RecordDialog *obj)
      g_signal_connect(c,"clicked",G_CALLBACK(launch_mixer),NULL);
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Close"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
-				 (GtkAccelFlags) 0);
+     add_button_key(c,GDK_KEY_Escape);
      g_signal_connect(c,"clicked",G_CALLBACK(record_dialog_close),obj);
      gtk_box_append(GTK_BOX(b),c);
      obj->close_button = c;
 
-     gtk_window_add_accel_group(GTK_WINDOW (obj), ag);
 
      /* Special case: Only one format supported. Choose that format and 
       * make the format combo insensitive */

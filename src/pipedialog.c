@@ -106,9 +106,7 @@ gpointer create_error_window(gchar *command)
      GtkWidget *a,*b,*c;
      GtkWidget *t;
      gchar *q;
-     GtkAccelGroup* ag;
 
-     ag = gtk_accel_group_new();
      a = gtk_window_new();
      gtk_window_set_title(GTK_WINDOW(a),_("Process output"));
      gtk_window_set_position (GTK_WINDOW (a), GTK_WIN_POS_CENTER);
@@ -120,12 +118,9 @@ gpointer create_error_window(gchar *command)
      gtk_widget_set_vexpand(c,TRUE);
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Close"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
-				 (GtkAccelFlags) 0);
+     add_button_key(c,GDK_KEY_KP_Enter);
+     add_button_key(c,GDK_KEY_Return);
+     add_button_key(c,GDK_KEY_Escape);
 
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(b),c);
@@ -135,7 +130,6 @@ gpointer create_error_window(gchar *command)
      g_free(q);
      
      gtk_window_present(GTK_WINDOW(a));
-     gtk_window_add_accel_group(GTK_WINDOW (a), ag);
      
      return t;
 }

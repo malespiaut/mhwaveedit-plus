@@ -235,8 +235,6 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gint i;
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
      GdkRGBA *ctable;
-     GtkAccelGroup* ag;
-     ag = gtk_accel_group_new();
           
      ctable = g_malloc(CUSTOM_COLOR_COUNT*sizeof(GdkRGBA));
      for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++)
@@ -274,18 +272,15 @@ static void colors_click(GtkButton *button, gpointer user_data)
      g_signal_connect(d,"clicked",G_CALLBACK(save_colors),NULL);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
-     gtk_widget_set_can_default(d,TRUE);
-     gtk_widget_grab_default(d);
+     gtk_window_set_default_widget(GTK_WINDOW(a),d);
 
      d = gtk_button_new_with_mnemonic(_("_Cancel"));
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Escape, 0,
-				 (GtkAccelFlags) 0);
+     add_button_key(d,GDK_KEY_Escape);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(set_custom_colors),NULL);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
      gtk_box_append(GTK_BOX(c),d);
 
      gtk_window_present(GTK_WINDOW(a));
-     gtk_window_add_accel_group(GTK_WINDOW (a), ag);
 }
 
 static void tempdir_list_append(ConfigDialog *cd, gchar *dir)
@@ -367,12 +362,9 @@ static void config_dialog_init(ConfigDialog *cd)
 {
     GtkWidget *w,*a,*b,*c,*d,*e,*f,*g,*h;
     GList *l;
-    GtkAccelGroup *ag;
     guint i,j;
     gint driver;
     gchar *ch;
-
-    ag = gtk_accel_group_new();
 
     gtk_window_set_title(GTK_WINDOW(cd),_("Preferences"));
     gtk_window_set_modal(GTK_WINDOW(cd),TRUE);
@@ -989,23 +981,17 @@ static void config_dialog_init(ConfigDialog *cd)
 
 
     c = gtk_button_new_with_mnemonic(_("_OK"));
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
-				(GtkAccelFlags) 0);
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
-				(GtkAccelFlags) 0);
+    add_button_key(c,GDK_KEY_KP_Enter);
+    add_button_key(c,GDK_KEY_Return);
     g_signal_connect(c,"clicked",G_CALLBACK(config_dialog_ok),cd);
 
     gtk_box_append(GTK_BOX(b),c);
-    gtk_widget_set_can_default(c,TRUE);
 
     c = gtk_button_new_with_mnemonic(_("_Close"));
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
-				(GtkAccelFlags) 0);
+    add_button_key(c,GDK_KEY_Escape);
     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),cd);
     gtk_box_append(GTK_BOX(b),c);
-    gtk_widget_set_can_default(c,TRUE);
 
-    gtk_window_add_accel_group(GTK_WINDOW (cd), ag);
 
 
 }

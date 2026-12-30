@@ -104,10 +104,7 @@ static void goto_dialog_init(GotoDialog *gd)
 {
      GtkWidget *a,*b,*c;
      guint32 i;
-     GtkAccelGroup* ag;
      gchar buf[32];
-
-     ag = gtk_accel_group_new();
 
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      set_margins(a,8,8);
@@ -165,18 +162,15 @@ static void goto_dialog_init(GotoDialog *gd)
      c = gtk_button_new_with_label(_("OK"));
      g_signal_connect(c,"clicked",G_CALLBACK(goto_dialog_ok),gd);
      gtk_box_append(GTK_BOX(b),c);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
-				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
-				 (GtkAccelFlags) 0);
+     add_button_key(c,GDK_KEY_KP_Enter);
+     add_button_key(c,GDK_KEY_Return);
      c = gtk_button_new_with_label(_("Apply"));
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(goto_dialog_apply),gd);
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_button_new_with_label(_("Close"));
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),gd);
      gtk_box_append(GTK_BOX(b),c);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
-				 (GtkAccelFlags) 0);
+     add_button_key(c,GDK_KEY_Escape);
 
      for (i=1; i<ARRAY_LENGTH(gd->relbuttons); i++)
 	  gtk_check_button_set_group(gd->relbuttons[i],gd->relbuttons[0]);
@@ -191,7 +185,6 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_check_button_set_active(gd->unitbuttons[i],TRUE);
 
      gtk_window_set_title(GTK_WINDOW(gd),_("Position cursor"));
-     gtk_window_add_accel_group(GTK_WINDOW (gd), ag);
 }
 
 static void goto_dialog_class_init(GotoDialogClass *klass)
