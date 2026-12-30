@@ -525,17 +525,17 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
 			     other_dialog.wnd,0);
 
      a = GTK_WIDGET(other_dialog.wnd);
-     gtk_container_set_border_width(GTK_CONTAINER(a),10);
      g_signal_connect(a,"delete_event",G_CALLBACK(other_dialog_delete),NULL);
-     b = gtk_vbox_new(FALSE,6);
+     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
+     set_margins(b,10,10);
      gtk_container_add(GTK_CONTAINER(a),b);
-     c = gtk_hbox_new(FALSE,6);
+     c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,6);
      gtk_container_add(GTK_CONTAINER(b),c);
-     d = gtk_vbox_new(FALSE,6);
+     d = gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
      gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
      e = GTK_WIDGET(other_dialog.fs);
      gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
-     e = gtk_hseparator_new();
+     e = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
      e = gtk_label_new(_("The sign and endian-ness can usually be left at their "
 		       "defaults, but should be changed if you're unable to "
@@ -550,18 +550,23 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      gtk_label_set_line_wrap(GTK_LABEL(c),TRUE);     
      gtk_container_add(GTK_CONTAINER(b),c);
      */
-     e = gtk_hbox_new(FALSE,4);
+     e = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
+     /* Otherwise the children below make the whole column expand */
+     gtk_widget_set_hexpand(e,FALSE);
      gtk_box_pack_end(GTK_BOX(d),e,FALSE,FALSE,0);
      f = gtk_label_new(_("Name :"));
+     gtk_widget_set_hexpand(f,TRUE);
      gtk_container_add(GTK_CONTAINER(e),f);
      f = GTK_WIDGET(other_dialog.name_entry);
+     gtk_widget_set_hexpand(f,TRUE);
      gtk_container_add(GTK_CONTAINER(e),f);
-     e = gtk_hseparator_new();
+     e = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_pack_end(GTK_BOX(d),e,FALSE,FALSE,0);
-     d = gtk_vseparator_new();
+     d = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
      gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
 
-     d = gtk_vbox_new(FALSE,6);
+     d = gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
+     gtk_widget_set_hexpand(d,TRUE);
      gtk_container_add(GTK_CONTAINER(c),d);
 
      e = gtk_label_new(_("Presets:"));
@@ -570,16 +575,18 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      e = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(e),GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
+     gtk_widget_set_vexpand(e,TRUE);
      gtk_container_add(GTK_CONTAINER(d),e);
 
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(e),GTK_SHADOW_IN);
      f = GTK_WIDGET(other_dialog.preset_list);
      gtk_container_add(GTK_CONTAINER(e),f);
 
-     c = gtk_hseparator_new();
+     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     c = gtk_hbutton_box_new();
-     gtk_button_box_set_layout(GTK_BUTTON_BOX(c),GTK_BUTTONBOX_END);
+     c = button_row_new();
+     /* Some translations have one very long label here */
+     gtk_box_set_homogeneous(GTK_BOX(c),FALSE);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      d = gtk_button_new_with_label(_("Set format"));
      gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_KP_Enter, 0, 
@@ -706,8 +713,8 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
      rd->rms_labels = g_malloc(df->channels*sizeof(GtkLabel *));
      rd->meters = g_malloc(df->channels*sizeof(VuMeter *));
      rd->maxpeak_values = g_new0(float,df->channels);
-     a = gtk_table_new(6*((df->channels+1)/2),4,FALSE);
-     gtk_container_set_border_width(GTK_CONTAINER(a),4);
+     a = gtk_grid_new();
+     set_margins(a,4,4);
      
      for (i=0; i*2<df->channels; i++) {
 	  attach_label(_("Peak: "),a,i*6+2,0);
@@ -717,20 +724,20 @@ static gboolean record_dialog_set_format(RecordDialog *rd)
      }
      for (i=0; i<df->channels; i++) {
 	  b = gtk_label_new(channel_name(i,df->channels));
-	  gtk_table_attach(GTK_TABLE(a),b,(i&1)+1,(i&1)+2,(i/2)*6+0,(i/2)*6+1,
-			   0,0,0,0);
+	  gtk_widget_set_halign(b,GTK_ALIGN_CENTER);
+	  gtk_grid_attach(GTK_GRID(a),b,(i&1)+1,(i/2)*6+0,1,1);
 	  b = vu_meter_new(0.0);
 	  rd->meters[i] = VU_METER(b);
-	  gtk_table_attach(GTK_TABLE(a),b,(i&1)+1,(i&1)+2,(i/2)*6+1,(i/2)*6+2,
-			   0,0,0,0);	  
+	  gtk_widget_set_halign(b,GTK_ALIGN_CENTER);
+	  gtk_grid_attach(GTK_GRID(a),b,(i&1)+1,(i/2)*6+1,1,1);
 	  rd->peak_labels[i] = attach_label("",a,(i/2)*6+2,(i&1)+1);
 	  rd->maxpeak_labels[i] = attach_label("",a,(i/2)*6+3,(i&1)+1);
 	  rd->rms_labels[i] = attach_label("",a,(i/2)*6+4,(i&1)+1);
 	  rd->clip_labels[i] = attach_label(_("None"),a,(i/2)*6+5,(i&1)+1);
      }
 
-     gtk_table_set_col_spacings(GTK_TABLE(a),5);
-     gtk_table_set_row_spacings(GTK_TABLE(a),3);
+     gtk_grid_set_column_spacing(GTK_GRID(a),5);
+     gtk_grid_set_row_spacing(GTK_GRID(a),3);
      gtk_container_add(GTK_CONTAINER(rd->vu_frame),a);
      gtk_widget_show_all(a);
 
@@ -865,7 +872,6 @@ static void record_dialog_init(RecordDialog *obj)
      gtk_window_set_title(GTK_WINDOW(obj),_("Record"));
      gtk_window_set_modal(GTK_WINDOW(obj),TRUE);
      gtk_window_set_default_size(GTK_WINDOW(obj),320,400);
-     gtk_container_set_border_width(GTK_CONTAINER(obj),10);
 
      g_signal_connect(obj,"delete_event",
 		      G_CALLBACK(record_dialog_delete_event),NULL);
@@ -878,29 +884,32 @@ static void record_dialog_init(RecordDialog *obj)
      g_object_ref_sink(obj->driver_presets);
 
      /* Add components */
-     a = gtk_vbox_new(FALSE,10);
+     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,10);
+     set_margins(a,10,10);
      gtk_container_add(GTK_CONTAINER(obj),a);
      b = gtk_frame_new(_("Recording settings"));
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
-     c = gtk_vbox_new(FALSE,0);
-     gtk_container_set_border_width(GTK_CONTAINER(c),5);
+     c = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
+     set_margins(c,5,5);
      gtk_container_add(GTK_CONTAINER(b),c);
-     d = gtk_hbox_new(FALSE,0);
+     d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
      e = gtk_label_new(_("Sample format: "));
      gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
 
      e = record_format_combo_new(complete ? list_object_new(FALSE):preset_list,
 				 obj->driver_presets, !complete);
-     gtk_box_pack_start(GTK_BOX(d),e,TRUE,TRUE,0);
+     gtk_widget_set_hexpand(e,TRUE);
+     gtk_box_pack_start(GTK_BOX(d),e,FALSE,TRUE,0);
      obj->format_combo = RECORD_FORMAT_COMBO(e);
      g_signal_connect(e,"format_changed",
 		      G_CALLBACK(record_dialog_format_changed),obj);
      g_signal_connect(e,"format_dialog_request",
 		      G_CALLBACK(other_format_dialog),obj);
 
-     d = gtk_hbox_new(FALSE,3);
-     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,6);
+     d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+     set_margins(d,0,6);
+     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
 
      e = gtk_label_new(_("Time limit: "));
      gtk_box_pack_start(GTK_BOX(d),e,FALSE,FALSE,0);
@@ -928,14 +937,14 @@ static void record_dialog_init(RecordDialog *obj)
 
      b = gtk_frame_new(_("Input levels"));
      obj->vu_frame = GTK_BIN(b);
-     gtk_box_pack_start(GTK_BOX(a),b,TRUE,TRUE,0);
-     b = gtk_table_new(3,4,FALSE);
+     gtk_widget_set_vexpand(b,TRUE);
+     gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
+     b = gtk_grid_new();
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      attach_label(_("Recording status: "),b,0,0);
      obj->status_label = GTK_LABEL(gtk_label_new(_("Format not selected")));
-     gtk_table_attach(GTK_TABLE(b),GTK_WIDGET(obj->status_label),1,4,0,1,
-		      GTK_FILL,0,0,0);
-     gtk_misc_set_alignment(GTK_MISC(obj->status_label),0.0,0.5);
+     gtk_grid_attach(GTK_GRID(b),GTK_WIDGET(obj->status_label),1,0,3,1);
+     gtk_label_set_xalign(obj->status_label,0);
      attach_label(_("Time recorded: "),b,1,0);
      obj->time_label = attach_label(_("N/A"),b,1,1);
      /* The size of a hidden widget is 0 */
@@ -950,8 +959,9 @@ static void record_dialog_init(RecordDialog *obj)
      obj->bytes_label = attach_label("",b,1,3);     
      obj->overruns_title = attach_label("",b,2,2);
      obj->overruns_label = attach_label("",b,2,3);
-     b = gtk_hbutton_box_new();
-     gtk_button_box_set_layout(GTK_BUTTON_BOX(b),GTK_BUTTONBOX_END);
+     b = button_row_new();
+     /* Some translations have one very long label here */
+     gtk_box_set_homogeneous(GTK_BOX(b),FALSE);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_button_new_with_label(_("Start recording"));
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 

@@ -381,13 +381,29 @@ void launch_mixer(void)
      }
 }
 
-GtkLabel *attach_label(gchar *text, GtkWidget *table, guint y, guint x)
+GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x)
 {
      GtkWidget *l;
      l = gtk_label_new(text);
-     gtk_misc_set_alignment(GTK_MISC(l),0.0,0.5);
-     gtk_table_attach(GTK_TABLE(table),l,x,x+1,y,y+1,GTK_FILL,0,0,0);
+     gtk_label_set_xalign(GTK_LABEL(l),0);
+     gtk_grid_attach(GTK_GRID(grid),l,x,y,1,1);
      return GTK_LABEL(l);
+}
+
+void set_margins(GtkWidget *w, gint x, gint y)
+{
+     gtk_widget_set_margin_start(w,x);
+     gtk_widget_set_margin_end(w,x);
+     gtk_widget_set_margin_top(w,y);
+     gtk_widget_set_margin_bottom(w,y);
+}
+
+GtkWidget *button_row_new(void)
+{
+     GtkWidget *b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
+     gtk_box_set_homogeneous(GTK_BOX(b),TRUE);
+     gtk_widget_set_halign(b,GTK_ALIGN_END);
+     return b;
 }
 
 struct geometry_stack_item {

@@ -111,7 +111,8 @@ void text_list_append(TextList *list, const gchar *text, gpointer data)
      GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,4);
      gtk_box_pack_end(GTK_BOX(box),
 		      g_object_new(GTK_TYPE_LABEL,"label",text,
-				   "xalign",0.0,NULL),TRUE,TRUE,0);
+				   "xalign",0.0,"hexpand",TRUE,NULL),
+		      FALSE,TRUE,0);
      gtk_container_add(GTK_CONTAINER(row),box);
      g_object_set_data(G_OBJECT(row),"data",data);
      gtk_widget_show_all(row);

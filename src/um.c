@@ -190,16 +190,18 @@ gboolean user_input_float(gchar *label, gchar *title, gfloat defvalue,
 				     _("OK"),GTK_RESPONSE_OK,
 				     _("Cancel"),GTK_RESPONSE_CANCEL,NULL);
      gtk_dialog_set_default_response(GTK_DIALOG(w),GTK_RESPONSE_OK);
-     gtk_container_set_border_width(GTK_CONTAINER(w),5);
      b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
+     set_margins(GTK_WIDGET(b),5,5);
      a = gtk_label_new(label);
-     gtk_misc_set_alignment(GTK_MISC(a),0.0,0.5);
-     gtk_box_pack_start(b,a,FALSE,FALSE,3);
+     gtk_label_set_xalign(GTK_LABEL(a),0);
+     set_margins(a,0,3);
+     gtk_box_pack_start(b,a,FALSE,FALSE,0);
      ent = gtk_entry_new();
      format_float(defvalue,c,sizeof(c));
      gtk_entry_set_text(GTK_ENTRY(ent),c);
      gtk_entry_set_activates_default(GTK_ENTRY(ent),TRUE);
-     gtk_box_pack_start(b,ent,FALSE,FALSE,3);
+     set_margins(ent,0,3);
+     gtk_box_pack_start(b,ent,FALSE,FALSE,0);
      gtk_widget_show_all(GTK_WIDGET(b));
      do {
 	  r = run_dialog(w);
@@ -224,18 +226,21 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
 				     _("Cancel"),GTK_RESPONSE_CANCEL,NULL);
      set_dialog_parent(GTK_WINDOW(w));
      gtk_dialog_set_default_response(GTK_DIALOG(w),GTK_RESPONSE_OK);
-     gtk_container_set_border_width(GTK_CONTAINER(w),5);
      b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
+     set_margins(GTK_WIDGET(b),5,5);
      a = gtk_label_new(windowtext);
      gtk_label_set_line_wrap(GTK_LABEL(a),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(a),60);
-     gtk_box_pack_start(b,a,FALSE,FALSE,3);
+     set_margins(a,0,3);
+     gtk_box_pack_start(b,a,FALSE,FALSE,0);
      a = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
 				    GTK_POLICY_NEVER,
 				    GTK_POLICY_AUTOMATIC);
      gtk_widget_set_size_request(a,-1,300);
-     gtk_box_pack_start(b,a,TRUE,TRUE,3);
+     gtk_widget_set_vexpand(a,TRUE);
+     set_margins(a,0,3);
+     gtk_box_pack_start(b,a,FALSE,TRUE,0);
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(a),GTK_SHADOW_IN);
      list = text_list_new();
      for (i=0; choices[i]!=NULL; i++)

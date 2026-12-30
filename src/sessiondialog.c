@@ -163,10 +163,10 @@ gboolean session_dialog(void)
      gtk_window_set_title(GTK_WINDOW(a),_("Sessions"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_default_size(GTK_WINDOW(a),400,200);
-     gtk_container_set_border_width(GTK_CONTAINER(a),5);
      g_signal_connect(a,"destroy",G_CALLBACK(session_dialog_destroy),&ddata);
      
-     b = gtk_vbox_new(FALSE,5);
+     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+     set_margins(b,5,5);
      gtk_container_add(GTK_CONTAINER(a),b);
      
      c = gtk_label_new(_("Earlier sessions were found. Choose one to resume or"
@@ -177,7 +177,8 @@ gboolean session_dialog(void)
      c = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c),GTK_POLICY_NEVER,
 				    GTK_POLICY_ALWAYS);
-     gtk_box_pack_start(GTK_BOX(b),c,TRUE,TRUE,0);
+     gtk_widget_set_vexpand(c,TRUE);
+     gtk_box_pack_start(GTK_BOX(b),c,FALSE,TRUE,0);
 
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(c),GTK_SHADOW_IN);
      d = GTK_WIDGET(ddata.listwid);
@@ -185,9 +186,8 @@ gboolean session_dialog(void)
 		      G_CALLBACK(session_dialog_select),&ddata);
      gtk_container_add(GTK_CONTAINER(c),d);
 
-     c = gtk_hbutton_box_new();
-     gtk_button_box_set_layout(GTK_BUTTON_BOX(c),GTK_BUTTONBOX_END);
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,TRUE,0);
+     c = button_row_new();
+     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
 
      d = gtk_button_new_with_label(_("Resume selected"));
      ddata.resume_button = d;
@@ -213,8 +213,8 @@ gboolean session_dialog(void)
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_container_add(GTK_CONTAINER(c),d);
 
-     c = gtk_hseparator_new();
-     gtk_box_pack_end(GTK_BOX(b),c,FALSE,TRUE,0);
+     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+     gtk_box_pack_end(GTK_BOX(b),c,FALSE,FALSE,0);
 
      ddata.destroy_flag = ddata.resume_click_flag = FALSE;
      gtk_widget_show_all(a);

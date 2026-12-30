@@ -109,11 +109,12 @@ static void goto_dialog_init(GotoDialog *gd)
 
      ag = gtk_accel_group_new();
 
-     a = gtk_vbox_new(FALSE,0);
-     gtk_container_set_border_width(GTK_CONTAINER(a),8);
+     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
+     set_margins(a,8,8);
      gtk_container_add(GTK_CONTAINER(gd),a);
-     b = gtk_hbox_new(FALSE,5);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,3);
+     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
+     set_margins(b,0,3);
+     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_label_new(_("Place cursor "));
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = gtk_entry_new();
@@ -160,8 +161,7 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_label_set_line_wrap(GTK_LABEL(b),TRUE);
      gtk_label_set_max_width_chars(GTK_LABEL(b),60);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
-     b = gtk_hbutton_box_new();
-     gtk_button_box_set_layout(GTK_BUTTON_BOX(b),GTK_BUTTONBOX_END);
+     b = button_row_new();
      gtk_box_pack_end(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_button_new_with_label(_("OK"));
      g_signal_connect(c,"clicked",G_CALLBACK(goto_dialog_ok),gd);
@@ -178,7 +178,7 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_container_add(GTK_CONTAINER(b),c);
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
-     b = gtk_hseparator_new();
+     b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_pack_end(GTK_BOX(a),b,FALSE,FALSE,0);
 
      i = inifile_get_guint32("gotoRel",0);

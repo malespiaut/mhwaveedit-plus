@@ -88,35 +88,34 @@ static void volume_dialog_init(VolumeDialog *v)
 {
      GtkWidget *a,*b,*c;
 
-     a = gtk_hbox_new(FALSE,3);
+     a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      gtk_box_pack_start(GTK_BOX(EFFECT_DIALOG(v)->input_area),a,FALSE,FALSE,0);
-     b = gtk_table_new(2,3,FALSE);
+     b = gtk_grid_new();
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_label_new (_("Start:"));     
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_RIGHT);
-     gtk_table_attach(GTK_TABLE(b),c,0,1,0,1,0,0,0,0);
+     gtk_grid_attach(GTK_GRID(b),c,0,0,1,1);
      c = gtk_label_new (_("End:"));
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_RIGHT);
-     gtk_table_attach(GTK_TABLE(b),c,0,1,1,2,0,0,0,0);
+     gtk_grid_attach(GTK_GRID(b),c,0,1,1,1);
      c = floatbox_new(100.0);
      v->start_percent = FLOATBOX(c);
-     gtk_table_attach(GTK_TABLE(b),c,1,2,0,1,
-		      GTK_EXPAND|GTK_SHRINK|GTK_FILL,0,3,0);
+     set_margins(c,3,0);
+     gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
      gtk_widget_show(c);
      c = floatbox_new(100.0);
      v->end_percent = FLOATBOX(c);
-     gtk_table_attach(GTK_TABLE(b), c, 1, 2, 1, 2, 
-		      GTK_EXPAND|GTK_SHRINK|GTK_FILL,0,3,0);
+     set_margins(c,3,0);
+     gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
      gtk_widget_show(c);
      c = gtk_label_new("%");
-     gtk_table_attach(GTK_TABLE(b),c,2,3,0,1,0,0,0,0);
+     gtk_grid_attach(GTK_GRID(b),c,2,0,1,1);
      c = gtk_label_new("%");
-     gtk_table_attach(GTK_TABLE(b),c,2,3,1,2,0,0,0,0);
-     b = gtk_alignment_new(0,1,0,0);
-     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
+     gtk_grid_attach(GTK_GRID(b),c,2,1,1,1);
      c = gtk_button_new_with_label(_("Find top volume"));
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(findtop),v);
-     gtk_container_add(GTK_CONTAINER(b),c);
+     gtk_widget_set_valign(c,GTK_ALIGN_END);
+     gtk_box_pack_start(GTK_BOX(a),c,FALSE,FALSE,0);
      gtk_widget_show_all(a);
 }
 

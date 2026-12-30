@@ -91,21 +91,24 @@ static void combine_channels_setup(EffectDialog *ed)
         FLOATBOX(floatbox_new( (i%(channels+1)==0) ? 100.0 : 0.0 ));
     for (i=0; i<ccd->channels; i++) {
         a=gtk_frame_new(channel_name(i,channels));
-	gtk_container_set_border_width(GTK_CONTAINER(a),3);
+	set_margins(a,3,3);
         gtk_box_pack_start(GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
         gtk_widget_show(a);
-        b = gtk_table_new(channels,3,FALSE);
+        b = gtk_grid_new();
         gtk_container_add(GTK_CONTAINER(a),b);
         gtk_widget_show(b);
         for (j=0; j<channels; j++) {
             c=gtk_label_new(channel_name(j,channels));
-            gtk_table_attach(GTK_TABLE(b),c,0,1,j,j+1,GTK_FILL,0,3,3);
+            set_margins(c,3,3);
+            gtk_grid_attach(GTK_GRID(b),c,0,j,1,1);
             gtk_widget_show(c);
             c = GTK_WIDGET(ccd->combination_matrix[i*channels+j]);
-            gtk_table_attach(GTK_TABLE(b),c,1,2,j,j+1,GTK_FILL,0,3,3);
+            set_margins(c,3,3);
+            gtk_grid_attach(GTK_GRID(b),c,1,j,1,1);
             gtk_widget_show(c);
             c = gtk_label_new("%");
-            gtk_table_attach(GTK_TABLE(b),c,2,3,j,j+1,GTK_FILL,0,0,3);
+            set_margins(c,0,3);
+            gtk_grid_attach(GTK_GRID(b),c,2,j,1,1);
             gtk_widget_show(c);
         }
     }

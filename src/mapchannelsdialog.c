@@ -127,14 +127,14 @@ static void map_channels_setup(EffectDialog *ed)
     mcd->channels_out = channels_in;
     mcd->outchannels = INTBOX(intbox_new(8));
 
-    z = gtk_vbox_new(FALSE,5);
+    z = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
     gtk_box_pack_start(GTK_BOX(ed->input_area),z,FALSE,FALSE,0);
     
     a = gtk_label_new(_("This effect applies to the whole file, "
 			"not just the selection"));
     gtk_container_add(GTK_CONTAINER(z),a);
 
-    a = gtk_hbox_new(FALSE,3);
+    a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_container_add(GTK_CONTAINER(z),a);
 
     b = gtk_label_new(_("Output channels: "));
@@ -148,20 +148,24 @@ static void map_channels_setup(EffectDialog *ed)
     gtk_container_add(GTK_CONTAINER(z),a);
 
 
-    b = gtk_table_new(2+channels_in,3,FALSE);
+    b = gtk_grid_new();
     gtk_container_add(GTK_CONTAINER(a),b);
     attach_label("x",b,1,1);
     c = gtk_label_new(_("Source"));
-    gtk_table_attach(GTK_TABLE(b),c,0,1,2,2+channels_in,0,0,4,0);
+    set_margins(c,4,0);
+    gtk_grid_attach(GTK_GRID(b),c,0,2,1,channels_in);
     attach_label(_("Destination"),b,0,2);
     /*
     c = gtk_label_new(_("Destination"));
-    gtk_misc_set_alignment(GTK_MISC(c),0.0,0.5);
-    gtk_table_attach(GTK_TABLE(b),c,2,3,0,1,GTK_FILL,0,10,0);
+    gtk_label_set_xalign(GTK_LABEL(c),0);
+    set_margins(c,10,0);
+    gtk_grid_attach(GTK_GRID(b),c,2,0,1,1);
     */
     
-    c = gtk_table_new(1+channels_in,8,TRUE);
-    gtk_table_attach(GTK_TABLE(b),c,2,3,1,2+channels_in,GTK_FILL,GTK_FILL,0,0);
+    c = gtk_grid_new();
+    /* To stay beside the names of the source channels */
+    gtk_grid_set_row_homogeneous(GTK_GRID(c),TRUE);
+    gtk_grid_attach(GTK_GRID(b),c,2,1,1,1+channels_in);
     
     for (i=0; i<8; i++) {
 	 l = attach_label(channel_name(i,8),c,0,i);
@@ -174,12 +178,11 @@ static void map_channels_setup(EffectDialog *ed)
 	      if (i == j)
 		   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(d),TRUE);
 	      mcd->channel_map[i*8+j] = GTK_TOGGLE_BUTTON(d);
-	      gtk_table_attach(GTK_TABLE(c),d,j,j+1,1+i,1+i+1,GTK_FILL,0,0,
-			       0);
+	      gtk_grid_attach(GTK_GRID(c),d,j,1+i,1,1);
 	 }
     }
 
-    gtk_table_set_col_spacings(GTK_TABLE(c),4);
+    gtk_grid_set_column_spacing(GTK_GRID(c),4);
 
     gtk_widget_show_all(z);
 

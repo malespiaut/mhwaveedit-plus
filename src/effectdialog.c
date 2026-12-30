@@ -29,7 +29,7 @@
 #include "main.h"
 #include "um.h"
 
-G_DEFINE_TYPE(EffectDialog,effect_dialog,GTK_TYPE_VBOX)
+G_DEFINE_TYPE(EffectDialog,effect_dialog,GTK_TYPE_BOX)
 
 enum { APPLY_SIGNAL, SETUP_SIGNAL, TARGET_CHANGED_SIGNAL, LAST_SIGNAL };
 static guint effect_dialog_signals[LAST_SIGNAL] = { 0 };
@@ -68,14 +68,16 @@ static void effect_dialog_init(EffectDialog *v)
 {
      GtkWidget *b;
 
+     gtk_orientable_set_orientation(GTK_ORIENTABLE(v),
+				    GTK_ORIENTATION_VERTICAL);
      gtk_box_set_spacing(GTK_BOX(v),3);
 
-     b = gtk_hbox_new ( FALSE, 3 );
+     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      v->input_area = GTK_CONTAINER(b);
      gtk_box_pack_start ( GTK_BOX(v), b, FALSE, FALSE, 0 );
      gtk_widget_show ( b );
 
-     gtk_container_set_border_width(GTK_CONTAINER(v),5);
+     set_margins(GTK_WIDGET(v),5,5);
 }
 
 static void effect_dialog_eb_target_changed(DocumentList *dl, 
