@@ -2278,33 +2278,38 @@ static void append_button(GtkWidget *toolbar, gboolean toggle,
 			  Mainwindow *w, const gchar *action)
 {
      GdkPixbuf *p = load_xpm(xpm);
-     GtkWidget *b = gtk_image_new_from_pixbuf(p);
+     GtkToolItem *b = toggle ? gtk_toggle_tool_button_new() :
+	  gtk_tool_button_new(NULL,NULL);
+     gtk_tool_button_set_icon_widget(GTK_TOOL_BUTTON(b),
+				     gtk_image_new_from_pixbuf(p));
      g_object_unref(p);
-     b = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(toolbar),
-	  toggle ? GTK_TOOLBAR_CHILD_TOGGLEBUTTON : GTK_TOOLBAR_CHILD_BUTTON,
-	  NULL,NULL,tooltip,"X",b,NULL,NULL);
-     gtk2_widget_set_action(b,G_ACTION_GROUP(w->actions),action,NULL);
+     gtk_tool_item_set_tooltip_text(b,tooltip);
+     gtk_toolbar_insert(GTK_TOOLBAR(toolbar),b,-1);
+     gtk2_widget_set_action(GTK_WIDGET(b),G_ACTION_GROUP(w->actions),action,
+			    NULL);
 }
 
 static GtkWidget *create_toolbar(Mainwindow *w)
 {
      GtkWidget *t;
      t = gtk_toolbar_new();
+     /* The buttons have no text to show under the icon or in a menu */
+     gtk_toolbar_set_style(GTK_TOOLBAR(t),GTK_TOOLBAR_ICONS);
+     gtk_toolbar_set_show_arrow(GTK_TOOLBAR(t),FALSE);
      append_button(t,FALSE,button_open_xpm,
 		   _("Load a file from disk"),
 		   w,"open");
      append_button(t,FALSE,button_save_xpm,
 		   _("Save the current file to disk"),
 		   w,"save");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_undo_xpm,
 		   _("Undo the last change"),
 		   w,"undo");
      append_button(t,FALSE,button_redo_xpm,
 		   _("Redo the last undo operation"),
 		   w,"redo");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_cut_xpm,
 		   _("Cut out the current selection"),
 		   w,"cut");
@@ -2320,14 +2325,14 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      append_button(t,FALSE,button_delete_xpm,
 		   _("Delete the selection"),
 		   w,"delete");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_cursorstart_xpm,
 		   _("Set selection start to cursor position"),
 		   w,"set-selection-start");
      append_button(t,FALSE,button_cursorend_xpm,
 		   _("Set selection end to cursor position"),
 		   w,"set-selection-end");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_play_xpm,
 		   _("Play from cursor position"),
 		   w,"play");
@@ -2337,7 +2342,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      append_button(t,FALSE,button_stop_xpm,
 		   _("Stop playing"),
 		   w,"stop");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,TRUE,button_loop_xpm,
 		   _("Loop mode (play over and over)"),
 		   w,"loop");
@@ -2348,14 +2353,16 @@ static GtkWidget *create_toolbar(Mainwindow *w)
 		   _("Auto return to playback start"),
 		   w,"auto-return");
      
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_record_xpm,
 		   _("Record"),
 		   w,"record");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_mixer_xpm,
 		   _("Launch mixer"),
 		   w,"mixer");
+     /* mainwindow_init measures the toolbar before the window is shown */
+     gtk_widget_show_all(t);
      return t;
 }
 

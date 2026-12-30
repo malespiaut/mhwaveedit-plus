@@ -81,7 +81,7 @@ void gtk2_widget_set_action(GtkWidget *widget, GActionGroup *actions,
      }
 
      g_signal_connect_object(widget,(state != NULL) ? "toggled" :
-			     GTK_IS_BUTTON(widget) ? "clicked" : "activate",
+			     GTK_IS_MENU_ITEM(widget) ? "activate" : "clicked",
 			     G_CALLBACK(widget_activated),actions,0);
 }
 
