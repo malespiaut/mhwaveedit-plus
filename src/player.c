@@ -51,6 +51,9 @@ static gfloat true_speed = 1.0; /* Speed relative to playback sample rate (file_
 static gfloat file_output_ratio = 1.0; /* file_rate/output_rate */
 static off_t loopstart, loopend, curpos;
 static off_t realpos_offset;
+/* The total length of the passes of the loop between realpos_offset and
+ * curpos. After rebase_realpos, 0 unless the listener is in an earlier pass. */
+static off_t wrapped;
 static gboolean loop, small_loop;
 
 /* After changing speed with the "smooth" method, the data that has already 
@@ -124,7 +127,10 @@ static int get_frames(void *buffer, int maxsize)
      read = read_audio(curpos,sz,buffer);
      g_assert(read <= sz);
      curpos += read / ch->format.samplebytes;
-     if (loop && curpos == loopend) curpos = loopstart;
+     if (loop && curpos == loopend) {
+	  curpos = loopstart;
+	  wrapped += loopend-loopstart;
+     }
      return read;
 }
 
@@ -366,6 +372,7 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
      check_small_loop();
      curpos = spos;
      realpos_offset = spos;
+     wrapped = 0;
      oldspeed_samples = 0;
      oldspeed_speed = 1.0;
      player_work();
@@ -377,6 +384,8 @@ gboolean player_play(Chunk *chk, off_t spos, off_t epos, gboolean lp,
 {
      player_stop();
      notify_func = nf;
+     spos = CLAMP(spos,0,chk->length);
+     epos = CLAMP(epos,spos,chk->length);
      return player_play_main(chk,spos,epos,lp,0);
 }
 
@@ -385,17 +394,23 @@ off_t player_get_buffer_pos(void)
      return curpos;
 }
 
-static off_t get_realpos_main(off_t frames_played)
+/* The listener's position, if the loop had been written out in full */
+static off_t get_unwrapped_pos(off_t frames_played)
 {
      gdouble fp;     
-     off_t o,x;
      if (frames_played < oldspeed_samples) {
 	  fp = (gdouble)frames_played * oldspeed_speed;
      } else {
 	  fp = (gdouble)oldspeed_samples*oldspeed_speed + 
 	       (gdouble)(frames_played-oldspeed_samples) * true_speed;
      }
-     o = (off_t)(fp) + realpos_offset;
+     return (off_t)(fp) + realpos_offset;
+}
+
+static off_t get_realpos_main(off_t frames_played)
+{
+     off_t o,x;
+     o = get_unwrapped_pos(frames_played);
      /* printf("fp = %f, realpos_offset = %d -> o = %d\n",fp,
 	(int)realpos_offset,
 	(int)o);  */
@@ -406,9 +421,20 @@ static off_t get_realpos_main(off_t frames_played)
 	  /* printf(", efter: %Ld\n",o); */
      }
      if (o >= ch->length) o = ch->length;
-     /* The part between the listener and the buffer position was removed */
-     if (o < 0) o = 0;
      return o;     
+}
+
+/* Forget the passes that the listener has finished. They can't be counted once
+ * the range has changed. Returns the listener's position. */
+static off_t rebase_realpos(off_t frames_played)
+{
+     off_t rp,dist;
+     rp = get_realpos_main(frames_played);
+     dist = rp - get_unwrapped_pos(frames_played);
+     realpos_offset += dist;
+     wrapped += dist;
+     if (rp >= loopstart+wrapped) wrapped = 0;
+     return rp;
 }
 
 /* This function calculates at what sample the listener is.
@@ -434,33 +460,38 @@ void player_get_range(off_t *startpos, off_t *endpos)
 
 void player_change_range(off_t start, off_t end)
 {
-     off_t rp = 0;
-     gboolean wrapped = FALSE;
+     off_t rp;
+     gboolean flush;
 
+     start = CLAMP(start,0,ch->length);
+     end = CLAMP(end,start,ch->length);
      if (start == loopstart && end == loopend) return;
 
-     /* Special case - we're playing a loop and the sound has looped, but 
-      * because of the output delay the cursor and the audible sound hasn't 
-      * come there yet. In that case, we're forced to flush buffers etc 
-      * to avoid sending out the old loop to the listener. */
-     if (loop) {
-	  rp = player_get_real_pos();
+     /* What is waiting to be heard must also be right for the new range. If it
+      * isn't, we're forced to flush buffers etc and go on from the listener. */
+     rp = rebase_realpos(rateest_frames_played());
+     if (loop)
 	  /* The buffer position doesn't move in a small loop. If it is
 	   * already at the new end, the new loop would never be entered. */
-	  wrapped = (rp > curpos || small_loop || curpos >= end);
-     }
+	  flush = (wrapped > 0 || small_loop || curpos >= end);
+     else
+	  /* Nothing more is read once the old end has been reached */
+	  flush = (curpos > end || 
+		   (curpos < end && 
+		    (player_bufsize == 0 || varispeed_bufsize == 0)));
      
      loopstart = start;
      loopend = end;
      if (start == end) loop = FALSE;
      check_small_loop();
      /* An error message may have let the user stop playback */
-     if (wrapped && ch != NULL)
+     if (flush && ch != NULL)
 	  player_set_buffer_pos(rp < end ? rp : start);
 }
 
 void player_set_buffer_pos(off_t pos)
 {
+     pos = CLAMP(pos,0,ch->length);
      if (restart_converter(&(ch->format))) {
 	  realpos_atstop = pos;
 	  player_stop_main(FALSE);
@@ -471,15 +502,23 @@ void player_set_buffer_pos(off_t pos)
      rateest_init(rateest_real_samplerate());
      oldspeed_samples = 0;
      realpos_offset = pos;
+     wrapped = 0;
      player_bufsize = player_bufpos = 1;
      player_work();
+}
+
+/* Where a position ends up. The arguments are the same as in player_switch */
+static off_t move_pos(off_t pos, Chunk *chunk, off_t movestart, off_t movedist)
+{
+     if (pos >= movestart) pos = MAX(pos+movedist,movestart);
+     return MIN(pos,chunk->length);
 }
 
 void player_switch(Chunk *chunk, off_t movestart, off_t movedist)
 {
      ChunkHandle *c;
-     off_t oldpos = curpos;
-     off_t newpos, newstart, newend;
+     off_t rp, newrp, newpos, newstart, newend, dist;
+     gboolean flush;
      Chunk *x;
 
      if (ch == NULL) return;
@@ -513,19 +552,20 @@ void player_switch(Chunk *chunk, off_t movestart, off_t movedist)
 	  }
      }
      
-     newstart = loopstart;
-     if (newstart >= movestart) {
-	  newstart += movedist;
-	  if (newstart < movestart) newstart = movestart;
-	  if (newstart >= chunk->length) newstart = chunk->length;
-     }
-     newend = loopend;
-     if (newend >= movestart) {
-	  newend += movedist;
-	  if (newend < movestart) newend = movestart;
-	  if (newend >= chunk->length) newend = chunk->length;
-     }
-     
+     rp = rebase_realpos(rateest_frames_played());
+     newrp = move_pos(rp,chunk,movestart,movedist);
+     newstart = move_pos(loopstart,chunk,movestart,movedist);
+     newend = move_pos(loopend,chunk,movestart,movedist);
+
+     /* If the edit is in the audio waiting to be heard, we must flush it and go
+      * on from the listener, or the position would be wrong. */
+     dist = newpos - curpos;
+     flush = (newrp - rp != dist ||
+	      ((wrapped > 0 || small_loop) && 
+	       (newstart - loopstart != dist || newend - loopend != dist)) ||
+	      (loop && curpos < loopend && newpos >= newend));
+     if (loop && rp < loopend && newrp >= newend) newrp = newstart;
+
      c = chunk_open(chunk);
      if (c == NULL) return;
      chunk_close(ch);
@@ -538,9 +578,11 @@ void player_switch(Chunk *chunk, off_t movestart, off_t movedist)
      curpos = newpos;
      if (newstart == newend) loop = FALSE;
      
+     realpos_offset += dist;
      check_small_loop();
 
-     realpos_offset += newpos - oldpos;
+     /* An error message may have let the user stop playback */
+     if (flush && ch != NULL) player_set_buffer_pos(newrp);
 }
 
 gboolean player_playing(void)
@@ -574,12 +616,9 @@ gboolean player_looping(void)
 
 void player_nudge(gfloat seconds)
 {
-     off_t samps,newpos;
+     off_t samps;
      samps = seconds * ch->format.samplerate;
-     newpos = player_get_real_pos() + samps;
-     if (newpos < 0) newpos = 0;
-     if (newpos > ch->length) newpos = ch->length;
-     player_set_buffer_pos(newpos);
+     player_set_buffer_pos(player_get_real_pos() + samps);
 }
 
 void player_set_speed(gfloat s)
@@ -597,7 +636,7 @@ void player_set_speed(gfloat s)
      /* We must calculate these before changing the speed variable */
      wr = rateest_frames_written();
      pl = rateest_frames_played();
-     rp = get_realpos_main(pl);
+     rp = rebase_realpos(pl);
 
      os = true_speed;
      true_speed = s * file_output_ratio;
@@ -611,6 +650,11 @@ void player_set_speed(gfloat s)
 	  /* Low latency version - just change the converter */
 	  
 	  rateconv_set_outrate(varispeed_conv,converter_outrate(&(ch->format)));
+	  rateest_init(rateest_real_samplerate());
+	  rateest_prelog_data(wr-pl);
+
+	  /* The driver hasn't taken this yet, but it has the old speed too */
+	  wr += (player_bufsize-player_bufpos)/ch->format.samplebytes;
 
 	  /* Update oldspeed_speed and oldspeed_samples. */	  
 	  if (pl < oldspeed_samples) {
@@ -627,8 +671,6 @@ void player_set_speed(gfloat s)
 	       oldspeed_samples = wr-pl;
 	  }	
 	  
-	  rateest_init(rateest_real_samplerate());
-	  rateest_prelog_data(wr-pl);
 	  realpos_offset = rp;
 
 	  /* printf("After rateest_init: rateest_frames_played=%Ld\n",
@@ -639,6 +681,7 @@ void player_set_speed(gfloat s)
 	  curpos = rp;
 	  rateest_init(rateest_real_samplerate());
 	  realpos_offset = curpos;
+	  wrapped = 0;
 	  oldspeed_samples = 0;
 	  if (restart_converter(&(ch->format))) {
 	       player_stop();
