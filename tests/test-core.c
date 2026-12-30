@@ -4041,6 +4041,189 @@ static void test_rateconv_speed_one(void)
 					 first[j],interval[k]);
 }
 
+/* These two calculate each sample from its neighbours, so a constant signal must
+ * stay the same. Reading a few samples at a time often leaves only the last one
+ * to convert. */
+static void test_rateconv_last_sample(void)
+{
+     static const gchar *methods[] = { "src4", "src5" };
+     static const gdouble speeds[] = { 0.7, 1.3 };
+     static const gfloat in[100] = { [0 ... 99] = 0.5 };
+     gfloat out[3];
+     Dataformat format = dataformat_single;
+     rateconv *conv;
+     guint m,s,i,len,total,bytes;
+     gint n;
+     gboolean realtime;
+
+     format.samplerate = 16000;
+     format.channels = 1;
+     format.samplebytes = sizeof(in[0]);
+     for (m=0; m<G_N_ELEMENTS(methods); m++) {
+	  if (rateconv_driver_index(TRUE,methods[m]) == -1) continue;
+	  for (s=0; s<G_N_ELEMENTS(speeds); s++)
+	       for (len=1; len<=G_N_ELEMENTS(in); len++)
+		    for (realtime=FALSE; realtime<=TRUE; realtime++) {
+			 conv = rateconv_new(realtime,methods[m],&format,
+					     16000/speeds[s],DITHER_NONE,realtime);
+			 bytes = len*sizeof(in[0]);
+			 g_assert_cmpint(rateconv_write(conv,(void *)in,bytes),==,
+					 bytes);
+			 rateconv_write(conv,NULL,0);
+			 total = 0;
+			 while ((n=rateconv_read(conv,out,sizeof(out))) > 0)
+			      for (i=0; i<n/sizeof(out[0]); i++,total++)
+				   g_assert_cmpfloat(out[i],==,0.5);
+			 g_assert_cmpfloat(fabs(total-len/speeds[s]),<,2.0);
+			 rateconv_destroy(conv);
+		    }
+     }
+}
+
+/* Change the speed after the last sample has been written. libsamplerate could
+ * abort, or leave out the end. */
+static void test_rateconv_speed_at_end(void)
+{
+     static const gdouble speeds[] = { 1.0/3.0, 0.5, 0.8, 1.3, 2.0, 3.0 };
+     static const gint channels[] = { 1, 2, 4, 6 };
+     static gfloat in[400*6],out[64*6];
+     const gint len = 400;
+     Dataformat format = dataformat_single;
+     GRand *r = g_rand_new_with_seed(209);
+     rateconv *conv;
+     gdouble speed,pos;
+     gint d,n,round;
+     guint c,i;
+
+     for (i=0; i<G_N_ELEMENTS(in); i++) in[i] = sin(i);
+     format.samplerate = 16000;
+     for (d=0; d<rateconv_driver_count(TRUE); d++)
+	  for (c=0; c<G_N_ELEMENTS(channels); c++) {
+	       format.channels = channels[c];
+	       format.samplebytes = channels[c]*sizeof(in[0]);
+	       for (round=0; round<1000; round++) {
+		    g_test_message("%s, %d channels, round %d",
+				   rateconv_driver_id(TRUE,d),channels[c],round);
+		    speed = speeds[g_rand_int_range(r,0,G_N_ELEMENTS(speeds))];
+		    conv = rateconv_new(TRUE,rateconv_driver_id(TRUE,d),&format,
+					16000/speed,DITHER_NONE,TRUE);
+		    g_assert_cmpint(rateconv_write(conv,in,len*format.samplebytes),
+				    ==,len*format.samplebytes);
+		    rateconv_write(conv,NULL,0);
+		    pos = 0.0;
+		    while (1) {
+			 n = rateconv_read(conv,out,g_rand_int_range(r,1,65)*
+					   format.samplebytes);
+			 if (n == 0) break;
+			 pos += n/format.samplebytes*speed;
+			 speed = speeds[g_rand_int_range(r,0,G_N_ELEMENTS(speeds))];
+			 rateconv_set_outrate(conv,16000/speed);
+		    }
+		    g_assert_cmpfloat(fabs(pos-len),<,8.0);
+		    rateconv_destroy(conv);
+	       }
+	  }
+     g_rand_free(r);
+}
+
+/* At a constant speed, playback must give the same samples as a conversion. With
+ * these lengths, libsamplerate could leave out the last sample. */
+static void test_rateconv_constant_speed(void)
+{
+     static const struct { const gchar *id; gint len; } methods[] = {
+	  { "src1", 78548 }, { "src2", 31736 }, { "src3", 13196 } };
+     static gfloat in[78548],out[2][100000];
+     Dataformat format = dataformat_single;
+     rateconv *conv;
+     gint i,n,written,total[2];
+     guint m;
+     gboolean realtime;
+
+     for (i=0; i<G_N_ELEMENTS(in); i++) in[i] = sin(i);
+     format.samplerate = 48000;
+     format.channels = 1;
+     format.samplebytes = sizeof(in[0]);
+     for (m=0; m<G_N_ELEMENTS(methods); m++) {
+	  if (rateconv_driver_index(TRUE,methods[m].id) == -1) continue;
+	  g_test_message("%s",methods[m].id);
+	  for (realtime=FALSE; realtime<=TRUE; realtime++) {
+	       conv = rateconv_new(realtime,methods[m].id,&format,60000,
+				   DITHER_NONE,realtime);
+	       written = 0;
+	       total[realtime] = 0;
+	       while (1) {
+		    written += rateconv_write(conv,in+written,
+					      (methods[m].len-written)*
+					      sizeof(in[0])) / sizeof(in[0]);
+		    if (written == methods[m].len) rateconv_write(conv,NULL,0);
+		    g_assert_cmpint(total[realtime],<=,
+				    G_N_ELEMENTS(out[0])-1024);
+		    n = rateconv_read(conv,out[realtime]+total[realtime],
+				      1024*sizeof(out[0][0]));
+		    if (n == 0) break;
+		    total[realtime] += n/sizeof(out[0][0]);
+	       }
+	       rateconv_destroy(conv);
+	  }
+	  g_assert_cmpint(total[TRUE],==,total[FALSE]);
+	  g_assert_cmpmem(out[TRUE],total[TRUE]*sizeof(out[0][0]),
+			  out[FALSE],total[FALSE]*sizeof(out[0][0]));
+     }
+}
+
+/* With frames this large, few of them fit in 16 kB. All samples must still be
+ * heard in order after the speed is changed to 1.0. */
+static void test_rateconv_many_channels(void)
+{
+     static const struct { const gchar *id; gint channels; } methods[] = {
+	  { "src1", 16 }, { "src2", 48 }, { "src3", 108 } };
+     const gint len = 6000;
+     Dataformat format = dataformat_single;
+     rateconv *conv;
+     gdouble *in,*out,prev;
+     gint i,n,written;
+     guint m;
+
+     format.samplerate = 16000;
+     format.samplesize = sizeof(gdouble);
+     for (m=0; m<G_N_ELEMENTS(methods); m++) {
+	  if (rateconv_driver_index(TRUE,methods[m].id) == -1) continue;
+	  g_test_message("%s",methods[m].id);
+	  format.channels = methods[m].channels;
+	  format.samplebytes = format.channels*sizeof(in[0]);
+	  in = g_malloc(len*format.samplebytes);
+	  out = g_malloc(len*format.samplebytes);
+	  for (i=0; i<len*format.channels; i++) in[i] = i/format.channels;
+	  conv = rateconv_new(TRUE,methods[m].id,&format,16000/1.3,DITHER_NONE,
+			      TRUE);
+	  written = rateconv_write(conv,in,2000*format.samplebytes) / 
+	       format.samplebytes;
+	  g_assert_cmpint(written,==,2000);
+	  n = rateconv_read(conv,out,1000*format.samplebytes) / 
+	       format.samplebytes;
+	  g_assert_cmpint(n,==,1000);
+	  prev = out[(n-1)*format.channels];
+	  rateconv_set_outrate(conv,16000);
+	  while (1) {
+	       written += rateconv_write(conv,in+written*format.channels,
+					 (len-written)*format.samplebytes) /
+		    format.samplebytes;
+	       if (written == len) rateconv_write(conv,NULL,0);
+	       n = rateconv_read(conv,out,100*format.samplebytes) / 
+		    format.samplebytes;
+	       if (n == 0) break;
+	       for (i=0; i<n; i++) {
+		    g_assert_cmpfloat(fabs(out[i*format.channels]-prev-1.0),<,0.5);
+		    prev = out[i*format.channels];
+	       }
+	  }
+	  g_assert_cmpfloat(prev,==,len-1);
+	  rateconv_destroy(conv);
+	  g_free(in);
+	  g_free(out);
+     }
+}
+
 /* ---- Player ---- */
 
 static void test_player_position(void)
@@ -5088,6 +5271,10 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/failed",test_inifile_failed);
      g_test_add_func("/inifile/read-error",test_inifile_read_error);
      g_test_add_func("/rateconv/speed-one",test_rateconv_speed_one);
+     g_test_add_func("/rateconv/last-sample",test_rateconv_last_sample);
+     g_test_add_func("/rateconv/speed-at-end",test_rateconv_speed_at_end);
+     g_test_add_func("/rateconv/constant-speed",test_rateconv_constant_speed);
+     g_test_add_func("/rateconv/many-channels",test_rateconv_many_channels);
      g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/player/jump",test_player_jump);

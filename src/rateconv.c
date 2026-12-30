@@ -77,6 +77,16 @@ struct convdata_src {
      struct convdata_base b;
      Dataformat format;
      SRC_STATE *state;
+     /* The last frame that the converter has used, then those it hasn't */
+     gfloat *inbuf;
+     gboolean started;
+     /* Nothing more will be written */
+     gboolean ended;
+     /* Copies from when the input ended, until the ratio is changed */
+     SRC_STATE *end_state;
+     SRC_DATA end_data;
+     /* Frames read since then */
+     long end_frames;
      long maxframes;
      SRC_DATA data;
      int dither_mode;
@@ -109,7 +119,12 @@ static gpointer rateconv_src_new(struct driver_data *driver, gboolean realtime,
      memcpy(&(cd->format),format,sizeof(Dataformat));     
      frames = 16384;
      cd->maxframes = frames;
-     cd->data.data_in = g_malloc(frames * sizeof(float) * format->channels);
+     cd->inbuf = g_malloc((frames+1) * sizeof(float) * format->channels);
+     cd->started = FALSE;
+     cd->ended = FALSE;
+     cd->end_state = NULL;
+     cd->end_frames = 0;
+     cd->data.data_in = cd->inbuf + format->channels;
      cd->data.input_frames = 0;
      cd->data.data_out = g_malloc(frames * sizeof(float) * format->channels);
      cd->data.src_ratio = ((double)outrate)/((double)format->samplerate);
@@ -123,7 +138,8 @@ static void rateconv_src_destroy(gpointer convdata)
 {
      struct convdata_src *cd = (struct convdata_src *)convdata;
      src_delete(cd->state);
-     g_free(cd->data.data_in);
+     if (cd->end_state != NULL) src_delete(cd->end_state);
+     g_free(cd->inbuf);
      g_free(cd->data.data_out);
      g_free(cd);
 }
@@ -134,20 +150,83 @@ static int rateconv_src_write(gpointer convdata, gpointer buf, guint bufsize)
      /* puts("rateconv_src_write starts"); */
      long wf = bufsize / cd->format.samplebytes;
      long l = cd->maxframes - cd->data.input_frames;
+     if (cd->ended) return 0;
      if (buf == NULL) {
+	  cd->ended = TRUE;
+	  cd->end_state = src_clone(cd->state,NULL);
+	  cd->end_data = cd->data;
+	  cd->end_frames = 0;
 	  cd->data.end_of_input = 1;
 	  return 0;
      }
      if (wf > l) wf = l;
      if (wf == 0) return 0;
+     /* Keep the last used frame, since the linear method in libsamplerate 0.2.2
+      * reads it from there if it gets a single frame */
+     memmove(cd->inbuf,cd->data.data_in - cd->format.channels,
+	     (cd->data.input_frames+1)*cd->format.channels*sizeof(float));
+     cd->data.data_in = cd->inbuf + cd->format.channels;
      convert_array(buf, &(cd->format), 
-		   &(cd->data.data_in[cd->data.input_frames * 
-				      cd->format.channels]),
+		   &(cd->inbuf[(cd->data.input_frames+1) * 
+			       cd->format.channels]),
 		   &dataformat_single, wf * cd->format.channels,
 		   cd->dither_mode, NULL);
+     if (!cd->started) {
+	  /* The linear method repeats the first frame */
+	  memcpy(cd->inbuf,cd->data.data_in,cd->format.channels*sizeof(float));
+	  cd->started = TRUE;
+     }
      cd->data.input_frames += wf;
      /* puts("rateconv_src_write ends"); */
      return wf * cd->format.samplebytes;
+}
+
+/* Get up to the given number of frames, and put them after the first done
+ * frames of data_out. Returns the number of frames, or -1 on failure. */
+static long rateconv_src_process(struct convdata_src *cd, long done,
+				 long frames, double src_ratio)
+{
+     SRC_DATA data = cd->data;
+     int i;
+     gchar *c;
+     data.data_out += done * cd->format.channels;
+     data.output_frames = frames;
+     data.src_ratio = src_ratio;
+     i = src_process(cd->state, &data);
+     if (i) {
+	  c = g_strdup_printf(_("Error converting samplerate: %s\n"),
+			      src_strerror(i));
+	  console_message(c);
+	  g_free(c);
+	  return -1;
+     }
+     cd->data.data_in += data.input_frames_used * cd->format.channels;
+     cd->data.input_frames -= data.input_frames_used;
+     return data.output_frames_gen;
+}
+
+/* Get up to the given number of frames. Returns the number of frames, or -1 on
+ * failure. */
+static long rateconv_src_get(struct convdata_src *cd, long frames)
+{
+     long i,l;
+     l = rateconv_src_process(cd,0,frames,cd->data.src_ratio);
+     if (l < 0) return -1;
+     if (l < frames && cd->ended && !cd->data.end_of_input) {
+	  /* When the input ends, the sinc methods in libsamplerate 0.2.2 add the
+	   * silence that they need for the lower of the old and the new ratio. If
+	   * the ratio is lowered later, that is too little, and they can abort.
+	   * So give the lowest possible new ratio here. It isn't used for the
+	   * first frame of a call, so get only one frame with it. */
+	  cd->data.end_of_input = 1;
+	  i = rateconv_src_process(cd,l,1,1.0/256.0);
+	  if (i < 0) return -1;
+	  l += i;
+	  i = rateconv_src_process(cd,l,frames-l,cd->data.src_ratio);
+	  if (i < 0) return -1;
+	  l += i;
+     }
+     return l;
 }
 
 static int rateconv_src_read(gpointer convdata, gpointer buf, guint bufsize)
@@ -156,37 +235,18 @@ static int rateconv_src_read(gpointer convdata, gpointer buf, guint bufsize)
      /* puts("rateconv_src_read starts"); */
      long rf = bufsize / cd->format.samplebytes;
      long l = cd->maxframes;
-     int i;
-     gchar *c;
      if (rf > l) rf = l;
-     cd->data.output_frames = rf;
-     i = src_process(cd->state, &(cd->data));
-     if (i) {
-	  c = g_strdup_printf(_("Error converting samplerate: %s\n"),
-			      src_strerror(i));
-	  console_message(c);
-	  g_free(c);
-	  return -1;
-     }
-     rf = cd->data.output_frames_gen;
+     l = rateconv_src_get(cd,rf);
+     if (l < 0) return -1;
+     cd->end_frames += l;
      /* Nothing more will come, so rateconv_src_hasdata must return FALSE */
-     if (rf == 0 && cd->data.end_of_input)
-	  cd->data.input_frames_used = cd->data.input_frames;
-     if (rf > 0)
+     if (l == 0 && cd->ended) cd->data.input_frames = 0;
+     if (l > 0)
 	  convert_array(cd->data.data_out, &dataformat_single, buf,
-			&(cd->format), rf * cd->format.channels, 
+			&(cd->format), l * cd->format.channels, 
 			cd->dither_mode, NULL);
-     if (cd->data.input_frames_used < cd->data.input_frames) {
-	  l = cd->data.input_frames - cd->data.input_frames_used;
-	  memmove(cd->data.data_in, 
-		  &(cd->data.data_in[cd->data.input_frames_used * 
-				     cd->format.channels]),
-		  l*cd->format.channels*sizeof(float));
-	  cd->data.input_frames = l;
-     } else
-	  cd->data.input_frames = 0;
      /* puts("rateconv_src_read ends"); */
-     return rf * cd->format.samplebytes;
+     return l * cd->format.samplebytes;
 }
 
 static gboolean rateconv_src_hasdata(gpointer convdata)
@@ -199,9 +259,25 @@ static void rateconv_src_set_outrate(gpointer convdata, guint32 outrate)
 {
      struct convdata_src *cd = (struct convdata_src *)convdata;
      double new_ratio;
+     long l;
      int i;
      gchar *c;
      new_ratio = ((double)outrate) / ((double)cd->format.samplerate);
+     if (cd->end_state != NULL && new_ratio != cd->data.src_ratio) {
+	  /* The added silence can be too short for the new ratio. Go back to
+	   * before the end was reported, and convert to the same place again.
+	   * shortcut: with src1 at a speed of 0.01 this can take over a second.
+	   * Remove it when libsamplerate adds enough silence for a new ratio. */
+	  src_delete(cd->state);
+	  cd->state = cd->end_state;
+	  cd->end_state = NULL;
+	  cd->data = cd->end_data;
+	  while (cd->end_frames > 0) {
+	       l = rateconv_src_get(cd,MIN(cd->end_frames,cd->maxframes));
+	       if (l <= 0) break;
+	       cd->end_frames -= l;
+	  }
+     }
      i = src_set_ratio(cd->state,new_ratio);
      if (i) {
 	  c = g_strdup_printf(_("Error changing samplerate conversion "
@@ -751,8 +827,12 @@ rateconv *rateconv_new(gboolean realtime, const char *driver_id,
 	       /* The repeat driver doesn't change the samples when the rates
 		* are the same */
 	       if (passthru && d != repeat_driver)
+		    /* The converter gets no more input when this is full, so it
+		     * must hold more frames than any method needs in advance.
+		     * That is 144, for the best one in libsamplerate 0.2.2. */
 		    conv->passthru_buffer = 
-			 ringbuf_new(16384 - (16384%format->samplebytes));
+			 ringbuf_new(MAX(16384/format->samplebytes,256) *
+				     format->samplebytes);
 	       else
 		    conv->passthru_buffer = NULL;
 	       conv->samplebytes = format->samplebytes;

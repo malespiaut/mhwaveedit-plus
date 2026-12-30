@@ -26,7 +26,8 @@ endif
 m_dep = cc.find_library('m', required: false)
 sndfile_dep = dependency('sndfile', version: '>= 1.1.0',
   required: get_option('libsndfile'))
-samplerate_dep = dependency('samplerate', required: get_option('libsamplerate'))
+samplerate_dep = dependency('samplerate', version: '>= 0.2.0',
+  required: get_option('libsamplerate'))
 dl_dep = dependency('dl', required: get_option('ladspa'))
 core_deps = [
   dependency('gobject-2.0', version: '>= 2.66'),
