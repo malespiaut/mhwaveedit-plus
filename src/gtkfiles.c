@@ -37,13 +37,28 @@ struct response {
      gint r;
 };
 
+static gchar *get_path(GtkFileChooser *fc)
+{
+     GFile *f = gtk_file_chooser_get_file(fc);
+     gchar *c = f != NULL ? g_file_get_path(f) : NULL;
+     g_clear_object(&f);
+     return c;
+}
+
+static void set_path(GtkFileChooser *fc, gchar *path)
+{
+     GFile *f = g_file_new_for_path(path);
+     gtk_file_chooser_set_file(fc,f,NULL);
+     g_object_unref(f);
+}
+
 static void response(GtkDialog *dialog, gint arg1, gpointer user_data)
 {
      struct response *sr = (struct response *)user_data;
      gchar *c;
      gboolean b;
      if (sr->savemode && arg1 == GTK_RESPONSE_ACCEPT) {
-	  c = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+	  c = get_path(GTK_FILE_CHOOSER(dialog));
 	  b = c != NULL && file_exists(c) &&
 	       user_message(_("File already exists. Overwrite?"),
 			    UM_YESNOCANCEL) != MR_YES;
@@ -60,7 +75,7 @@ static void response(GtkDialog *dialog, gint arg1, gpointer user_data)
 static void set_save_filename(GtkFileChooser *fc, gchar *filename)
 {
      gchar *c;
-     gtk_file_chooser_set_filename(fc,filename);
+     set_path(fc,filename);
      c = g_filename_display_basename(filename);
      gtk_file_chooser_set_current_name(fc,c);
      g_free(c);
@@ -73,6 +88,7 @@ static gchar *get_filename_main(gchar *current_name, gchar *title_text,
 {
      GtkWidget *w;
      GtkFileChooser *fc;
+     GFile *f;
      gchar *c,*d;
      GtkAllocation all;
      struct response sr = { savemode, FALSE, 0 };
@@ -86,33 +102,35 @@ static gchar *get_filename_main(gchar *current_name, gchar *title_text,
      fc = GTK_FILE_CHOOSER(w);
      get_filename_fc = fc;
      if (custom_widget != NULL)
-	  gtk_file_chooser_set_extra_widget(fc, custom_widget);
+	  gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w))),
+			 custom_widget);
      
      set_dialog_parent(GTK_WINDOW(w));
      d = inifile_get(geom_setting,NULL);
      if (d!=NULL && !savemode && inifile_get_gboolean("useGeometry",FALSE) &&
 	 !parse_geom(d,&all)) {
 	  gtk_window_set_default_size(GTK_WINDOW(w),all.width,all.height);
-	  gtk_window_move(GTK_WINDOW(w),all.x,all.y);
      }
      gtk_window_set_modal(GTK_WINDOW(w),TRUE);
 
      if (current_name != NULL) {
 	  if (current_name[0] == '/' &&
 	      (action == GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER || 
-	       file_is_directory(current_name)))
-	       gtk_file_chooser_set_current_folder(fc,current_name); 
-	  else if (savemode && !g_str_has_suffix(current_name,"/"))
+	       file_is_directory(current_name))) {
+	       f = g_file_new_for_path(current_name);
+	       gtk_file_chooser_set_current_folder(fc,f,NULL);
+	       g_object_unref(f);
+	  } else if (savemode && !g_str_has_suffix(current_name,"/"))
 	       set_save_filename(fc,current_name);
 	  else
-	       gtk_file_chooser_set_filename(fc,current_name);
+	       set_path(fc,current_name);
      }
      g_signal_connect(fc,"response",G_CALLBACK(response),&sr);
      gtk_window_present(GTK_WINDOW(w));
      while (!sr.responded) mainloop(); 
      c = NULL;
      if (sr.r == GTK_RESPONSE_ACCEPT) 
-	  c = gtk_file_chooser_get_filename(fc);
+	  c = get_path(fc);
      if (sr.r != GTK_RESPONSE_DELETE_EVENT) {
 	  if (!savemode && inifile_get_gboolean("useGeometry",FALSE)) {
 	       d = get_geom(GTK_WINDOW(w));
@@ -144,7 +162,7 @@ gchar *get_directory(gchar *current_name, gchar *title_text)
 void get_filename_modify_extension(gchar *new_extension)
 {
      gchar *c,*d,*e,*f;
-     c = gtk_file_chooser_get_filename(get_filename_fc);
+     c = get_path(get_filename_fc);
      if (c == NULL) return;
      d = strrchr(c,'.');
      e = strrchr(c,'/');
