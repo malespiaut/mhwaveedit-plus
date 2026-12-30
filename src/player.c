@@ -650,6 +650,11 @@ void player_set_speed(gfloat s)
 	  /* Low latency version - just change the converter */
 	  
 	  rateconv_set_outrate(varispeed_conv,converter_outrate(&(ch->format)));
+	  rateest_init(rateest_real_samplerate());
+	  rateest_prelog_data(wr-pl);
+
+	  /* The driver hasn't taken this yet, but it has the old speed too */
+	  wr += (player_bufsize-player_bufpos)/ch->format.samplebytes;
 
 	  /* Update oldspeed_speed and oldspeed_samples. */	  
 	  if (pl < oldspeed_samples) {
@@ -666,8 +671,6 @@ void player_set_speed(gfloat s)
 	       oldspeed_samples = wr-pl;
 	  }	
 	  
-	  rateest_init(rateest_real_samplerate());
-	  rateest_prelog_data(wr-pl);
 	  realpos_offset = rp;
 
 	  /* printf("After rateest_init: rateest_frames_played=%Ld\n",

@@ -4602,6 +4602,26 @@ static void test_player_selection_at_cursor(void)
      end_playback(d);
 }
 
+/* What the driver hasn't taken yet also has the old speed after a smooth
+ * change */
+static void test_player_smooth_speed(void)
+{
+     Document *d = new_file(20000);
+
+     varispeed_smooth_flag = TRUE;
+     inifile_set_guint32("varispeedConv",rateconv_driver_count(TRUE)-1);
+     stub_time = G_USEC_PER_SEC;
+     stub_output_space = 200;
+     document_play(d,0,20000,FALSE,1.0);
+     player_set_speed(2.0);
+     fill_output(d,4000);
+     hear(d,3000);
+     end_playback(d);
+     player_set_speed(1.0);
+     varispeed_smooth_flag = FALSE;
+     inifile_set("varispeedConv",NULL);
+}
+
 /* ---- Dummy driver ---- */
 
 /* A new window asks for the input formats, also during playback */
@@ -4857,6 +4877,7 @@ int main(int argc, char **argv)
      g_test_add_func("/player/short-loop",test_player_short_loop);
      g_test_add_func("/player/selection-at-cursor",
 		     test_player_selection_at_cursor);
+     g_test_add_func("/player/smooth-speed",test_player_smooth_speed);
      g_test_add_func("/dummy/input-formats",test_dummy_input_formats);
 #ifdef HAVE_LIBSAMPLERATE
      g_test_add_func("/player/no-converter",test_player_no_converter);
