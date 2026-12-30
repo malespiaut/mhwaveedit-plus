@@ -29,10 +29,21 @@
 
 /* The menus and keys are blocked during an operation, but D-Bus isn't */
 static void block_action(GSimpleAction *action, GVariant *parameter,
-			 gpointer user_data)
+			 gpointer signal)
 {
      if (status_bar_progress_count() > 0)
-	  g_signal_stop_emission_by_name(action,"activate");
+	  g_signal_stop_emission_by_name(action,signal);
+}
+
+static void connect_action(GAction *a, const gchar *signal, 
+			   void (*handler)(GSimpleAction *, GVariant *, gpointer),
+			   gpointer user_data)
+{
+     /* An action without a handler does the default of GSimpleAction */
+     if (handler == NULL) return;
+     /* block_action must run first */
+     g_signal_connect(a,signal,G_CALLBACK(block_action),(gpointer)signal);
+     g_signal_connect(a,signal,G_CALLBACK(handler),user_data);
 }
 
 void commands_add_actions(GActionMap *map, const Command *commands, guint n,
@@ -44,14 +55,12 @@ void commands_add_actions(GActionMap *map, const Command *commands, guint n,
      for (i=0; i<n; i++) {
 	  e = commands[i].entry;
 	  if (e.name == NULL) continue;
-	  /* block_action must run first */
-	  e.activate = NULL;
+	  e.activate = e.change_state = NULL;
 	  g_action_map_add_action_entries(map,&e,1,user_data);
-	  if (commands[i].entry.activate == NULL) continue;
 	  a = g_action_map_lookup_action(map,e.name);
-	  g_signal_connect(a,"activate",G_CALLBACK(block_action),NULL);
-	  g_signal_connect(a,"activate",
-			   G_CALLBACK(commands[i].entry.activate),user_data);
+	  connect_action(a,"activate",commands[i].entry.activate,user_data);
+	  connect_action(a,"change-state",commands[i].entry.change_state,
+			 user_data);
      }
 }
 

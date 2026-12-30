@@ -37,6 +37,13 @@ static void activate(GSimpleAction *action, GVariant *parameter,
      calls++;
 }
 
+static void change_state(GSimpleAction *action, GVariant *value,
+			 gpointer user_data)
+{
+     g_assert(user_data == &calls);
+     g_simple_action_set_state(action,value);
+}
+
 static const Command table[] = {
      { "/_File" },
      { "/File/_Open...", "<control>O Insert", 0, { "open", activate } },
@@ -47,7 +54,8 @@ static const Command table[] = {
      { "/Cursor/Move to" },
      { "/Cursor/Move to/End", NULL, 3, { "end", activate } },
      { "/Cursor/Top", NULL, 2, { "top", activate } },
-     { NULL, NULL, 0, { "loop", NULL, NULL, "false" } }
+     { NULL, NULL, 0, { "loop", NULL, NULL, "false", change_state } },
+     { NULL, NULL, 0, { "follow", NULL, NULL, "false" } }
 };
 
 static GMenuModel *get_link(GMenuModel *m, gint i, const gchar *link)
@@ -97,11 +105,18 @@ static void test_menu(void)
      g_object_unref(menu);
 }
 
+static gboolean get_state(GActionGroup *a, const gchar *name)
+{
+     GVariant *v = g_action_group_get_action_state(a,name);
+     gboolean b = g_variant_get_boolean(v);
+     g_variant_unref(v);
+     return b;
+}
+
 static void test_actions(void)
 {
      GSimpleActionGroup *g = g_simple_action_group_new();
      GActionGroup *a = G_ACTION_GROUP(g);
-     GVariant *v;
 
      commands_add_actions(G_ACTION_MAP(g),table,G_N_ELEMENTS(table),&calls);
      commands_set_enabled(G_ACTION_MAP(g),table,G_N_ELEMENTS(table),2);
@@ -117,13 +132,17 @@ static void test_actions(void)
      operations = 1;
      g_action_group_activate_action(a,"open",NULL);
      g_assert_cmpint(calls,==,1);
+     g_action_group_activate_action(a,"loop",NULL);
+     g_assert_false(get_state(a,"loop"));
+     g_action_group_change_action_state(a,"loop",g_variant_new_boolean(TRUE));
+     g_assert_false(get_state(a,"loop"));
      operations = 0;
      g_action_group_activate_action(a,"open",NULL);
      g_assert_cmpint(calls,==,2);
      g_action_group_activate_action(a,"loop",NULL);
-     v = g_action_group_get_action_state(a,"loop");
-     g_assert_true(g_variant_get_boolean(v));
-     g_variant_unref(v);
+     g_assert_true(get_state(a,"loop"));
+     g_action_group_activate_action(a,"follow",NULL);
+     g_assert_true(get_state(a,"follow"));
      g_object_unref(g);
 }
 

@@ -269,16 +269,13 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 void effect_browser_applied(gboolean failed, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     /* Otherwise, the window was closed meanwhile */
-     if (eb->popup != NULL) {
-	  if (gtk_check_button_get_active(eb->close_after)) {
-	       if (failed) 
-		    gtk_widget_set_visible(GTK_WIDGET(eb),TRUE);
-	       else
-		    effect_browser_close(eb);
-	  } else if (!inifile_get_gboolean("mainwinFront",TRUE))
-	       gtk_window_present(GTK_WINDOW(eb));
-     }
+     if (gtk_check_button_get_active(eb->close_after)) {
+	  if (failed) 
+	       gtk_widget_set_visible(GTK_WIDGET(eb),TRUE);
+	  else
+	       effect_browser_close(eb);
+     } else if (!inifile_get_gboolean("mainwinFront",TRUE))
+	  gtk_window_present(GTK_WINDOW(eb));
      g_object_unref(eb);
 }
 

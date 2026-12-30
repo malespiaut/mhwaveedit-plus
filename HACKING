@@ -64,8 +64,10 @@ These parts still work only on the main thread:
 
 worker.h runs one operation at a time in a worker thread. The usual way to use it 
 is document_apply(), or document_run() if the operation is not a chunk_filter():
-- Read the widgets and settings before the start. The function that runs in the 
-  worker must not touch them.
+- Read the widgets before the start. The function that runs in the worker must not
+  touch them. It can read settings: inifile.c has a lock, and variables such as 
+  dither_editing only change in the Preferences window, which is blocked during an
+  operation. It must not change them.
 - document_run() returns at once and calls a function when the operation has 
   ended. The document is changed in the main thread, just before that. The 
   window may be closed by then, so give the function a reference to what it uses.
