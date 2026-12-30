@@ -202,7 +202,7 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      if (mdif) {
 	  /* gtk_fixed_move(sb->fixed,GTK_WIDGET(sb->cursor),p,2); */
 	  gtk_widget_show(GTK_WIDGET(sb->cursor));
-	  gtk_widget_size_request(GTK_WIDGET(sb->cursor),&req);
+	  gtk_widget_get_preferred_size(GTK_WIDGET(sb->cursor),&req,NULL);
 	  /* add some extra margin to be able to handle
 	   * larger values and a LOT of extra margin if using
 	   * 'Samples' display mode (slightly hackish I admit)
@@ -226,7 +226,7 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      if (mdif) {
 	  gtk_fixed_move(GTK_FIXED(sb),GTK_WIDGET(sb->view),p,2);
 	  gtk_widget_show(GTK_WIDGET(sb->view));
-	  gtk_widget_size_request(GTK_WIDGET(sb->view),&req);
+	  gtk_widget_get_preferred_size(GTK_WIDGET(sb->view),&req,NULL);
 	  if (default_time_mode != 2)
 	       p = p + req.width + 10;
 	  else

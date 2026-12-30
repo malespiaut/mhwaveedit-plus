@@ -764,7 +764,7 @@ static void effect_browser_init(EffectBrowser *eb)
      b21 = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b21),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
-     gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(b21),b21w);
+     gtk_container_add(GTK_CONTAINER(b21),b21w);
   
      b22 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
 

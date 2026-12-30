@@ -599,7 +599,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      gtk_widget_set_sensitive(d,FALSE);
      /* The size of a hidden widget is 0 */
      gtk_widget_show(d);
-     gtk_widget_size_request(d,&req);
+     gtk_widget_get_preferred_size(d,&req,NULL);
      gtk_widget_set_size_request(d,req.width,req.height);
      gtk_container_add(GTK_CONTAINER(c),d);
      g_signal_connect(d,"clicked",G_CALLBACK(other_dialog_addpreset),rd);
@@ -783,7 +783,7 @@ static void record_dialog_start(GtkButton *button, gpointer user_data)
      if (rd->tf != NULL) {
 	  /* This is a hack to prevent the window from resizing when we 
 	   * change the button's caption */
-	  gtk_widget_size_request(rd->record_button,&req);
+	  gtk_widget_get_preferred_size(rd->record_button,&req,NULL);
 	  gtk_widget_set_size_request(rd->record_button,req.width,req.height);
 
 	  /* Toggle pause mode */
@@ -949,7 +949,7 @@ static void record_dialog_init(RecordDialog *obj)
      obj->time_label = attach_label(_("N/A"),b,1,1);
      /* The size of a hidden widget is 0 */
      gtk_widget_show(GTK_WIDGET(obj->time_label));
-     gtk_widget_size_request(GTK_WIDGET(obj->time_label),&req);
+     gtk_widget_get_preferred_size(GTK_WIDGET(obj->time_label),&req,NULL);
      /* Stops wobble during recording */
      gtk_widget_set_size_request(GTK_WIDGET(obj->time_label),150,req.height);	
 

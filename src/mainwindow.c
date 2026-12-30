@@ -2612,14 +2612,14 @@ static void mainwindow_init(Mainwindow *obj)
      gtk_label_set_yalign(obj->speed_label,0);
      /* The size of a hidden widget is 0 */
      gtk_widget_show(GTK_WIDGET(obj->speed_label));
-     gtk_widget_size_request(GTK_WIDGET(obj->speed_label),&req);
+     gtk_widget_get_preferred_size(GTK_WIDGET(obj->speed_label),&req,NULL);
      gtk_widget_set_size_request(GTK_WIDGET(obj->speed_label),
 				  req.width,req.height);
      obj->vzoom_label = GTK_LABEL(gtk_label_new("V: 1.000"));
      gtk_label_set_xalign(obj->vzoom_label,0);
      gtk_label_set_yalign(obj->vzoom_label,0);
      gtk_widget_show(GTK_WIDGET(obj->vzoom_label));
-     gtk_widget_size_request(GTK_WIDGET(obj->vzoom_label),&req);
+     gtk_widget_get_preferred_size(GTK_WIDGET(obj->vzoom_label),&req,NULL);
      gtk_widget_set_size_request(GTK_WIDGET(obj->vzoom_label),
 				  req.width,req.height);
 
@@ -2708,8 +2708,8 @@ static void mainwindow_init(Mainwindow *obj)
      set_margins(c,2,0);
      gtk_grid_attach(GTK_GRID(b),c,1,2,3,1);
 
-     gtk_adjustment_value_changed(obj->speed_adj);
-     gtk_adjustment_value_changed(obj->vertical_zoom_adj);
+     g_signal_emit_by_name(obj->speed_adj,"value-changed");
+     g_signal_emit_by_name(obj->vertical_zoom_adj,"value-changed");
      gtk_widget_show_all(a);
 
      if (!inifile_get_gboolean(INI_SETTING_VZOOM,INI_SETTING_VZOOM_DEFAULT)) {
