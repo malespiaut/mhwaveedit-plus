@@ -46,6 +46,8 @@
 #include "ladspadialog.h"
 #include "gettext.h"
 #include "bitmap.h"
+#include "commands.h"
+#include "gtk2menu.h"
 
 #include "button_open.xpm"
 #include "button_save.xpm"
@@ -90,6 +92,7 @@ ListObject *mainwindow_objects = NULL;
 static gboolean window_geometry_stack_inited = FALSE;
 static GSList *window_geometry_stack = NULL;
 static GList *recent_filenames = NULL;
+static GMenu *recent_menu = NULL; /* Shared by all windows */
 G_DEFINE_TYPE(Mainwindow,mainwindow,GTK_TYPE_WINDOW)
 
 static Chunk *clipboard = NULL;
@@ -134,27 +137,29 @@ static void save_recent(void)
      }
 }
 
-static void update_file_recent(Mainwindow *w)
+static void update_recent_menu(void)
 {
-     guint i = 1;
-     GList *l = recent_filenames;
-     GList *m = w->recent;
-     gchar *c,*d;
-     GtkWidget *label;
-     for (; m!=NULL && l!=NULL; m=m->next,l=l->next,i++) {
-	  d = namepart((gchar *)l->data);
-	  c = g_strdup_printf("%d. %s",i,d);
-	  label = gtk_bin_get_child(GTK_BIN(m->data));
-	  gtk_label_set_text(GTK_LABEL(label),c);
-	  gtk_widget_set_sensitive(GTK_WIDGET(m->data),TRUE);
+     guint i,j;
+     GList *l;
+     gchar *c,*d,**v;
+     GMenuItem *item;
+     j = inifile_get_guint32("recentFiles",4);
+     if (j > MAINWINDOW_RECENT_MAX) j=4;
+     g_menu_remove_all(recent_menu);
+     for (i=0,l=recent_filenames; i<j && l!=NULL; i++,l=l->next) {
+	  d = g_filename_display_name(namepart(l->data));
+	  /* An underscore would mark the next letter as mnemonic */
+	  v = g_strsplit(d,"_",0);
+	  g_free(d);
+	  d = g_strjoinv("__",v);
+	  g_strfreev(v);
+	  c = g_strdup_printf("%d. %s",i+1,d);
+	  g_free(d);
+	  item = g_menu_item_new(c,NULL);
 	  g_free(c);
-     }
-     for (; m!=NULL; m=m->next,i++) {
-	  c = g_strdup_printf("%d.",i);
-	  label = gtk_bin_get_child(GTK_BIN(m->data));
-	  gtk_label_set_text(GTK_LABEL(label),c);
-	  gtk_widget_set_sensitive(GTK_WIDGET(m->data),FALSE);
-	  g_free(c);
+	  g_menu_item_set_action_and_target(item,"open-recent","i",i);
+	  g_menu_append_item(recent_menu,item);
+	  g_object_unref(item);
      }
 }
 
@@ -173,19 +178,13 @@ static void recent_file(gchar *filename)
      }
      /* Put file at top */
      recent_filenames = g_list_prepend(recent_filenames,g_strdup(filename));
-     list_object_foreach(mainwindow_objects,(GFunc)update_file_recent,NULL);
+     update_recent_menu();
      save_recent();
 }
 
 static void update_desc(Mainwindow *w);
 
-static void set_sensitive(GList *l, gboolean s)
-{
-     while (l != NULL) {
-	  gtk_widget_set_sensitive(GTK_WIDGET(l->data),s);
-	  l = l->next;
-     }
-}
+static void update_actions(Mainwindow *w);
 
 /* This function makes the window un-sensitive and brings it to front.*/
 static void procstart(StatusBar *bar, gpointer user_data)
@@ -423,15 +422,6 @@ static void mainwindow_destroy(GtkObject *obj)
 	  w->doc = NULL;
      }
 
-     /* The destroy signal can be emitted more than once */
-     g_clear_list(&(w->need_chunk_items),NULL);
-     g_clear_list(&(w->need_selection_items),NULL);
-     g_clear_list(&(w->need_clipboard_items),NULL);
-     g_clear_list(&(w->need_undo_items),NULL);
-     g_clear_list(&(w->need_redo_items),NULL);
-     g_clear_list(&(w->zoom_items),NULL);
-     g_clear_list(&(w->recent),NULL);
-
      if (list_object_get_size(mainwindow_objects) == 0) {
 	  if (clipboard) g_object_unref(clipboard);
 	  clipboard = NULL;
@@ -496,13 +486,20 @@ static void mainwindow_goto_mark(Mainwindow *w, gchar *label)
      }
 }
 
-static void view_zoomin(GtkMenuItem *menu_item, gpointer user_data);
-static void view_zoomout(GtkMenuItem *menu_item, gpointer user_data);
-static void view_zoomtoselection(GtkMenuItem *menu_item, gpointer user_data);
-static void view_zoomall(GtkMenuItem *menu_item, gpointer user_data);
-static void edit_play(GtkMenuItem *menu_item, gpointer user_data);
-static void edit_playselection(GtkMenuItem *menu_item, gpointer user_data);
-static void edit_stop(GtkMenuItem *menu_item, gpointer user_data);
+static void view_zoomin(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data);
+static void view_zoomout(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data);
+static void view_zoomtoselection(GSimpleAction *action, GVariant *parameter,
+				 gpointer user_data);
+static void view_zoomall(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data);
+static void edit_play(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data);
+static void edit_playselection(GSimpleAction *action, GVariant *parameter,
+			       gpointer user_data);
+static void edit_stop(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data);
 
 static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 {     
@@ -567,21 +564,21 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 	  case GDK_plus:
 	  case GDK_KP_Add:
 	  case GDK_equal:
-	       view_zoomin(NULL,widget); return TRUE;
+	       view_zoomin(NULL,NULL,widget); return TRUE;
 	  case GDK_Down:
 	  case GDK_KP_Down:
 	       document_zoom(w->doc,2.0,FALSE); return TRUE;
 	  case GDK_minus:
 	  case GDK_KP_Subtract: 
-	       view_zoomout(NULL,widget); return TRUE;
+	       view_zoomout(NULL,NULL,widget); return TRUE;
 	  case GDK_Up:
 	  case GDK_KP_Up:
 	       document_zoom(w->doc,0.5,FALSE); return TRUE;
-	  case GDK_greater: view_zoomtoselection(NULL,widget); return TRUE;
-	  case GDK_less: view_zoomall(NULL,widget); return TRUE;
-	  case GDK_comma: edit_play(NULL,widget); return TRUE;
-	  case GDK_period: edit_stop(NULL,widget); return TRUE;
-	  case GDK_slash: edit_playselection(NULL, widget); return TRUE;
+	  case GDK_greater: view_zoomtoselection(NULL,NULL,widget); return TRUE;
+	  case GDK_less: view_zoomall(NULL,NULL,widget); return TRUE;
+	  case GDK_comma: edit_play(NULL,NULL,widget); return TRUE;
+	  case GDK_period: edit_stop(NULL,NULL,widget); return TRUE;
+	  case GDK_slash: edit_playselection(NULL,NULL,widget); return TRUE;
 	  case GDK_space:
 	       if ((event->state & GDK_SHIFT_MASK) != 0)
 		    do_play(w,0,w->doc->chunk->length,w->loopmode);
@@ -760,9 +757,6 @@ static Mainwindow *mainwindow_set_document(Mainwindow *w, Document *d,
      document_set_status_bar(d, w->statusbar);
      fix_title(w);
      update_desc(w);
-     set_sensitive(w->need_chunk_items,TRUE);
-     if (!inifile_get_gboolean("varispeed",TRUE))
-	  gtk_widget_set_sensitive(w->speed_slider,FALSE);
      list_object_add(mainwindow_objects,w);
      mainwindow_view_changed(w->doc,w);
      return w;
@@ -785,7 +779,8 @@ void mainwindow_set_speed_sensitive(gboolean sensitive)
      }
 }
 
-static void file_open(GtkMenuItem *menuitem, gpointer user_data)
+static void file_open(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      gchar *c;
      Mainwindow *w = MAINWINDOW ( user_data );     
@@ -801,18 +796,21 @@ static void file_open(GtkMenuItem *menuitem, gpointer user_data)
      g_free(c);
 }
 
-static void file_save(GtkMenuItem *menuitem, gpointer user_data)
+static void file_save(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      mainwindow_save ( w, w->doc->filename );
 }
 
-static void file_saveas(GtkMenuItem *menuitem, gpointer user_data)
+static void file_saveas(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data)
 {
      mainwindow_save ( MAINWINDOW(user_data), NULL );
 }
 
-static void file_saveselection(GtkMenuItem *menuitem, gpointer user_data)
+static void file_saveselection(GSimpleAction *action, GVariant *parameter,
+			       gpointer user_data)
 {
      gint type_id;
      gboolean use_defs;
@@ -831,7 +829,8 @@ static void file_saveselection(GtkMenuItem *menuitem, gpointer user_data)
 }
 
 
-static void file_close(GtkMenuItem *menuitem, gpointer user_data)
+static void file_close(GSimpleAction *action, GVariant *parameter,
+		       gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      if (change_check(w)) return;
@@ -843,9 +842,7 @@ static void file_close(GtkMenuItem *menuitem, gpointer user_data)
 	  g_object_unref(w->doc);
 	  w->doc = NULL;
 	  fix_title(w);
-	  set_sensitive(w->need_chunk_items,FALSE);
-	  set_sensitive(w->need_undo_items,FALSE);
-	  set_sensitive(w->need_selection_items,FALSE);
+	  update_actions(w);
 	  list_object_remove(mainwindow_objects,w);
      } else {
 	  geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
@@ -859,13 +856,14 @@ static void try_close(Mainwindow *w, gboolean *user_data)
      *user_data = change_check(w);
 }
 
-static void file_exit(GtkMenuItem *menuitem, gpointer user_data)
+static void file_exit(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      gboolean b = FALSE;
      guint i;
      GtkWidget *wid;
      if (list_object_get_size(mainwindow_objects) == 0)
-	  file_close(menuitem,user_data);
+	  file_close(action,parameter,user_data);
      list_object_foreach(mainwindow_objects,(GFunc)try_close,&b);
      if (b) return;
      player_stop();
@@ -879,24 +877,22 @@ static void file_exit(GtkMenuItem *menuitem, gpointer user_data)
      }
 }
 
-static void edit_undo(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_undo(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW (user_data);
      document_undo(w->doc);
 }
 
-static void edit_redo(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_redo(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW (user_data);
      document_redo(w->doc);
 }
 
-static void update_clipboard_items(Mainwindow *w, gpointer user_data)
-{
-     set_sensitive(w->need_clipboard_items,user_data != NULL);
-}
-
-static void edit_cut(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_cut(GSimpleAction *action, GVariant *parameter,
+		     gpointer user_data)
 {
      Chunk *chunk, *part;
      Mainwindow *w = MAINWINDOW(user_data);
@@ -910,11 +906,11 @@ static void edit_cut(GtkMenuItem *menuitem, gpointer user_data)
      g_object_ref_sink(clipboard);
 
      document_update(w->doc, chunk, w->doc->selstart, -(clipboard->length));
-     list_object_foreach(mainwindow_objects, (GFunc)update_clipboard_items, 
-			 (gpointer)w);
+     list_object_foreach(mainwindow_objects, (GFunc)update_actions, NULL);
 }
 
-static void edit_crop(GtkMenuItem *menu_item, gpointer user_data)
+static void edit_crop(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      Chunk *c;
@@ -923,7 +919,8 @@ static void edit_crop(GtkMenuItem *menu_item, gpointer user_data)
      document_update(w->doc, c, 0, -(w->doc->selstart));
 }
 
-static void edit_copy(GtkMenuItem *menu_item, gpointer user_data)
+static void edit_copy(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      g_assert (w->doc->selend != w->doc->selstart);
@@ -932,11 +929,11 @@ static void edit_copy(GtkMenuItem *menu_item, gpointer user_data)
 				w->doc->selend - w->doc->selstart);
      g_object_ref_sink(clipboard);
 
-     list_object_foreach(mainwindow_objects, (GFunc)update_clipboard_items, 
-			 (gpointer)w);
+     list_object_foreach(mainwindow_objects, (GFunc)update_actions, NULL);
 }
 
-static void edit_paste(GtkMenuItem *menu_item, gpointer user_data)
+static void edit_paste(GSimpleAction *action, GVariant *parameter,
+		       gpointer user_data)
 {
      Chunk *c = clipboard, *nc;
      Mainwindow *w = MAINWINDOW(user_data);
@@ -960,7 +957,8 @@ static void edit_paste(GtkMenuItem *menu_item, gpointer user_data)
      document_update_select(w->doc, nc, cp, cl, cp, cp + cl);
 }
 
-static void edit_pasteover(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_pasteover(GSimpleAction *action, GVariant *parameter,
+			   gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      Chunk *c,*d=clipboard;
@@ -986,7 +984,8 @@ static void edit_pasteover(GtkMenuItem *menuitem, gpointer user_data)
      document_update_select(w->doc, c, 0, 0, cp, cp + dl);
 }
 
-static void edit_mixpaste(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_mixpaste(GSimpleAction *action, GVariant *parameter,
+			  gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      Chunk *c,*p,*y,*d=clipboard;
@@ -1018,13 +1017,15 @@ static void edit_mixpaste(GtkMenuItem *menuitem, gpointer user_data)
      object_sink(d);
 }
 
-static void edit_pastetonew(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_pastetonew(GSimpleAction *action, GVariant *parameter,
+			    gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW (user_data);
      mainwindow_set_chunk(w,clipboard,NULL);
 }
 
-static void edit_delete(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_delete(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      Chunk *chunk;
@@ -1039,13 +1040,15 @@ static Chunk *interp(Chunk *chunk, StatusBar *bar, gpointer user_data)
   return chunk_interpolate_endpoints(chunk,TRUE,dither_editing,bar);
 }
 
-static void edit_silence(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_silence(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_apply_cb(w->doc,interp,TRUE,NULL);
 }
 
-static void edit_selectall(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_selectall(GSimpleAction *action, GVariant *parameter,
+			   gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      if (w->doc->selstart != 0 || w->doc->selend != w->doc->chunk->length)
@@ -1054,25 +1057,29 @@ static void edit_selectall(GtkMenuItem *menuitem, gpointer user_data)
 	  document_set_selection(w->doc,0,0);
 }
 
-static void edit_selectnone(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_selectnone(GSimpleAction *action, GVariant *parameter,
+			    gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_set_selection(w->doc,0,0);
 }
 
-static void view_zoomin(GtkMenuItem *menuitem, gpointer user_data)
+static void view_zoomin(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      document_zoom(w->doc,2.0,TRUE);
 }
 
-static void view_zoomout(GtkMenuItem *item, gpointer user_data)
+static void view_zoomout(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      document_zoom(w->doc,0.5,TRUE);
 }
 
-static void view_zoomtoselection(GtkMenuItem *menuitem, gpointer user_data)
+static void view_zoomtoselection(GSimpleAction *action, GVariant *parameter,
+				 gpointer user_data)
 {
      Document *d;
      d = MAINWINDOW(user_data)->doc;
@@ -1081,7 +1088,8 @@ static void view_zoomtoselection(GtkMenuItem *menuitem, gpointer user_data)
      document_set_view(d,d->selstart,d->selend);
 }
 
-static void view_zoomall(GtkMenuItem *menuitem, gpointer user_data)
+static void view_zoomall(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data)
 {     
      Document *d;
      d = MAINWINDOW(user_data)->doc;
@@ -1089,7 +1097,8 @@ static void view_zoomall(GtkMenuItem *menuitem, gpointer user_data)
 }
 
 #ifdef SHOW_DEBUG_MENU
-static void debug_mark(GtkMenuItem *menuitem, gpointer user_data)
+static void debug_mark(GSimpleAction *action, GVariant *parameter,
+		       gpointer user_data)
 {
      /* MAINWINDOW(user_data)->changed = TRUE; */
 }
@@ -1101,13 +1110,15 @@ static gboolean dummy_proc(void *in, guint sample_size,
      return out_func(id,in,sample_size);
 }
 
-static void debug_dummy(GtkMenuItem *menuitem, gpointer user_data)
+static void debug_dummy(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_apply(w->doc,dummy_proc,NULL,CHUNK_FILTER_MANY,FALSE,"DUMMY");
 }
 
-static void debug_dummy2(GtkMenuItem *menuitem, gpointer user_data)
+static void debug_dummy2(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_apply(w->doc,dummy_proc,NULL,CHUNK_FILTER_MANY,TRUE,"DUMMY");
@@ -1119,7 +1130,8 @@ static void checkoc_proc(Chunk *chunk, gpointer user_data)
 	  printf(_("Chunk %p has opencount=%d\n"),chunk,chunk->opencount);
 }
 
-static void debug_checkoc(GtkMenuItem *menuitem, gpointer user_data)
+static void debug_checkoc(GSimpleAction *action, GVariant *parameter,
+			  gpointer user_data)
 {
      puts("--------");
      chunk_foreach((GFunc)checkoc_proc,NULL);
@@ -1213,7 +1225,8 @@ static void windowinfo_proc(gpointer item, gpointer user_data)
      }
 }
 
-static void debug_chunkinfo(GtkMenuItem *menuitem, gpointer user_data)
+static void debug_chunkinfo(GSimpleAction *action, GVariant *parameter,
+			    gpointer user_data)
 {    
      list_object_foreach(mainwindow_objects,windowinfo_proc,NULL);
 }
@@ -1229,27 +1242,32 @@ static void mainwindow_show_effect_dialog(Mainwindow *mw, gchar *effect_name)
      gtk_widget_show(GTK_WIDGET(eb));
 }
 
-static void effects_volume(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_volume(GSimpleAction *action, GVariant *parameter,
+			   gpointer user_data)
 {
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"volume");
 }
 
-static void effects_speed(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_speed(GSimpleAction *action, GVariant *parameter,
+			  gpointer user_data)
 {
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"speed");
 }
 
-static void effects_samplerate(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_samplerate(GSimpleAction *action, GVariant *parameter,
+			       gpointer user_data)
 {    
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"srate");
 }
 
-static void effects_samplesize(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_samplesize(GSimpleAction *action, GVariant *parameter,
+			       gpointer user_data)
 {
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"ssize");
 }
 
-static void effects_mixchannels(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_mixchannels(GSimpleAction *action, GVariant *parameter,
+				gpointer user_data)
 {
      Chunk *c;
      Mainwindow *w = MAINWINDOW(user_data);
@@ -1262,7 +1280,8 @@ static void effects_mixchannels(GtkMenuItem *menuitem, gpointer user_data)
      }
 }
 
-static void effects_splitchannel(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_splitchannel(GSimpleAction *action, GVariant *parameter,
+				 gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW (user_data);
      Chunk *c;
@@ -1272,12 +1291,14 @@ static void effects_splitchannel(GtkMenuItem *menuitem, gpointer user_data)
      document_update(w->doc, c, 0, 0);
 }
 
-static void effects_mapchannels(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_mapchannels(GSimpleAction *action, GVariant *parameter,
+				gpointer user_data)
 {
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"mapchannels");
 }
 
-static void edit_stop(GtkMenuItem *menu_item, gpointer user_data)
+static void edit_stop(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      if (playing_document == NULL) {
@@ -1309,14 +1330,16 @@ gboolean mainwindow_update_caches(void)
      }
 }
 
-static void edit_playselection(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_playselection(GSimpleAction *action, GVariant *parameter,
+			       gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW (user_data);
      document_play_selection(w->doc,w->loopmode,
 			     varispeed_reset_flag ? 1.0 : player_get_speed());
 }
 
-static void edit_playall(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_playall(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW (user_data);
      do_play(w,0,w->doc->chunk->length,w->loopmode);
@@ -1346,7 +1369,8 @@ static gchar *get_help_page_contents(int page)
      return r;
 }
 
-static void help_readme(GtkMenuItem *menuitem, gpointer user_data)
+static void help_readme(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data)
 {
      GtkAccelGroup* ag;
      GtkWidget *window,*table,*notebook,*frame,*label,*button,*box1,*box2;
@@ -1447,7 +1471,8 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
      gtk_window_add_accel_group(GTK_WINDOW (window), ag);
 }
 
-static void help_about(void)
+static void help_about(GSimpleAction *action, GVariant *parameter,
+		       gpointer user_data)
 {
      GtkAccelGroup* ag;
      gchar *p;
@@ -1511,13 +1536,15 @@ static void help_about(void)
      gtk_window_add_accel_group(GTK_WINDOW (a), ag);
 }
 
-static void edit_play(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_play(GSimpleAction *action, GVariant *parameter,
+		      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW (user_data);
      do_play(w,w->doc->cursorpos,w->doc->chunk->length,w->loopmode);
 }
 
-static void edit_selstartcursor(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_selstartcursor(GSimpleAction *action, GVariant *parameter,
+				gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      if (w->doc->selstart == w->doc->selend) 
@@ -1527,7 +1554,8 @@ static void edit_selstartcursor(GtkMenuItem *menuitem, gpointer user_data)
 	  document_set_selection(w->doc,w->doc->cursorpos,w->doc->selend);
 }
 
-static void edit_selendcursor(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_selendcursor(GSimpleAction *action, GVariant *parameter,
+			      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      if (w->doc->selstart == w->doc->selend)
@@ -1536,7 +1564,8 @@ static void edit_selendcursor(GtkMenuItem *menuitem, gpointer user_data)
 	  document_set_selection(w->doc,w->doc->selstart,w->doc->cursorpos);
 }
 
-static void edit_record(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_record(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data)
 {
      Mainwindow *wnd = MAINWINDOW (user_data);
      Chunk *c;
@@ -1565,33 +1594,40 @@ static void edit_record(GtkMenuItem *menuitem, gpointer user_data)
      }
 }
 
-static void edit_preferences(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_preferences(GSimpleAction *action, GVariant *parameter,
+			     gpointer user_data)
 {
     gtk_widget_show(config_dialog_new());
 }
 
-static void effects_combinechannels(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_combinechannels(GSimpleAction *action, GVariant *parameter,
+				    gpointer user_data)
 {
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"combine");
 }
 
-static void effects_sandwich(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_sandwich(GSimpleAction *action, GVariant *parameter,
+			     gpointer user_data)
 {
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"sandwich");
 }
 
-static void view_timescale(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
+static void view_timescale(GSimpleAction *action, GVariant *value,
+			   gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
+     g_simple_action_set_state(action,value);
      chunk_view_set_timescale(w->view,
-			      gtk_check_menu_item_get_active(checkmenuitem));
+			      g_variant_get_boolean(value));
 }
 
-static void view_horizoom(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
+static void view_horizoom(GSimpleAction *action, GVariant *value,
+			  gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
+     g_simple_action_set_state(action,value);
      if (w->hzoom_icon == NULL) return;
-     if (gtk_check_menu_item_get_active(checkmenuitem)) {
+     if (g_variant_get_boolean(value)) {
 	  gtk_widget_show(w->hzoom_icon);
 	  gtk_widget_show(w->hzoom_slider);
      } else {
@@ -1600,11 +1636,13 @@ static void view_horizoom(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
      }
 }
 
-static void view_vertzoom(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
+static void view_vertzoom(GSimpleAction *action, GVariant *value,
+			  gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
+     g_simple_action_set_state(action,value);
      if (w->vzoom_icon == NULL) return;
-     if (gtk_check_menu_item_get_active(checkmenuitem)) {
+     if (g_variant_get_boolean(value)) {
 	  gtk_widget_show(w->vzoom_icon);
 	  gtk_widget_show(w->vzoom_slider);
 	  gtk_widget_show(GTK_WIDGET(w->vzoom_label));
@@ -1615,11 +1653,13 @@ static void view_vertzoom(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
      }
 }
 
-static void view_speed(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
+static void view_speed(GSimpleAction *action, GVariant *value,
+		       gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
+     g_simple_action_set_state(action,value);
      if (w->speed_icon == NULL) return;
-     if (gtk_check_menu_item_get_active(checkmenuitem)) {
+     if (g_variant_get_boolean(value)) {
 	  gtk_widget_show(w->speed_icon);
 	  gtk_widget_show(w->speed_slider);
 	  if (w->show_labels) gtk_widget_show(GTK_WIDGET(w->speed_label));
@@ -1630,10 +1670,12 @@ static void view_speed(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
      }
 }
 
-static void view_sliderlabels(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
+static void view_sliderlabels(GSimpleAction *action, GVariant *value,
+			      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     w->show_labels = gtk_check_menu_item_get_active(checkmenuitem);
+     g_simple_action_set_state(action,value);
+     w->show_labels = g_variant_get_boolean(value);
      if (w->vzoom_slider == NULL) return;
      if (w->show_labels) {
 	  if (gtk_widget_get_visible(w->vzoom_slider))
@@ -1646,14 +1688,17 @@ static void view_sliderlabels(GtkCheckMenuItem *checkmenuitem, gpointer user_dat
      }
 }
 
-static void view_bufpos(GtkCheckMenuItem *checkmenuitem, gpointer user_data)
+static void view_bufpos(GSimpleAction *action, GVariant *value,
+			gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     w->view->show_bufpos = gtk_check_menu_item_get_active(checkmenuitem);
+     g_simple_action_set_state(action,value);
+     w->view->show_bufpos = g_variant_get_boolean(value);
      gtk_widget_queue_draw(GTK_WIDGET(w->view));
 }
 
-static void edit_insertsilence(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_insertsilence(GSimpleAction *action, GVariant *parameter,
+			       gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      gfloat f;
@@ -1671,15 +1716,18 @@ static void edit_insertsilence(GtkMenuItem *menuitem, gpointer user_data)
      object_sink(c);
 }
 
-static void edit_clearclipboard(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_clearclipboard(GSimpleAction *action, GVariant *parameter,
+				gpointer user_data)
 {
      g_object_unref(clipboard);
      clipboard = NULL;
-     list_object_foreach(mainwindow_objects, 
-			 (GFunc)update_clipboard_items, NULL);
+     list_object_foreach(mainwindow_objects, (GFunc)update_actions, NULL);
+     /* A window without a file is not in the list */
+     update_actions(MAINWINDOW(user_data));
 }
 
-static void edit_positioncursor(GtkMenuItem *menuitem, gpointer user_data)
+static void edit_positioncursor(GSimpleAction *action, GVariant *parameter,
+				gpointer user_data)
 {
      gtk_widget_show(goto_dialog_new(MAINWINDOW(user_data)));
 }
@@ -1700,13 +1748,15 @@ static Chunk *effects_normalize_proc(Chunk *chunk, StatusBar *bar,
      return c;
 }
 
-static void effects_normalize(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_normalize(GSimpleAction *action, GVariant *parameter,
+			      gpointer user_data)
 {     
      document_apply_cb(MAINWINDOW(user_data)->doc,effects_normalize_proc,
 		       TRUE,NULL);
 }
 
-static void effects_normalizeto(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_normalizeto(GSimpleAction *action, GVariant *parameter,
+				gpointer user_data)
 {
      gboolean b;
      gfloat val;
@@ -1721,35 +1771,41 @@ static void effects_normalizeto(GtkMenuItem *menuitem, gpointer user_data)
 }
 
 
-static void effects_pipe(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_pipe(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data)
 {
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),"pipe");
 }
 
-static void cursor_moveto_beginning(GtkMenuItem *menuitem, gpointer user_data)
+static void cursor_moveto_beginning(GSimpleAction *action, GVariant *parameter,
+				    gpointer user_data)
 {
      document_set_cursor(MAINWINDOW(user_data)->doc,0);
 }
 
-static void cursor_moveto_end(GtkMenuItem *menuitem, gpointer user_data)
+static void cursor_moveto_end(GSimpleAction *action, GVariant *parameter,
+			      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_set_cursor(w->doc,w->doc->chunk->length);
 }
 
-static void cursor_moveto_selstart(GtkMenuItem *menuitem, gpointer user_data)
+static void cursor_moveto_selstart(GSimpleAction *action, GVariant *parameter,
+				   gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_set_cursor(w->doc,w->doc->selstart);
 }
 
-static void cursor_moveto_selend(GtkMenuItem *menuitem, gpointer user_data)
+static void cursor_moveto_selend(GSimpleAction *action, GVariant *parameter,
+				 gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_set_cursor(w->doc,w->doc->selend);
 }
 
-static void cursor_move_left(GtkMenuItem *menuitem, gpointer user_data)
+static void cursor_move_left(GSimpleAction *action, GVariant *parameter,
+			     gpointer user_data)
 {
      off_t delta;
      Mainwindow *w = MAINWINDOW(user_data);
@@ -1764,7 +1820,8 @@ static void cursor_move_left(GtkMenuItem *menuitem, gpointer user_data)
      document_nudge_cursor(w->doc,delta);
 }
 
-static void cursor_move_right(GtkMenuItem *menuitem, gpointer user_data)
+static void cursor_move_right(GSimpleAction *action, GVariant *parameter,
+			      gpointer user_data)
 {
      off_t delta;
      Mainwindow *w = MAINWINDOW(user_data);
@@ -1779,20 +1836,22 @@ static void cursor_move_right(GtkMenuItem *menuitem, gpointer user_data)
      document_nudge_cursor(w->doc,delta);
 }
 
-static void cursor_move_leftsample(GtkMenuItem *menuitem, gpointer user_data)
+static void cursor_move_leftsample(GSimpleAction *action, GVariant *parameter,
+				   gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_nudge_cursor(w->doc,-1);
 }
 
-static void cursor_move_rightsample(GtkMenuItem *menuitem, gpointer user_data)
+static void cursor_move_rightsample(GSimpleAction *action, GVariant *parameter,
+				    gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      document_nudge_cursor(w->doc,1);
 }
 
-static void cursor_findzerocrossing_leftall(GtkMenuItem *menuitem,
- gpointer user_data)
+static void cursor_findzerocrossing_leftall(GSimpleAction *action, GVariant *parameter,
+					    gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      off_t newpos;
@@ -1805,8 +1864,8 @@ static void cursor_findzerocrossing_leftall(GtkMenuItem *menuitem,
      }
 }
 
-static void cursor_findzerocrossing_rightall(GtkMenuItem *menuitem,
- gpointer user_data)
+static void cursor_findzerocrossing_rightall(GSimpleAction *action, GVariant *parameter,
+					     gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      off_t newpos;
@@ -1819,8 +1878,8 @@ static void cursor_findzerocrossing_rightall(GtkMenuItem *menuitem,
      }
 }
 
-static void cursor_findzerocrossing_leftany(GtkMenuItem *menuitem,
- gpointer user_data)
+static void cursor_findzerocrossing_leftany(GSimpleAction *action, GVariant *parameter,
+					    gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      off_t newpos;
@@ -1833,8 +1892,8 @@ static void cursor_findzerocrossing_leftany(GtkMenuItem *menuitem,
      }
 }
 
-static void cursor_findzerocrossing_rightany(GtkMenuItem *menuitem,
- gpointer user_data)
+static void cursor_findzerocrossing_rightany(GSimpleAction *action, GVariant *parameter,
+					     gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      off_t newpos;
@@ -1853,7 +1912,8 @@ static Chunk *byteswap_proc(Chunk *chunk, StatusBar *bar,
      return chunk_byteswap(chunk);
 }
 
-static void effects_byteswap(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_byteswap(GSimpleAction *action, GVariant *parameter,
+			     gpointer user_data)
 {
      document_apply_cb(MAINWINDOW(user_data)->doc,byteswap_proc,TRUE,NULL);
 }
@@ -1868,332 +1928,340 @@ static Chunk *fadeout_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
      return chunk_volume_ramp(chunk,1.0,0.0,dither_editing,bar);
 }
 
-static void effects_fadein(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_fadein(GSimpleAction *action, GVariant *parameter,
+			   gpointer user_data)
 {
      document_apply_cb(MAINWINDOW(user_data)->doc,fadein_proc,TRUE,NULL);
 }
 
-static void effects_fadeout(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_fadeout(GSimpleAction *action, GVariant *parameter,
+			    gpointer user_data)
 {
      document_apply_cb(MAINWINDOW(user_data)->doc,fadeout_proc,TRUE,NULL);
 }
 
-static void effects_dialog(GtkMenuItem *menuitem, gpointer user_data)
+static void effects_dialog(GSimpleAction *action, GVariant *parameter,
+			   gpointer user_data)
 {
      mainwindow_show_effect_dialog(MAINWINDOW(user_data),NULL);     
 }
 
-static void file_recent(GtkMenuItem *menuitem, gpointer user_data)
+static void file_recent(GSimpleAction *action, GVariant *parameter,
+			gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     Document *doc;
      gchar *fn;
-     GList *l = w->recent;
-     GList *m = recent_filenames;
-     while (l->data != menuitem) { l=l->next; m=m->next; }
-     fn = g_strdup((gchar *)m->data);
-     doc = document_new_with_file(fn, w->statusbar);
-     if (doc == NULL) { g_free(fn); return; }
-     mainwindow_set_document(w, doc, fn);
-     inifile_set("lastOpenFile",fn);
-     recent_file(fn);
+     fn = g_strdup(g_list_nth_data(recent_filenames,
+				   g_variant_get_int32(parameter)));
+     mainwindow_open(MAINWINDOW(user_data),fn);
      g_free(fn);
 }
 
-static gchar *translate_menu_path(const gchar *path, gpointer func_data)
+static void mixer_launch(GSimpleAction *action, GVariant *parameter,
+			 gpointer user_data)
 {
-    return _(path);
+     launch_mixer();
 }
 
-static GtkWidget *xgtk_item_factory_get_item(GtkItemFactory *itemf, 
-					     gchar *caption)
-{
-     GtkWidget *w;
-     w = gtk_item_factory_get_item(itemf,caption);
-     g_assert(w != NULL);
-     return w;
-}
-
-static GtkWidget *create_menu(Mainwindow *w)
-{
-     guint i,j;
-     GtkWidget *item;
-     GtkItemFactoryEntry entry = {};
-
-     GtkItemFactoryEntry menu_items1[] = {
-	  { N_("/_File"),         NULL,         NULL,           0, "<Branch>"    },
-	  { N_("/File/_Open..."), "<control>O", file_open,      0, NULL          },
-	  { N_("/File/_Save"),    "<control>S", file_save,      0, NULL          },
-	  { N_("/File/Save _as..."),NULL,       file_saveas,    0, NULL          },
-	  {N_("/File/Save selection as..."),"<control>U",file_saveselection,0,NULL},
-	  { N_("/_Edit"),         NULL,         NULL,           0, "<Branch>"    },
-	  { N_("/Edit/_Undo"),    "<control>Z", edit_undo,      0, NULL          },
-	  { N_("/Edit/_Redo"), "<shift><control>Z", edit_redo,  0, NULL },
-	  { N_("/Edit/sep1"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Edit/Cu_t"),     "<control>X", edit_cut,       0, NULL          },
-	  { N_("/Edit/_Copy"),    "<control>C", edit_copy,      0, NULL          },
-	  { N_("/Edit/_Paste"),   "<control>V", edit_paste,     0, NULL          },
-	  { N_("/Edit/Paste _over"),NULL,       edit_pasteover, 0, NULL          },
-	  { N_("/Edit/_Mix paste"),NULL,        edit_mixpaste,  0, NULL          },
-	  { N_("/Edit/Insert _silence"),NULL,   edit_insertsilence,0,NULL        },
-	  { N_("/Edit/Paste to _new"),NULL,     edit_pastetonew,0, NULL          },
-	  { N_("/Edit/Cr_op"),    NULL,         edit_crop,      0, NULL          },
-	  { N_("/Edit/_Delete"),  "<control>D", edit_delete,    0, NULL          },
-	  { N_("/Edit/Silence selection"),NULL,edit_silence,   0, NULL           },
-	  { N_("/Edit/sep2"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Edit/Select _all"),"<control>A",edit_selectall,0, NULL          },
-	  { N_("/Edit/Select none"),NULL,edit_selectnone,0, NULL                 },
-	  { N_("/Edit/sep3"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Edit/Clear clipboard"),NULL,   edit_clearclipboard,0,NULL       },
-	  { N_("/Edit/sep4"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Edit/Preferences"),"<control>P",      edit_preferences,0,NULL          },
-	  { N_("/_View"),         NULL,         NULL,           0, "<Branch>"    },
-	  { N_("/View/Zoom _in"), NULL,         view_zoomin,    0, NULL          },
-	  { N_("/View/Zoom _out"),NULL,         view_zoomout,   0, NULL          },
-	  { N_("/View/Zoom to _selection"),NULL,view_zoomtoselection,0,NULL      },
-	  { N_("/View/sep1"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/View/Zoom _all"),NULL,         view_zoomall,   0, NULL          },
-	  { N_("/View/sep2"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/View/_Time scale"),NULL,       view_timescale, 0, "<CheckItem>" },
-	  { N_("/View/_Horizontal zoom"),NULL,  view_horizoom,  0, "<CheckItem>" },
-	  { N_("/View/_Vertical zoom"),NULL,    view_vertzoom,  0, "<CheckItem>" },
-	  { N_("/View/Sp_eed slider"),NULL,     view_speed,     0, "<CheckItem>" },
-	  { N_("/View/Slider labels"),NULL,     view_sliderlabels,0,"<CheckItem>"},
-	  { N_("/View/Buffer position"),NULL,   view_bufpos,    0, "<CheckItem>" },
-	  { N_("/_Cursor"),       NULL,         NULL,           0, "<Branch>"    },
-	  {N_("/Cursor/Set selection start"),"<control>Q",edit_selstartcursor,0,
-	   NULL},
-	  { N_("/Cursor/Set selection end"),"<control>W",edit_selendcursor,0,NULL},
-	  { N_("/Cursor/sep1"),   NULL,         NULL,           0, "<Separator>" },
-      { N_("/Cursor/Move to"),   NULL,         NULL,           0, "<Branch>" },
-	  { N_("/Cursor/Move to/Beginning"),"<control>H",cursor_moveto_beginning,0,
-	   NULL},
-	  { N_("/Cursor/Move to/End"),"<control>J",cursor_moveto_end, 0, NULL   },
-	  { N_("/Cursor/Move to/Selection start"),"<control>K",
-       cursor_moveto_selstart,0,NULL},
-	  { N_("/Cursor/Move to/Selection end"),"<control>L",
-       cursor_moveto_selend,0,NULL},
-      { N_("/Cursor/Move"),   NULL,         NULL,           0, "<Branch>" },
-	  { N_("/Cursor/Move/Left"),"H",cursor_move_left,0,NULL},
-	  { N_("/Cursor/Move/Right"),"J",cursor_move_right,0,NULL},
-	  { N_("/Cursor/Move/Left sample"),"K",cursor_move_leftsample,0,NULL},
-	  { N_("/Cursor/Move/Right sample"),"L",cursor_move_rightsample,0,NULL},
-      { N_("/Cursor/Find zero-crossing"),NULL,NULL,0,"<Branch>"},
-	  { N_("/Cursor/Find zero-crossing/Left (all channels)"),"Y",
-       cursor_findzerocrossing_leftall,0,NULL},
-	  { N_("/Cursor/Find zero-crossing/Right (all channels)"),"U",
-       cursor_findzerocrossing_rightall,0,NULL},
-	  { N_("/Cursor/Find zero-crossing/Left (any channel)"),"I",
-       cursor_findzerocrossing_leftany,0,NULL},
-	  { N_("/Cursor/Find zero-crossing/Right (any channel)"),"O",
-       cursor_findzerocrossing_rightany,0,NULL},
-	  { N_("/Cursor/sep2"),   NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Cursor/Position cursor..."),"<control>G",edit_positioncursor,0,
-	   NULL},
-	  { N_("/_Play"),         NULL,         NULL,           0, "<Branch>"    },
-	  { N_("/Play/_Play from cursor"),NULL, edit_play,      0, NULL          },
-	  { N_("/Play/Play _all"),NULL,         edit_playall,   0, NULL          },
-	  { N_("/Play/Play se_lection"),NULL,   edit_playselection,0,NULL        },
-	  { N_("/Play/_Stop"),    NULL,         edit_stop,      0, NULL          },
-	  { N_("/Play/sep1"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Play/_Record..."),  "F12",        edit_record,    0, NULL       },
-	  { N_("/Effec_ts"),      NULL,         NULL,           0, "<Branch>"    },
-	  { N_("/Effects/Fade _in"),NULL,       effects_fadein, 0, NULL          },
-	  { N_("/Effects/Fade o_ut"),NULL,      effects_fadeout,0, NULL          },
-	  { N_("/Effects/_Normalize"),"<control>N",effects_normalize,0, NULL     },
-	  { N_("/Effects/Normali_ze to..."),NULL,effects_normalizeto,0,NULL },
-	  { N_("/Effects/_Volume adjust (fade)..."),NULL,effects_volume,0,NULL   },
-	  { N_("/Effects/sep1"),  NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Effects/Convert sample_rate..."),NULL,effects_samplerate,0,NULL },
-	  { N_("/Effects/Convert sample _format..."),NULL,effects_samplesize,0,
-	    NULL},
-	  { N_("/Effects/B_yte swap"),NULL,      effects_byteswap,0,NULL         },
-	  { N_("/Effects/sep2"),  NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Effects/_Mix to mono"),NULL,effects_mixchannels,0,NULL      },
-	  { N_("/Effects/Add channe_l"),NULL,effects_splitchannel,0,NULL    },
-	  { N_("/Effects/Ma_p channels..."),NULL,effects_mapchannels,0,NULL },
-	  {N_("/Effects/_Combine channels..."),NULL,effects_combinechannels,0,NULL},
-	  { N_("/Effects/Add channels from other file..."),NULL,effects_sandwich,0,NULL},
-	  { N_("/Effects/sep3"),  NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Effects/_Speed adjustment..."),NULL,effects_speed, 0, NULL      },
-	  { N_("/Effects/Pipe through program..."),NULL,effects_pipe,0,NULL      },
-	  { N_("/Effects/sep4"),  NULL,         NULL,           0, "<Separator>" },
-	  { N_("/Effects/Effects dialog..."),"<control>E",effects_dialog,0,NULL  },
-#ifdef SHOW_DEBUG_MENU
-	  { N_("/Debug"),         NULL,         NULL,           0, "<Branch>"    },
-	  /*	  { N_("/Debug/Mark as modified"),NULL, debug_mark,     0, NULL          }, */
-	  { N_("/Debug/Dummy effect"),NULL,     debug_dummy,    0, NULL          },
-	  { N_("/Debug/Dummy effect FP"),NULL,  debug_dummy2,   0, NULL          },
-	  { N_("/Debug/Check opencount"),NULL,  debug_checkoc,  0, NULL          },
-	  { N_("/Debug/Dump chunk info"),NULL,  debug_chunkinfo,0, NULL          },
-#endif
-	  { N_("/_Help"),         NULL,         NULL,           0, "<LastBranch>"},
-	  { N_("/Help/_Documentation"),"F1",    help_readme,    0, NULL          },
-	  { N_("/Help/_About"),   NULL,         help_about,     0, NULL          }
-     };
-
-     GtkItemFactoryEntry menu_items2[] = {
-	  { N_("/File/sep1"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/File/_Close"),   NULL,         file_close,     0, NULL          },
-	  { N_("/File/sep2"),     NULL,         NULL,           0, "<Separator>" },
-	  { N_("/File/_Exit"),    NULL,         file_exit,      0, NULL          }
-     };
-
-     gchar *need_chunk_names[] = {
-	  "/File/Save", "/File/Save as...", 
-	  "/Edit/Insert silence", 
-	  "/Edit/Select all", "/Cursor", "/View", "/Play/Play from cursor",
-	  "/Play/Play all", "/Play/Stop", "/Effects", 
-	  "/Effects/Normalize",
-	  "/Effects/Effects dialog...",
-	  "/Edit/Select none"
-     };
-
-     gchar *need_selection_names[] = {
-	  "/Edit/Cut", "/Edit/Copy", "/Edit/Delete", "/Edit/Crop", 
-	  "/Edit/Silence selection",
-	  "/View/Zoom to selection", "/File/Save selection as...",
-	  "/Play/Play selection" 
-     };
-
-     gchar *need_clipboard_names[] = {
-	  "/Edit/Paste", "/Edit/Paste over", "/Edit/Mix paste", 
-	  "/Edit/Paste to new", "/Edit/Clear clipboard"
-     };
-
-     GtkAccelGroup *accel_group;
-     GtkItemFactory *item_factory;
-     
-     accel_group = gtk_accel_group_new();
-     item_factory = gtk_item_factory_new(GTK_TYPE_MENU_BAR,"<main>",
-					 accel_group);
-     /* Freeing the item factory destroys the menu, so keep it with the window */
-     g_object_set_data_full(G_OBJECT(w),"item-factory",item_factory,
-			    g_object_unref);
-
-#ifdef ENABLE_NLS
-     gtk_item_factory_set_translate_func(item_factory,
-	     translate_menu_path, NULL, NULL);
-#endif
-
-     gtk_item_factory_create_items_ac(item_factory,ARRAY_LENGTH(menu_items1),
-				      menu_items1,w,2);
-     w->recent = NULL;
-     j = inifile_get_guint32("recentFiles",4);
-     if (j > MAINWINDOW_RECENT_MAX) j=4;
-     if (j > 0) {
-	  entry.path = "/File/sep3";
-	  entry.item_type = "<Separator>";
-	  entry.callback = NULL;
-	  gtk_item_factory_create_item(item_factory,&entry,w,2);
-	  item = gtk_item_factory_get_item(item_factory,entry.path);
-     }
-     for (i=1; i<=j; i++) {
-	  entry.item_type = NULL;	  
-	  entry.path = g_strdup_printf("/File/Last%d",i);
-	  entry.callback = (GtkItemFactoryCallback)file_recent;
-	  gtk_item_factory_create_item(item_factory,&entry,w,2);
-	  item = gtk_item_factory_get_item(item_factory,entry.path);
-	  w->recent = g_list_append(w->recent, item);
-	  gtk_widget_set_sensitive(item,FALSE);
-	  g_free(entry.path);
-     }
-     gtk_item_factory_create_items_ac(item_factory,ARRAY_LENGTH(menu_items2),
-				      menu_items2,w,2);
-     gtk_window_add_accel_group(GTK_WINDOW(w),accel_group);
-     g_object_unref(accel_group);
-
-     for (i=0; i<ARRAY_LENGTH(need_chunk_names); i++)
-	  w->need_chunk_items = 
-	       g_list_append(w->need_chunk_items,xgtk_item_factory_get_item(
-				  item_factory,need_chunk_names[i]));
-
-     for (i=0; i<ARRAY_LENGTH(need_selection_names); i++)
-	  w->need_selection_items = 
-	       g_list_append(w->need_selection_items,
-			     xgtk_item_factory_get_item(
-				 item_factory,need_selection_names[i]));
-
-     for (i=0; i<ARRAY_LENGTH(need_clipboard_names); i++)
-	  w->need_clipboard_items = 
-	       g_list_append(w->need_clipboard_items,
-			     xgtk_item_factory_get_item(
-				  item_factory,need_clipboard_names[i]));
-     
-     w->need_undo_items = 
-	  g_list_append(w->need_undo_items,gtk_item_factory_get_item
-			(item_factory,"/Edit/Undo") );
-     w->need_redo_items = 
-	  g_list_append(w->need_redo_items,
-			xgtk_item_factory_get_item(item_factory,"/Edit/Redo"));
-
-     update_file_recent(w);
-
-     item = gtk_item_factory_get_item(item_factory,"/View/Zoom in");
-     w->zoom_items = g_list_append(w->zoom_items,item);
-     item = gtk_item_factory_get_item(item_factory,"/View/Zoom out");
-     w->zoom_items = g_list_append(w->zoom_items,item);     
-
-     item = gtk_item_factory_get_item(item_factory,"/View/Time scale");
-     gtk_check_menu_item_set_active(
-	  GTK_CHECK_MENU_ITEM(item),
-	  inifile_get_gboolean(INI_SETTING_TIMESCALE,
-			       INI_SETTING_TIMESCALE_DEFAULT));
-
-     item = gtk_item_factory_get_item(item_factory,"/View/Horizontal zoom");
-     gtk_check_menu_item_set_active
-	  (GTK_CHECK_MENU_ITEM(item),
-	   inifile_get_gboolean(INI_SETTING_HZOOM,INI_SETTING_HZOOM_DEFAULT));
-
-     item = gtk_item_factory_get_item(item_factory,"/View/Vertical zoom");
-     gtk_check_menu_item_set_active
-	  (GTK_CHECK_MENU_ITEM(item),
-	   inifile_get_gboolean(INI_SETTING_VZOOM,INI_SETTING_VZOOM_DEFAULT));
-
-     item = gtk_item_factory_get_item(item_factory,"/View/Speed slider");
-     gtk_check_menu_item_set_active
-	  (GTK_CHECK_MENU_ITEM(item),
-	   inifile_get_gboolean(INI_SETTING_SPEED,INI_SETTING_SPEED_DEFAULT));
-							  
-     item = gtk_item_factory_get_item(item_factory,"/View/Slider labels");
-     gtk_check_menu_item_set_active
-	  (GTK_CHECK_MENU_ITEM(item),
-	   inifile_get_gboolean(INI_SETTING_SLABELS,INI_SETTING_SLABELS_DEFAULT));
-
-     item = gtk_item_factory_get_item(item_factory,"/View/Buffer position");
-     gtk_check_menu_item_set_active
-	  (GTK_CHECK_MENU_ITEM(item),
-	   inifile_get_gboolean(INI_SETTING_BUFPOS,INI_SETTING_BUFPOS_DEFAULT));
-
-     item = gtk_item_factory_get_item(item_factory,"/Play/Record...");
-     gtk_widget_set_sensitive(item,input_supported());
-
-     item = gtk_item_factory_get_item(item_factory,"/Edit/Delete");
-     gtk_widget_add_accelerator(item, "activate", accel_group, GDK_Delete, 0, 0);
-
-     return gtk_item_factory_get_widget(item_factory,"<main>");
-}
-
-static void loopmode_toggle(GtkToggleButton *button, gboolean *user_data)
-{
-     *user_data = gtk_toggle_button_get_active(button);
-     inifile_set_gboolean("loopMode", *user_data);
-}
-
-static void followmode_toggle(GtkToggleButton *button, gboolean *user_data)
+static void loopmode_toggle(GSimpleAction *action, GVariant *value,
+			    gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     w->followmode = gtk_toggle_button_get_active(button);
+     g_simple_action_set_state(action,value);
+     w->loopmode = g_variant_get_boolean(value);
+     inifile_set_gboolean("loopMode", w->loopmode);
+}
+
+static void followmode_toggle(GSimpleAction *action, GVariant *value,
+			      gpointer user_data)
+{
+     Mainwindow *w = MAINWINDOW(user_data);
+     g_simple_action_set_state(action,value);
+     w->followmode = g_variant_get_boolean(value);
      if (w->doc != NULL)
 	  document_set_followmode(w->doc, w->followmode);
      inifile_set_gboolean("followMode", w->followmode);
 }
 
-static void bouncemode_toggle(GtkToggleButton *button, gboolean *user_data)
+static void bouncemode_toggle(GSimpleAction *action, GVariant *value,
+			      gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     w->bouncemode = gtk_toggle_button_get_active(button);
-     inifile_set_gboolean("bounceMode", gtk_toggle_button_get_active(button));
+     g_simple_action_set_state(action,value);
+     w->bouncemode = g_variant_get_boolean(value);
+     inifile_set_gboolean("bounceMode", w->bouncemode);
+}
+
+/* What a command needs to be enabled. All except the clipboard also imply that
+ * a file is loaded. */
+enum {
+     NEED_FILE = 1, NEED_SELECTION = 2, NEED_CLIPBOARD = 4, NEED_UNDO = 8,
+     NEED_REDO = 16, NEED_ZOOM = 32
+};
+
+static const Command commands[] = {
+     { N_("/_File") },
+     { N_("/File/_Open..."), "<control>O", 0, { "open", file_open } },
+     { N_("/File/_Save"), "<control>S", NEED_FILE, { "save", file_save } },
+     { N_("/File/Save _as..."), NULL, NEED_FILE, { "save-as", file_saveas } },
+     { N_("/File/Save selection as..."), "<control>U", NEED_SELECTION,
+       { "save-selection", file_saveselection } },
+     { N_("/File/sep1") },
+     { N_("/File/_Close"), NULL, 0, { "close", file_close } },
+     { N_("/File/sep2") },
+     { N_("/File/_Exit"), NULL, 0, { "exit", file_exit } },
+     { N_("/_Edit") },
+     { N_("/Edit/_Undo"), "<control>Z", NEED_UNDO, { "undo", edit_undo } },
+     { N_("/Edit/_Redo"), "<shift><control>Z", NEED_REDO,
+       { "redo", edit_redo } },
+     { N_("/Edit/sep1") },
+     { N_("/Edit/Cu_t"), "<control>X", NEED_SELECTION, { "cut", edit_cut } },
+     { N_("/Edit/_Copy"), "<control>C", NEED_SELECTION,
+       { "copy", edit_copy } },
+     { N_("/Edit/_Paste"), "<control>V", NEED_CLIPBOARD,
+       { "paste", edit_paste } },
+     { N_("/Edit/Paste _over"), NULL, NEED_CLIPBOARD,
+       { "paste-over", edit_pasteover } },
+     { N_("/Edit/_Mix paste"), NULL, NEED_CLIPBOARD,
+       { "mix-paste", edit_mixpaste } },
+     { N_("/Edit/Insert _silence"), NULL, NEED_FILE,
+       { "insert-silence", edit_insertsilence } },
+     { N_("/Edit/Paste to _new"), NULL, NEED_CLIPBOARD,
+       { "paste-to-new", edit_pastetonew } },
+     { N_("/Edit/Cr_op"), NULL, NEED_SELECTION, { "crop", edit_crop } },
+     { N_("/Edit/_Delete"), "<control>D Delete", NEED_SELECTION,
+       { "delete", edit_delete } },
+     { N_("/Edit/Silence selection"), NULL, NEED_SELECTION,
+       { "silence-selection", edit_silence } },
+     { N_("/Edit/sep2") },
+     { N_("/Edit/Select _all"), "<control>A", NEED_FILE,
+       { "select-all", edit_selectall } },
+     { N_("/Edit/Select none"), NULL, NEED_FILE,
+       { "select-none", edit_selectnone } },
+     { N_("/Edit/sep3") },
+     { N_("/Edit/Clear clipboard"), NULL, NEED_CLIPBOARD,
+       { "clear-clipboard", edit_clearclipboard } },
+     { N_("/Edit/sep4") },
+     { N_("/Edit/Preferences"), "<control>P", 0,
+       { "preferences", edit_preferences } },
+     { N_("/_View") },
+     { N_("/View/Zoom _in"), NULL, NEED_ZOOM, { "zoom-in", view_zoomin } },
+     { N_("/View/Zoom _out"), NULL, NEED_ZOOM, { "zoom-out", view_zoomout } },
+     { N_("/View/Zoom to _selection"), NULL, NEED_SELECTION,
+       { "zoom-to-selection", view_zoomtoselection } },
+     { N_("/View/sep1") },
+     { N_("/View/Zoom _all"), NULL, NEED_FILE, { "zoom-all", view_zoomall } },
+     { N_("/View/sep2") },
+     { N_("/View/_Time scale"), NULL, NEED_FILE,
+       { "time-scale", NULL, NULL, "false", view_timescale } },
+     { N_("/View/_Horizontal zoom"), NULL, NEED_FILE,
+       { "horizontal-zoom", NULL, NULL, "false", view_horizoom } },
+     { N_("/View/_Vertical zoom"), NULL, NEED_FILE,
+       { "vertical-zoom", NULL, NULL, "false", view_vertzoom } },
+     { N_("/View/Sp_eed slider"), NULL, NEED_FILE,
+       { "speed-slider", NULL, NULL, "false", view_speed } },
+     { N_("/View/Slider labels"), NULL, NEED_FILE,
+       { "slider-labels", NULL, NULL, "false", view_sliderlabels } },
+     { N_("/View/Buffer position"), NULL, NEED_FILE,
+       { "buffer-position", NULL, NULL, "false", view_bufpos } },
+     { N_("/_Cursor") },
+     { N_("/Cursor/Set selection start"), "<control>Q", NEED_FILE,
+       { "set-selection-start", edit_selstartcursor } },
+     { N_("/Cursor/Set selection end"), "<control>W", NEED_FILE,
+       { "set-selection-end", edit_selendcursor } },
+     { N_("/Cursor/sep1") },
+     { N_("/Cursor/Move to") },
+     { N_("/Cursor/Move to/Beginning"), "<control>H", NEED_FILE,
+       { "move-to-beginning", cursor_moveto_beginning } },
+     { N_("/Cursor/Move to/End"), "<control>J", NEED_FILE,
+       { "move-to-end", cursor_moveto_end } },
+     { N_("/Cursor/Move to/Selection start"), "<control>K", NEED_FILE,
+       { "move-to-selection-start", cursor_moveto_selstart } },
+     { N_("/Cursor/Move to/Selection end"), "<control>L", NEED_FILE,
+       { "move-to-selection-end", cursor_moveto_selend } },
+     { N_("/Cursor/Move") },
+     { N_("/Cursor/Move/Left"), "H", NEED_FILE,
+       { "move-left", cursor_move_left } },
+     { N_("/Cursor/Move/Right"), "J", NEED_FILE,
+       { "move-right", cursor_move_right } },
+     { N_("/Cursor/Move/Left sample"), "K", NEED_FILE,
+       { "move-left-sample", cursor_move_leftsample } },
+     { N_("/Cursor/Move/Right sample"), "L", NEED_FILE,
+       { "move-right-sample", cursor_move_rightsample } },
+     { N_("/Cursor/Find zero-crossing") },
+     { N_("/Cursor/Find zero-crossing/Left (all channels)"), "Y", NEED_FILE,
+       { "zero-crossing-left-all", cursor_findzerocrossing_leftall } },
+     { N_("/Cursor/Find zero-crossing/Right (all channels)"), "U", NEED_FILE,
+       { "zero-crossing-right-all", cursor_findzerocrossing_rightall } },
+     { N_("/Cursor/Find zero-crossing/Left (any channel)"), "I", NEED_FILE,
+       { "zero-crossing-left-any", cursor_findzerocrossing_leftany } },
+     { N_("/Cursor/Find zero-crossing/Right (any channel)"), "O", NEED_FILE,
+       { "zero-crossing-right-any", cursor_findzerocrossing_rightany } },
+     { N_("/Cursor/sep2") },
+     { N_("/Cursor/Position cursor..."), "<control>G", NEED_FILE,
+       { "position-cursor", edit_positioncursor } },
+     { N_("/_Play") },
+     { N_("/Play/_Play from cursor"), NULL, NEED_FILE, { "play", edit_play } },
+     { N_("/Play/Play _all"), NULL, NEED_FILE, { "play-all", edit_playall } },
+     { N_("/Play/Play se_lection"), NULL, NEED_SELECTION,
+       { "play-selection", edit_playselection } },
+     { N_("/Play/_Stop"), NULL, NEED_FILE, { "stop", edit_stop } },
+     { N_("/Play/sep1") },
+     { N_("/Play/_Record..."), "F12", 0, { "record", edit_record } },
+     { N_("/Effec_ts") },
+     { N_("/Effects/Fade _in"), NULL, NEED_FILE,
+       { "fade-in", effects_fadein } },
+     { N_("/Effects/Fade o_ut"), NULL, NEED_FILE,
+       { "fade-out", effects_fadeout } },
+     { N_("/Effects/_Normalize"), "<control>N", NEED_FILE,
+       { "normalize", effects_normalize } },
+     { N_("/Effects/Normali_ze to..."), NULL, NEED_FILE,
+       { "normalize-to", effects_normalizeto } },
+     { N_("/Effects/_Volume adjust (fade)..."), NULL, NEED_FILE,
+       { "volume", effects_volume } },
+     { N_("/Effects/sep1") },
+     { N_("/Effects/Convert sample_rate..."), NULL, NEED_FILE,
+       { "convert-samplerate", effects_samplerate } },
+     { N_("/Effects/Convert sample _format..."), NULL, NEED_FILE,
+       { "convert-sample-format", effects_samplesize } },
+     { N_("/Effects/B_yte swap"), NULL, NEED_FILE,
+       { "byte-swap", effects_byteswap } },
+     { N_("/Effects/sep2") },
+     { N_("/Effects/_Mix to mono"), NULL, NEED_FILE,
+       { "mix-to-mono", effects_mixchannels } },
+     { N_("/Effects/Add channe_l"), NULL, NEED_FILE,
+       { "add-channel", effects_splitchannel } },
+     { N_("/Effects/Ma_p channels..."), NULL, NEED_FILE,
+       { "map-channels", effects_mapchannels } },
+     { N_("/Effects/_Combine channels..."), NULL, NEED_FILE,
+       { "combine-channels", effects_combinechannels } },
+     { N_("/Effects/Add channels from other file..."), NULL, NEED_FILE,
+       { "add-channels-from-file", effects_sandwich } },
+     { N_("/Effects/sep3") },
+     { N_("/Effects/_Speed adjustment..."), NULL, NEED_FILE,
+       { "speed", effects_speed } },
+     { N_("/Effects/Pipe through program..."), NULL, NEED_FILE,
+       { "pipe", effects_pipe } },
+     { N_("/Effects/sep4") },
+     { N_("/Effects/Effects dialog..."), "<control>E", NEED_FILE,
+       { "effects", effects_dialog } },
+#ifdef SHOW_DEBUG_MENU
+     { N_("/Debug") },
+     { N_("/Debug/Dummy effect"), NULL, 0, { "debug-dummy", debug_dummy } },
+     { N_("/Debug/Dummy effect FP"), NULL, 0,
+       { "debug-dummy-fp", debug_dummy2 } },
+     { N_("/Debug/Check opencount"), NULL, 0,
+       { "debug-check-opencount", debug_checkoc } },
+     { N_("/Debug/Dump chunk info"), NULL, 0,
+       { "debug-chunk-info", debug_chunkinfo } },
+#endif
+     { N_("/_Help") },
+     { N_("/Help/_Documentation"), "F1", 0, { "documentation", help_readme } },
+     { N_("/Help/_About"), NULL, 0, { "about", help_about } },
+     /* Not in the menu, or added to it by create_menu */
+     { NULL, NULL, 0, { "open-recent", file_recent, "i" } },
+     /* The toolbar button plays everything if nothing is selected */
+     { NULL, NULL, NEED_FILE,
+       { "play-selection-or-all", edit_playselection } },
+     { NULL, NULL, 0, { "loop", NULL, NULL, "false", loopmode_toggle } },
+     { NULL, NULL, 0, { "follow", NULL, NULL, "false", followmode_toggle } },
+     { NULL, NULL, 0,
+       { "auto-return", NULL, NULL, "false", bouncemode_toggle } },
+     { NULL, NULL, 0, { "mixer", mixer_launch } }
+};
+
+/* Enables what can be used with the current document and clipboard */
+static void update_actions(Mainwindow *w)
+{
+     Document *d = w->doc;
+     guint available = 0;
+     GtkAllocation al;
+
+     if (clipboard != NULL) available |= NEED_CLIPBOARD;
+     if (d != NULL) {
+	  available |= NEED_FILE;
+	  if (d->selstart != d->selend) available |= NEED_SELECTION;
+	  if (document_can_undo(d)) available |= NEED_UNDO;
+	  if (document_can_redo(d)) available |= NEED_REDO;
+	  gtk_widget_get_allocation(GTK_WIDGET(w->view),&al);
+	  if (d->viewend-d->viewstart < d->chunk->length ||
+	      d->chunk->length > al.width)
+	       available |= NEED_ZOOM;
+     }
+     commands_set_enabled(G_ACTION_MAP(w->actions),commands,
+			  ARRAY_LENGTH(commands),available);
+
+     gtk_widget_set_sensitive(w->hzoom_slider,d != NULL);
+     gtk_widget_set_sensitive(w->vzoom_slider,d != NULL);
+     gtk_widget_set_sensitive(w->speed_slider,d != NULL &&
+			      inifile_get_gboolean("varispeed",TRUE));
+}
+
+static void set_action_state(Mainwindow *w, const gchar *name, gboolean state)
+{
+     GAction *a = g_action_map_lookup_action(G_ACTION_MAP(w->actions),name);
+     g_simple_action_set_state(G_SIMPLE_ACTION(a),
+			       g_variant_new_boolean(state));
+}
+
+static void create_actions(Mainwindow *w)
+{
+     GAction *a;
+
+     w->actions = g_simple_action_group_new();
+     /* The widgets don't keep the actions, so keep them with the window */
+     g_object_set_data_full(G_OBJECT(w),"actions",w->actions,g_object_unref);
+     commands_add_actions(G_ACTION_MAP(w->actions),commands,
+			  ARRAY_LENGTH(commands),w);
+
+     set_action_state(w,"time-scale",
+		      inifile_get_gboolean(INI_SETTING_TIMESCALE,
+					   INI_SETTING_TIMESCALE_DEFAULT));
+     set_action_state(w,"horizontal-zoom",
+		      inifile_get_gboolean(INI_SETTING_HZOOM,
+					   INI_SETTING_HZOOM_DEFAULT));
+     set_action_state(w,"vertical-zoom",
+		      inifile_get_gboolean(INI_SETTING_VZOOM,
+					   INI_SETTING_VZOOM_DEFAULT));
+     set_action_state(w,"speed-slider",
+		      inifile_get_gboolean(INI_SETTING_SPEED,
+					   INI_SETTING_SPEED_DEFAULT));
+     set_action_state(w,"slider-labels",
+		      inifile_get_gboolean(INI_SETTING_SLABELS,
+					   INI_SETTING_SLABELS_DEFAULT));
+     set_action_state(w,"buffer-position",
+		      inifile_get_gboolean(INI_SETTING_BUFPOS,
+					   INI_SETTING_BUFPOS_DEFAULT));
+     w->loopmode = inifile_get_gboolean("loopMode",FALSE);
+     set_action_state(w,"loop",w->loopmode);
+     w->followmode = inifile_get_gboolean("followMode",FALSE);
+     set_action_state(w,"follow",w->followmode);
+     w->bouncemode = inifile_get_gboolean("bounceMode",FALSE);
+     set_action_state(w,"auto-return",w->bouncemode);
+
+     a = g_action_map_lookup_action(G_ACTION_MAP(w->actions),"record");
+     g_simple_action_set_enabled(G_SIMPLE_ACTION(a),input_supported());
+}
+
+static GtkWidget *create_menu(Mainwindow *w)
+{
+     GtkWidget *bar = gtk_menu_bar_new();
+     GtkAccelGroup *ag = gtk_accel_group_new();
+     GMenu *menu = commands_menu_new(commands,ARRAY_LENGTH(commands));
+     GMenuModel *file;
+
+     /* The recent files are the second section of the file menu */
+     update_recent_menu();
+     file = g_menu_model_get_item_link(G_MENU_MODEL(menu),0,
+				       G_MENU_LINK_SUBMENU);
+     g_menu_insert_section(G_MENU(file),1,NULL,G_MENU_MODEL(recent_menu));
+     g_object_unref(file);
+
+     gtk2_menu_shell_bind_model(GTK_MENU_SHELL(bar),G_MENU_MODEL(menu),
+				G_ACTION_GROUP(w->actions),ag);
+     g_object_unref(menu);
+     gtk_window_add_accel_group(GTK_WINDOW(w),ag);
+     g_object_unref(ag);
+     return bar;
 }
 
 static GdkPixbuf *load_xpm(char **xpm)
@@ -2205,114 +2273,89 @@ static GdkPixbuf *load_xpm(char **xpm)
      G_GNUC_END_IGNORE_DEPRECATIONS
 }
 
-static GtkWidget *append_button(GtkWidget *toolbar, gboolean toggle, 
-				char **xpm, const gchar *tooltip, 
-				GCallback func, gpointer user_data)
+static void append_button(GtkWidget *toolbar, gboolean toggle,
+			  char **xpm, const gchar *tooltip,
+			  Mainwindow *w, const gchar *action)
 {
      GdkPixbuf *p = load_xpm(xpm);
-     GtkWidget *w = gtk_image_new_from_pixbuf(p);
+     GtkWidget *b = gtk_image_new_from_pixbuf(p);
      g_object_unref(p);
-     return gtk_toolbar_append_element(
+     b = gtk_toolbar_append_element(
 	  GTK_TOOLBAR(toolbar),
 	  toggle ? GTK_TOOLBAR_CHILD_TOGGLEBUTTON : GTK_TOOLBAR_CHILD_BUTTON,
-	  NULL,NULL,tooltip,"X",w,func,user_data);
+	  NULL,NULL,tooltip,"X",b,NULL,NULL);
+     gtk2_widget_set_action(b,G_ACTION_GROUP(w->actions),action,NULL);
 }
 
 static GtkWidget *create_toolbar(Mainwindow *w)
 {
-     GtkWidget *t,*r;
+     GtkWidget *t;
      t = gtk_toolbar_new();
      append_button(t,FALSE,button_open_xpm,
 		   _("Load a file from disk"),
-		   G_CALLBACK(file_open),w);
-     r = append_button(t,FALSE,button_save_xpm,
-		       _("Save the current file to disk"),
-		       G_CALLBACK(file_save),w);
-     w->need_chunk_items = g_list_append(w->need_chunk_items,r);
+		   w,"open");
+     append_button(t,FALSE,button_save_xpm,
+		   _("Save the current file to disk"),
+		   w,"save");
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     r = append_button(t,FALSE,button_undo_xpm,
-		       _("Undo the last change"),
-		       G_CALLBACK(edit_undo),w);
-     w->need_undo_items = g_list_append(w->need_undo_items, r);
-     r = append_button(t,FALSE,button_redo_xpm,
-		       _("Redo the last undo operation"),
-		       G_CALLBACK(edit_redo),w);
-     w->need_redo_items = g_list_append(w->need_redo_items, r);
+     append_button(t,FALSE,button_undo_xpm,
+		   _("Undo the last change"),
+		   w,"undo");
+     append_button(t,FALSE,button_redo_xpm,
+		   _("Redo the last undo operation"),
+		   w,"redo");
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     r = append_button(t,FALSE,button_cut_xpm,
-		       _("Cut out the current selection"),
-		       G_CALLBACK(edit_cut),w);
-     w->need_selection_items = g_list_append(w->need_selection_items, r);
-     r = append_button(t,FALSE,button_copy_xpm,
-		       _("Copy the current selection"),
-		       G_CALLBACK(edit_copy),w);
-     w->need_selection_items = g_list_append(w->need_selection_items, r);
-     r = append_button(t,FALSE,button_paste_xpm,
-		       _("Paste at cursor position"),
-		       G_CALLBACK(edit_paste),w);
-     w->need_clipboard_items = g_list_append(w->need_clipboard_items, r);
-     r = append_button(t,FALSE,button_pasteover_xpm,
-		       _("Paste, overwriting the data after the cursor position"),
-		       G_CALLBACK(edit_pasteover),w);
-     w->need_clipboard_items = g_list_append(w->need_clipboard_items, r);
-     gtk_widget_set_sensitive(r,FALSE);
-     r = append_button(t,FALSE,button_delete_xpm,
-		       _("Delete the selection"),
-		       G_CALLBACK(edit_delete),w);
-     w->need_selection_items = g_list_append(w->need_selection_items, r);
+     append_button(t,FALSE,button_cut_xpm,
+		   _("Cut out the current selection"),
+		   w,"cut");
+     append_button(t,FALSE,button_copy_xpm,
+		   _("Copy the current selection"),
+		   w,"copy");
+     append_button(t,FALSE,button_paste_xpm,
+		   _("Paste at cursor position"),
+		   w,"paste");
+     append_button(t,FALSE,button_pasteover_xpm,
+		   _("Paste, overwriting the data after the cursor position"),
+		   w,"paste-over");
+     append_button(t,FALSE,button_delete_xpm,
+		   _("Delete the selection"),
+		   w,"delete");
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     r = append_button(t,FALSE,button_cursorstart_xpm,
-		       _("Set selection start to cursor position"),
-		       G_CALLBACK(edit_selstartcursor),w);
-     w->need_chunk_items = g_list_append(w->need_chunk_items, r);
-     r = append_button(t,FALSE,button_cursorend_xpm,
-		       _("Set selection end to cursor position"),
-		       G_CALLBACK(edit_selendcursor),w);
-     w->need_chunk_items = g_list_append(w->need_chunk_items, r);
+     append_button(t,FALSE,button_cursorstart_xpm,
+		   _("Set selection start to cursor position"),
+		   w,"set-selection-start");
+     append_button(t,FALSE,button_cursorend_xpm,
+		   _("Set selection end to cursor position"),
+		   w,"set-selection-end");
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     r = append_button(t,FALSE,button_play_xpm,
-		       _("Play from cursor position"),
-		       G_CALLBACK(edit_play),w);
-     w->need_chunk_items = g_list_append(w->need_chunk_items, r);
-     r = append_button(t,FALSE,button_playselection_xpm,
-		       _("Play selected area"),
-		       G_CALLBACK(edit_playselection),w);
-     w->need_chunk_items = g_list_append(w->need_chunk_items,r);
-     r = append_button(t,FALSE,button_stop_xpm,
-		       _("Stop playing"),
-		       G_CALLBACK(edit_stop),w);
-     w->need_chunk_items = g_list_append(w->need_chunk_items, r);
+     append_button(t,FALSE,button_play_xpm,
+		   _("Play from cursor position"),
+		   w,"play");
+     append_button(t,FALSE,button_playselection_xpm,
+		   _("Play selected area"),
+		   w,"play-selection-or-all");
+     append_button(t,FALSE,button_stop_xpm,
+		   _("Stop playing"),
+		   w,"stop");
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     r = append_button(t,TRUE,button_loop_xpm,
-		       _("Loop mode (play over and over)"),
-		       G_CALLBACK(loopmode_toggle),&(w->loopmode));
-     if ( inifile_get_gboolean("loopMode",FALSE) ) 
-	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
-     r = append_button(t,TRUE,button_follow_xpm,
-		       _("Keep view and playback together"),
-		       G_CALLBACK(followmode_toggle),w);
-     if ( inifile_get_gboolean("followMode",FALSE) ) {
-	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
-	  w->followmode = TRUE;
-     } else
-	  w->followmode = FALSE;
-     r = append_button(t,TRUE,button_bounce_xpm,
-		       _("Auto return to playback start"),
-		       G_CALLBACK(bouncemode_toggle),w);
-     if ( inifile_get_gboolean("bounceMode",FALSE) ) {
-	  gtk_toggle_button_set_active( GTK_TOGGLE_BUTTON(r), TRUE);
-	  w->bouncemode = TRUE;
-     }
+     append_button(t,TRUE,button_loop_xpm,
+		   _("Loop mode (play over and over)"),
+		   w,"loop");
+     append_button(t,TRUE,button_follow_xpm,
+		   _("Keep view and playback together"),
+		   w,"follow");
+     append_button(t,TRUE,button_bounce_xpm,
+		   _("Auto return to playback start"),
+		   w,"auto-return");
      
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
-     r = append_button(t,FALSE,button_record_xpm,
-		       _("Record"),
-		       G_CALLBACK(edit_record),w);
-     gtk_widget_set_sensitive(r,input_supported());
+     append_button(t,FALSE,button_record_xpm,
+		   _("Record"),
+		   w,"record");
      gtk_toolbar_append_space(GTK_TOOLBAR(t));
      append_button(t,FALSE,button_mixer_xpm,
 		   _("Launch mixer"),
-		   G_CALLBACK(launch_mixer),w);
+		   w,"mixer");
      return t;
 }
 
@@ -2333,27 +2376,24 @@ static void mainwindow_view_changed(Document *d, gpointer user_data)
 	       /* We are zoomed in as far as the slider allows, or longer, so 
 		* set it to max */
 	       w->zoom_pos = 1.0;
-	       set_sensitive(w->zoom_items,TRUE);
 	  } else {
 	       /* We're viewing the whole chunk and can't zoom in or out */
 	       w->zoom_pos = 0.0;
 	       zoom_page = 1.2;
-	       set_sensitive(w->zoom_items,FALSE);
 	  }
-     } else {
+     } else
 	  w->zoom_pos = log(current_samp/max_samp)/log(min_samp/max_samp);
-	  set_sensitive(w->zoom_items,TRUE);
-     }
      gtk_adjustment_set_page_size(w->zoom_adj,zoom_page);
      gtk_adjustment_set_value(w->zoom_adj,w->zoom_pos);
      update_desc(w);
+     update_actions(w);
 }
 
 static void mainwindow_selection_changed(Document *d, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      update_desc ( w );
-     set_sensitive(w->need_selection_items, (d->selstart != d->selend));
+     update_actions(w);
 }
 
 static void mainwindow_cursor_changed(Document *d, gboolean rolling, 
@@ -2369,9 +2409,6 @@ static void mainwindow_state_changed(Document *d, gpointer user_data)
      Mainwindow *w = MAINWINDOW(user_data);
      fix_title(w);
      update_desc(w);     
-     set_sensitive(w->need_undo_items,document_can_undo(d));
-     set_sensitive(w->need_redo_items,document_can_redo(d));
-     set_sensitive(w->need_selection_items,(d->selstart != d->selend));
      mainwindow_view_changed(d,user_data);
 }
 
@@ -2505,6 +2542,7 @@ static void mainwindow_init(Mainwindow *obj)
 		    geometry_stack_from_inifile("windowGeometry");
 	  window_geometry_stack_inited = TRUE;
 	  load_recent();
+	  recent_menu = g_menu_new();
      }
 
      /* Ställ in datastrukturen */
@@ -2539,8 +2577,6 @@ static void mainwindow_init(Mainwindow *obj)
      g_signal_connect(obj->statusbar,"progress_begin",G_CALLBACK(procstart),
 		      obj);
      g_signal_connect(obj->statusbar,"progress_end",G_CALLBACK(procend),obj);
-     obj->loopmode = inifile_get_gboolean("loopMode",FALSE);
-     obj->bouncemode = FALSE; /* Set to true by create_toolbar */
      obj->sensitive = TRUE;
      obj->vzoom_icon = obj->vzoom_slider = NULL;
      obj->hzoom_icon = obj->hzoom_slider = NULL;
@@ -2554,11 +2590,6 @@ static void mainwindow_init(Mainwindow *obj)
      gtk_widget_size_request(GTK_WIDGET(obj->vzoom_label),&req);
      gtk_widget_set_usize(GTK_WIDGET(obj->vzoom_label),req.width,req.height);
 
-     obj->need_chunk_items = NULL;
-     obj->need_selection_items = NULL;
-     obj->need_clipboard_items = NULL;
-     obj->need_undo_items = NULL;
-     obj->zoom_items = NULL;
      
      fix_title ( obj );
      icon = load_xpm(icon_xpm);
@@ -2568,6 +2599,7 @@ static void mainwindow_init(Mainwindow *obj)
      /* Bygg upp komponenterna */
      a = gtk_vbox_new( FALSE, 0 );
      gtk_container_add(GTK_CONTAINER(obj),a);
+     create_actions( obj );
      b = create_menu( obj );
      obj->menubar = b;
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
@@ -2608,7 +2640,6 @@ static void mainwindow_init(Mainwindow *obj)
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      gtk_table_attach(GTK_TABLE(b),c,2,3,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
-     obj->need_chunk_items = g_list_append(obj->need_chunk_items,c);
      obj->hzoom_slider = c;
 
      c = gtk_vscale_new ( obj->vertical_zoom_adj );
@@ -2616,7 +2647,6 @@ static void mainwindow_init(Mainwindow *obj)
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
      gtk_table_attach(GTK_TABLE(b),c,1,2,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
-     obj->need_chunk_items = g_list_append(obj->need_chunk_items,c);
      obj->vzoom_slider = c;
 
      c = gtk_vscale_new ( obj->speed_adj );
@@ -2626,7 +2656,6 @@ static void mainwindow_init(Mainwindow *obj)
      /* gtk_range_set_update_policy(GTK_RANGE(c),GTK_UPDATE_DELAYED); */
      gtk_range_set_inverted(GTK_RANGE(c),TRUE);
      gtk_table_attach(GTK_TABLE(b),c,3,4,1,2,0,GTK_EXPAND|GTK_FILL,0,0);
-     obj->need_chunk_items = g_list_append(obj->need_chunk_items,c);
      obj->speed_slider = c;
 
      c = gtk_hscrollbar_new ( obj->view_adj );
@@ -2671,11 +2700,7 @@ static void mainwindow_init(Mainwindow *obj)
 
      gtk_window_set_policy(GTK_WINDOW(obj),FALSE,TRUE,FALSE);
      
-     set_sensitive(obj->need_chunk_items, FALSE);
-     set_sensitive(obj->need_selection_items, FALSE);
-     set_sensitive(obj->need_clipboard_items, clipboard != NULL);
-     set_sensitive(obj->need_undo_items, FALSE);
-     set_sensitive(obj->need_redo_items, FALSE);
+     update_actions(obj);
 
      if (!geometry_stack_pop(&window_geometry_stack,NULL,GTK_WINDOW(obj)))
 	  gtk_window_set_default_size(GTK_WINDOW(obj),540,230);

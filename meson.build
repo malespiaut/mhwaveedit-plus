@@ -46,7 +46,9 @@ conf.set('HAVE_SYS_LADSPA_H', cc.has_header('ladspa.h'))
 alsa_dep = dependency('alsa', required: get_option('alsa'))
 jack_dep = dependency('jack', version: '>= 0.98.0', required: get_option('jack'))
 pulse_dep = dependency('libpulse', version: '>= 0.9.10', required: get_option('pulse'))
+gio_dep = dependency('gio-2.0', version: '>= 2.66')
 deps = core_deps + [
+  gio_dep,
   dependency('gtk+-2.0', version: '>= 2.24'),
   alsa_dep, jack_dep, pulse_dep,
 ]
