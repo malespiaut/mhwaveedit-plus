@@ -34,6 +34,15 @@ extern int stub_answer;
 /* Set to TRUE to act as if the user cancels everything with a progress bar */
 extern gboolean stub_cancel;
 
+/* The user cancels at this time (see g_get_monotonic_time), unless it is 0 */
+extern gint64 stub_cancel_time;
+
+/* What the user chooses in the dialog for MP3 settings */
+extern char *stub_mp3_settings;
+
+/* What external programs have written to standard error */
+extern char stub_program_errors[1024];
+
 /* A sound driver that takes this number of bytes. The rest isn't played. */
 extern guint stub_output_space;
 

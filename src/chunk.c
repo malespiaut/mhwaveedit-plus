@@ -36,6 +36,7 @@
 #include "ringbuf.h"
 #include "tempfile.h"
 #include "rateconv.h"
+#include "pipe.h"
 #include "gettext.h"
 
 
@@ -141,7 +142,8 @@ static gboolean chunk_convert_samplerate_proc(void *in, guint sample_size,
 {
      guint i=0;
      gchar *p = (gchar *)in;
-     gint j,k;
+     gint j=0,k;
+     gint64 idle_since=0,us;
      guint bufsize = MAX(4096,informat->samplebytes);
      g_autofree gchar *buf = g_malloc(bufsize);
      if (conv == NULL) 
@@ -167,9 +169,17 @@ static gboolean chunk_convert_samplerate_proc(void *in, guint sample_size,
 	       return FALSE;
 	  if (k>0 && out_func(id,buf,k)) return TRUE;
 	  /* There can be a lot of output for each block of input, and SoX can
-	   * need a long time after the last one */
-	  if ((k>0 || sample_size == 0) && status_bar_progress(conv_bar,0))
+	   * need a long time for a block or after the last one */
+	  if ((k>0 || j == 0) && status_bar_progress(conv_bar,0))
 	       return TRUE;
+	  /* Wait for SoX. It's faster not to sleep between the blocks, so start
+	   * after 1 ms without any data, and then sleep longer and longer. */
+	  if (k > 0 || j > 0) idle_since = 0;
+	  else if (idle_since == 0) idle_since = g_get_monotonic_time();
+	  else {
+	       us = g_get_monotonic_time() - idle_since;
+	       if (us > 1000) g_usleep(MIN(us,PIPE_WAIT_US));
+	  }
      }
 }
 

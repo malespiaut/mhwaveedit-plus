@@ -27,6 +27,13 @@
 #include "chunk.h"
 #include "coreui.h"
 
+/* Longest wait between two checks for Cancel while a command runs */
+#define PIPE_WAIT_US 10000
+
+/* Child setup function for g_spawn_*. Makes kill(-pid,...) reach the programs
+ * that the command has started as well. */
+void pipe_new_session(gpointer unused);
+
 /* Runs the command with /bin/sh. If envp is NULL, it gets our environment. */
 gpointer pipe_dialog_open_pipe(gchar *command, gchar **envp, int *fds, 
 			       gboolean open_out);
@@ -36,6 +43,9 @@ gboolean pipe_dialog_close(gpointer handle);
 void pipe_dialog_close_input(gpointer handle);
 /* Stops the command. The handle must still be closed. */
 void pipe_dialog_kill(gpointer handle);
+/* Closes the handle, and kills what is still running of the command after at most
+ * 0.1 s */
+void pipe_dialog_stop(gpointer handle);
 
 Chunk *pipe_dialog_pipe_chunk(Chunk *chunk, gchar *command, gboolean sendwav, 
 			      int dither_mode, StatusBar *bar, 
