@@ -221,27 +221,16 @@ static void color_select(TextList *list, gpointer user_data)
 {
      GtkColorSelection *cs = GTK_COLOR_SELECTION(user_data);
      GdkColor *c = text_list_get_data(list,text_list_selected_index(list));
-     gdouble color[4];
-     
-     color[0] = ((gdouble)(c->red))/65535.0;
-     color[1] = ((gdouble)(c->green))/65535.0;
-     color[2] = ((gdouble)(c->blue))/65535.0;
-     color[3] = 1.0;
-     gtk_color_selection_set_color(cs,color);
-gtk_color_selection_set_previous_color(cs, c);
+     gtk_color_selection_set_current_color(cs,c);
+     gtk_color_selection_set_previous_color(cs,c);
 }
 
 static void color_set(GtkColorSelection *selection, gpointer user_data)
 {
      TextList *list = TEXT_LIST(user_data);
      int i = text_list_selected_index(list);
-     gdouble color[4];
-     GdkColor *c;
-     gtk_color_selection_get_color(selection,color);
-     c = text_list_get_data(list,i);
-     c->red = (guint)(color[0]*65535.0);
-     c->green = (guint)(color[1]*65535.0);
-     c->blue = (guint)(color[2]*65535.0);
+     GdkColor *c = text_list_get_data(list,i);
+     gtk_color_selection_get_current_color(selection,c);
      text_list_set_color(list,i,c);
 }
 
