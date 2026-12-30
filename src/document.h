@@ -77,8 +77,6 @@ typedef struct {
      off_t selstart,selend;     /* Selection start and end+1 */
      off_t cursorpos;           /* Cursor position */
 
-     /* Used when sending the selection_changed signal */
-     off_t old_selstart, old_selend;
      /* Used when sending the cursor_changed signal */
      off_t old_cursorpos;
      off_t playbufpos, old_playbufpos;

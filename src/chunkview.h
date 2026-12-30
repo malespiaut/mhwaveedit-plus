@@ -40,11 +40,12 @@ typedef struct _ChunkView {
 
      /* PRIVATE MEMBERS - Keep out! */
 
-     GtkDrawingArea parent;
-
-     guint image_width;
+     GtkWidget parent;
 
      ViewCache *cache;
+     /* The waveform is drawn on tiles, which move when the view scrolls. */
+     struct _Tile *tiles;
+     guint ntiles;
      int last_redraw_time,need_redraw_left,need_redraw_right;
 
      gfloat scale_factor; /* Vertical scaling factor (default: 1.0) */
@@ -68,7 +69,7 @@ typedef struct _ChunkView {
 } ChunkView;
 
 typedef struct _ChunkViewClass {
-     GtkDrawingAreaClass parent_class;
+     GtkWidgetClass parent_class;
 
      /* SIGNALS */
 

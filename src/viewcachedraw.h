@@ -22,10 +22,22 @@
 #ifndef VIEWCACHEDRAW_H_INCLUDED
 #define VIEWCACHEDRAW_H_INCLUDED
 
-#include <gtk/gtk.h>
 #include "viewcache.h"
 
-void view_cache_draw_part(ViewCache *cache, cairo_t *cr, gint xs, gint xe,
-			  gint yres, gfloat scale);
+typedef struct {
+     gint y,height;
+} ViewCacheLine;
+
+/* Gets the vertical lines that make up the waveform of one channel. 
+ *   xs : First column. Can be negative.
+ *   n : Number of columns. The height is 0 for columns outside the view and 
+ *   columns without data.
+ *   yres : Height of the view with all channels
+ *   scale : Vertical zoom
+ *   surface_scale : Device pixels per pixel. The lines are in device pixels.
+ */
+void view_cache_get_lines(ViewCache *cache, guint channel, gint xs, gint n,
+			  gint yres, gfloat scale, gdouble surface_scale,
+			  ViewCacheLine *lines);
 
 #endif

@@ -53,7 +53,7 @@
 #include "sox.h"
 #include "tempfile.h"
 #include "util.h"
-#include "viewcache.h"
+#include "viewcachedraw.h"
 #include "stubs.h"
 /* The drivers are included in sound.c, which needs GTK */
 #include "../src/sound-dummy.c"
@@ -883,6 +883,82 @@ static void test_view_cache_read_error(void)
      g_object_unref(bad);
      g_unlink(filename);
      g_free(filename);
+     assert_clean();
+}
+
+/* The columns that view_cache_update doesn't report must look the same as 
+ * before, or they would stay wrong on the screen. */
+static void test_view_cache_updated_columns(void)
+{
+     enum { XRES = 20 };
+     /* Scroll right and left, less than a column, zoom, scroll out of the 
+      * old view, zoomed in very far */
+     static const int views[][2] = {
+	  { 0, 2000 }, { 300, 2300 }, { 310, 2310 }, { 100, 2100 }, 
+	  { 100, 1100 }, { 0, 3000 }, { 2900, 3000 }, { 0, 100 }, { 0, 10 }, 
+	  { 3, 13 }, { 0, 10 }, { 0, 3000 }
+     };
+     gint16 data[3000];
+     Chunk *c;
+     ViewCache *vc = view_cache_new();
+     sample_t drawn[XRES][2],old[XRES][2];
+     gint64 col = vc->column;
+     guint i;
+     gint j,k,lo,hi;
+
+     for (i=0; i<G_N_ELEMENTS(data); i++) data[i] = (i*7919)%30011;
+     c = new_chunk(&s16_mono,data,sizeof(data));
+     /* The second time, the next view comes before this one is ready */
+     for (i=0; i<2*G_N_ELEMENTS(views); i++) {
+	  k = 0;
+	  while (view_cache_update(vc,c,views[i/2][0],views[i/2][1],XRES,
+				   &lo,&hi)) {
+	       memcpy(old,drawn,sizeof(old));
+	       for (j=0; j<XRES; j++) {
+		    if (lo != hi && j >= lo && j <= hi)
+			 memcpy(drawn[j],vc->values+2*j,sizeof(drawn[j]));
+		    else if (j+vc->column-col >= 0 && j+vc->column-col < XRES)
+			 memcpy(drawn[j],old[j+vc->column-col],
+				sizeof(drawn[j]));
+	       }
+	       col = vc->column;
+	       g_assert_cmpmem(drawn,sizeof(drawn),vc->values,sizeof(drawn));
+	       if (i%2 == 0 && ++k == 2) break;
+	  }
+     }
+     view_cache_free(vc);
+     g_object_unref(c);
+     assert_clean();
+}
+
+static void assert_lines(ViewCache *vc, gint xs, gdouble surface_scale, 
+			 gint y0, gint h0, gint y1, gint h1, gint y2, gint h2)
+{
+     ViewCacheLine l[3];
+     view_cache_get_lines(vc,0,xs,3,110,1.0,surface_scale,l);
+     g_assert_cmpint(l[0].y,==,y0);
+     g_assert_cmpint(l[0].height,==,h0);
+     g_assert_cmpint(l[1].y,==,y1);
+     g_assert_cmpint(l[1].height,==,h1);
+     g_assert_cmpint(l[2].y,==,y2);
+     g_assert_cmpint(l[2].height,==,h2);
+}
+
+/* 1.0 is 50 pixels high and 0.0 is at 55. Each line is joined to the last. */
+static void test_view_cache_lines(void)
+{
+     gint16 data[] = { 0, 16383, -16383, -16383 };
+     Chunk *c = new_chunk(&s16_mono,data,sizeof(data));
+     ViewCache *vc = view_cache_new();
+
+     assert_lines(vc,0,1.0, 0,0, 0,0, 0,0);
+     while (view_cache_update(vc,c,0,4,4,NULL,NULL)) { }
+     assert_lines(vc,0,1.0, 55,1, 30,25, 55,25);
+     assert_lines(vc,2,1.0, 55,25, 79,1, 0,0);
+     assert_lines(vc,-1,1.0, 0,0, 55,1, 30,25);
+     assert_lines(vc,0,2.0, 110,2, 60,51, 110,51);
+     view_cache_free(vc);
+     g_object_unref(c);
      assert_clean();
 }
 
@@ -5662,9 +5738,12 @@ int main(int argc, char **argv)
      g_test_add_func("/document/marks",test_document_marks);
      g_test_add_func("/document/selection",test_document_selection);
      g_test_add_func("/view-cache/empty",test_view_cache_empty);
+     g_test_add_func("/view-cache/lines",test_view_cache_lines);
      g_test_add_func("/view-cache/no-width",test_view_cache_no_width);
      g_test_add_func("/view-cache/quality",test_view_cache_quality);
      g_test_add_func("/view-cache/read-error",test_view_cache_read_error);
+     g_test_add_func("/view-cache/updated-columns",
+		     test_view_cache_updated_columns);
      g_test_add_func("/wav/formats",test_wav);
      g_test_add_func("/wav/save-odd",test_wav_save_odd);
      g_test_add_func("/wav/overwrite",test_wav_overwrite);
