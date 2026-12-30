@@ -43,6 +43,7 @@
 #include "gettext.h"
 #include "session.h"
 #include "sessiondialog.h"
+#include "recorddialog.h"
 
 gboolean quality_mode = TRUE;
 static gboolean ladspa = TRUE;
@@ -143,8 +144,13 @@ static void open_files(GtkApplication *app, GFile **files, gint n_files,
      }
 }
 
+/* Normally all windows are closed already. When the desktop session ends, GTK
+ * calls g_application_quit() without asking us. */
 static void shutdown_app(GtkApplication *app, gpointer user_data)
 {
+     record_dialog_close(); /* Gives the recording to a window */
+     session_suspend();
+     mainwindow_close_all(app);
      player_stop();
      if (playing_document != NULL) {
 	  g_object_unref(playing_document);

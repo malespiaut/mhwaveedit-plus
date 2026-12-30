@@ -496,8 +496,7 @@ static void mainwindow_save(Mainwindow *w, gchar *filename,
 
 static gboolean has_changes(Mainwindow *w)
 {
-     return w->doc != NULL && 
-	  (w->doc->filename == NULL || document_can_undo(w->doc));
+     return w->doc != NULL && document_is_unsaved(w->doc);
 }
 
 static void change_check(Mainwindow *w, void (*done)(Mainwindow *w));
@@ -586,6 +585,13 @@ static void close_window(Mainwindow *w)
      if (playing_document == w->doc) player_stop();
      geometry_stack_push(GTK_WINDOW(w),NULL,&window_geometry_stack);
      gtk_window_destroy(GTK_WINDOW(w));
+}
+
+void mainwindow_close_all(GtkApplication *app)
+{
+     GList *l;
+     while ((l = gtk_application_get_windows(app)) != NULL)
+	  close_window(MAINWINDOW(l->data));
 }
 
 static gboolean mainwindow_close_request(GtkWindow *window)

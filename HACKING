@@ -123,6 +123,20 @@ again. The undo history is not stored. Things to keep in mind:
 - Temporary files of a crashed session that its session file doesn't mention, 
   such as an unfinished recording, are opened as documents of their own.
 
+When the desktop session ends, GTK calls g_application_quit() while the windows 
+are open. shutdown_app() in main.c turns an unfinished recording into a document, 
+and if any document is unsaved, session_suspend() keeps the session file and all 
+temporary files, as after a crash. An unfinished File > Exit counts as 
+cancelled, so documents that the user has just discarded are kept too. The name of 
+the session file then ends with "s", which means that no running process is using 
+it. Then the windows are closed without questions, so the check for forgotten 
+chunks at the end works as usual. 
+document_is_unsaved() decides what closing asks to save, what is kept, and when 
+the desktop is told that there are unsaved changes (see update_inhibit). A 
+question from the core library still has to be answered before the program ends. If 
+the desktop kills the program instead, the next start recovers the documents as 
+after any other crash.
+
 -- Sound handling --
 
 The sound handling is also separated into layers.

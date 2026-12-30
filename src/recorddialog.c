@@ -1029,3 +1029,8 @@ void record_dialog_finish(RecordDialog *rd)
      if (rd->tf != NULL) c = tempfile_finished(rd->tf);
      rd->done(c,rd->overruns,rd->overrun_locs,rd->user_data);
 }
+
+void record_dialog_close(void)
+{
+     if (current_dialog != NULL) gtk_window_destroy(GTK_WINDOW(current_dialog));
+}

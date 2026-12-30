@@ -835,6 +835,11 @@ void document_foreach_mark(Document *d,
 	  func(d->marks.names[i],d->marks.places[i],user_data);
 }
 
+gboolean document_is_unsaved(Document *d)
+{
+     return d->filename == NULL || document_can_undo(d);
+}
+
 gboolean document_can_undo(Document *d)
 {
      return (d->history_pos != NULL && d->history_pos->prev != NULL);

@@ -31,7 +31,7 @@
 
 /* Session states */
 #define SESSION_RUNNING 0   /* Currently running in another process */
-#define SESSION_SUSPENDED 1 /* Suspended by user */
+#define SESSION_SUSPENDED 1 /* The desktop session ended (session_suspend) */
 #define SESSION_CRASHED 2   /* Crash - session file there but process no 
 			     * longer existing */
 #define SESSION_LEFTOVER 3  /* Temporary files found, but no session file */
@@ -76,8 +76,12 @@ void session_free(struct session *s);
 /* Called periodically from main loop */
 void session_work(void);
 
-/* Dumps session data to disk. Program should exit afterwards. */
-gboolean session_suspend(void);
+/* TRUE if there are documents that closing asks to save */
+gboolean session_unsaved(void);
+
+/* If session_unsaved(), keeps the session and all temporary files for the next 
+ * start. The documents must be freed and the program must exit afterwards. */
+void session_suspend(void);
 
 /* Remove all data for this session */
 void session_quit(void);
