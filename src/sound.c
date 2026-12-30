@@ -105,7 +105,7 @@ static struct sound_driver drivers[] = {
      { "JACK", "jack", mhjack_preferences, mhjack_init, mhjack_quit, 
        mhjack_output_select_format,
        mhjack_output_want_data, mhjack_output_play, mhjack_output_stop, 
-       mhjack_clear_buffers, NULL,
+       mhjack_clear_buffers, mhjack_output_delay,
        mhjack_output_suggest_format,NULL,
        mhjack_input_supported_formats,  
        mhjack_input_select_format, mhjack_input_store, mhjack_input_stop,
