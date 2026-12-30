@@ -4080,6 +4080,52 @@ static void test_rateconv_last_sample(void)
      }
 }
 
+/* Change the speed after the last sample has been written. libsamplerate could
+ * abort, or leave out the end. */
+static void test_rateconv_speed_at_end(void)
+{
+     static const gdouble speeds[] = { 1.0/3.0, 0.5, 0.8, 1.3, 2.0, 3.0 };
+     static const gint channels[] = { 1, 2, 4, 6 };
+     static gfloat in[400*6],out[64*6];
+     const gint len = 400;
+     Dataformat format = dataformat_single;
+     GRand *r = g_rand_new_with_seed(209);
+     rateconv *conv;
+     gdouble speed,pos;
+     gint d,n,round;
+     guint c,i;
+
+     for (i=0; i<G_N_ELEMENTS(in); i++) in[i] = sin(i);
+     format.samplerate = 16000;
+     for (d=0; d<rateconv_driver_count(TRUE); d++)
+	  for (c=0; c<G_N_ELEMENTS(channels); c++) {
+	       format.channels = channels[c];
+	       format.samplebytes = channels[c]*sizeof(in[0]);
+	       for (round=0; round<1000; round++) {
+		    g_test_message("%s, %d channels, round %d",
+				   rateconv_driver_id(TRUE,d),channels[c],round);
+		    speed = speeds[g_rand_int_range(r,0,G_N_ELEMENTS(speeds))];
+		    conv = rateconv_new(TRUE,rateconv_driver_id(TRUE,d),&format,
+					16000/speed,DITHER_NONE,TRUE);
+		    g_assert_cmpint(rateconv_write(conv,in,len*format.samplebytes),
+				    ==,len*format.samplebytes);
+		    rateconv_write(conv,NULL,0);
+		    pos = 0.0;
+		    while (1) {
+			 n = rateconv_read(conv,out,g_rand_int_range(r,1,65)*
+					   format.samplebytes);
+			 if (n == 0) break;
+			 pos += n/format.samplebytes*speed;
+			 speed = speeds[g_rand_int_range(r,0,G_N_ELEMENTS(speeds))];
+			 rateconv_set_outrate(conv,16000/speed);
+		    }
+		    g_assert_cmpfloat(fabs(pos-len),<,8.0);
+		    rateconv_destroy(conv);
+	       }
+	  }
+     g_rand_free(r);
+}
+
 /* ---- Player ---- */
 
 static void test_player_position(void)
@@ -5128,6 +5174,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/read-error",test_inifile_read_error);
      g_test_add_func("/rateconv/speed-one",test_rateconv_speed_one);
      g_test_add_func("/rateconv/last-sample",test_rateconv_last_sample);
+     g_test_add_func("/rateconv/speed-at-end",test_rateconv_speed_at_end);
      g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/player/jump",test_player_jump);
