@@ -1701,6 +1701,26 @@ static Chunk *ogg_load(gchar *filename, int dither_mode, StatusBar *bar)
      return c;
 }
 
+/* Returns the chunk in a format that lame and oggenc can read: little-endian
+ * PCM, which is unsigned with 8 bits and signed with more. Free it with
+ * g_object_unref. */
+static Chunk *convert_for_encoder(Chunk *chunk, guint max_samplesize)
+{
+     Dataformat fmt = chunk->format;
+     if (fmt.type == DATAFORMAT_FLOAT || fmt.packing != 0 || 
+	 fmt.samplesize > max_samplesize)
+	  fmt.samplesize = max_samplesize;
+     fmt.type = DATAFORMAT_PCM;
+     fmt.packing = 0;
+     fmt.sign = (fmt.samplesize > 1);
+     fmt.bigendian = FALSE;
+     fmt.samplebytes = fmt.samplesize * fmt.channels;
+     /* A chunk with 8 bits can be marked as big-endian. The clone isn't. */
+     return g_object_ref_sink(dataformat_samples_equal(&fmt,&(chunk->format)) ?
+			      chunk_clone_df(chunk,&fmt) :
+			      chunk_convert_sampletype(chunk,&fmt));
+}
+
 static gboolean ogg_save(Chunk *chunk, gchar *filename, gpointer settings,
 			 struct file_type *type,
 			 int dither_mode, StatusBar *bar, gboolean *fatal)
@@ -1749,18 +1769,11 @@ static Chunk *mp3_load(gchar *filename, int dither_mode, StatusBar *bar)
      return c;
 }
 
-static gboolean wav_regular_format(Dataformat *fmt)
-{
-     if (fmt->type == DATAFORMAT_FLOAT) return FALSE;
-     return (XOR(fmt->samplesize == 1, fmt->sign) && fmt->packing == 0);
-}
-
 static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
 		     struct file_type *type,
 		     int dither_mode, StatusBar *bar, gboolean *fatal)
 {
      Chunk *x;
-     Dataformat fmt;
      gchar **envp;
      gboolean b;
      off_t clipcount = 0;
@@ -1768,31 +1781,10 @@ static gint mp3_save(Chunk *chunk, gchar *filename, gpointer settings,
      envp = g_environ_setenv(g_get_environ(),"OUTFILE",filename,TRUE);
      envp = g_environ_setenv(envp,"LAMEFLAGS",(settings == NULL) ? 
 			     "--preset standard" : (gchar *)settings,TRUE);
-     if (wav_regular_format(&(chunk->format)))
-	 b = pipe_dialog_send_chunk(chunk,
-				    "lame --silent $LAMEFLAGS - "
-				    "\"$OUTFILE\"",envp,TRUE,dither_mode,
-				    bar,&clipcount);
-     else {
-	  memcpy(&fmt,&(chunk->format),sizeof(Dataformat));
-	  if (fmt.type == DATAFORMAT_FLOAT || fmt.samplesize == 3 || fmt.packing!=0) {
-	       fmt.type = DATAFORMAT_PCM;
-	       fmt.samplesize = 4;
-	       fmt.packing = 0;
-	  }
-	  fmt.sign = (fmt.samplesize > 1);
-	  fmt.bigendian = FALSE;
-	  fmt.samplebytes = fmt.samplesize * fmt.channels;
-	  x = chunk_convert_sampletype(chunk,&fmt);
-	  if (x == NULL) b=TRUE;
-	  else {
-	       b = pipe_dialog_send_chunk(x,
-					  "lame --silent --preset standard - "
-					  "\"$OUTFILE\"",envp,TRUE,dither_mode,
-					  bar,&clipcount);
-	       object_sink(x);
-	  }
-     }
+     x = convert_for_encoder(chunk,4);
+     b = pipe_dialog_send_chunk(x,"lame --silent $LAMEFLAGS - \"$OUTFILE\"",
+				envp,TRUE,dither_mode,bar,&clipcount);
+     g_object_unref(x);
      g_strfreev(envp);
      if (b || !file_exists(filename)) {
 	  *fatal = TRUE;

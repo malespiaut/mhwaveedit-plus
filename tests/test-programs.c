@@ -256,6 +256,105 @@ static void test_cancel_save(gconstpointer extension)
      assert_clean();
 }
 
+/* All sample formats, with samples that fit in 8 bits */
+static Chunk *next_format(Dataformat *f)
+{
+     static const gint16 data[] = { 0,256,-512,0x4000,-0x7F00,0x7F00 };
+     static const Dataformat formats[] = {
+	  { DATAFORMAT_PCM, 44100, 1, 0, 1, 1, FALSE },
+	  { DATAFORMAT_PCM, 44100, 1, 0, 1, 1, TRUE },
+	  { DATAFORMAT_PCM, 44100, 2, 0, 1, 2, FALSE },
+	  { DATAFORMAT_PCM, 44100, 2, 0, 1, 2, TRUE },
+	  { DATAFORMAT_PCM, 44100, 3, 0, 1, 3, FALSE },
+	  { DATAFORMAT_PCM, 44100, 3, 0, 1, 3, TRUE },
+	  { DATAFORMAT_PCM, 44100, 4, 0, 1, 4, FALSE },
+	  { DATAFORMAT_PCM, 44100, 4, 0, 1, 4, TRUE },
+	  { DATAFORMAT_PCM, 44100, 4, 1, 1, 4, FALSE },
+	  { DATAFORMAT_PCM, 44100, 4, 1, 1, 4, TRUE },
+	  { DATAFORMAT_PCM, 44100, 4, 2, 1, 4, FALSE },
+	  { DATAFORMAT_PCM, 44100, 4, 2, 1, 4, TRUE },
+	  { DATAFORMAT_FLOAT, 44100, sizeof(float), 0, 1, sizeof(float) },
+	  { DATAFORMAT_FLOAT, 44100, sizeof(double), 0, 1, sizeof(double) }
+     };
+     static guint next = 0;
+     Chunk *c,*d;
+     if (next == 2*G_N_ELEMENTS(formats)) {
+	  next = 0;
+	  return NULL;
+     }
+     *f = formats[next/2];
+     f->bigendian = next%2;
+     next++;
+     c = new_chunk(data,&s16_mono,sizeof(data));
+     if (dataformat_samples_equal(f,&s16_mono)) return c;
+     d = g_object_ref_sink(chunk_convert_sampletype(c,f));
+     g_object_unref(c);
+     return d;
+}
+
+/* Floating point formats have a slightly different scale */
+static void assert_same_samples(Chunk *a, Chunk *b)
+{
+     Chunk *c[2] = { a,b },*d;
+     gint16 buf[2][10];
+     int i;
+     for (i=0; i<2; i++) {
+	  d = dataformat_samples_equal(&(c[i]->format),&s16_mono) ? c[i] :
+	       chunk_convert_sampletype(c[i],&s16_mono);
+	  g_object_ref_sink(d);
+	  g_assert_cmpint(d->length,==,6);
+	  g_assert_nonnull(chunk_open(d));
+	  g_assert_cmpint(chunk_read_array(d,0,sizeof(buf[i]),buf[i],DITHER_NONE,
+					   NULL),==,12);
+	  chunk_close(d);
+	  g_object_unref(d);
+     }
+     for (i=0; i<6; i++) g_assert_cmpint(ABS(buf[0][i]-buf[1][i]),<=,1);
+}
+
+/* The stand-in for the encoder just stores what it gets */
+static gchar *save_and_get_args(Chunk *c, gchar *filename, gchar *extension,
+				gboolean use_default)
+{
+     gchar *args,*name;
+     set_script("cat >\"$OUTFILE\"");
+     g_assert_false(chunk_save(c,filename,last_format(extension),use_default,
+			       DITHER_NONE,NULL));
+     name = home_file("args");
+     g_assert_true(g_file_get_contents(name,&args,NULL,NULL));
+     g_free(name);
+     return args;
+}
+
+/* Lame can't read big-endian wav files, unsigned samples with more than 8 bits
+ * or signed ones with 8 bits. */
+static void test_mp3_formats(void)
+{
+     gchar *filename = home_file("test.wav"),*args,*expected;
+     Dataformat f;
+     Chunk *c,*d;
+     expected = g_strdup_printf("--silent --preset cbr 80 - %s",filename);
+     stub_mp3_settings = "--preset cbr 80";
+     while ((c = next_format(&f)) != NULL) {
+	  args = save_and_get_args(c,filename,".mp3",FALSE);
+	  g_assert_cmpstr(args,==,expected);
+	  g_free(args);
+	  d = chunk_load(filename,DITHER_NONE,NULL);
+	  g_assert_nonnull(d);
+	  g_object_ref_sink(d);
+	  g_assert_false(d->format.bigendian);
+	  g_assert_cmpint(d->format.type,==,DATAFORMAT_PCM);
+	  assert_same_samples(c,d);
+	  g_object_unref(d);
+	  g_object_unref(c);
+	  g_assert_no_errno(g_unlink(filename));
+     }
+     stub_mp3_settings = NULL;
+     g_free(expected);
+     g_free(filename);
+     assert_clean();
+}
+
 /* The files get the wrong contents, so libsndfile doesn't try to open them */
 static void test_cancel_load(gconstpointer name)
 {
@@ -373,6 +472,7 @@ int main(int argc, char **argv)
      g_test_add_func("/pipe/cancel/children",test_cancel_children);
      g_test_add_data_func("/save/cancel/mp3",".mp3",test_cancel_save);
      g_test_add_data_func("/save/cancel/ogg",".ogg",test_cancel_save);
+     g_test_add_func("/save/mp3-formats",test_mp3_formats);
      g_test_add_data_func("/load/cancel/lame","test.mp3",test_cancel_load);
      g_test_add_data_func("/load/cancel/oggdec","test.ogg",test_cancel_load);
      g_test_add_data_func("/load/cancel/mplayer","test.xyz",test_cancel_load);
