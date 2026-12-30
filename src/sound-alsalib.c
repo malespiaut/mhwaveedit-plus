@@ -572,19 +572,7 @@ static void alsa_output_clear_buffers(void)
 static off_t alsa_output_delay(void)
 {
      snd_pcm_sframes_t d;
-     snd_pcm_uframes_t buf,per;
-     int i;
-     if (snd_pcm_type(alsa_data.whand) == SND_PCM_TYPE_IOPLUG) {
-	  /* The delay from PipeWire's plugin stays too long after the quantum
-	   * has been reduced, so use what is left in the buffer. */
-	  i = snd_pcm_get_params(alsa_data.whand,&buf,&per);
-	  if (i == 0) {
-	       d = snd_pcm_avail_update(alsa_data.whand);
-	       if (d < 0) i = d;
-	       else d = buf-d;
-	  }
-     } else
-	  i = snd_pcm_delay(alsa_data.whand,&d);
+     int i = snd_pcm_delay(alsa_data.whand,&d);
      if (i == -EPIPE) return 0; /* Underrun, so all has been played */
      if (i < 0 || d < 0) return -1;
      return MAX(d - (snd_pcm_sframes_t)alsa_data.padded,0);
