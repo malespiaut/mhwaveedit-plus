@@ -170,6 +170,8 @@ static void open_files(GtkApplication *app, GFile **files, gint n_files,
  * calls g_application_quit() without asking us. */
 static void shutdown_app(GtkApplication *app, gpointer user_data)
 {
+     /* Don't wait for an answer to an error message */
+     if (gtk_application_get_windows(app) != NULL) um_use_gtk = FALSE;
      record_dialog_close(); /* Gives the recording to a window */
      session_suspend();
      mainwindow_close_all(app);
