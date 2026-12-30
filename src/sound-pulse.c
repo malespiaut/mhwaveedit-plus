@@ -824,7 +824,7 @@ static void pulse_output_clear_buffers(void)
 
 /* Uses the last answer from the server and asks for a new one, but doesn't wait
  * for it. PulseAudio can interpolate by itself (PA_STREAM_INTERPOLATE_TIMING),
- * but then it takes many seconds to follow a change. */
+ * but then it took about 3 seconds to follow a change of PipeWire's quantum. */
 static off_t pulse_output_delay(void)
 {
      const pa_timing_info *info;
