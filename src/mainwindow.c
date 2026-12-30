@@ -507,7 +507,7 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
      off_t o;
      /* printf("%d\n",event->keyval); */
      if (!w->sensitive) {
-	  if (event->keyval == GDK_Escape) 
+	  if (event->keyval == GDK_KEY_Escape) 
 	       status_bar_break_progress(w->statusbar);
 	  return TRUE;
      }
@@ -515,18 +515,18 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
           return GTK_WIDGET_CLASS(mainwindow_parent_class)->key_press_event(widget,event);
      if ((event->state & GDK_CONTROL_MASK))
 	  switch (event->keyval) {
-	  case GDK_0: mainwindow_toggle_mark(w,"0"); return TRUE;
-	  case GDK_1: mainwindow_toggle_mark(w,"1"); return TRUE;
-	  case GDK_2: mainwindow_toggle_mark(w,"2"); return TRUE;
-	  case GDK_3: mainwindow_toggle_mark(w,"3"); return TRUE;
-	  case GDK_4: mainwindow_toggle_mark(w,"4"); return TRUE;
-	  case GDK_5: mainwindow_toggle_mark(w,"5"); return TRUE;
-	  case GDK_6: mainwindow_toggle_mark(w,"6"); return TRUE;
-	  case GDK_7: mainwindow_toggle_mark(w,"7"); return TRUE;
-	  case GDK_8: mainwindow_toggle_mark(w,"8"); return TRUE;
-	  case GDK_9: mainwindow_toggle_mark(w,"9"); return TRUE;
-	  case GDK_Left:
-	  case GDK_KP_Left: 
+	  case GDK_KEY_0: mainwindow_toggle_mark(w,"0"); return TRUE;
+	  case GDK_KEY_1: mainwindow_toggle_mark(w,"1"); return TRUE;
+	  case GDK_KEY_2: mainwindow_toggle_mark(w,"2"); return TRUE;
+	  case GDK_KEY_3: mainwindow_toggle_mark(w,"3"); return TRUE;
+	  case GDK_KEY_4: mainwindow_toggle_mark(w,"4"); return TRUE;
+	  case GDK_KEY_5: mainwindow_toggle_mark(w,"5"); return TRUE;
+	  case GDK_KEY_6: mainwindow_toggle_mark(w,"6"); return TRUE;
+	  case GDK_KEY_7: mainwindow_toggle_mark(w,"7"); return TRUE;
+	  case GDK_KEY_8: mainwindow_toggle_mark(w,"8"); return TRUE;
+	  case GDK_KEY_9: mainwindow_toggle_mark(w,"9"); return TRUE;
+	  case GDK_KEY_Left:
+	  case GDK_KEY_KP_Left: 
 	       if (playing_document == w->doc) 
 		    player_nudge(-0.5); 
 	       else {
@@ -535,8 +535,8 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 		    document_set_cursor(w->doc,o);
 	       }
 	       return TRUE;
-	  case GDK_Right:
-	  case GDK_KP_Right:
+	  case GDK_KEY_Right:
+	  case GDK_KEY_KP_Right:
 	       if (playing_document == w->doc) 
 		    player_nudge(0.5); 
 	       else {
@@ -545,41 +545,41 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 		    document_set_cursor(w->doc,o);
 	       }
 	       return TRUE;
-	  case GDK_Tab:
+	  case GDK_KEY_Tab:
 	       o = (w->doc->viewstart + w->doc->viewend) / 2;
 	       document_set_cursor(w->doc,o);
 	  }
      else 
 	  switch (event->keyval) {	       
-	  case GDK_0: mainwindow_goto_mark(w,"0"); return TRUE;
-	  case GDK_1: mainwindow_goto_mark(w,"1"); return TRUE;
-	  case GDK_2: mainwindow_goto_mark(w,"2"); return TRUE;
-	  case GDK_3: mainwindow_goto_mark(w,"3"); return TRUE;
-	  case GDK_4: mainwindow_goto_mark(w,"4"); return TRUE;
-	  case GDK_5: mainwindow_goto_mark(w,"5"); return TRUE;
-	  case GDK_6: mainwindow_goto_mark(w,"6"); return TRUE;
-	  case GDK_7: mainwindow_goto_mark(w,"7"); return TRUE;
-	  case GDK_8: mainwindow_goto_mark(w,"8"); return TRUE;
-	  case GDK_9: mainwindow_goto_mark(w,"9"); return TRUE;
-	  case GDK_plus:
-	  case GDK_KP_Add:
-	  case GDK_equal:
+	  case GDK_KEY_0: mainwindow_goto_mark(w,"0"); return TRUE;
+	  case GDK_KEY_1: mainwindow_goto_mark(w,"1"); return TRUE;
+	  case GDK_KEY_2: mainwindow_goto_mark(w,"2"); return TRUE;
+	  case GDK_KEY_3: mainwindow_goto_mark(w,"3"); return TRUE;
+	  case GDK_KEY_4: mainwindow_goto_mark(w,"4"); return TRUE;
+	  case GDK_KEY_5: mainwindow_goto_mark(w,"5"); return TRUE;
+	  case GDK_KEY_6: mainwindow_goto_mark(w,"6"); return TRUE;
+	  case GDK_KEY_7: mainwindow_goto_mark(w,"7"); return TRUE;
+	  case GDK_KEY_8: mainwindow_goto_mark(w,"8"); return TRUE;
+	  case GDK_KEY_9: mainwindow_goto_mark(w,"9"); return TRUE;
+	  case GDK_KEY_plus:
+	  case GDK_KEY_KP_Add:
+	  case GDK_KEY_equal:
 	       view_zoomin(NULL,NULL,widget); return TRUE;
-	  case GDK_Down:
-	  case GDK_KP_Down:
+	  case GDK_KEY_Down:
+	  case GDK_KEY_KP_Down:
 	       document_zoom(w->doc,2.0,FALSE); return TRUE;
-	  case GDK_minus:
-	  case GDK_KP_Subtract: 
+	  case GDK_KEY_minus:
+	  case GDK_KEY_KP_Subtract: 
 	       view_zoomout(NULL,NULL,widget); return TRUE;
-	  case GDK_Up:
-	  case GDK_KP_Up:
+	  case GDK_KEY_Up:
+	  case GDK_KEY_KP_Up:
 	       document_zoom(w->doc,0.5,FALSE); return TRUE;
-	  case GDK_greater: view_zoomtoselection(NULL,NULL,widget); return TRUE;
-	  case GDK_less: view_zoomall(NULL,NULL,widget); return TRUE;
-	  case GDK_comma: edit_play(NULL,NULL,widget); return TRUE;
-	  case GDK_period: edit_stop(NULL,NULL,widget); return TRUE;
-	  case GDK_slash: edit_playselection(NULL,NULL,widget); return TRUE;
-	  case GDK_space:
+	  case GDK_KEY_greater: view_zoomtoselection(NULL,NULL,widget); return TRUE;
+	  case GDK_KEY_less: view_zoomall(NULL,NULL,widget); return TRUE;
+	  case GDK_KEY_comma: edit_play(NULL,NULL,widget); return TRUE;
+	  case GDK_KEY_period: edit_stop(NULL,NULL,widget); return TRUE;
+	  case GDK_KEY_slash: edit_playselection(NULL,NULL,widget); return TRUE;
+	  case GDK_KEY_space:
 	       if ((event->state & GDK_SHIFT_MASK) != 0)
 		    do_play(w,0,w->doc->chunk->length,w->loopmode);
 	       else if (playing_document == w->doc) 
@@ -588,23 +588,23 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 		    do_play(w,w->doc->cursorpos,w->doc->chunk->length,
 			    w->loopmode);
 	       return TRUE;	       
-	  case GDK_Left:
-	  case GDK_KP_Left:
+	  case GDK_KEY_Left:
+	  case GDK_KEY_KP_Left:
 	       if (playing_document==w->doc && w->doc->followmode)
 		    player_nudge(-0.5);
 	       else
 		    document_scroll(w->doc,
 				    -(w->doc->viewend - w->doc->viewstart)/MAINWINDOW_SCROLL_DELTA_RATIO);
 	       return TRUE;
-	  case GDK_Right:
-	  case GDK_KP_Right:
+	  case GDK_KEY_Right:
+	  case GDK_KEY_KP_Right:
 	       if (playing_document==w->doc && w->doc->followmode)
 		    player_nudge(+0.5);
 	       else
 		    document_scroll(w->doc,
 				    (w->doc->viewend - w->doc->viewstart)/MAINWINDOW_SCROLL_DELTA_RATIO);
 	       return TRUE;
-	  case GDK_parenleft:
+	  case GDK_KEY_parenleft:
 	       o = 3*w->doc->chunk->format.samplerate;
 	       if (w->doc->selstart == w->doc->selend) {
 		    if (w->doc->chunk->length < o)
@@ -616,7 +616,7 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 	       else
 		    do_play(w,w->doc->selstart,w->doc->selstart+o,FALSE);
 	       return TRUE;		    
-	  case GDK_parenright:
+	  case GDK_KEY_parenright:
 	       o = 3*w->doc->chunk->format.samplerate;
 	       if (w->doc->selstart == w->doc->selend) {
 		    if (w->doc->chunk->length < o)
@@ -629,19 +629,19 @@ static gint mainwindow_keypress(GtkWidget *widget, GdkEventKey *event)
 	       else
 		    do_play(w,w->doc->selend-o,w->doc->selend,FALSE);
 	       return TRUE;		    
-	  case GDK_Home:
+	  case GDK_KEY_Home:
 	       document_set_view(w->doc,0,w->doc->viewend-w->doc->viewstart);
 	       if (playing_document != w->doc || w->doc->followmode)
 		    document_set_cursor(w->doc,0);
 	       return TRUE;
-	  case GDK_End:
+	  case GDK_KEY_End:
 	       /* Stop playback to prevent cursor jumping back to start point */
 	       document_stop(w->doc,FALSE);
 	       document_scroll(w->doc,w->doc->chunk->length);
 	       if (playing_document != w->doc || w->doc->followmode)
 		    document_set_cursor(w->doc,w->doc->chunk->length);
 	       return TRUE;
-	  case GDK_Tab:
+	  case GDK_KEY_Tab:
 	       document_scroll(w->doc,
 			       w->doc->cursorpos-
 			       (w->doc->viewend+w->doc->viewstart)/2);
@@ -1454,11 +1454,11 @@ if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
      gtk_widget_show (box2);
 
      button = gtk_button_new_with_label (_("Close"));
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KP_Enter, 0, 
+     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_Return, 0, 
+     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_Return, 0, 
 				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (button, "clicked", ag, GDK_Escape, 0, 
+     gtk_widget_add_accelerator (button, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
      gtk_widget_set_can_default(button,TRUE);
      g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_widget_destroy),
@@ -1525,9 +1525,9 @@ static void help_about(GSimpleAction *action, GVariant *parameter,
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      gtk_widget_show(c);
      c = gtk_button_new_with_label(_("OK"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KP_Enter, 0, (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_Return, 0, (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_Escape, 0, (GtkAccelFlags) 0);
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, (GtkAccelFlags) 0);
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, (GtkAccelFlags) 0);
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      gtk_widget_show(c);
@@ -2278,33 +2278,38 @@ static void append_button(GtkWidget *toolbar, gboolean toggle,
 			  Mainwindow *w, const gchar *action)
 {
      GdkPixbuf *p = load_xpm(xpm);
-     GtkWidget *b = gtk_image_new_from_pixbuf(p);
+     GtkToolItem *b = toggle ? gtk_toggle_tool_button_new() :
+	  gtk_tool_button_new(NULL,NULL);
+     gtk_tool_button_set_icon_widget(GTK_TOOL_BUTTON(b),
+				     gtk_image_new_from_pixbuf(p));
      g_object_unref(p);
-     b = gtk_toolbar_append_element(
-	  GTK_TOOLBAR(toolbar),
-	  toggle ? GTK_TOOLBAR_CHILD_TOGGLEBUTTON : GTK_TOOLBAR_CHILD_BUTTON,
-	  NULL,NULL,tooltip,"X",b,NULL,NULL);
-     gtk2_widget_set_action(b,G_ACTION_GROUP(w->actions),action,NULL);
+     gtk_tool_item_set_tooltip_text(b,tooltip);
+     gtk_toolbar_insert(GTK_TOOLBAR(toolbar),b,-1);
+     gtk2_widget_set_action(GTK_WIDGET(b),G_ACTION_GROUP(w->actions),action,
+			    NULL);
 }
 
 static GtkWidget *create_toolbar(Mainwindow *w)
 {
      GtkWidget *t;
      t = gtk_toolbar_new();
+     /* The buttons have no text to show under the icon or in a menu */
+     gtk_toolbar_set_style(GTK_TOOLBAR(t),GTK_TOOLBAR_ICONS);
+     gtk_toolbar_set_show_arrow(GTK_TOOLBAR(t),FALSE);
      append_button(t,FALSE,button_open_xpm,
 		   _("Load a file from disk"),
 		   w,"open");
      append_button(t,FALSE,button_save_xpm,
 		   _("Save the current file to disk"),
 		   w,"save");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_undo_xpm,
 		   _("Undo the last change"),
 		   w,"undo");
      append_button(t,FALSE,button_redo_xpm,
 		   _("Redo the last undo operation"),
 		   w,"redo");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_cut_xpm,
 		   _("Cut out the current selection"),
 		   w,"cut");
@@ -2320,14 +2325,14 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      append_button(t,FALSE,button_delete_xpm,
 		   _("Delete the selection"),
 		   w,"delete");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_cursorstart_xpm,
 		   _("Set selection start to cursor position"),
 		   w,"set-selection-start");
      append_button(t,FALSE,button_cursorend_xpm,
 		   _("Set selection end to cursor position"),
 		   w,"set-selection-end");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_play_xpm,
 		   _("Play from cursor position"),
 		   w,"play");
@@ -2337,7 +2342,7 @@ static GtkWidget *create_toolbar(Mainwindow *w)
      append_button(t,FALSE,button_stop_xpm,
 		   _("Stop playing"),
 		   w,"stop");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,TRUE,button_loop_xpm,
 		   _("Loop mode (play over and over)"),
 		   w,"loop");
@@ -2348,14 +2353,16 @@ static GtkWidget *create_toolbar(Mainwindow *w)
 		   _("Auto return to playback start"),
 		   w,"auto-return");
      
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_record_xpm,
 		   _("Record"),
 		   w,"record");
-     gtk_toolbar_append_space(GTK_TOOLBAR(t));
+     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
      append_button(t,FALSE,button_mixer_xpm,
 		   _("Launch mixer"),
 		   w,"mixer");
+     /* mainwindow_init measures the toolbar before the window is shown */
+     gtk_widget_show_all(t);
      return t;
 }
 
@@ -2584,11 +2591,13 @@ static void mainwindow_init(Mainwindow *obj)
      obj->speed_label = GTK_LABEL(gtk_label_new("S: 500%"));
      gtk_misc_set_alignment(GTK_MISC(obj->speed_label),0.0,0.0);
      gtk_widget_size_request(GTK_WIDGET(obj->speed_label),&req);
-     gtk_widget_set_usize(GTK_WIDGET(obj->speed_label),req.width,req.height);
+     gtk_widget_set_size_request(GTK_WIDGET(obj->speed_label),
+				  req.width,req.height);
      obj->vzoom_label = GTK_LABEL(gtk_label_new("V: 1.000"));
      gtk_misc_set_alignment(GTK_MISC(obj->vzoom_label),0.0,0.0);
      gtk_widget_size_request(GTK_WIDGET(obj->vzoom_label),&req);
-     gtk_widget_set_usize(GTK_WIDGET(obj->vzoom_label),req.width,req.height);
+     gtk_widget_set_size_request(GTK_WIDGET(obj->vzoom_label),
+				  req.width,req.height);
 
      
      fix_title ( obj );
@@ -2612,7 +2621,7 @@ static void mainwindow_init(Mainwindow *obj)
      c = gtk_event_box_new();
      gtk_container_add(GTK_CONTAINER(c),GTK_WIDGET(obj->toolbar));
      gtk_widget_size_request(c,&req);
-     gtk_widget_set_usize(c,10,req.height);
+     gtk_widget_set_size_request(c,10,req.height);
 
      gtk_table_attach(GTK_TABLE(b),c,0,1,0,1,GTK_SHRINK|GTK_FILL,GTK_FILL,0,0);
 
@@ -2698,8 +2707,6 @@ static void mainwindow_init(Mainwindow *obj)
 	  gtk_widget_hide(GTK_WIDGET(obj->speed_label));
      }
 
-     gtk_window_set_policy(GTK_WINDOW(obj),FALSE,TRUE,FALSE);
-     
      update_actions(obj);
 
      if (!geometry_stack_pop(&window_geometry_stack,NULL,GTK_WINDOW(obj)))

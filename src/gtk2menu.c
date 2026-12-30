@@ -19,8 +19,6 @@
 
 #include <config.h>
 
-/* Keeps the warnings of deprecated GTK headers out. #18 sets it everywhere. */
-#define GTK_DISABLE_DEPRECATED
 #include "gtk2menu.h"
 
 static void widget_activated(GtkWidget *widget, GActionGroup *actions)
@@ -81,7 +79,7 @@ void gtk2_widget_set_action(GtkWidget *widget, GActionGroup *actions,
      }
 
      g_signal_connect_object(widget,(state != NULL) ? "toggled" :
-			     GTK_IS_BUTTON(widget) ? "clicked" : "activate",
+			     GTK_IS_MENU_ITEM(widget) ? "activate" : "clicked",
 			     G_CALLBACK(widget_activated),actions,0);
 }
 

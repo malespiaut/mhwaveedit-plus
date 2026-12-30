@@ -94,7 +94,7 @@ static void status_bar_size_allocate(GtkWidget *widget,
      gtk_widget_get_allocation(daw,&al);
      if (al.height != allocation->height || 
 	 al.width != allocation->width) {
-	  gtk_widget_set_usize(daw,allocation->width,allocation->height);
+	  gtk_widget_set_size_request(daw,allocation->width,allocation->height);
      }
      GTK_WIDGET_CLASS(status_bar_parent_class)->size_allocate(widget,allocation);
 }

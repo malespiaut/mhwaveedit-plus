@@ -221,27 +221,16 @@ static void color_select(TextList *list, gpointer user_data)
 {
      GtkColorSelection *cs = GTK_COLOR_SELECTION(user_data);
      GdkColor *c = text_list_get_data(list,text_list_selected_index(list));
-     gdouble color[4];
-     
-     color[0] = ((gdouble)(c->red))/65535.0;
-     color[1] = ((gdouble)(c->green))/65535.0;
-     color[2] = ((gdouble)(c->blue))/65535.0;
-     color[3] = 1.0;
-     gtk_color_selection_set_color(cs,color);
-gtk_color_selection_set_previous_color(cs, c);
+     gtk_color_selection_set_current_color(cs,c);
+     gtk_color_selection_set_previous_color(cs,c);
 }
 
 static void color_set(GtkColorSelection *selection, gpointer user_data)
 {
      TextList *list = TEXT_LIST(user_data);
      int i = text_list_selected_index(list);
-     gdouble color[4];
-     GdkColor *c;
-     gtk_color_selection_get_color(selection,color);
-     c = text_list_get_data(list,i);
-     c->red = (guint)(color[0]*65535.0);
-     c->green = (guint)(color[1]*65535.0);
-     c->blue = (guint)(color[2]*65535.0);
+     GdkColor *c = text_list_get_data(list,i);
+     gtk_color_selection_get_current_color(selection,c);
      text_list_set_color(list,i,c);
 }
 
@@ -274,7 +263,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      gtk_window_set_transient_for(GTK_WINDOW(a),GTK_WINDOW(cd));
      gtk_window_set_title(GTK_WINDOW(a),_("Colors"));
-     gtk_window_set_policy(GTK_WINDOW(a),FALSE,FALSE,TRUE);
+     gtk_window_set_resizable(GTK_WINDOW(a),FALSE);
      g_signal_connect_swapped(a,"delete_event",G_CALLBACK(g_free),ctable);
      b = gtk_vbox_new(FALSE,5);
      gtk_container_set_border_width(GTK_CONTAINER(b),5);
@@ -294,6 +283,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      d = cs;
      gtk_box_pack_start(GTK_BOX(c),d,TRUE,TRUE,0);
      c = gtk_hbutton_box_new();
+     gtk_button_box_set_layout(GTK_BUTTON_BOX(c),GTK_BUTTONBOX_END);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      d = gtk_button_new_with_mnemonic(_("_Preview"));
      g_signal_connect(d,"clicked",G_CALLBACK(color_apply),ctable);     
@@ -308,7 +298,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_widget_grab_default(d);
 
      d = gtk_button_new_with_mnemonic(_("_Cancel"));
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_Escape, 0,
+     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Escape, 0,
 				 (GtkAccelFlags) 0);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(set_custom_colors),NULL);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(g_free),ctable);
@@ -994,13 +984,14 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);    
 
     b = gtk_hbutton_box_new();
+    gtk_button_box_set_layout(GTK_BUTTON_BOX(b),GTK_BUTTONBOX_END);
     gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
 
 
     c = gtk_button_new_with_mnemonic(_("_OK"));
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KP_Enter, 0, 
+    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				(GtkAccelFlags) 0);
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_Return, 0, 
+    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
 				(GtkAccelFlags) 0);
     g_signal_connect(c,"clicked",G_CALLBACK(config_dialog_ok),cd);
 
@@ -1008,7 +999,7 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_widget_set_can_default(c,TRUE);
 
     c = gtk_button_new_with_mnemonic(_("_Close"));
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_Escape, 0, 
+    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				(GtkAccelFlags) 0);
     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),cd);
     gtk_container_add (GTK_CONTAINER (b), c);

@@ -578,11 +578,12 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      c = gtk_hseparator_new();
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = gtk_hbutton_box_new();
+     gtk_button_box_set_layout(GTK_BUTTON_BOX(c),GTK_BUTTONBOX_END);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      d = gtk_button_new_with_label(_("Set format"));
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KP_Enter, 0, 
+     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_Return, 0, 
+     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Return, 0, 
 				 (GtkAccelFlags) 0);
      gtk_container_add(GTK_CONTAINER(c),d);
      g_signal_connect(d,"clicked",G_CALLBACK(other_dialog_ok),rd);
@@ -595,7 +596,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      other_dialog.set_button_button = GTK_BUTTON(d);
      other_dialog.set_button_label = GTK_LABEL(gtk_bin_get_child(GTK_BIN(d)));
      d = gtk_button_new_with_label(_("Close"));
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_Escape, 0, 
+     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
      gtk_container_add(GTK_CONTAINER(c),d );
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
@@ -773,7 +774,7 @@ static void record_dialog_start(GtkButton *button, gpointer user_data)
 	  /* This is a hack to prevent the window from resizing when we 
 	   * change the button's caption */
 	  gtk_widget_size_request(rd->record_button,&req);
-	  gtk_widget_set_usize(rd->record_button,req.width,req.height);
+	  gtk_widget_set_size_request(rd->record_button,req.width,req.height);
 
 	  /* Toggle pause mode */
 	  rd->paused = !rd->paused;	  
@@ -936,7 +937,7 @@ static void record_dialog_init(RecordDialog *obj)
      obj->time_label = attach_label(_("N/A"),b,1,1);
      gtk_widget_size_request(GTK_WIDGET(obj->time_label),&req);
      /* Stops wobble during recording */
-     gtk_widget_set_usize(GTK_WIDGET(obj->time_label),150,req.height);	
+     gtk_widget_set_size_request(GTK_WIDGET(obj->time_label),150,req.height);	
 
      obj->limit_text_label = attach_label("",b,2,0);
      obj->limit_label = attach_label("",b,2,1);
@@ -945,11 +946,12 @@ static void record_dialog_init(RecordDialog *obj)
      obj->overruns_title = attach_label("",b,2,2);
      obj->overruns_label = attach_label("",b,2,3);
      b = gtk_hbutton_box_new();
+     gtk_button_box_set_layout(GTK_BUTTON_BOX(b),GTK_BUTTONBOX_END);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_button_new_with_label(_("Start recording"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KP_Enter, 0, 
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_Return, 0, 
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
 				 (GtkAccelFlags) 0);
      gtk_widget_set_sensitive(c,FALSE);
      g_signal_connect(c,"clicked",G_CALLBACK(record_dialog_start),obj);
@@ -966,7 +968,7 @@ static void record_dialog_init(RecordDialog *obj)
      g_signal_connect(c,"clicked",G_CALLBACK(launch_mixer),NULL);
      gtk_container_add(GTK_CONTAINER(b),c);
      c = gtk_button_new_with_label(_("Close"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_Escape, 0, 
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
      g_signal_connect(c,"clicked",G_CALLBACK(record_dialog_close),obj);
      gtk_container_add(GTK_CONTAINER(b),c);
