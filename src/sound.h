@@ -181,13 +181,15 @@ gboolean output_suggest_format(Dataformat *format, Dataformat *result);
 
 /* Returns TRUE if input is supported by the driver. 
  * The other input_*-routines will not be called if this function returns FALSE
+ * Can also be called in states 3 and 4, and must not disturb them.
  */
 
 gboolean input_supported(void);
 
 
 /* Returns a list of supported input formats. *complete is set to true if
- * these are the only formats supported. */
+ * these are the only formats supported. 
+ * Can also be called in states 3 and 4, and must not disturb them. */
 
 GList *input_supported_formats(gboolean *complete);
 
