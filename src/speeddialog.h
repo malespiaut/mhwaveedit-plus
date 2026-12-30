@@ -24,7 +24,7 @@
 
 #include <gtk/gtk.h>
 #include "mainwindow.h"
-#include "float_box.h"
+#include "spin.h"
 #include "effectdialog.h"
 
 #define SPEED_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,speed_dialog_get_type(),SpeedDialog)
@@ -33,7 +33,7 @@
 
 typedef struct _SpeedDialog {
      EffectDialog ed;
-     Floatbox *speed;
+     GtkSpinButton *speed;
 } SpeedDialog;
 
 typedef struct _SpeedDialogClass {

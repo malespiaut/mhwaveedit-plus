@@ -5679,6 +5679,29 @@ static void test_player_no_converter(void)
 
 #endif
 
+/* ---- Numbers ---- */
+
+static void test_float_format(void)
+{
+     static const float values[] = {0.3,0.05,0.7,2.3,50.1,-0.7,0.0,1e10,1e-10,
+				    7.450581e-10,16777217,1.0f/3.0f,
+				    0.300000042,FLT_MAX,INFINITY};
+     static const struct { float f; const char *text; } shown[] =
+	  {{0.3,"0.3"},{100,"100.0"},{0,"0.0"},{1e10,"1.000000e+10"},
+	   {7.45058e-10,"7.450580e-10"},{1e-6,"1.000000e-06"}};
+     gchar c[30];
+     guint i;
+     for (i=0; i<G_N_ELEMENTS(values); i++)
+	  g_assert_true((float)float_to_decimal(values[i]) == values[i]);
+     g_assert_true(float_to_decimal(0.3f) == 0.3);
+     g_assert_true(float_to_decimal(0.05f) == 0.05);
+     g_assert_true(float_to_decimal(-2.3f) == -2.3);
+     for (i=0; i<G_N_ELEMENTS(shown); i++) {
+	  format_float(shown[i].f,c,sizeof(c));
+	  g_assert_cmpstr(c,==,shown[i].text);
+     }
+}
+
 /* ---- SoX ---- */
 
 /* sox_detect() is not called here, so no effect is marked as supported.
@@ -5839,6 +5862,7 @@ int main(int argc, char **argv)
 #ifdef HAVE_LIBSAMPLERATE
      g_test_add_func("/player/no-converter",test_player_no_converter);
 #endif
+     g_test_add_func("/util/float-format",test_float_format);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
      r = g_test_run();
 

@@ -23,7 +23,7 @@
 #include <pulse/pulseaudio.h>
 
 #include <gtk/gtk.h>
-#include "int_box.h"
+#include "spin.h"
 
 #ifndef PA_CHECK_VERSION
 #define PA_CHECK_VERSION(a,b,c) (0)
@@ -1108,15 +1108,15 @@ static int pulse_input_overrun_count(void)
 struct pulse_prefs_ui {
      GtkWidget *wnd;
      GtkCheckButton *reconn;
-     Intbox *pblat;
+     GtkSpinButton *pblat;
 };
 
 static void pulse_prefs_ok(GtkButton *button, gpointer user_data)
 {
      struct pulse_prefs_ui *up = (struct pulse_prefs_ui *)user_data;
-     if (intbox_check_limit(up->pblat,0,10000,_("playback latency")))
+     if (spin_check(up->pblat,_("playback latency")))
 	  return;
-     inifile_set_guint32("pulseLatency",up->pblat->val);
+     inifile_set_guint32("pulseLatency",gtk_spin_button_get_value(up->pblat));
      inifile_set_gboolean("pulseReconnect",
 			  gtk_check_button_get_active(up->reconn));
      gtk_window_destroy(GTK_WINDOW(up->wnd));
@@ -1140,8 +1140,8 @@ static void pulse_preferences(void)
      gtk_box_append(GTK_BOX(b),c);
      d = gtk_label_new(_("Playback latency: "));
      gtk_box_append(GTK_BOX(c),d);
-     d = intbox_new(inifile_get_guint32("pulseLatency",0));
-     up->pblat = INTBOX(d);
+     d = int_spin_new(inifile_get_guint32("pulseLatency",0),0,10000);
+     up->pblat = GTK_SPIN_BUTTON(d);
      gtk_widget_set_hexpand(d,TRUE);
      gtk_box_append(GTK_BOX(c),d);
      d = gtk_label_new(_("ms (0 for maximum)"));

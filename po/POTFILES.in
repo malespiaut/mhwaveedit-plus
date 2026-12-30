@@ -10,14 +10,12 @@ src/effectbrowser.c
 src/effectdialog.c
 src/efile.c
 src/filetypes.c
-src/float_box.c
 src/formatselector.c
 src/gotodialog.c
 src/gtkfiles.c
 src/help.c
 src/historybox.c
 src/inifile.c
-src/int_box.c
 src/ladspacore.c
 src/ladspadialog.c
 src/listobject.c
@@ -43,6 +41,7 @@ src/sound-pulse.c
 src/sox.c
 src/soxdialog.c
 src/speeddialog.c
+src/spin.c
 src/statusbar.c
 src/tempfile.c
 src/textlist.c

@@ -25,8 +25,7 @@
 #include "inifile.h"
 #include "ladspadialog.h"
 #include "effectbrowser.h"
-#include "int_box.h"
-#include "float_box.h"
+#include "spin.h"
 #include "um.h"
 #include "combo.h"
 #include "gettext.h"
@@ -42,12 +41,42 @@ gchar *ladspa_dialog_first_effect(void)
 
 G_DEFINE_TYPE(LadspaDialog,ladspa_dialog,effect_dialog_get_type())
 
+/* The largest whole number that a double can count up to */
+#define INTEGER_MAX ((gdouble)(G_GINT64_CONSTANT(1)<<53))
+
+/* Returns TRUE if there is both a lower and an upper limit */
+static gboolean get_limits(LADSPA_PortRangeHint *prh, guint32 samplerate,
+			   float *lower, float *upper)
+{
+     LADSPA_PortRangeHintDescriptor prhd = prh->HintDescriptor;
+     *lower = prh->LowerBound;
+     *upper = prh->UpperBound;
+     if (LADSPA_IS_HINT_SAMPLE_RATE(prhd)) {
+	  *lower *= samplerate;
+	  *upper *= samplerate;
+     }
+     return LADSPA_IS_HINT_BOUNDED_BELOW(prhd) &&
+	  LADSPA_IS_HINT_BOUNDED_ABOVE(prhd);
+}
+
+static void set_spin_limits(GtkSpinButton *spin, float lower, float upper)
+{
+     gdouble l = float_to_decimal(lower), u = float_to_decimal(upper);
+     gdouble r = u - l;
+     if (gtk_spin_button_get_digits(spin) == 0)
+	  gtk_spin_button_set_range(spin,ceil(lower),floor(upper));
+     else {
+	  gtk_spin_button_set_increments(spin,r/100.0,r/4.0);
+	  gtk_spin_button_set_climb_rate(spin,r/100.0);
+	  gtk_spin_button_set_range(spin,l,u);
+     }
+}
+
 gboolean ladspa_dialog_apply(EffectDialog *ed)
 {
      LadspaDialog *ld = LADSPA_DIALOG(ed);
      guint i,j,k;
-     Intbox *ib;
-     Floatbox *fb;
+     GtkSpinButton *sb;
      GtkCheckButton *tb;
      gchar *c,*d;
      g_autofree gboolean *output_mapped = g_new0(gboolean,ld->channels);
@@ -59,14 +88,10 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 
      for (i=0; i<ld->effect->numports[0]; i++) {
 	  is_tb = FALSE;
-	  if (IS_INTBOX(ld->settings[0][i])) {
-	       ib = INTBOX(ld->settings[0][i]);
-	       if (intbox_check(ib)) return TRUE;	
-	       f = (float)ib->val;
-	  } else if (IS_FLOATBOX(ld->settings[0][i])) {
-	       fb = FLOATBOX(ld->settings[0][i]);
-	       if (floatbox_check(fb)) return TRUE;
-	       f = fb->val;
+	  if (GTK_IS_SPIN_BUTTON(ld->settings[0][i])) {
+	       sb = GTK_SPIN_BUTTON(ld->settings[0][i]);
+	       if (spin_check(sb,ld->effect->ports[0][i].name)) return TRUE;
+	       f = gtk_spin_button_get_value(sb);
 	  } else {
 	       /* Must be a togglebutton */
 	       tb = GTK_CHECK_BUTTON(ld->settings[0][i]);
@@ -77,12 +102,8 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 	       is_tb = TRUE;
 	  }
 	  prhd = ld->effect->ports[0][i].prh.HintDescriptor;
-	  l = ld->effect->ports[0][i].prh.LowerBound;
-	  u = ld->effect->ports[0][i].prh.UpperBound;
-	  if (LADSPA_IS_HINT_SAMPLE_RATE(prhd)) {
-	       l *= (gfloat)chunk->format.samplerate;
-	       u *= (gfloat)chunk->format.samplerate;
-	  }
+	  get_limits(&(ld->effect->ports[0][i].prh),chunk->format.samplerate,
+		     &l,&u);
 	  if (LADSPA_IS_HINT_BOUNDED_BELOW(prhd) && f < l) {
 	       c = g_strdup_printf(_("Value for '%s' must not be below %f"),
 				   ld->effect->ports[0][i].name,l);
@@ -161,9 +182,19 @@ static void ladspa_dialog_target_changed(EffectDialog *ed)
 {
      LadspaDialog *ld = LADSPA_DIALOG(ed);
      EffectBrowser *eb = EFFECT_BROWSER(ed->eb);
+     guint i;
+     float l,u;
      /* puts("ladspa_dialog_target_changed");      */
-     if (ld->channels != eb->dl->format.channels)
+     if (ld->channels != eb->dl->format.channels) {
 	  effect_browser_invalidate_effect(eb,ld->effect->id,'L');     
+	  return;
+     }
+     /* Some limits depend on the sample rate */
+     for (i=0; i<ld->effect->numports[0]; i++)
+	  if (GTK_IS_SPIN_BUTTON(ld->settings[0][i]) &&
+	      get_limits(&(ld->effect->ports[0][i].prh),
+			 eb->dl->format.samplerate,&l,&u))
+	       set_spin_limits(GTK_SPIN_BUTTON(ld->settings[0][i]),l,u);
 }
 
 void ladspa_dialog_setup(EffectDialog *ed)
@@ -228,12 +259,8 @@ void ladspa_dialog_setup(EffectDialog *ed)
 		    gtk_widget_set_hexpand(e,TRUE);
 		    gtk_box_append(GTK_BOX(d),e);
 
-		    u = eff->ports[0][i].prh.UpperBound;
-		    l = eff->ports[0][i].prh.LowerBound;
-		    if (LADSPA_IS_HINT_SAMPLE_RATE(prhd)) {
-			 u *= format->samplerate;
-			 l *= format->samplerate;
-		    }
+		    want_scale = get_limits(&(eff->ports[0][i].prh),
+					    format->samplerate,&l,&u);
 
 		    if (LADSPA_IS_HINT_DEFAULT_MINIMUM(prhd)) f=l;
 		    else if (LADSPA_IS_HINT_DEFAULT_LOW(prhd)) {
@@ -261,24 +288,16 @@ void ladspa_dialog_setup(EffectDialog *ed)
 		    else f=0.0;
 		    f = inifile_get_gfloat(ch,f);
 
-		    want_scale = (LADSPA_IS_HINT_BOUNDED_BELOW(prhd) &&
-				  LADSPA_IS_HINT_BOUNDED_ABOVE(prhd));
-
-		    if (LADSPA_IS_HINT_INTEGER(prhd)) {
-			 e = intbox_new((long)f);
-			 if (want_scale) {
-			      x = intbox_create_scale(INTBOX(e),(long)l,
-						      (long)u);
-			      gtk_widget_set_can_focus(x,FALSE);
-			 }
-		    } else {
-			 e = floatbox_new(f);
-			 if (want_scale) {
-			      x = floatbox_create_scale(FLOATBOX(e),l,u);
-			      gtk_widget_set_can_focus(x,FALSE);
-			 }
+		    if (LADSPA_IS_HINT_INTEGER(prhd))
+			 e = int_spin_new(trunc(f),-INTEGER_MAX,INTEGER_MAX);
+		    else
+			 e = float_spin_new(f,1.0);
+		    if (want_scale) {
+			 set_spin_limits(GTK_SPIN_BUTTON(e),l,u);
+			 x = spin_scale_new(GTK_SPIN_BUTTON(e));
+			 gtk_widget_set_can_focus(x,FALSE);
 		    }
-			 
+
 		    ld->settings[0][i] = e;
 		    		    
 		    gtk_box_append(GTK_BOX(d),e);

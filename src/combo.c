@@ -28,36 +28,56 @@ static guint combo_signals[LAST_SIGNAL] = { 0 };
 
 static gboolean updating_flag = FALSE;
 
-G_DEFINE_TYPE(Combo,combo,GTK_TYPE_COMBO_BOX)
+G_DEFINE_TYPE(Combo,combo,GTK_TYPE_BOX)
 
-static void combo_measure(GtkWidget *widget, GtkOrientation orientation,
-			  int for_size, int *minimum, int *natural,
-			  int *minimum_baseline, int *natural_baseline)
+static GListModel *get_items(Combo *combo)
 {
-     Combo *obj = COMBO(widget);
-     GTK_WIDGET_CLASS(combo_parent_class)->
-	  measure(widget,orientation,for_size,minimum,natural,
-		  minimum_baseline,natural_baseline);
-     if (orientation == GTK_ORIENTATION_HORIZONTAL &&
-	 obj->max_request_width >= 0) {
-	  *minimum = MIN(*minimum,obj->max_request_width);
-	  *natural = MIN(*natural,obj->max_request_width);
-     }
+     return gtk_drop_down_get_model(combo->dropdown);
 }
 
-static void combo_changed(GtkComboBox *combo)
+/* GtkDropDown only has keys for the open list. These change the selection when
+ * the list is closed. */
+static gboolean combo_move_key(GtkWidget *widget, GVariant *args,
+			       gpointer user_data)
 {
-     if (!updating_flag)
-	  g_signal_emit(combo,combo_signals[CHANGED_SIGNAL],0);
-     if (GTK_COMBO_BOX_CLASS(combo_parent_class)->changed)
-	  GTK_COMBO_BOX_CLASS(combo_parent_class)->changed(combo);
+     Combo *combo = COMBO(widget);
+     int step, last = (int)g_list_model_get_n_items(get_items(combo)) - 1;
+     if (last < 0) return FALSE;
+     g_variant_get(args,"(i)",&step);
+     combo_set_selection(combo,CLAMP(combo_selected_index(combo)+step,0,last));
+     return TRUE;
+}
+
+static gboolean combo_popup_key(GtkWidget *widget, GVariant *args,
+				gpointer user_data)
+{
+     return gtk_widget_activate(GTK_WIDGET(COMBO(widget)->dropdown));
 }
 
 static void combo_class_init(ComboClass *klass)
 {
-     GTK_COMBO_BOX_CLASS(klass)->changed = combo_changed;
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     const struct { guint key, keypad_key; int step; } keys[] = {
+	  { GDK_KEY_Up, GDK_KEY_KP_Up, -1 },
+	  { GDK_KEY_Down, GDK_KEY_KP_Down, 1 },
+	  { GDK_KEY_Home, GDK_KEY_KP_Home, -G_MAXINT/2 },
+	  { GDK_KEY_End, GDK_KEY_KP_End, G_MAXINT/2 },
+	  { GDK_KEY_Page_Up, GDK_KEY_KP_Page_Up, -G_MAXINT/2 },
+	  { GDK_KEY_Page_Down, GDK_KEY_KP_Page_Down, G_MAXINT/2 },
+     };
+     guint i;
+     for (i=0; i<ARRAY_LENGTH(keys); i++) {
+	  gtk_widget_class_add_binding(wc,keys[i].key,0,combo_move_key,
+				       "(i)",keys[i].step);
+	  gtk_widget_class_add_binding(wc,keys[i].keypad_key,0,combo_move_key,
+				       "(i)",keys[i].step);
+     }
+     gtk_widget_class_add_binding(wc,GDK_KEY_Down,GDK_ALT_MASK,
+				  combo_popup_key,NULL);
+     gtk_widget_class_add_binding(wc,GDK_KEY_KP_Down,GDK_ALT_MASK,
+				  combo_popup_key,NULL);
+
      klass->selection_changed = NULL;
-     GTK_WIDGET_CLASS(klass)->measure = combo_measure;
      combo_signals[CHANGED_SIGNAL] = 
 	  g_signal_new("selection_changed", G_OBJECT_CLASS_TYPE(klass),
 		       G_SIGNAL_RUN_LAST,
@@ -65,65 +85,58 @@ static void combo_class_init(ComboClass *klass)
 		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
+static void combo_changed(Combo *combo)
+{
+     if (!updating_flag)
+	  g_signal_emit(combo,combo_signals[CHANGED_SIGNAL],0);
+}
 
 static void combo_init(Combo *obj)
 {
-     GtkListStore *store = gtk_list_store_new(1,G_TYPE_STRING);
-     gtk_combo_box_set_model(GTK_COMBO_BOX(obj),GTK_TREE_MODEL(store));
-     g_object_unref(store);
-     obj->cell = gtk_cell_renderer_text_new();
-     gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(obj),obj->cell,TRUE);
-     gtk_cell_layout_add_attribute(GTK_CELL_LAYOUT(obj),obj->cell,"text",0);
-     obj->max_request_width = -1;
-}
-
-static GtkListStore *get_store(Combo *combo)
-{
-     return GTK_LIST_STORE(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)));
+     GtkWidget *w = gtk_drop_down_new_from_strings(NULL);
+     obj->dropdown = GTK_DROP_DOWN(w);
+     g_signal_connect_swapped(w,"notify::selected",G_CALLBACK(combo_changed),
+			      obj);
+     gtk_widget_set_hexpand(w,TRUE);
+     gtk_box_append(GTK_BOX(obj),w);
+     /* Don't expand just because the child does */
+     gtk_widget_set_hexpand(GTK_WIDGET(obj),FALSE);
 }
 
 void combo_set_items(Combo *combo, GList *item_strings, int default_index)
 {
-     GList *l;
-     int len;
-     GtkListStore *store = get_store(combo);
+     GListModel *items = get_items(combo);
+     g_autoptr(GPtrArray) a = g_ptr_array_new();
+     for (; item_strings!=NULL; item_strings=item_strings->next)
+	  g_ptr_array_add(a,item_strings->data);
+     if (default_index >= (int)a->len || default_index < 0) default_index = 0;
+     g_ptr_array_add(a,NULL);
      updating_flag = TRUE;
-     gtk_list_store_clear(store);
-     for (l=item_strings,len=0; l!=NULL; l=l->next,len++)
-	  gtk_list_store_insert_with_values(store,NULL,-1,0,l->data,-1);
-     if (default_index >= len || default_index < 0) default_index = 0;
-     gtk_combo_box_set_active(GTK_COMBO_BOX(combo),default_index);
+     /* The list can be open, and this can be called when it is clicked, so
+      * change the model and don't replace it */
+     gtk_string_list_splice(GTK_STRING_LIST(items),0,
+			    g_list_model_get_n_items(items),
+			    (const char * const *)a->pdata);
+     gtk_drop_down_set_selected(combo->dropdown,default_index);
      updating_flag = FALSE;
      g_signal_emit(combo,combo_signals[CHANGED_SIGNAL],0);
 }
 
 void combo_set_selection(Combo *combo, int item_index)
 {
-     gtk_combo_box_set_active(GTK_COMBO_BOX(combo),item_index);
+     gtk_drop_down_set_selected(combo->dropdown,item_index);
 }
 
 int combo_selected_index(Combo *combo)
 {
-     return gtk_combo_box_get_active(GTK_COMBO_BOX(combo));
+     /* GTK_INVALID_LIST_POSITION becomes -1 */
+     return (int)gtk_drop_down_get_selected(combo->dropdown);
 }
 
 char *combo_selected_string(Combo *combo)
 {
-     GtkTreeIter iter;
-     char *text = NULL;
-     if (gtk_combo_box_get_active_iter(GTK_COMBO_BOX(combo),&iter))
-	  gtk_tree_model_get(GTK_TREE_MODEL(get_store(combo)),&iter,0,&text,-1);
-     return text;
-}
-
-void combo_remove_item(Combo *combo, int item_index)
-{
-     GtkTreeIter iter;
-     GtkListStore *store = get_store(combo);
-     g_assert(combo_selected_index(combo) != item_index);
-     if (gtk_tree_model_iter_nth_child(GTK_TREE_MODEL(store),&iter,NULL,
-				       item_index))
-	  gtk_list_store_remove(store,&iter);
+     GtkStringObject *o = gtk_drop_down_get_selected_item(combo->dropdown);
+     return o != NULL ? g_strdup(gtk_string_object_get_string(o)) : NULL;
 }
 
 GtkWidget *combo_new(void)
@@ -131,9 +144,18 @@ GtkWidget *combo_new(void)
      return (GtkWidget *)g_object_new(combo_get_type(),NULL);
 }
 
-void combo_set_max_request_width(Combo *c, int width)
+/* The default factory has made a box with a label and a check mark */
+static void limit_label(GtkSignalListItemFactory *factory, GObject *item,
+			gpointer user_data)
 {
-     c->max_request_width = width;
-     /* Without this, the text gets its full width anyway */
-     g_object_set(c->cell,"ellipsize",PANGO_ELLIPSIZE_END,NULL);
+     GtkWidget *w = gtk_list_item_get_child(GTK_LIST_ITEM(item));
+     w = gtk_widget_get_first_child(w);
+     gtk_label_set_ellipsize(GTK_LABEL(w),PANGO_ELLIPSIZE_END);
+     gtk_label_set_max_width_chars(GTK_LABEL(w),GPOINTER_TO_INT(user_data));
+}
+
+void combo_set_max_width_chars(Combo *combo, int n)
+{
+     g_signal_connect(gtk_drop_down_get_factory(combo->dropdown),"setup",
+		      G_CALLBACK(limit_label),GINT_TO_POINTER(n));
 }

@@ -26,7 +26,6 @@
 #include "mainwindow.h"
 #include "sampleratedialog.h"
 #include "chunk.h"
-#include "float_box.h"
 #include "soxdialog.h"
 #include "pipedialog.h"
 #include "um.h"
@@ -47,7 +46,7 @@ static Chunk *apply_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
 {
      SamplerateDialog *s = SAMPLERATE_DIALOG(user_data);
      return chunk_convert_samplerate(chunk,
-				     CLAMP(s->rate->val,G_MININT,G_MAXINT),
+				     gtk_spin_button_get_value(s->rate),
 				     rateconv_driver_id(FALSE,s->method),
 				     dither_editing, bar);
 }
@@ -57,7 +56,7 @@ static gboolean apply(EffectDialog *ed)
      gboolean b;
      Document *d = EFFECT_BROWSER(ed->eb)->dl->selected;
      SamplerateDialog *s = SAMPLERATE_DIALOG(ed);
-     if (intbox_check(s->rate)) return TRUE;
+     if (spin_check(s->rate,_("sample rate"))) return TRUE;
 
      inifile_set_guint32("srate_method",s->method);
      b = document_apply_cb(d,apply_proc,FALSE,ed);
@@ -67,7 +66,7 @@ static gboolean apply(EffectDialog *ed)
 
 static void samplerate_dialog_setup(EffectDialog *ed)
 {
-     intbox_set(SAMPLERATE_DIALOG(ed)->rate,
+     gtk_spin_button_set_value(SAMPLERATE_DIALOG(ed)->rate,
 		EFFECT_BROWSER(ed->eb)->dl->format.samplerate);
 }
 
@@ -93,8 +92,8 @@ static void samplerate_dialog_init(SamplerateDialog *v)
      gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new ( _("New samplerate: ") );
      gtk_box_append(GTK_BOX(b),c);
-     c = intbox_new(0);
-     v->rate = INTBOX(c);
+     c = int_spin_new(1,1,G_MAXINT);
+     v->rate = GTK_SPIN_BUTTON(c);
      gtk_box_append(GTK_BOX(b),c);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      gtk_box_append(GTK_BOX(a),b);

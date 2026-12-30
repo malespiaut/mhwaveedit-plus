@@ -29,12 +29,16 @@
 #define IS_HISTORY_BOX(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,history_box_get_type())
 
 typedef struct {
-     GtkComboBox combo;
+     GtkBox box;
+     GtkEntry *entry;
+     GtkWidget *button;
+     GtkPopover *popover;
+     GtkListBox *list;
      gpointer history;
 } HistoryBox;
 
 typedef struct {
-     GtkComboBoxClass comboclass;
+     GtkBoxClass boxclass;
 } HistoryBoxClass;
 
 GType history_box_get_type(void);

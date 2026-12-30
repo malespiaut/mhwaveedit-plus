@@ -24,7 +24,7 @@
 
 #include <gtk/gtk.h>
 #include "effectdialog.h"
-#include "float_box.h"
+#include "spin.h"
 
 #define COMBINE_CHANNELS_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,combine_channels_dialog_get_type(),CombineChannelsDialog)
 #define COMBINE_CHANNELS_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,combine_channels_dialog_get_type(),CombineChannelsDialogClass)
@@ -33,7 +33,7 @@
 typedef struct {
     EffectDialog ed;
     guint channels;
-    Floatbox **combination_matrix;
+    GtkSpinButton **combination_matrix;
 } CombineChannelsDialog;
 
 typedef struct {

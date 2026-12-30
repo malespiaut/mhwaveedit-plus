@@ -58,10 +58,11 @@ static gboolean combine_channels_dialog_apply(EffectDialog *ed)
      CombineChannelsDialog *ccd = COMBINE_CHANNELS_DIALOG(ed);
      g_assert(ccd->channels == d->chunk->format.channels);
      for (i=0; i<ccd->channels*ccd->channels; i++)
-	  if (floatbox_check(ccd->combination_matrix[i])) return TRUE;
+	  if (spin_check(ccd->combination_matrix[i],NULL)) return TRUE;
      combination_matrix =g_malloc(ccd->channels*ccd->channels*sizeof(sample_t));
      for (i=0; i<ccd->channels*ccd->channels; i++)
-	  combination_matrix[i] = ccd->combination_matrix[i]->val / 100.0;
+	  combination_matrix[i] = 
+	       spin_get_float(ccd->combination_matrix[i]) / 100.0;
      b = document_apply(d,combine_channels_dialog_apply_proc,NULL,
 			CHUNK_FILTER_FULL,TRUE,NULL);
      g_free(samples);
@@ -85,10 +86,10 @@ static void combine_channels_setup(EffectDialog *ed)
     guint channels = EFFECT_BROWSER(ed->eb)->dl->format.channels;
     CombineChannelsDialog *ccd = COMBINE_CHANNELS_DIALOG(ed);
     ccd->channels = channels;
-    ccd->combination_matrix = g_malloc(channels*channels*sizeof(Floatbox *));
+    ccd->combination_matrix = g_new(GtkSpinButton *,channels*channels);
     for (i=0; i<channels*channels; i++)
         ccd->combination_matrix[i] = 
-        FLOATBOX(floatbox_new( (i%(channels+1)==0) ? 100.0 : 0.0 ));
+        GTK_SPIN_BUTTON(float_spin_new((i%(channels+1)==0) ? 100.0 : 0.0,1.0));
     for (i=0; i<ccd->channels; i++) {
         a=gtk_frame_new(channel_name(i,channels));
 	set_margins(a,3,3);

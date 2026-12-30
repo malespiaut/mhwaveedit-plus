@@ -610,10 +610,20 @@ void format_float(float f, char *r, int maxsz)
 {
      gchar *c;
      g_snprintf(r,maxsz,"%#.7g",f);
+     if (strchr(r,'e') != NULL) return; /* 1e+10 is not 1e+1 */
      c = strchr(r,0);
      c-=2;
      while (c>=r && isdigit(c[0]) && c[1]=='0') {
 	  c[1] = 0;
 	  c--;
      }     
+}
+
+double float_to_decimal(float f)
+{
+     gchar c[30];
+     double d;
+     g_snprintf(c,sizeof(c),"%.7g",f);
+     d = strtod(c,NULL);
+     return ((float)d == f) ? d : f;
 }
