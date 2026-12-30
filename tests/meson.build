@@ -52,3 +52,16 @@ test_session = executable('test-session',
 
 # ThreadSanitizer makes it much slower
 test('session', test_session, args: '--tap', protocol: 'tap', timeout: 300)
+
+# The JACK driver has a preferences dialog, so this one needs GTK
+if jack_dep.found()
+  test_jack = executable('test-jack',
+    'test-jack.c',
+    'stubs.c',
+    include_directories: include_directories('..', '../src'),
+    dependencies: deps,
+    c_args: '-Wno-deprecated-declarations',
+    link_with: mhwcore)
+
+  test('jack', test_jack, args: '--tap', protocol: 'tap')
+endif
