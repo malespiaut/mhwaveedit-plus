@@ -50,7 +50,7 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
 	  return TRUE;
      }
      for (i=0; i<5; i++)
-	  if (gtk_toggle_button_get_active(gd->relbuttons[i]))
+	  if (gtk_check_button_get_active(gd->relbuttons[i]))
 	       break;
      switch (i) {
      case GOTO_DIALOG_POS_AFTER_BEG_FILE:
@@ -73,7 +73,7 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
      }
 
      for (j=0; j<2; j++)
-          if (gtk_toggle_button_get_active(gd->unitbuttons[j]))
+          if (gtk_check_button_get_active(gd->unitbuttons[j]))
                break;
      inifile_set_gfloat("gotoOffset",f);
      if (j == GOTO_DIALOG_UNIT_SECONDS)
@@ -123,36 +123,31 @@ static void goto_dialog_init(GotoDialog *gd)
      g_snprintf(buf,sizeof(buf),"%.15g",inifile_get_gfloat("gotoOffset",0.0));
      gtk_entry_set_text(gd->offset,buf);
      gtk_box_append(GTK_BOX(b),c);
-     c = gtk_radio_button_new_with_label(NULL, _("seconds"));
-     gd->unitbuttons[GOTO_DIALOG_UNIT_SECONDS] = GTK_TOGGLE_BUTTON(c);
+     c = gtk_check_button_new_with_label(_("seconds"));
+     gd->unitbuttons[GOTO_DIALOG_UNIT_SECONDS] = GTK_CHECK_BUTTON(c);
      gtk_box_append(GTK_BOX(b),c);
-     c = gtk_radio_button_new_with_label_from_widget(
-          GTK_RADIO_BUTTON(c), _("samples"));
-     gd->unitbuttons[GOTO_DIALOG_UNIT_SAMPLES] = GTK_TOGGLE_BUTTON(c);
+     c = gtk_check_button_new_with_label(_("samples"));
+     gd->unitbuttons[GOTO_DIALOG_UNIT_SAMPLES] = GTK_CHECK_BUTTON(c);
      gtk_box_append(GTK_BOX(b),c);
 
-     b = gtk_radio_button_new_with_label(NULL,_("after beginning of file"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_FILE] = GTK_TOGGLE_BUTTON(b);
+     b = gtk_check_button_new_with_label(_("after beginning of file"));
+     gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_FILE] = GTK_CHECK_BUTTON(b);
      gtk_box_append(GTK_BOX(a),b);
 
-     b = gtk_radio_button_new_with_label_from_widget(
-	  GTK_RADIO_BUTTON(b),_("after end of file"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_FILE] = GTK_TOGGLE_BUTTON(b);
+     b = gtk_check_button_new_with_label(_("after end of file"));
+     gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_FILE] = GTK_CHECK_BUTTON(b);
      gtk_box_append(GTK_BOX(a),b);
 
-     b = gtk_radio_button_new_with_label_from_widget(
-	  GTK_RADIO_BUTTON(b),_("after current cursor position"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_CURSOR] = GTK_TOGGLE_BUTTON(b);
+     b = gtk_check_button_new_with_label(_("after current cursor position"));
+     gd->relbuttons[GOTO_DIALOG_POS_AFTER_CURSOR] = GTK_CHECK_BUTTON(b);
      gtk_box_append(GTK_BOX(a),b);
 
-     b = gtk_radio_button_new_with_label_from_widget(
-	  GTK_RADIO_BUTTON(b),_("after selection start"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_SEL] = GTK_TOGGLE_BUTTON(b);
+     b = gtk_check_button_new_with_label(_("after selection start"));
+     gd->relbuttons[GOTO_DIALOG_POS_AFTER_BEG_SEL] = GTK_CHECK_BUTTON(b);
      gtk_box_append(GTK_BOX(a),b);
 
-     b = gtk_radio_button_new_with_label_from_widget(
-	  GTK_RADIO_BUTTON(b),_("after selection end"));
-     gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_SEL] = GTK_TOGGLE_BUTTON(b);
+     b = gtk_check_button_new_with_label(_("after selection end"));
+     gd->relbuttons[GOTO_DIALOG_POS_AFTER_END_SEL] = GTK_CHECK_BUTTON(b);
      gtk_box_append(GTK_BOX(a),b);
 
      b = gtk_label_new(_("(use a negative number to place the cursor before "
@@ -183,13 +178,17 @@ static void goto_dialog_init(GotoDialog *gd)
      gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
 
+     for (i=1; i<ARRAY_LENGTH(gd->relbuttons); i++)
+	  gtk_check_button_set_group(gd->relbuttons[i],gd->relbuttons[0]);
+     gtk_check_button_set_group(gd->unitbuttons[1],gd->unitbuttons[0]);
+
      i = inifile_get_guint32("gotoRel",0);
      if (i>4) i=0;
-     gtk_toggle_button_set_active(gd->relbuttons[i],TRUE);
+     gtk_check_button_set_active(gd->relbuttons[i],TRUE);
 
      i = inifile_get_guint32("gotoUnits",0);
      if (i>2) i=0;
-     gtk_toggle_button_set_active(gd->unitbuttons[i],TRUE);
+     gtk_check_button_set_active(gd->unitbuttons[i],TRUE);
 
      gtk_window_set_title(GTK_WINDOW(gd),_("Position cursor"));
      gtk_window_add_accel_group(GTK_WINDOW (gd), ag);

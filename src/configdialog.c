@@ -78,7 +78,7 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
 
     driver = sound_driver_index_from_id(inifile_get(INI_SETTING_SOUNDDRIVER,
 						    DEFAULT_DRIVER));
-    if (gtk_toggle_button_get_active(cd->driver_autodetect)) {
+    if (gtk_check_button_get_active(cd->driver_autodetect)) {
 	 inifile_set(INI_SETTING_SOUNDDRIVER,"auto");
 	 /* An unknown driver was already shown as auto detect */
 	 b = driver >= 0;
@@ -96,25 +96,25 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     inifile_set_guint32(INI_SETTING_VIEW_QUALITY,
 			cd->view_quality->val);
     inifile_set_gboolean(INI_SETTING_TIMESCALE,
-			 gtk_toggle_button_get_active(cd->time_scale_default));
+			 gtk_check_button_get_active(cd->time_scale_default));
     inifile_set_gboolean(INI_SETTING_VZOOM,
-			 gtk_toggle_button_get_active(cd->vzoom_default));
+			 gtk_check_button_get_active(cd->vzoom_default));
     inifile_set_gboolean(INI_SETTING_HZOOM,
-			 gtk_toggle_button_get_active(cd->hzoom_default));
+			 gtk_check_button_get_active(cd->hzoom_default));
     inifile_set_gboolean(INI_SETTING_SPEED,
-			 gtk_toggle_button_get_active(cd->speed_default));
+			 gtk_check_button_get_active(cd->speed_default));
     inifile_set_gboolean(INI_SETTING_SLABELS,
-			 gtk_toggle_button_get_active(cd->labels_default));
+			 gtk_check_button_get_active(cd->labels_default));
     inifile_set_gboolean(INI_SETTING_BUFPOS,
-			 gtk_toggle_button_get_active(cd->bufpos_default));
+			 gtk_check_button_get_active(cd->bufpos_default));
     inifile_set(INI_SETTING_MIXER,
 		(char *)gtk_entry_get_text(cd->mixer_utility));
     inifile_set_gboolean("useGeometry",
-			 gtk_toggle_button_get_active(cd->remember_geometry));
+			 gtk_check_button_get_active(cd->remember_geometry));
     inifile_set_gboolean("drawImprove",
-			 gtk_toggle_button_get_active(cd->improve));
+			 gtk_check_button_get_active(cd->improve));
     inifile_set_gboolean("mainwinFront",
-			 gtk_toggle_button_get_active(cd->mainwin_front));
+			 gtk_check_button_get_active(cd->mainwin_front));
 
     default_time_mode = combo_selected_index(cd->time_display);
     inifile_set_guint32(INI_SETTING_TIME_DISPLAY,default_time_mode);
@@ -125,23 +125,23 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     default_timescale_mode = combo_selected_index(cd->time_display_timescale);
     inifile_set_guint32(INI_SETTING_TIME_DISPLAY_SCALE,default_timescale_mode);
 
-    sound_lock_driver = gtk_toggle_button_get_active(cd->sound_lock);
+    sound_lock_driver = gtk_check_button_get_active(cd->sound_lock);
     inifile_set_gboolean("soundLock",sound_lock_driver);
 
-    status_bar_roll_cursor = gtk_toggle_button_get_active(cd->roll_cursor);
+    status_bar_roll_cursor = gtk_check_button_get_active(cd->roll_cursor);
     inifile_set_gboolean("rollCursor",status_bar_roll_cursor);
 
-    output_byteswap_flag = gtk_toggle_button_get_active(cd->output_bswap);
+    output_byteswap_flag = gtk_check_button_get_active(cd->output_bswap);
     inifile_set_gboolean("outputByteswap",output_byteswap_flag);
 
-    output_stereo_flag = gtk_toggle_button_get_active(cd->output_stereo);
+    output_stereo_flag = gtk_check_button_get_active(cd->output_stereo);
     inifile_set_gboolean("outputStereo",output_stereo_flag);
 
     view_follow_strict_flag = 
-	 gtk_toggle_button_get_active(cd->center_cursor);
+	 gtk_check_button_get_active(cd->center_cursor);
     inifile_set_gboolean("centerCursor",view_follow_strict_flag);
 
-    autoplay_mark_flag = gtk_toggle_button_get_active(cd->mark_autoplay);
+    autoplay_mark_flag = gtk_check_button_get_active(cd->mark_autoplay);
     inifile_set_gboolean("autoPlayMark",autoplay_mark_flag);
 
     l = NULL;
@@ -162,28 +162,28 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     format_selector_save_to_inifile(cd->fallback_format,"playerFallback");
 
     chunk_filter_use_floating_tempfiles = 
-	 gtk_toggle_button_get_active(cd->floating_tempfiles);
+	 gtk_check_button_get_active(cd->floating_tempfiles);
     inifile_set_gboolean("tempfilesFP",chunk_filter_use_floating_tempfiles);   
 
     varispeed_reset_flag = 
-	 gtk_toggle_button_get_active(cd->varispeed_autoreset);
+	 gtk_check_button_get_active(cd->varispeed_autoreset);
     inifile_set_gboolean("speedReset",varispeed_reset_flag);
 
     varispeed_smooth_flag = 
-	 !gtk_toggle_button_get_active(cd->varispeed_fast);
+	 !gtk_check_button_get_active(cd->varispeed_fast);
     inifile_set_gboolean("speedSmooth",varispeed_smooth_flag);
 
-    b = gtk_toggle_button_get_active(cd->varispeed_enable);
+    b = gtk_check_button_get_active(cd->varispeed_enable);
     inifile_set_gboolean("varispeed",b);
     mainwindow_set_speed_sensitive(b);
     inifile_set_guint32("varispeedConv",
 			combo_selected_index(cd->varispeed_method));
     inifile_set_guint32("speedConv",combo_selected_index(cd->speed_method));
 
-    dither_editing = gtk_toggle_button_get_active(cd->dither_editing);
+    dither_editing = gtk_check_button_get_active(cd->dither_editing);
     inifile_set_guint32("ditherEditing",
 			dither_editing?DITHER_MINIMAL:DITHER_NONE);
-    dither_playback = gtk_toggle_button_get_active(cd->dither_playback);
+    dither_playback = gtk_check_button_get_active(cd->dither_playback);
     inifile_set_guint32("ditherPlayback",
 			dither_playback?DITHER_MINIMAL:DITHER_NONE);
 
@@ -354,12 +354,12 @@ static void tempdir_select(TextList *list, gpointer user_data)
      gtk_widget_set_sensitive(GTK_WIDGET(cd->tempdir_down),b);
 }
 
-static void driver_autodetect_toggled(GtkToggleButton *button, 
+static void driver_autodetect_toggled(GtkCheckButton *button, 
 				      gpointer user_data)
 {
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
      gboolean b;
-     b = gtk_toggle_button_get_active(button);
+     b = gtk_check_button_get_active(button);
      gtk_widget_set_sensitive(GTK_WIDGET(cd->sound_driver), !b);
 }
 
@@ -431,42 +431,42 @@ static void config_dialog_init(ConfigDialog *cd)
     cd->view_quality = INTBOX(w);
 
     w = gtk_check_button_new_with_mnemonic(_("Show _time scale by default"));
-    cd->time_scale_default = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->time_scale_default,inifile_get_gboolean(
+    cd->time_scale_default = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->time_scale_default,inifile_get_gboolean(
 				      INI_SETTING_TIMESCALE, 
 				      INI_SETTING_TIMESCALE_DEFAULT));
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("Show _horizontal zoom slider by default"));
-    cd->hzoom_default = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->hzoom_default,inifile_get_gboolean(
+    cd->hzoom_default = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->hzoom_default,inifile_get_gboolean(
 				      INI_SETTING_HZOOM, 
 				      INI_SETTING_HZOOM_DEFAULT));
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("Show _vertical zoom slider by default"));
-    cd->vzoom_default = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->vzoom_default,inifile_get_gboolean(
+    cd->vzoom_default = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->vzoom_default,inifile_get_gboolean(
 				      INI_SETTING_VZOOM, 
 				      INI_SETTING_VZOOM_DEFAULT));
 
     w = gtk_check_button_new_with_mnemonic(_("Show _speed slider by default"));
-    cd->speed_default = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->speed_default,inifile_get_gboolean(
+    cd->speed_default = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->speed_default,inifile_get_gboolean(
 				      INI_SETTING_SPEED, 
 				      INI_SETTING_SPEED_DEFAULT));
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("Show slider l_abels by default"));
-    cd->labels_default = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->labels_default,
+    cd->labels_default = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->labels_default,
 				 inifile_get_gboolean(INI_SETTING_SLABELS,
 						      INI_SETTING_SLABELS_DEFAULT));
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("Show playback buffer positio_n by default"));
-    cd->bufpos_default = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->bufpos_default,
+    cd->bufpos_default = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->bufpos_default,
 				 inifile_get_gboolean(INI_SETTING_BUFPOS,
 						      INI_SETTING_BUFPOS_DEFAULT));
 
@@ -479,47 +479,47 @@ static void config_dialog_init(ConfigDialog *cd)
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("_Keep sound driver opened (to avoid start/stop clicks)"));
-    cd->sound_lock = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->sound_lock,sound_lock_driver);
+    cd->sound_lock = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->sound_lock,sound_lock_driver);
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("_Byte-swap output (try this if playback sounds horrible)"));
-    cd->output_bswap = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->output_bswap,output_byteswap_flag);
+    cd->output_bswap = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->output_bswap,output_byteswap_flag);
 
     w = gtk_check_button_new_with_mnemonic(_("Play _mono files as stereo"));
-    cd->output_stereo = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->output_stereo,output_stereo_flag);
+    cd->output_stereo = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->output_stereo,output_stereo_flag);
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("_Update cursor information while playing"));
-    cd->roll_cursor = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->roll_cursor,status_bar_roll_cursor);
+    cd->roll_cursor = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->roll_cursor,status_bar_roll_cursor);
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("_Keep cursor in center of view when following playback"));
-    cd->center_cursor = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->center_cursor,
+    cd->center_cursor = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->center_cursor,
 				 view_follow_strict_flag);
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("_Auto-start playback when jumping to mark"));
-    cd->mark_autoplay = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->mark_autoplay,autoplay_mark_flag);
+    cd->mark_autoplay = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->mark_autoplay,autoplay_mark_flag);
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("Enable _variable speed playback"));
-    cd->varispeed_enable = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->varispeed_enable,
+    cd->varispeed_enable = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->varispeed_enable,
 				 inifile_get_gboolean("varispeed",TRUE));
 
     w = gtk_check_button_new_with_mnemonic(_("Auto-_reset speed"));
-    cd->varispeed_autoreset = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->varispeed_autoreset,varispeed_reset_flag);
+    cd->varispeed_autoreset = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->varispeed_autoreset,varispeed_reset_flag);
     
     w = gtk_check_button_new_with_mnemonic(_("Use fast and noisy method"));
-    cd->varispeed_fast = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->varispeed_fast,!varispeed_smooth_flag);
+    cd->varispeed_fast = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->varispeed_fast,!varispeed_smooth_flag);
     
     w = combo_new();
     cd->time_display = COMBO(w);
@@ -541,14 +541,14 @@ static void config_dialog_init(ConfigDialog *cd)
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("_Remember window sizes/positions"));
-    cd->remember_geometry = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->remember_geometry,
+    cd->remember_geometry = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->remember_geometry,
 				 inifile_get_gboolean("useGeometry",FALSE));
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("_Draw waveform a second time with improved quality"));
-    cd->improve = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->improve,
+    cd->improve = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->improve,
 				 inifile_get_gboolean("drawImprove",TRUE));
 
 
@@ -593,8 +593,8 @@ static void config_dialog_init(ConfigDialog *cd)
     
     w = gtk_check_button_new_with_mnemonic(
 	 _("Keep main _window in front after applying effect"));
-    cd->mainwin_front = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->mainwin_front,
+    cd->mainwin_front = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->mainwin_front,
 				 inifile_get_gboolean("mainwinFront",TRUE));
 
 
@@ -605,25 +605,25 @@ static void config_dialog_init(ConfigDialog *cd)
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("_Use floating-point temporary files"));
-    cd->floating_tempfiles = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->floating_tempfiles,
+    cd->floating_tempfiles = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->floating_tempfiles,
 				 chunk_filter_use_floating_tempfiles);
 
     w = gtk_check_button_new_with_mnemonic(_("Enable _dithering for editing"));
-    cd->dither_editing = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->dither_editing,dither_editing);
+    cd->dither_editing = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->dither_editing,dither_editing);
     
     w = gtk_check_button_new_with_mnemonic(
 	 _("Enable dithering for _playback"));
-    cd->dither_playback = GTK_TOGGLE_BUTTON(w);
-    gtk_toggle_button_set_active(cd->dither_playback,dither_playback);
+    cd->dither_playback = GTK_CHECK_BUTTON(w);
+    gtk_check_button_set_active(cd->dither_playback,dither_playback);
 
     w = gtk_check_button_new_with_mnemonic(
 	 _("Auto dete_ct driver on each start-up"));
-    cd->driver_autodetect = GTK_TOGGLE_BUTTON(w);
+    cd->driver_autodetect = GTK_CHECK_BUTTON(w);
     if (driver < 0) {
 	 gtk_widget_set_sensitive(GTK_WIDGET(cd->sound_driver),FALSE);
-	 gtk_toggle_button_set_active(cd->driver_autodetect,TRUE);
+	 gtk_check_button_set_active(cd->driver_autodetect,TRUE);
     }
     g_signal_connect(w,"toggled",G_CALLBACK(driver_autodetect_toggled),cd);
 

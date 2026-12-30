@@ -260,7 +260,7 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 	  return;
      }
 
-     ca = gtk_toggle_button_get_active(eb->close_after);
+     ca = gtk_check_button_get_active(eb->close_after);
      mwf = inifile_get_gboolean("mainwinFront",TRUE);
 
      if (ca) gtk_widget_hide(GTK_WIDGET(eb));     
@@ -798,7 +798,7 @@ static void effect_browser_init(EffectBrowser *eb)
 
      b24 = gtk_check_button_new_with_label(_("Close dialog after applying "
 					     "effect"));
-     eb->close_after = GTK_TOGGLE_BUTTON(b24);
+     eb->close_after = GTK_CHECK_BUTTON(b24);
 
      b251 = gtk_button_new_with_mnemonic(C_("Stock label","_Apply"));
      g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
@@ -881,7 +881,7 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
      effect_browser_set_effect(eb,effect,source_tag);
      if (eb->current_dialog < 0) effect_browser_set_effect(eb,"volume",'B');
      g_assert(eb->current_dialog >= 0);
-     gtk_toggle_button_set_active(eb->close_after,close_after);
+     gtk_check_button_set_active(eb->close_after,close_after);
      return GTK_WIDGET(eb);
 }
 

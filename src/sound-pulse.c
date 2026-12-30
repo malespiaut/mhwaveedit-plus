@@ -1073,7 +1073,7 @@ static int pulse_input_overrun_count(void)
 
 struct pulse_prefs_ui {
      GtkWidget *wnd;
-     GtkToggleButton *reconn;
+     GtkCheckButton *reconn;
      Intbox *pblat;
 };
 
@@ -1084,7 +1084,7 @@ static void pulse_prefs_ok(GtkButton *button, gpointer user_data)
 	  return;
      inifile_set_guint32("pulseLatency",up->pblat->val);
      inifile_set_gboolean("pulseReconnect",
-			  gtk_toggle_button_get_active(up->reconn));
+			  gtk_check_button_get_active(up->reconn));
      gtk_widget_destroy(up->wnd);
 }
 
@@ -1113,8 +1113,8 @@ static void pulse_preferences(void)
      d = gtk_label_new(_("ms (0 for maximum)"));
      gtk_box_append(GTK_BOX(c),d);
      c = gtk_check_button_new_with_label(_("Reconnect when moving playback"));
-     up->reconn = GTK_TOGGLE_BUTTON(c);
-     gtk_toggle_button_set_active(up->reconn,inifile_get_gboolean("pulseReconnect",TRUE));
+     up->reconn = GTK_CHECK_BUTTON(c);
+     gtk_check_button_set_active(up->reconn,inifile_get_gboolean("pulseReconnect",TRUE));
      gtk_box_append(GTK_BOX(b),c);
      c = button_row_new();
      gtk_widget_set_vexpand(c,TRUE);

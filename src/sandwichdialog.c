@@ -43,12 +43,12 @@ static gboolean sandwich_dialog_apply(EffectDialog *ed)
      c1 = d1->chunk;
      c2 = d2->chunk;
 
-     if (gtk_toggle_button_get_active(sd->align_begin)) {
+     if (gtk_check_button_get_active(sd->align_begin)) {
 	  c1ap = c2ap = 0;
-     } else if (gtk_toggle_button_get_active(sd->align_end)) {
+     } else if (gtk_check_button_get_active(sd->align_end)) {
 	  c1ap = c1->length-1;
 	  c2ap = c2->length-1;
-     } else if (gtk_toggle_button_get_active(sd->align_marker)) {
+     } else if (gtk_check_button_get_active(sd->align_marker)) {
 	  c = gtk_entry_get_text(sd->marker_entry);
 	  c1ap = document_get_mark(d1,c);
 	  c2ap = document_get_mark(d2,c);
@@ -97,7 +97,7 @@ static void sandwich_dialog_class_init(SandwichDialogClass *klass)
 static void marker_entry_changed(GtkEditable *editable, gpointer user_data)
 {
      SandwichDialog *obj = SANDWICH_DIALOG(user_data);
-     gtk_toggle_button_set_active(obj->align_marker,TRUE);
+     gtk_check_button_set_active(obj->align_marker,TRUE);
 }
 
 static void sandwich_dialog_init(SandwichDialog *obj)
@@ -106,15 +106,15 @@ static void sandwich_dialog_init(SandwichDialog *obj)
 
      a = document_list_new(NULL);
      obj->docsel = DOCUMENT_LIST(a);
-     a = gtk_radio_button_new_with_label(NULL,_("Align beginning of files"));
-     obj->align_begin = GTK_TOGGLE_BUTTON(a);
-     a = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(a),
-						     _("Align end of files"));
-     obj->align_end = GTK_TOGGLE_BUTTON(a);
-     a = gtk_radio_button_new_with_label_from_widget(GTK_RADIO_BUTTON(a),
-						     _("Align at marker: "));
-     obj->align_marker = GTK_TOGGLE_BUTTON(a);
-     gtk_toggle_button_set_active(obj->align_begin,TRUE);
+     a = gtk_check_button_new_with_label(_("Align beginning of files"));
+     obj->align_begin = GTK_CHECK_BUTTON(a);
+     a = gtk_check_button_new_with_label(_("Align end of files"));
+     obj->align_end = GTK_CHECK_BUTTON(a);
+     a = gtk_check_button_new_with_label(_("Align at marker: "));
+     obj->align_marker = GTK_CHECK_BUTTON(a);
+     gtk_check_button_set_group(obj->align_end,obj->align_begin);
+     gtk_check_button_set_group(obj->align_marker,obj->align_begin);
+     gtk_check_button_set_active(obj->align_begin,TRUE);
      a = gtk_entry_new();
      obj->marker_entry = GTK_ENTRY(a);
      gtk_entry_set_width_chars(obj->marker_entry, 7);

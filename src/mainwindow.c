@@ -249,7 +249,7 @@ static void typesel_changed(Combo *obj, GtkWidget *user_data)
 	  if (fileformat_has_options(i-1)) {
 	       gtk_widget_set_sensitive(user_data,TRUE);
 	  } else {
-	       gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(user_data),TRUE);
+	       gtk_check_button_set_active(GTK_CHECK_BUTTON(user_data),TRUE);
 	       gtk_widget_set_sensitive(user_data,FALSE);
 	  }
      }
@@ -293,7 +293,7 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
 
      /* Create the custom widget */
      usedef = gtk_check_button_new_with_label(_("Use default settings"));
-     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(usedef),TRUE);
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(usedef),TRUE);
      typesel = combo_new();
      
      l = g_list_append(NULL,g_strdup(_("Auto-detect from extension")));
@@ -339,7 +339,7 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
 	  g_free(d);
      }
 
-     *use_defaults = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(usedef));
+     *use_defaults = gtk_check_button_get_active(GTK_CHECK_BUTTON(usedef));
      *type_id = combo_selected_index(COMBO(typesel)) - 1;
 
      g_free(lsd);

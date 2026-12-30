@@ -68,10 +68,10 @@ static void samplesize_dialog_class_init(SamplesizeDialogClass *klass)
      EFFECT_DIALOG_CLASS(klass)->setup = samplesize_setup;
 }
 
-static void gurumode_toggle(GtkToggleButton *togglebutton, gpointer user_data)
+static void gurumode_toggle(GtkCheckButton *togglebutton, gpointer user_data)
 {
      SamplesizeDialog *ssd = SAMPLESIZE_DIALOG(user_data);
-     ssd->gurumode = gtk_toggle_button_get_active(togglebutton);
+     ssd->gurumode = gtk_check_button_get_active(togglebutton);
 }
 
 static void samplesize_dialog_init(SamplesizeDialog *ssd)

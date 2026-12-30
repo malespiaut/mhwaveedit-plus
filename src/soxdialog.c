@@ -142,10 +142,10 @@ static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar,
 	  }
 	  if (sd->tb1 != NULL)
 	       inifile_set_gboolean("sox_band_noisemode",
-				    gtk_toggle_button_get_active(sd->tb1));
+				    gtk_check_button_get_active(sd->tb1));
 	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"%s %s %f",
 		     ed->effect_name,
-		     (sd->tb1!=NULL && gtk_toggle_button_get_active(sd->tb1))?
+		     (sd->tb1!=NULL && gtk_check_button_get_active(sd->tb1))?
 		     "-n":"",sd->fb1->val);
 	  if (sd->fb2 != NULL) {
 	       c = strchr(c,0);
@@ -184,7 +184,7 @@ static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar,
 	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf)," %f %f %f",sd->fb3->val,
 		     sd->fb4->val,sd->fb5->val);
      } else if (!strcmp(ed->effect_name,"dcshift")) {
-	  b = gtk_toggle_button_get_active(sd->tb1);
+	  b = gtk_check_button_get_active(sd->tb1);
 	  inifile_set_gfloat("sox_dcshift_amount",sd->fb1->val);
 	  inifile_set_gboolean("sox_dcshift_limiter",b);
 	  if (b) inifile_set_gfloat("sox_dcshift_gain",sd->fb2->val);
@@ -314,12 +314,12 @@ static void setup_filter(EffectDialog *ed, gchar *bw_name, gboolean nm)
      }
      if (nm) {
 	  b = gtk_check_button_new_with_label(_("Noise mode"));
-	  gtk_toggle_button_set_active
-	       (GTK_TOGGLE_BUTTON(b),
+	  gtk_check_button_set_active
+	       (GTK_CHECK_BUTTON(b),
 		inifile_get_gboolean("sox_band_noisemode",FALSE));
 	  gtk_widget_set_halign(b,GTK_ALIGN_CENTER);
 	  gtk_grid_attach(GTK_GRID(a),b,0,2,3,1);
-	  sd->tb1 = GTK_TOGGLE_BUTTON(b);
+	  sd->tb1 = GTK_CHECK_BUTTON(b);
      }
 }
 
@@ -415,10 +415,10 @@ static void setup_echos(EffectDialog *ed, gchar *gain_name, gint lines,
      gtk_box_append(GTK_BOX(a),b);
 }
 
-static void toggle_sensitive(GtkToggleButton *togglebutton, gpointer user_data)
+static void toggle_sensitive(GtkCheckButton *togglebutton, gpointer user_data)
 {
      gtk_widget_set_sensitive(GTK_WIDGET(user_data),
-			      gtk_toggle_button_get_active(togglebutton));
+			      gtk_check_button_get_active(togglebutton));
 }
 
 static void sox_dialog_browser_setup(EffectDialog *ed)
@@ -559,15 +559,15 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  sd->fb1 = FLOATBOX(b);
 	  b = w1 = gtk_check_button_new_with_label(_("Peak limiter"));
 	  gtk_grid_attach(GTK_GRID(a),b,0,1,2,1);
-	  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(b),TRUE);
-	  sd->tb1 = GTK_TOGGLE_BUTTON(b);
+	  gtk_check_button_set_active(GTK_CHECK_BUTTON(b),TRUE);
+	  sd->tb1 = GTK_CHECK_BUTTON(b);
 	  attach_label(_("Limiter gain: "),a,2,0);
 	  b = floatbox_new(inifile_get_gfloat("sox_dcshift_gain",0.05));
 	  gtk_grid_attach(GTK_GRID(a),b,1,2,1,1);
 	  sd->fb2 = FLOATBOX(b);
 	  g_signal_connect(w1,"toggled",G_CALLBACK(toggle_sensitive),sd->fb2);
-	  gtk_toggle_button_set_active
-	       (GTK_TOGGLE_BUTTON(w1),
+	  gtk_check_button_set_active
+	       (GTK_CHECK_BUTTON(w1),
 		inifile_get_gboolean("sox_dcshift_limiter",FALSE));
      } else if (!strcmp(ed->effect_name,"pitch")) {
 	  a = gtk_grid_new();

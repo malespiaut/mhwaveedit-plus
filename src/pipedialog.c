@@ -43,7 +43,7 @@ static Chunk *pipe_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
      Chunk *r;
      off_t clipcount = 0;
      cmd = history_box_get_value(pd->cmd);
-     sendwav = gtk_toggle_button_get_active(pd->sendwav);
+     sendwav = gtk_check_button_get_active(pd->sendwav);
      inifile_set_gboolean("PipeDialog_sendWav",sendwav);
      r = pipe_dialog_pipe_chunk(chunk,cmd,sendwav,dither_editing,bar,
 				&clipcount);
@@ -79,11 +79,11 @@ static void pipe_dialog_init(PipeDialog *pd)
      gtk_box_append(GTK_BOX(a),b);
      pd->cmd = HISTORY_BOX(b);     
      a = gtk_check_button_new_with_label(_("Send wav header"));
-     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(a),
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(a),
 				  inifile_get_gboolean("PipeDialog_sendWav",
 						       FALSE));
      gtk_box_append(GTK_BOX(c),a);
-     pd->sendwav = GTK_TOGGLE_BUTTON(a);
+     pd->sendwav = GTK_CHECK_BUTTON(a);
 
 }
 

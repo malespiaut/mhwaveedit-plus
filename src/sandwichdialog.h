@@ -33,7 +33,7 @@
 typedef struct {
      EffectDialog ed;
      DocumentList *docsel;
-     GtkToggleButton *align_begin,*align_end,*align_marker;
+     GtkCheckButton *align_begin,*align_end,*align_marker;
      GtkEntry *marker_entry;
 } SandwichDialog;
 

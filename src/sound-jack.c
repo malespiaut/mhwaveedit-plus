@@ -62,7 +62,7 @@ struct mhjack_prefdlg {
      struct { 
 	  Intbox *maxports; 
 	  GtkEntry *portnames[8]; 
-	  GtkToggleButton *autoconnect;
+	  GtkCheckButton *autoconnect;
      } ports[2];
 };
 
@@ -170,9 +170,9 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 	  }
      }
      mhjack.autoconnect_input = 
-	  gtk_toggle_button_get_active(dlg->ports[0].autoconnect);
+	  gtk_check_button_get_active(dlg->ports[0].autoconnect);
      mhjack.autoconnect_output = 
-	  gtk_toggle_button_get_active(dlg->ports[1].autoconnect);
+	  gtk_check_button_get_active(dlg->ports[1].autoconnect);
      inifile_set_gboolean("jackAutoconnectInput",mhjack.autoconnect_input);
      inifile_set_gboolean("jackAutoconnectOutput",mhjack.autoconnect_output);
 
@@ -248,14 +248,14 @@ static void mhjack_preferences(void)
      }
      c = gtk_check_button_new_with_label(_("Automatically connect input "
 					   "ports on startup"));
-     dlg->ports[0].autoconnect = GTK_TOGGLE_BUTTON(c);
-     gtk_toggle_button_set_active(dlg->ports[0].autoconnect,
+     dlg->ports[0].autoconnect = GTK_CHECK_BUTTON(c);
+     gtk_check_button_set_active(dlg->ports[0].autoconnect,
 				  mhjack.autoconnect_input);
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_check_button_new_with_label(_("Automatically connect output "
 					   "ports on startup"));
-     dlg->ports[1].autoconnect = GTK_TOGGLE_BUTTON(c);
-     gtk_toggle_button_set_active(dlg->ports[1].autoconnect,
+     dlg->ports[1].autoconnect = GTK_CHECK_BUTTON(c);
+     gtk_check_button_set_active(dlg->ports[1].autoconnect,
 				  mhjack.autoconnect_output);
      gtk_box_append(GTK_BOX(b),c);
 				  

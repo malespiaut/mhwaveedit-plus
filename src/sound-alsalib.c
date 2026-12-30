@@ -56,11 +56,11 @@ static void alsa_prefs_ok(GtkButton *button, gpointer user_data)
 {
      GtkWidget *w = GTK_WIDGET(user_data);
      GtkWidget *ep,*er;
-     GtkToggleButton *tb;
+     GtkCheckButton *tb;
      ep = g_object_get_data(G_OBJECT(w),"playentry");
      er = g_object_get_data(G_OBJECT(w),"recentry");
      tb = g_object_get_data(G_OBJECT(w),"eventtb");
-     alsa_data.eventdriv = gtk_toggle_button_get_active(tb);
+     alsa_data.eventdriv = gtk_check_button_get_active(tb);
      inifile_set("ALSAPlayDevice",(gchar *)gtk_entry_get_text(GTK_ENTRY(ep)));
      inifile_set("ALSARecDevice",(gchar *)gtk_entry_get_text(GTK_ENTRY(er)));
      inifile_set_gboolean("ALSAEventDriven",alsa_data.eventdriv);
@@ -93,7 +93,7 @@ static void alsa_show_preferences(void)
      gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
      g_object_set_data(G_OBJECT(a),"recentry",c);
      c = gtk_check_button_new_with_label(_("Event driven I/O"));
-     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c),alsa_data.eventdriv);
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(c),alsa_data.eventdriv);
      set_margins(c,5,5);
      gtk_grid_attach(GTK_GRID(b),c,0,2,2,1);
      g_object_set_data(G_OBJECT(a),"eventtb",c);     

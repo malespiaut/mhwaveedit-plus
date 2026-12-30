@@ -67,7 +67,7 @@ static gboolean map_channels_dialog_apply(EffectDialog *ed)
      for (i=0; i<mcd->channels_in; i++)
 	  for (j=0; j<mcd->channels_out; j++)
 	       map_matrix[i*mcd->channels_out + j] = 
-		    gtk_toggle_button_get_active(mcd->channel_map[i*8+j]);
+		    gtk_check_button_get_active(mcd->channel_map[i*8+j]);
      
      b = document_apply_cb(d,map_channels_dialog_apply_proc,FALSE,mcd);
 
@@ -175,8 +175,8 @@ static void map_channels_setup(EffectDialog *ed)
 	 for (j=0; j<8; j++) {
 	      d = gtk_check_button_new();
 	      if (i == j)
-		   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(d),TRUE);
-	      mcd->channel_map[i*8+j] = GTK_TOGGLE_BUTTON(d);
+		   gtk_check_button_set_active(GTK_CHECK_BUTTON(d),TRUE);
+	      mcd->channel_map[i*8+j] = GTK_CHECK_BUTTON(d);
 	      gtk_grid_attach(GTK_GRID(c),d,j,1+i,1,1);
 	 }
     }

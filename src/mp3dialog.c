@@ -33,7 +33,7 @@
 static struct {
      Combo *type_combo, *subtype_combo;
      GtkEntry *arg_entry;
-     GtkToggleButton *set_default;
+     GtkCheckButton *set_default;
      gboolean ok_flag, destroyed_flag;
      GList *preset_list, *bitrate_list;
 } mp3_get_settings_data;
@@ -161,7 +161,7 @@ gpointer mp3_get_settings(void)
      gtk_widget_set_hexpand(d,TRUE);
      gtk_box_append(GTK_BOX(c),d);
      c = gtk_check_button_new_with_label(_("Use this setting by default"));
-     mp3_get_settings_data.set_default = GTK_TOGGLE_BUTTON(c);
+     mp3_get_settings_data.set_default = GTK_CHECK_BUTTON(c);
      gtk_box_append(GTK_BOX(b),c);
      c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_widget_set_vexpand(c,TRUE);
@@ -215,7 +215,7 @@ gpointer mp3_get_settings(void)
 	  default:
 	       g_assert_not_reached();
 	  }
-	  if (gtk_toggle_button_get_active(mp3_get_settings_data.set_default)){
+	  if (gtk_check_button_get_active(mp3_get_settings_data.set_default)){
 	       inifile_set("mp3_EncodingType",type_strings[i]);
 	       if (i == 0)
 		    inifile_set("mp3_EncodingArg",vbr_preset_strings[j]);

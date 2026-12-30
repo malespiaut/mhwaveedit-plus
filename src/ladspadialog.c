@@ -48,7 +48,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
      guint i,j,k;
      Intbox *ib;
      Floatbox *fb;
-     GtkToggleButton *tb;
+     GtkCheckButton *tb;
      gchar *c,*d;
      g_autofree gboolean *output_mapped = g_new0(gboolean,ld->channels);
      gboolean res,is_tb;
@@ -69,8 +69,8 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 	       f = fb->val;
 	  } else {
 	       /* Must be a togglebutton */
-	       tb = GTK_TOGGLE_BUTTON(ld->settings[0][i]);
-	       if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(tb)))
+	       tb = GTK_CHECK_BUTTON(ld->settings[0][i]);
+	       if (gtk_check_button_get_active(GTK_CHECK_BUTTON(tb)))
 		    f = 1.0;
 	       else
 		    f = 0.0;
@@ -138,7 +138,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 	       g_free(d);
 	  }
 
-     ld->effect->keep = gtk_toggle_button_get_active(ld->keep);
+     ld->effect->keep = gtk_check_button_get_active(ld->keep);
      c = g_strdup_printf("ladspa_%s_defaultKeep",ld->effect->id);
      inifile_set_gboolean(c,ld->effect->keep);
      g_free(c);
@@ -213,8 +213,8 @@ void ladspa_dialog_setup(EffectDialog *ed)
 		    d=gtk_check_button_new_with_label(eff->ports[0][i].name);
 		    bo = LADSPA_IS_HINT_DEFAULT_1(prhd);
 		    bo = inifile_get_gboolean(ch,bo);
-		    gtk_toggle_button_set_active
-			 (GTK_TOGGLE_BUTTON(d),
+		    gtk_check_button_set_active
+			 (GTK_CHECK_BUTTON(d),
 			  LADSPA_IS_HINT_DEFAULT_1(prhd));
 		    gtk_box_append(GTK_BOX(c),d);
 		    ld->settings[0][i] = d;
@@ -363,10 +363,10 @@ void ladspa_dialog_setup(EffectDialog *ed)
 					 "channels"));
      gtk_grid_attach(GTK_GRID(a),b,0,7,2,1);
      ch = g_strdup_printf("ladspa_%s_defaultKeep",ld->effect->id);
-     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(b),
+     gtk_check_button_set_active(GTK_CHECK_BUTTON(b),
 				  inifile_get_gboolean(ch,TRUE));
      g_free(ch);
-     ld->keep = GTK_TOGGLE_BUTTON(b);
+     ld->keep = GTK_CHECK_BUTTON(b);
 
 }
 
