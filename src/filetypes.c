@@ -38,7 +38,6 @@
 #include "coreui.h"
 #include "inifile.h"
 #include "pipe.h"
-#include "mainloop.h"
 #include "filetypes.h"
 #include "tempfile.h"
 #include "gettext.h"
@@ -245,6 +244,8 @@ static Chunk *chunk_load_main(gchar *filename, int dither_mode, StatusBar *bar,
 	  *format = mplayer_type;
 	  return chunk;
      }
+     /* Don't ask for a raw format after Cancel */
+     if (status_bar_progress(bar,0)) return NULL;
      /* Use the raw loader */
      *format = raw_type;
      return raw_load(filename,dither_mode,bar);
@@ -1627,11 +1628,6 @@ gboolean sndfile_ogg_supported(void)
 
 /* OGG and MP3 */
 
-int run_decoder_cs(gpointer csource, gpointer user_data)
-{
-     return 0;
-}
-
 static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv, 
 			  gchar **envp, int dither_mode, StatusBar *bar)
 {
@@ -1641,13 +1637,14 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
      pid_t p,q;
      gboolean b;
      off_t o;     
-     gpointer cs;
+     gulong us;
      /* Using oggdec in raw mode to decode to stdout, it seems there is no
       * way to determine the sample rate of the output, so we decode it to a
       * temporary wave file instead */
      if (!g_spawn_async(NULL,argv,envp,G_SPAWN_SEARCH_PATH | 
 			G_SPAWN_DO_NOT_REAP_CHILD | 
-			G_SPAWN_CHILD_INHERITS_STDIN,NULL,NULL,&p,&err)) {
+			G_SPAWN_CHILD_INHERITS_STDIN,pipe_new_session,NULL,
+			&p,&err)) {
 	  console_message(err->message);
 	  g_error_free(err);
 	  return NULL;
@@ -1660,13 +1657,8 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
      else o *= 20;
      status_bar_begin_progress(bar,o,_("Decoding"));
 
-     /* Hack: To avoid the potential race condition between mainloop and waitpid
-      * in this loop, we add a constant event source to make sure the mainloop
-      * never waits indefinitely. */
-     cs = mainloop_constant_source_add(run_decoder_cs,NULL,TRUE);
-
-     while (1) {
-	  mainloop();
+     for (us=100; 1; us=MIN(us*2,PIPE_WAIT_US)) {
+	  g_usleep(us);
 	  /* See if the child has exited */
 	  q = waitpid(p,NULL,WNOHANG);
 	  if (q == p) break;
@@ -1675,10 +1667,10 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
 	       break;
 	  }
 	  /* See how large the file is */
-	  if (!file_exists(tempname)) continue;
-	  o = errdlg_filesize(tempname);	  
-	  if (o > 0 && status_bar_progress(bar,o-status_bar_get_progress(bar))) {
-	       kill(p,SIGKILL);
+	  o = file_exists(tempname) ? errdlg_filesize(tempname) : 0;
+	  if (o > 0) o -= status_bar_get_progress(bar);
+	  if (status_bar_progress(bar,MAX(o,0))) {
+	       kill(-p,SIGKILL);
 	       waitpid(p,NULL,0);
 	       xunlink(tempname);
 	       break;
@@ -1696,7 +1688,6 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
 	  }
      }
      status_bar_end_progress(bar);
-     mainloop_constant_source_free(cs);
      return r;
 }
 

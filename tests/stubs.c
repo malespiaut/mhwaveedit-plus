@@ -38,6 +38,9 @@ char stub_message[1024];
 GCallback stub_error_func = NULL;
 int stub_answer = MR_OK;
 gboolean stub_cancel = FALSE;
+gint64 stub_cancel_time = 0;
+char *stub_mp3_settings = NULL;
+char stub_program_errors[1024];
 guint stub_output_space = 0;
 gchar stub_output_data[65536];
 guint stub_output_size = 0;
@@ -170,10 +173,23 @@ void status_bar_begin_progress(StatusBar *sb, off_t progress_length,
 void status_bar_end_progress(StatusBar *sb) { }
 gboolean status_bar_progress(StatusBar *sb, off_t progress)
 {
-     return stub_cancel;
+     return stub_cancel || (stub_cancel_time != 0 && 
+			    g_get_monotonic_time() >= stub_cancel_time);
 }
 
 off_t status_bar_get_progress(StatusBar *sb) { return 0; }
+
+gpointer mp3_get_settings(void)
+{
+     g_assert_nonnull(stub_mp3_settings);
+     return g_strdup(stub_mp3_settings);
+}
+
+gpointer create_error_window(gchar *command) { return stub_program_errors; }
+void add_error_text(gpointer window, gchar *text)
+{
+     g_strlcat(window,text,sizeof(stub_program_errors));
+}
 
 /* The tests must not get to the functions below. */
 
@@ -188,9 +204,6 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      g_assert_not_reached();
 }
 
-gpointer mp3_get_settings(void) { g_assert_not_reached(); }
-gpointer create_error_window(gchar *command) { g_assert_not_reached(); }
-void add_error_text(gpointer window, gchar *text) { g_assert_not_reached(); }
 
 /* ---- sound.h ---- */
 
