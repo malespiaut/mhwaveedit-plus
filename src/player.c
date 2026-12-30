@@ -48,6 +48,9 @@ static const gchar *varispeed_driver;
 /* file_speed is the speed which the user "hears" */
 static gfloat file_speed = 1.0; /* Speed relative to file's sample rate (1.0=Normal speed)*/
 static gfloat true_speed = 1.0; /* Speed relative to playback sample rate (file_speed* file_rate/output_rate) */
+/* The speed that is really heard. It can be a little higher than true_speed,
+ * since the converter's output rate is a whole number. */
+static gdouble real_speed = 1.0;
 static gfloat file_output_ratio = 1.0; /* file_rate/output_rate */
 static off_t loopstart, loopend, curpos;
 static off_t realpos_offset;
@@ -65,7 +68,7 @@ static gboolean loop, small_loop;
  * entries. */
 typedef struct {
      off_t end; /* In frames played, like rateest_frames_played */
-     gfloat speed;
+     gdouble speed;
 } OldSpeed;
 static GQueue oldspeeds = G_QUEUE_INIT; /* The oldest is first */
 /* The frames before the first entry, and how far they moved the listener */
@@ -267,6 +270,13 @@ static guint32 converter_outrate(Dataformat *format)
      return (true_speed > 0.0) ? format->samplerate / true_speed : 0;
 }
 
+/* Call this when the converter has got a new output rate */
+static void update_real_speed(Dataformat *format)
+{
+     const guint32 outrate = converter_outrate(format);
+     real_speed = (outrate > 0) ? (gdouble)format->samplerate / outrate : 0.0;
+}
+
 /* Returns TRUE if the converter couldn't be created. The user has been told,
  * and the caller must stop playback. */
 static gboolean restart_converter(Dataformat *format)
@@ -289,8 +299,10 @@ static gboolean restart_converter(Dataformat *format)
 					converter_outrate(format),
 					dither_playback,TRUE);
 	  busy = FALSE;
+	  update_real_speed(format);
 	  return (varispeed_conv == NULL);
      }
+     real_speed = 1.0;
      return FALSE;
 }
 
@@ -425,7 +437,7 @@ static off_t get_unwrapped_pos(off_t frames_played)
 	  fp += (gdouble)(end-start) * os->speed;
 	  start = end;
      }
-     fp += (gdouble)(frames_played-start) * true_speed;
+     fp += (gdouble)(frames_played-start) * real_speed;
      return (off_t)(fp) + realpos_offset;
 }
 
@@ -640,7 +652,7 @@ void player_nudge(gfloat seconds)
 void player_set_speed(gfloat s)
 {
      off_t end,pl,rp;
-     gfloat os;
+     gdouble os;
      OldSpeed *o;
      
      if (file_speed == s) return;
@@ -654,7 +666,7 @@ void player_set_speed(gfloat s)
      pl = rateest_frames_played();
      rp = get_realpos_main(pl);
 
-     os = true_speed;
+     os = real_speed;
      true_speed = s * file_output_ratio;
      /* Pause if the speed is too low for the converter */
      if (!rateconv_rate_supported(varispeed_driver,ch->format.samplerate,
@@ -666,6 +678,7 @@ void player_set_speed(gfloat s)
 	  /* Low latency version - just change the converter */
 	  
 	  rateconv_set_outrate(varispeed_conv,converter_outrate(&(ch->format)));
+	  update_real_speed(&(ch->format));
 
 	  /* Forget the old speeds that have been heard */
 	  while ((o = g_queue_peek_head(&oldspeeds)) != NULL && o->end <= pl) {

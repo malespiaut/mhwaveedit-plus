@@ -4660,7 +4660,7 @@ static gint check_playback(Document *d)
 	  g_assert_cmpint(pos,>=,0);
 	  if (i == 0) {
 	       /* The position is what is heard, give or take some rounding */
-	       if (!follows(pos,rp,4) && !follows(rp,pos,4))
+	       if (!follows(pos,rp,1) && !follows(rp,pos,1))
 		    g_error("position %d, but %d is heard",(int)rp,pos);
 	  } else if (!follows(last,pos,step))
 	       g_error("%d is heard after %d in %d-%d, loop %d",pos,last,
@@ -4939,9 +4939,8 @@ static void history_check(void)
      diff = pos - g_array_index(history.data,gint32,i);
      if (player_looping() && ABS(diff) > HISTORY_LENGTH/2)
 	  diff -= diff > 0 ? HISTORY_LENGTH : -HISTORY_LENGTH;
-     /* The converter's rate is a whole number, so the real speed differs a
-      * little */
-     if (ABS(diff) > 20+history.heard/20000)
+     /* This is one frame at the highest speed */
+     if (ABS(diff) > 20)
 	  g_error("position %d is off by %d after %u samples",pos,diff,
 		  history.heard);
      if (pos < history.last)
@@ -5044,6 +5043,91 @@ static void test_player_speed_history(void)
      stub_output_space = 0;
      varispeed_smooth_flag = FALSE;
      inifile_set("varispeedConv",NULL);
+     assert_clean();
+}
+
+/* The converter's output rate is a whole number, so most speeds are not exact.
+ * The position must not get behind because of that. */
+static void test_player_long_time(void)
+{
+     static const struct {
+	  guint32 rate,output_rate;
+	  gfloat speed,new_speed;
+	  gboolean smooth;
+     } cases[] = {
+	  { 8000, 8000, 1.9, 1.9, FALSE },
+	  { 8000, 11025, 1.9, 1.7, TRUE },
+	  { 11025, 8000, 1.7, 1.9, FALSE }
+     };
+     const gint32 *out = (gint32 *)stub_output_data;
+     Dataformat format = s16_mono;
+     gint32 *data;
+     guint i,j,varispeed,conv,n,len,step,checks;
+     gint pos,heard;
+     Chunk *c;
+
+     format.samplesize = format.samplebytes = 4;
+     for (i=0; i<G_N_ELEMENTS(cases); i++) {
+	  format.samplerate = cases[i].rate;
+	  stub_output_rate = cases[i].output_rate;
+	  len = format.samplerate*10;
+	  step = stub_output_rate/25;
+	  data = g_new(gint32,len);
+	  for (j=0; j<len; j++) data[j] = j*1000;
+	  c = new_chunk(&format,data,len*sizeof(gint32));
+	  g_free(data);
+	  varispeed_smooth_flag = cases[i].smooth;
+	  /* The best converters are slow. The second one works like the first and
+	   * is tested once. */
+	  conv = MIN(i == 0 ? 1 : 2,rateconv_driver_count(TRUE)-1);
+	  for (; conv<=rateconv_driver_count(TRUE); conv++) {
+	       varispeed = conv < rateconv_driver_count(TRUE);
+	       /* Without a converter, the speed is what the driver uses */
+	       if (!varispeed && format.samplerate != stub_output_rate)
+		    break;
+	       g_test_message("%u Hz at %u Hz, speed %f, converter %u",
+			      cases[i].rate,stub_output_rate,cases[i].speed,
+			      conv);
+	       inifile_set_gboolean("varispeed",varispeed);
+	       inifile_set_guint32("varispeedConv",conv);
+	       stub_time = G_USEC_PER_SEC;
+	       player_set_speed(1.0);
+	       g_assert_false(player_play(c,0,len,TRUE,NULL));
+	       player_set_speed(cases[i].speed);
+	       checks = 0;
+	       /* 10 minutes */
+	       for (j=0; j<15000; j++) {
+		    if (j == 7500) player_set_speed(cases[i].new_speed);
+		    stub_output_size = 0;
+		    stub_output_space = step*sizeof(gint32);
+		    while (stub_output_space > 0) stub_output_ready();
+		    stub_time += 40000;
+		    n = stub_output_size/sizeof(gint32);
+		    g_assert_cmpuint(n,==,step);
+		    heard = out[n-1]/1000;
+		    pos = player_get_real_pos();
+		    /* The best converters mix the start and the end of the
+		     * loop */
+		    if (pos < 600 || pos > len-600) continue;
+		    checks++;
+		    if (ABS(pos-heard) > 4)
+			 g_error("position %d, but %d is heard after %u "
+				 "ms",pos,heard,(j+1)*40);
+	       }
+	       g_assert_cmpuint(checks,>,10000);
+	       g_assert_cmpfloat(player_get_speed(),==,cases[i].new_speed);
+	       player_stop();
+	  }
+	  g_object_unref(c);
+     }
+     player_set_speed(1.0);
+     stub_time = 0;
+     stub_output_rate = 0;
+     /* "playing file as ..." */
+     stub_message_count = 0;
+     varispeed_smooth_flag = FALSE;
+     inifile_set("varispeedConv",NULL);
+     inifile_set("varispeed",NULL);
      assert_clean();
 }
 
@@ -5662,6 +5746,7 @@ int main(int argc, char **argv)
 		     test_player_selection_at_cursor);
      g_test_add_func("/player/smooth-speed",test_player_smooth_speed);
      g_test_add_func("/player/speed-history",test_player_speed_history);
+     g_test_add_func("/player/long-time",test_player_long_time);
      g_test_add_func("/player/random",test_player_random);
      g_test_add_func("/position/drift",test_position_drift);
      g_test_add_func("/position/blocks",test_position_blocks);

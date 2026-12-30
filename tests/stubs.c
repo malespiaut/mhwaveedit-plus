@@ -37,6 +37,7 @@ gchar stub_output_data[65536];
 guint stub_output_size = 0;
 GCallback stub_output_ready = NULL;
 off_t stub_delay = -1;
+guint32 stub_output_rate = 0;
 gint64 stub_time = 0;
 
 /* ---- GLib ---- */
@@ -109,13 +110,17 @@ void add_error_text(gpointer window, gchar *text) { g_assert_not_reached(); }
 gint output_select_format(Dataformat *format, gboolean silent,
 			  GCallback ready_func)
 {
+     if (stub_output_rate != 0 && format->samplerate != stub_output_rate)
+	  return -1;
      stub_output_ready = ready_func;
      return 0;
 }
 
 gboolean output_suggest_format(Dataformat *format, Dataformat *result)
 {
-     g_assert_not_reached();
+     *result = *format;
+     result->samplerate = stub_output_rate;
+     return TRUE;
 }
 
 gboolean output_stop(gboolean must_flush) { return TRUE; }

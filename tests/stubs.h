@@ -47,6 +47,9 @@ extern guint stub_output_size;
 /* What output_delay returns */
 extern off_t stub_delay;
 
+/* The only sample rate that the driver takes, or 0 if it takes all */
+extern guint32 stub_output_rate;
+
 /* The time in microseconds that g_get_monotonic_time returns, unless it is 0 */
 extern gint64 stub_time;
 
