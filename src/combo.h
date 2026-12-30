@@ -20,7 +20,7 @@
 
 
 /* This is a dropdown read-only combo box with text items.
- * It's a simple subclass of GtkComboBox. */
+ * GtkDropDown can't be subclassed, so this is a box around it. */
 
 
 #ifndef COMBO_H_INCLUDED
@@ -33,13 +33,12 @@
 #define IS_COMBO(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,combo_get_type())
 
 typedef struct {
-     GtkComboBox parent;
-     GtkCellRenderer *cell;
-     int max_request_width;
+     GtkBox parent;
+     GtkDropDown *dropdown;
 } Combo;
 
 typedef struct {
-     GtkComboBoxClass parent_class;
+     GtkBoxClass parent_class;
      void (*selection_changed)(Combo *obj);
 } ComboClass;
 
@@ -47,13 +46,12 @@ GType combo_get_type(void);
 GtkWidget *combo_new(void);
 void combo_set_items(Combo *combo, GList *item_strings, int default_index);
 void combo_set_selection(Combo *combo, int item_index);
-/* The removed item must not be currently selected */
-void combo_remove_item(Combo *combo, int item_index);
 int combo_selected_index(Combo *combo);
 
 /* Result must be freed by caller */
 char *combo_selected_string(Combo *combo);
 
-void combo_set_max_request_width(Combo *c, int w);
+/* Cuts off longer items. Must be called before the widget is shown. */
+void combo_set_max_width_chars(Combo *combo, int n);
 
 #endif

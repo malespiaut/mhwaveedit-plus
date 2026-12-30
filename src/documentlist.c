@@ -86,7 +86,7 @@ static void document_list_remove(ListObject *lo, gpointer item,
 static void document_list_init(DocumentList *mwl)
 {
      /* Most initialization is done in document_list_setup */
-     combo_set_max_request_width(COMBO(mwl),350);
+     combo_set_max_width_chars(COMBO(mwl),40);
      mwl->selected = NULL;
      g_signal_connect_object(document_objects,"item_added",
 			     G_CALLBACK(document_list_addnotify),mwl,0);

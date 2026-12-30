@@ -190,6 +190,8 @@ static void record_format_combo_class_init(RecordFormatComboClass *klass)
 
 static void record_format_combo_init(RecordFormatCombo *obj)
 {
+     /* The user can give the formats any name */
+     combo_set_max_width_chars(COMBO(obj),60);
 }
 
 static void presets_changed(ListObject *lo, gpointer item, gpointer user_data)
