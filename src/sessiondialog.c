@@ -46,6 +46,7 @@ static void session_resume(struct session *s)
      for (l=s->datafiles; l!=NULL; l=l->next) {
 	  fn = (gchar *) l->data;
 	  w = MAINWINDOW(mainwindow_new_with_file(fn,FALSE));
+	  gtk_window_present(GTK_WINDOW(w));
 	  if (w->doc == NULL) continue;
 	  /* This will rename the file to a regular tempfile name for this 
 	   * session and change the reference from a regular to a tempfile. 
