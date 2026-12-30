@@ -81,6 +81,7 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
 			  "Please specify the sample format below."),filename);
      b = gtk_label_new(ch);
      gtk_label_set_line_wrap(GTK_LABEL(b),TRUE);
+     gtk_label_set_max_width_chars(GTK_LABEL(b),60);
      gtk_box_pack_start(GTK_BOX(a),b,TRUE,FALSE,0);
      g_free(ch);
      b = format_selector_new(TRUE);

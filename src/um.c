@@ -228,6 +228,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      b = GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w)));
      a = gtk_label_new(windowtext);
      gtk_label_set_line_wrap(GTK_LABEL(a),TRUE);
+     gtk_label_set_max_width_chars(GTK_LABEL(a),60);
      gtk_box_pack_start(b,a,FALSE,FALSE,3);
      a = gtk_scrolled_window_new(NULL,NULL);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
