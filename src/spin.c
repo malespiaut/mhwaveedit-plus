@@ -71,13 +71,24 @@ static gboolean spin_parse_in_range(GtkSpinButton *spin, gdouble *value)
      return *value >= min && *value <= max;
 }
 
+/* Steps of 0.1 or 0.01 add up to something like 1e-16 instead of 0 */
+static void spin_round_zero(GtkAdjustment *adj, gpointer user_data)
+{
+     if (fabs(gtk_adjustment_get_value(adj)) < 
+	 gtk_adjustment_get_step_increment(adj)*1e-8)
+	  gtk_adjustment_set_value(adj,0.0);
+}
+
 static gint spin_input(GtkSpinButton *spin, gdouble *value, gpointer user_data)
 {
-     if (spin_parse_in_range(spin,value))
+     GtkAdjustment *adj = gtk_spin_button_get_adjustment(spin);
+     if (spin_parse_in_range(spin,value)) {
+	  /* A typed 1e-11 is not a rounding error */
+	  g_signal_handlers_block_by_func(adj,spin_round_zero,NULL);
 	  /* gtk_spin_button_update ignores changes below 1e-10 */
-	  gtk_adjustment_set_value(gtk_spin_button_get_adjustment(spin),
-				   *value);
-     else {
+	  gtk_adjustment_set_value(adj,*value);
+	  g_signal_handlers_unblock_by_func(adj,spin_round_zero,NULL);
+     } else {
 	  /* The unchanged value makes the caller emit "output" once */
 	  *value = gtk_spin_button_get_value(spin);
 	  g_object_set_data(G_OBJECT(spin),"keep-text",spin);
@@ -105,6 +116,8 @@ static GtkWidget *spin_new(gdouble value, gdouble min, gdouble max,
 			     step,digits);
      g_signal_connect(w,"input",G_CALLBACK(spin_input),NULL);
      g_signal_connect(w,"output",G_CALLBACK(spin_output),NULL);
+     g_signal_connect(gtk_spin_button_get_adjustment(GTK_SPIN_BUTTON(w)),
+		      "value-changed",G_CALLBACK(spin_round_zero),NULL);
      gtk_editable_set_width_chars(GTK_EDITABLE(w),10);
      gtk_spin_button_set_value(GTK_SPIN_BUTTON(w),value); /* Sets the text */
      /* The mouse wheel should scroll the panel and not change the value */
@@ -119,7 +132,22 @@ static GtkWidget *spin_new(gdouble value, gdouble min, gdouble max,
 
 GtkWidget *int_spin_new(gdouble value, gdouble min, gdouble max)
 {
-     return spin_new(value,min,max,1.0,0);
+     GtkWidget *w = spin_new(value,min,max,1.0,0);
+     int_spin_set(GTK_SPIN_BUTTON(w),value);
+     return w;
+}
+
+void int_spin_set(GtkSpinButton *spin, gdouble value)
+{
+     gchar c[30];
+     g_object_set_data(G_OBJECT(spin),"keep-text",NULL);
+     gtk_spin_button_set_value(spin,value);
+     if (gtk_spin_button_get_value(spin) == value) return;
+     g_snprintf(c,sizeof(c),"%.0f",value);
+     gtk_editable_set_text(GTK_EDITABLE(spin),c);
+     /* GtkSpinButton emits "output" when it is realized */
+     if (!gtk_widget_get_realized(GTK_WIDGET(spin)))
+	  g_object_set_data(G_OBJECT(spin),"keep-text",spin);
 }
 
 GtkWidget *float_spin_new(gfloat value, gdouble step)

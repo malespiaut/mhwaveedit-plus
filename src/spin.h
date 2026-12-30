@@ -29,6 +29,9 @@
 /* For whole numbers */
 GtkWidget *int_spin_new(gdouble value, gdouble min, gdouble max);
 
+/* Sets the value. A value out of range is shown, and spin_check reports it. */
+void int_spin_set(GtkSpinButton *spin, gdouble value);
+
 /* For any float value. Use gtk_spin_button_set_range to limit it. */
 GtkWidget *float_spin_new(gfloat value, gdouble step);
 

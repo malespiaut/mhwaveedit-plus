@@ -65,8 +65,9 @@ static void set_spin_limits(GtkSpinButton *spin, float lower, float upper)
      if (gtk_spin_button_get_digits(spin) == 0)
 	  gtk_spin_button_set_range(spin,ceil(lower),floor(upper));
      else {
-	  gtk_spin_button_set_range(spin,lower,upper);
 	  gtk_spin_button_set_increments(spin,r/100.0,r/4.0);
+	  gtk_spin_button_set_climb_rate(spin,r/100.0);
+	  gtk_spin_button_set_range(spin,lower,upper);
      }
 }
 

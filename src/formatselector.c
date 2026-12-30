@@ -153,7 +153,7 @@ void format_selector_set(FormatSelector *fs, Dataformat *fmt)
      if (fs->channel_combo != NULL)
 	  combo_set_selection(fs->channel_combo, fmt->channels-1);
      if (fs->rate_box != NULL)
-	  gtk_spin_button_set_value(fs->rate_box, fmt->samplerate);
+	  int_spin_set(fs->rate_box, fmt->samplerate);
 }
 
 void format_selector_get(FormatSelector *fs, Dataformat *result)
