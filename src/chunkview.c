@@ -500,8 +500,9 @@ static void scroll_wheel(ChunkView *cv, gdouble mouse_x, int direction)
      off_t ui1,ui2;
      if (d == NULL) return;
      gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
+     /* During a drag, the pointer can be outside the view */
      cv->dragstart = cv->dragend = 
-	  calc_sample( cv, mouse_x, (gfloat)al.width);
+	  calc_sample( cv, CLAMP(mouse_x,0.0,al.width), (gfloat)al.width);
 	
      if (direction == -1)	// Scroll wheel down
      {
