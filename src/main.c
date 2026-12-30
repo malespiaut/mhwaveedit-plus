@@ -43,6 +43,7 @@
 #include "gettext.h"
 #include "session.h"
 #include "sessiondialog.h"
+#include "worker.h"
 
 gboolean quality_mode = TRUE;
 static gboolean ladspa = TRUE;
@@ -63,7 +64,8 @@ static int idle_work(gpointer csource, gpointer user_data)
 	  idle_work_flag = TRUE;
 	  return 1;
      }     
-     if (status_bar_progress_count() > 0) return 1;
+     /* This runs again after the event that ends the operation */
+     if (status_bar_progress_count() > 0) return -1;
      if (mainwindow_update_caches()) return 1;
      return -1;
 }
@@ -145,6 +147,7 @@ static void open_files(GtkApplication *app, GFile **files, gint n_files,
 
 static void shutdown_app(GtkApplication *app, gpointer user_data)
 {
+     worker_quit();
      player_stop();
      if (playing_document != NULL) {
 	  g_object_unref(playing_document);

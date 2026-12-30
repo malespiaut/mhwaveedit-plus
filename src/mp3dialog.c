@@ -26,7 +26,7 @@
 #include "um.h"
 #include "combo.h"
 #include "inifile.h"
-#include "mainloop.h"
+#include "worker.h"
 #include "util.h"
 #include "gettext.h"
 
@@ -34,9 +34,16 @@ static struct {
      Combo *type_combo, *subtype_combo;
      GtkEntry *arg_entry;
      GtkCheckButton *set_default;
-     gboolean ok_flag, destroyed_flag;
+     gboolean ok_flag;
      GList *preset_list, *bitrate_list;
+     gpointer question;
 } mp3_get_settings_data;
+
+static gchar *type_strings[] = { "vbr_preset", "abr_preset", "cbr_preset", 
+				 "custom" };
+static gchar *bitrate_strings[] = { "80", "96", "112", "128", "160", "192", 
+				    "224", "256", "320" };
+static gchar *vbr_preset_strings[] = { "standard", "extreme", "insane" };
 
 static void set_flag(gboolean *flag) {
      *flag = TRUE;
@@ -59,17 +66,66 @@ static void mp3_get_settings_type_changed(Combo *obj, gpointer user_data)
      
 }
 
-gpointer mp3_get_settings(void)
+/* Runs when the window is closed */
+static gchar *get_result(void)
 {
-     gchar *type_strings[] = { "vbr_preset", "abr_preset", "cbr_preset", 
-			       "custom" };
+     int i,j;
+     gchar *p;
+     if (mp3_get_settings_data.ok_flag) {
+	  i = combo_selected_index(mp3_get_settings_data.type_combo);
+	  j = combo_selected_index(mp3_get_settings_data.subtype_combo);
+	  switch (i) {
+	  case 0: 
+	       p = g_strdup_printf("--preset %s",vbr_preset_strings[j]); 
+	       break;
+	  case 1: 
+	       p = g_strdup_printf("--preset %s",bitrate_strings[j]);
+	       break;
+	  case 2:
+	       p = g_strdup_printf("--preset cbr %s",bitrate_strings[j]);
+	       break;
+	  case 3:
+	       p=g_strdup(gtk_editable_get_text(GTK_EDITABLE(mp3_get_settings_data.arg_entry)));
+	       break;
+	  default:
+	       g_assert_not_reached();
+	  }
+	  if (gtk_check_button_get_active(mp3_get_settings_data.set_default)){
+	       inifile_set("mp3_EncodingType",type_strings[i]);
+	       if (i == 0)
+		    inifile_set("mp3_EncodingArg",vbr_preset_strings[j]);
+	       else if (i < 3)
+		    inifile_set("mp3_EncodingArg",bitrate_strings[j]);
+	       else
+		    inifile_set("mp3_EncodingArg",p);
+	  }	  
+     } else p = NULL;
+
+     g_object_unref(mp3_get_settings_data.type_combo);
+     g_object_unref(mp3_get_settings_data.subtype_combo);
+     g_object_unref(mp3_get_settings_data.arg_entry);
+     g_object_unref(mp3_get_settings_data.set_default);
+     
+     g_list_free(mp3_get_settings_data.preset_list);
+     g_list_foreach(mp3_get_settings_data.bitrate_list,(GFunc)g_free,NULL);
+     g_list_free(mp3_get_settings_data.bitrate_list);
+
+     return p;
+}
+
+static void window_closed(GtkWidget *widget, gchar **result)
+{
+     *result = get_result();
+     worker_answer(MR_OK,mp3_get_settings_data.question);
+}
+
+static void show_settings(gpointer question, GCancellable *cancellable,
+			  gpointer user_data)
+{
      gchar *type_names[] = { _("Variable bitrate (default)"),
 			     _("Average bitrate"),
 			     _("Constant bitrate"),
 			     _("Custom argument") };
-     gchar *bitrate_strings[] = { "80", "96", "112", "128", "160", "192", 
-				  "224", "256", "320" };
-     gchar *vbr_preset_strings[] = { "standard", "extreme", "insane" };
      gchar *vbr_preset_names[] = { _("Standard (high quality)"), 
 				   _("Extreme (higher quality)"),
 				   _("Insane (highest possible quality)") };
@@ -83,7 +139,7 @@ gpointer mp3_get_settings(void)
      GtkWidget *a,*b,*c,*d;
 
      gchar *p;
-     int i,j;
+     int i;
 
      /* Setup lists */
      for (l=NULL, i=0; i<ARRAY_LENGTH(vbr_preset_names); i++)
@@ -122,8 +178,11 @@ gpointer mp3_get_settings(void)
      gtk_window_set_title(GTK_WINDOW(a),_("MP3 Preferences"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      set_dialog_parent(GTK_WINDOW(a));
-     g_signal_connect_swapped(a,"destroy",G_CALLBACK(set_flag),
-			      &(mp3_get_settings_data.destroyed_flag));
+     g_signal_connect(a,"destroy",G_CALLBACK(window_closed),user_data);
+     if (cancellable != NULL)
+	  g_signal_connect_object(cancellable,"cancelled",
+				  G_CALLBACK(gtk_window_destroy),a,
+				  G_CONNECT_SWAPPED);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
      gtk_window_set_child(GTK_WINDOW(a),b);
      set_margins(b,6,6);
@@ -184,56 +243,19 @@ gpointer mp3_get_settings(void)
      g_object_ref(mp3_get_settings_data.arg_entry);
      g_object_ref(mp3_get_settings_data.set_default);
 
-     mp3_get_settings_data.destroyed_flag = FALSE;
      mp3_get_settings_data.ok_flag = FALSE;
+     mp3_get_settings_data.question = question;
 
      combo_set_selection(mp3_get_settings_data.type_combo, type);
      if (type < 3)
 	  combo_set_selection(mp3_get_settings_data.subtype_combo, subtype);
      else
 	  gtk_editable_set_text(GTK_EDITABLE(mp3_get_settings_data.arg_entry), custom_arg);
+}
 
-     while (!mp3_get_settings_data.destroyed_flag)
-	  mainloop();
-
-     if (mp3_get_settings_data.ok_flag) {
-	  i = combo_selected_index(mp3_get_settings_data.type_combo);
-	  j = combo_selected_index(mp3_get_settings_data.subtype_combo);
-	  switch (i) {
-	  case 0: 
-	       p = g_strdup_printf("--preset %s",vbr_preset_strings[j]); 
-	       break;
-	  case 1: 
-	       p = g_strdup_printf("--preset %s",bitrate_strings[j]);
-	       break;
-	  case 2:
-	       p = g_strdup_printf("--preset cbr %s",bitrate_strings[j]);
-	       break;
-	  case 3:
-	       p=g_strdup(gtk_editable_get_text(GTK_EDITABLE(mp3_get_settings_data.arg_entry)));
-	       break;
-	  default:
-	       g_assert_not_reached();
-	  }
-	  if (gtk_check_button_get_active(mp3_get_settings_data.set_default)){
-	       inifile_set("mp3_EncodingType",type_strings[i]);
-	       if (i == 0)
-		    inifile_set("mp3_EncodingArg",vbr_preset_strings[j]);
-	       else if (i < 3)
-		    inifile_set("mp3_EncodingArg",bitrate_strings[j]);
-	       else
-		    inifile_set("mp3_EncodingArg",p);
-	  }	  
-     } else p = NULL;
-
-     g_object_unref(mp3_get_settings_data.type_combo);
-     g_object_unref(mp3_get_settings_data.subtype_combo);
-     g_object_unref(mp3_get_settings_data.arg_entry);
-     g_object_unref(mp3_get_settings_data.set_default);
-     
-     g_list_free(mp3_get_settings_data.preset_list);
-     g_list_foreach(mp3_get_settings_data.bitrate_list,(GFunc)g_free,NULL);
-     g_list_free(mp3_get_settings_data.bitrate_list);
-
-     return p;
+gpointer mp3_get_settings(void)
+{
+     gchar *result = NULL;
+     worker_ask(show_settings,&result);
+     return result;
 }

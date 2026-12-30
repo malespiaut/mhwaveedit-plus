@@ -39,7 +39,7 @@ test_commands = executable('test-commands',
   'test-commands.c',
   '../src/commands.c',
   include_directories: include_directories('..', '../src'),
-  dependencies: core_deps + gio_dep)
+  dependencies: core_deps)
 
 test('commands', test_commands, args: '--tap', protocol: 'tap')
 

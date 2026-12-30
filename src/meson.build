@@ -33,6 +33,7 @@ mhwcore = static_library('mhwcore',
   'util.c',
   'viewcache.c',
   'viewcachedraw.c',
+  'worker.c',
   include_directories: include_directories('..'),
   dependencies: core_deps)
 
