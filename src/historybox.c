@@ -47,6 +47,7 @@ static void history_box_init(HistoryBox *box)
 	  gtk_widget_get_style_context(GTK_WIDGET(box)),GTK_STYLE_PROVIDER(p),
 	  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
      g_object_unref(p);
+     gtk_widget_show(GTK_WIDGET(box));
 }
 
 static void history_box_class_init(HistoryBoxClass *klass)
@@ -108,7 +109,7 @@ GtkWidget *history_box_new(gchar *historyname, gchar *value)
 {
      HistoryBox *hb = g_object_new(history_box_get_type(),"has-entry",TRUE,
 				   "entry-text-column",0,NULL);
-     gtk_combo_box_set_focus_on_click(GTK_COMBO_BOX(hb),FALSE);
+     gtk_widget_set_focus_on_click(GTK_WIDGET(hb),FALSE);
      g_signal_connect(hb,"popup",G_CALLBACK(history_box_popup),NULL);
      g_signal_connect_swapped(get_entry(hb),"activate",
 			      G_CALLBACK(gtk_combo_box_popup),hb);

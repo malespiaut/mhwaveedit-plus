@@ -128,16 +128,20 @@ static void map_channels_setup(EffectDialog *ed)
     mcd->outchannels = INTBOX(intbox_new(8));
 
     z = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+    gtk_widget_show(z);
     gtk_box_pack_start(GTK_BOX(ed->input_area),z,FALSE,FALSE,0);
     
     a = gtk_label_new(_("This effect applies to the whole file, "
 			"not just the selection"));
+    gtk_widget_show(a);
     gtk_container_add(GTK_CONTAINER(z),a);
 
     a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+    gtk_widget_show(a);
     gtk_container_add(GTK_CONTAINER(z),a);
 
     b = gtk_label_new(_("Output channels: "));
+    gtk_widget_show(b);
     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
     b = intbox_create_scale(mcd->outchannels,1,8);
     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
@@ -145,13 +149,16 @@ static void map_channels_setup(EffectDialog *ed)
     gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 
     a = gtk_frame_new(_("Map"));
+    gtk_widget_show(a);
     gtk_container_add(GTK_CONTAINER(z),a);
 
 
     b = gtk_grid_new();
+    gtk_widget_show(b);
     gtk_container_add(GTK_CONTAINER(a),b);
     attach_label("x",b,1,1);
     c = gtk_label_new(_("Source"));
+    gtk_widget_show(c);
     set_margins(c,4,0);
     gtk_grid_attach(GTK_GRID(b),c,0,2,1,channels_in);
     attach_label(_("Destination"),b,0,2);
@@ -163,6 +170,7 @@ static void map_channels_setup(EffectDialog *ed)
     */
     
     c = gtk_grid_new();
+    gtk_widget_show(c);
     /* To stay beside the names of the source channels */
     gtk_grid_set_row_homogeneous(GTK_GRID(c),TRUE);
     gtk_grid_attach(GTK_GRID(b),c,2,1,1,1+channels_in);
@@ -175,6 +183,7 @@ static void map_channels_setup(EffectDialog *ed)
 	 attach_label(channel_name(i,channels_in),b,2+i,1);
 	 for (j=0; j<8; j++) {
 	      d = gtk_check_button_new();
+	      gtk_widget_show(d);
 	      if (i == j)
 		   gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(d),TRUE);
 	      mcd->channel_map[i*8+j] = GTK_TOGGLE_BUTTON(d);
@@ -184,7 +193,6 @@ static void map_channels_setup(EffectDialog *ed)
 
     gtk_grid_set_column_spacing(GTK_GRID(c),4);
 
-    gtk_widget_show_all(z);
 
     g_signal_connect(mcd->outchannels,"numchanged",
 		     G_CALLBACK(numchannels_changed),mcd);

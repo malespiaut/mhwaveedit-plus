@@ -293,6 +293,7 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
 
      /* Create the custom widget */
      usedef = gtk_check_button_new_with_label(_("Use default settings"));
+     gtk_widget_show(usedef);
      gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(usedef),TRUE);
      typesel = combo_new();
      
@@ -311,18 +312,20 @@ static gchar *get_save_filename(gchar *old_filename, gchar *title_text,
      g_list_free(l);
 
      b1 = GTK_BOX(gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0));
+     gtk_widget_show(GTK_WIDGET(b1));
      w = gtk_label_new(_("File type: "));
+     gtk_widget_show(w);
      gtk_box_pack_start(b1,w,FALSE,FALSE,0);
      gtk_box_pack_start(b1,typesel,FALSE,FALSE,0);
      set_margins(usedef,6,0);
      gtk_box_pack_start(b1,usedef,FALSE,FALSE,0);
      b2 = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL,8));
+     gtk_widget_show(GTK_WIDGET(b2));
      gtk_box_pack_start(b2,GTK_WIDGET(b1),FALSE,FALSE,0);
 
      g_object_ref(usedef);
      g_object_ref(typesel);
 
-     gtk_widget_show_all(GTK_WIDGET(b2));
 
      if (lsd == NULL)
 	  filename = get_filename ( old_filename, title_text, 
@@ -410,7 +413,7 @@ static gboolean change_check ( Mainwindow *w )
      return b;
 }
 
-static void mainwindow_destroy(GtkWidget *obj)
+static void mainwindow_dispose(GObject *obj)
 {
      Mainwindow *w = MAINWINDOW(obj);
 
@@ -430,7 +433,7 @@ static void mainwindow_destroy(GtkWidget *obj)
 					 window_geometry_stack);
      }
 
-     GTK_WIDGET_CLASS(mainwindow_parent_class)->destroy(obj);
+     G_OBJECT_CLASS(mainwindow_parent_class)->dispose(obj);
 }
 
 static gint mainwindow_delete_event(GtkWidget *widget, GdkEventAny *event)
@@ -729,7 +732,7 @@ static void mainwindow_drag_data_received(GtkWidget *widget,
 
 static void mainwindow_class_init(MainwindowClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->destroy = mainwindow_destroy;
+     G_OBJECT_CLASS(klass)->dispose = mainwindow_dispose;
      GTK_WIDGET_CLASS(klass)->delete_event = mainwindow_delete_event;
      GTK_WIDGET_CLASS(klass)->drag_data_received = 
 	  mainwindow_drag_data_received;
@@ -1378,7 +1381,7 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
      GtkWidget *scrolledwindow1, *viewport1, *label2;
      gchar *c;
      Mainwindow *mw = MAINWINDOW(user_data);
-     PangoFontDescription *pfd;
+     PangoAttrList *attrs;
      ag = gtk_accel_group_new();
 
      window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
@@ -1423,11 +1426,10 @@ static void help_readme(GSimpleAction *action, GVariant *parameter,
 	g_free(c);
 if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
 {
-     GtkStyle *style = gtk_widget_get_style(GTK_WIDGET(mw));
-     pfd = pango_font_description_copy_static(style->font_desc);
-     pango_font_description_set_family_static(pfd, "Monospace");
-     gtk_widget_modify_font(label2, pfd);
-     pango_font_description_free(pfd);
+     attrs = pango_attr_list_new();
+     pango_attr_list_insert(attrs, pango_attr_family_new("Monospace"));
+     gtk_label_set_attributes(GTK_LABEL(label2), attrs);
+     pango_attr_list_unref(attrs);
 }
 	gtk_container_add (GTK_CONTAINER (viewport1), label2);
 	gtk_widget_set_can_focus(label2,TRUE);
@@ -2266,6 +2268,7 @@ static GtkWidget *create_menu(Mainwindow *w)
 
      bar = gtk_menu_bar_new_from_model(G_MENU_MODEL(menu));
      g_object_unref(menu);
+     gtk_widget_show(bar);
      return bar;
 }
 
@@ -2289,9 +2292,11 @@ static void append_button(GtkWidget *toolbar, gboolean toggle,
      /* Shown behind the arrow if the window is too narrow */
      GtkWidget *item = toggle ? gtk_check_menu_item_new_with_label(tooltip) :
 	  gtk_menu_item_new_with_label(tooltip);
-     gtk_tool_button_set_icon_widget(GTK_TOOL_BUTTON(b),
-				     gtk_image_new_from_pixbuf(p));
+     GtkWidget *image = gtk_image_new_from_pixbuf(p);
      g_object_unref(p);
+     gtk_widget_show(image);
+     gtk_tool_button_set_icon_widget(GTK_TOOL_BUTTON(b),image);
+     gtk_widget_show(GTK_WIDGET(b));
      gtk_tool_item_set_tooltip_text(b,tooltip);
      gtk_toolbar_insert(GTK_TOOLBAR(toolbar),b,-1);
      gtk_actionable_set_action_name(GTK_ACTIONABLE(b),c);
@@ -2302,10 +2307,18 @@ static void append_button(GtkWidget *toolbar, gboolean toggle,
      g_free(c);
 }
 
+static void append_separator(GtkWidget *toolbar)
+{
+     GtkToolItem *item = gtk_separator_tool_item_new();
+     gtk_widget_show(GTK_WIDGET(item));
+     gtk_toolbar_insert(GTK_TOOLBAR(toolbar),item,-1);
+}
+
 static GtkWidget *create_toolbar(void)
 {
      GtkWidget *t;
      t = gtk_toolbar_new();
+     gtk_widget_show(t);
      gtk_toolbar_set_style(GTK_TOOLBAR(t),GTK_TOOLBAR_ICONS);
      append_button(t,FALSE,button_open_xpm,
 		   _("Load a file from disk"),
@@ -2313,14 +2326,14 @@ static GtkWidget *create_toolbar(void)
      append_button(t,FALSE,button_save_xpm,
 		   _("Save the current file to disk"),
 		   "save");
-     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
+     append_separator(t);
      append_button(t,FALSE,button_undo_xpm,
 		   _("Undo the last change"),
 		   "undo");
      append_button(t,FALSE,button_redo_xpm,
 		   _("Redo the last undo operation"),
 		   "redo");
-     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
+     append_separator(t);
      append_button(t,FALSE,button_cut_xpm,
 		   _("Cut out the current selection"),
 		   "cut");
@@ -2336,14 +2349,14 @@ static GtkWidget *create_toolbar(void)
      append_button(t,FALSE,button_delete_xpm,
 		   _("Delete the selection"),
 		   "delete");
-     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
+     append_separator(t);
      append_button(t,FALSE,button_cursorstart_xpm,
 		   _("Set selection start to cursor position"),
 		   "set-selection-start");
      append_button(t,FALSE,button_cursorend_xpm,
 		   _("Set selection end to cursor position"),
 		   "set-selection-end");
-     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
+     append_separator(t);
      append_button(t,FALSE,button_play_xpm,
 		   _("Play from cursor position"),
 		   "play");
@@ -2353,7 +2366,7 @@ static GtkWidget *create_toolbar(void)
      append_button(t,FALSE,button_stop_xpm,
 		   _("Stop playing"),
 		   "stop");
-     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
+     append_separator(t);
      append_button(t,TRUE,button_loop_xpm,
 		   _("Loop mode (play over and over)"),
 		   "loop");
@@ -2364,11 +2377,11 @@ static GtkWidget *create_toolbar(void)
 		   _("Auto return to playback start"),
 		   "auto-return");
      
-     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
+     append_separator(t);
      append_button(t,FALSE,button_record_xpm,
 		   _("Record"),
 		   "record");
-     gtk_toolbar_insert(GTK_TOOLBAR(t),gtk_separator_tool_item_new(),-1);
+     append_separator(t);
      append_button(t,FALSE,button_mixer_xpm,
 		   _("Launch mixer"),
 		   "mixer");
@@ -2608,18 +2621,17 @@ static void mainwindow_init(Mainwindow *obj)
      obj->hzoom_icon = obj->hzoom_slider = NULL;
      obj->speed_icon = obj->speed_slider = NULL;
      obj->speed_label = GTK_LABEL(gtk_label_new("S: 500%"));
+     gtk_widget_show(GTK_WIDGET(obj->speed_label));
      gtk_label_set_xalign(obj->speed_label,0);
      gtk_label_set_yalign(obj->speed_label,0);
-     /* The size of a hidden widget is 0 */
-     gtk_widget_show(GTK_WIDGET(obj->speed_label));
-     gtk_widget_size_request(GTK_WIDGET(obj->speed_label),&req);
+     gtk_widget_get_preferred_size(GTK_WIDGET(obj->speed_label),&req,NULL);
      gtk_widget_set_size_request(GTK_WIDGET(obj->speed_label),
 				  req.width,req.height);
      obj->vzoom_label = GTK_LABEL(gtk_label_new("V: 1.000"));
+     gtk_widget_show(GTK_WIDGET(obj->vzoom_label));
      gtk_label_set_xalign(obj->vzoom_label,0);
      gtk_label_set_yalign(obj->vzoom_label,0);
-     gtk_widget_show(GTK_WIDGET(obj->vzoom_label));
-     gtk_widget_size_request(GTK_WIDGET(obj->vzoom_label),&req);
+     gtk_widget_get_preferred_size(GTK_WIDGET(obj->vzoom_label),&req,NULL);
      gtk_widget_set_size_request(GTK_WIDGET(obj->vzoom_label),
 				  req.width,req.height);
 
@@ -2631,12 +2643,14 @@ static void mainwindow_init(Mainwindow *obj)
      
      /* Bygg upp komponenterna */
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
+     gtk_widget_show(a);
      gtk_container_add(GTK_CONTAINER(obj),a);
      create_actions( obj );
      b = create_menu( obj );
      obj->menubar = b;
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      b = gtk_grid_new();
+     gtk_widget_show(b);
      gtk_widget_set_vexpand(b,TRUE);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
 
@@ -2665,6 +2679,7 @@ static void mainwindow_init(Mainwindow *obj)
      gtk_grid_attach(GTK_GRID(b),GTK_WIDGET(obj->view),0,1,1,1);
 
      c = gtk_scale_new(GTK_ORIENTATION_VERTICAL,obj->zoom_adj);
+     gtk_widget_show(c);
      connect_right_click(c,G_CALLBACK(hzoom_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
@@ -2674,6 +2689,7 @@ static void mainwindow_init(Mainwindow *obj)
      obj->hzoom_slider = c;
 
      c = gtk_scale_new(GTK_ORIENTATION_VERTICAL,obj->vertical_zoom_adj);
+     gtk_widget_show(c);
      connect_right_click(c,G_CALLBACK(vzoom_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),3);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
@@ -2683,6 +2699,7 @@ static void mainwindow_init(Mainwindow *obj)
      obj->vzoom_slider = c;
 
      c = gtk_scale_new(GTK_ORIENTATION_VERTICAL,obj->speed_adj);
+     gtk_widget_show(c);
      connect_right_click(c,G_CALLBACK(speed_scale_press),obj);
      gtk_scale_set_digits(GTK_SCALE(c),2);
      gtk_scale_set_draw_value (GTK_SCALE(c), FALSE);
@@ -2694,23 +2711,21 @@ static void mainwindow_init(Mainwindow *obj)
      obj->speed_slider = c;
 
      c = gtk_scrollbar_new(GTK_ORIENTATION_HORIZONTAL,obj->view_adj);
+     gtk_widget_show(c);
      gtk_grid_attach(GTK_GRID(b),c,0,2,1,1);
 
      c = GTK_WIDGET(obj->speed_label);
      set_margins(c,2,0);
      gtk_grid_attach(GTK_GRID(b),c,1,3,3,1);
 
-     c = gtk_event_box_new();
-     gtk_container_add(GTK_CONTAINER(c),GTK_WIDGET (obj->statusbar));
-     gtk_grid_attach(GTK_GRID(b),c,0,3,1,1);
+     gtk_grid_attach(GTK_GRID(b),GTK_WIDGET(obj->statusbar),0,3,1,1);
 
      c = GTK_WIDGET(obj->vzoom_label);
      set_margins(c,2,0);
      gtk_grid_attach(GTK_GRID(b),c,1,2,3,1);
 
-     gtk_adjustment_value_changed(obj->speed_adj);
-     gtk_adjustment_value_changed(obj->vertical_zoom_adj);
-     gtk_widget_show_all(a);
+     g_signal_emit_by_name(obj->speed_adj,"value-changed");
+     g_signal_emit_by_name(obj->vertical_zoom_adj,"value-changed");
 
      if (!inifile_get_gboolean(INI_SETTING_VZOOM,INI_SETTING_VZOOM_DEFAULT)) {
 	  gtk_widget_hide(obj->vzoom_icon);

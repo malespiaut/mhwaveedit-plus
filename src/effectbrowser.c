@@ -211,13 +211,11 @@ static void effect_browser_clear_cache(EffectBrowser *eb)
      }
 }
 
-static void effect_browser_destroy(GtkWidget *obj)
+static void effect_browser_dispose(GObject *obj)
 {
      EffectBrowser *eb = EFFECT_BROWSER(obj);
      effect_browser_clear_cache(eb);
-     g_clear_pointer(&(eb->popup),gtk_widget_destroy);
-     if (GTK_WIDGET_CLASS(effect_browser_parent_class)->destroy)
-	  GTK_WIDGET_CLASS(effect_browser_parent_class)->destroy(obj);
+     G_OBJECT_CLASS(effect_browser_parent_class)->dispose(obj);
 }
 
 static void geom_push(EffectBrowser *eb)
@@ -244,7 +242,7 @@ static gint effect_browser_delete_event(GtkWidget *widget, GdkEventAny *event)
 
 static void effect_browser_class_init(EffectBrowserClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->destroy = effect_browser_destroy;
+     G_OBJECT_CLASS(klass)->dispose = effect_browser_dispose;
      GTK_WIDGET_CLASS(klass)->delete_event = effect_browser_delete_event;
 }
 
@@ -275,7 +273,7 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 	  else
 	       effect_browser_close(eb);
      } else if (!mwf)
-	  gdk_window_raise(gtk_widget_get_window(GTK_WIDGET(eb)));
+	  gtk_window_present(GTK_WINDOW(eb));
 }
 
 static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
@@ -590,18 +588,40 @@ static void create_popup(EffectBrowser *eb)
      gtk_widget_insert_action_group(GTK_WIDGET(eb),"win",
 				    G_ACTION_GROUP(actions));
      g_object_unref(actions);
-     eb->popup = gtk_menu_new_from_model(G_MENU_MODEL(menu));
+     eb->popup = GTK_POPOVER(
+	  gtk_popover_new_from_model(GTK_WIDGET(eb->list_widget),
+				     G_MENU_MODEL(menu)));
      g_object_unref(menu);
-     gtk_menu_attach_to_widget(GTK_MENU(eb->popup),GTK_WIDGET(eb),NULL);
 }
 
 static void list_right_click(GtkGestureMultiPress *gesture, gint n_press, 
 			     gdouble x, gdouble y, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     GdkRectangle r = { x, y, 1, 1 };
      eb->clicked_index = text_list_index_at_y(eb->list_widget,y);
      if (eb->clicked_index < 0) return;
-     gtk_menu_popup_at_pointer(GTK_MENU(eb->popup),NULL);
+     gtk_popover_set_pointing_to(eb->popup,&r);
+     gtk_popover_popup(eb->popup);
+}
+
+static gboolean list_keypress(GtkEventControllerKey *controller, guint keyval,
+			      guint keycode, GdkModifierType state, 
+			      gpointer user_data)
+{
+     EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     GtkAllocation al;
+     if (keyval != GDK_KEY_Menu && 
+	 (keyval != GDK_KEY_F10 || (state & GDK_SHIFT_MASK) == 0))
+	  return FALSE;
+     eb->clicked_index = text_list_selected_index(eb->list_widget);
+     if (eb->clicked_index < 0) return FALSE;
+     gtk_widget_get_allocation
+	  (GTK_WIDGET(gtk_list_box_get_selected_row
+		      (GTK_LIST_BOX(eb->list_widget))),&al);
+     gtk_popover_set_pointing_to(eb->popup,&al);
+     gtk_popover_popup(eb->popup);
+     return TRUE;
 }
 
 static void add_list_item_main(struct effect *e, EffectBrowser *eb)
@@ -706,8 +726,9 @@ static void effect_browser_init(EffectBrowser *eb)
      GtkWidget *b21w,*b22,*b23,*b24,*b25,*b251,*b252;
      GtkAccelGroup* ag;
      GtkGesture *gesture;
+     GtkEventController *keys;
      gchar *c,*d;
-     gint x;
+     gint x,h;
 
      ag = gtk_accel_group_new();
 
@@ -722,6 +743,9 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),3);
      g_signal_connect(gesture,"pressed",G_CALLBACK(list_right_click),eb);
      give_controller(b11w,gesture);
+     keys = gtk_event_controller_key_new(b11w);
+     g_signal_connect(keys,"key-pressed",G_CALLBACK(list_keypress),eb);
+     give_controller(b11w,keys);
 
      effect_register_update_list();
      add_list_widget_items(eb);
@@ -730,55 +754,72 @@ static void effect_browser_init(EffectBrowser *eb)
 			     G_CALLBACK(effect_list_rebuilt),eb,0);
 
      b11 = gtk_scrolled_window_new(NULL,NULL);
+     gtk_widget_show(b11);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b11),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
      gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(b11),
 					 GTK_SHADOW_IN);
      gtk_container_add(GTK_CONTAINER(b11),b11w);
-     gtk_widget_set_size_request(GTK_WIDGET(b11),150,150);
+     /* Under X11, GTK 3 cuts off a popover at the edge of the window */
+     gtk_widget_get_preferred_height(gtk_bin_get_child(GTK_BIN(eb->popup)),NULL,
+				     &h);
+     gtk_widget_set_size_request(GTK_WIDGET(b11),150,MAX(h,150));
      eb->effect_list_container = GTK_CONTAINER(b11);
 
-     b121 = gtk_button_new_from_stock(GTK_STOCK_GOTO_TOP);
+     b121 = gtk_button_new_with_mnemonic(C_("Stock label","_Top"));
+     gtk_widget_show(b121);
      g_signal_connect(b121,"clicked",G_CALLBACK(top_click),eb);
-     b122 = gtk_button_new_from_stock(GTK_STOCK_GO_UP);
+     b122 = gtk_button_new_with_mnemonic(C_("Stock label","_Up"));
+     gtk_widget_show(b122);
      g_signal_connect(b122,"clicked",G_CALLBACK(up_click),eb);
-     b123 = gtk_button_new_from_stock(GTK_STOCK_GO_DOWN);
+     b123 = gtk_button_new_with_mnemonic(C_("Stock label","_Down"));
+     gtk_widget_show(b123);
      g_signal_connect(b123,"clicked",G_CALLBACK(down_click),eb);
-     b124 = gtk_button_new_from_stock(GTK_STOCK_GOTO_BOTTOM);
+     b124 = gtk_button_new_with_mnemonic(C_("Stock label","_Bottom"));
+     gtk_widget_show(b124);
      g_signal_connect(b124,"clicked",G_CALLBACK(bottom_click),eb);
 
      b12 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
+     gtk_widget_show(b12);
      gtk_box_pack_start(GTK_BOX(b12),b121,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b122,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b123,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(b12),b124,FALSE,FALSE,0);
 
      b1 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+     gtk_widget_show(b1);
      gtk_widget_set_vexpand(b11,TRUE);
      gtk_box_pack_start(GTK_BOX(b1),b11,FALSE,TRUE,0);
      gtk_box_pack_start(GTK_BOX(b1),b12,FALSE,FALSE,0);
 
      b21w = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
+     gtk_widget_show(b21w);
      eb->dialog_container = GTK_CONTAINER(b21w);
      
      b21 = gtk_scrolled_window_new(NULL,NULL);
+     gtk_widget_show(b21);
      gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b21),
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
-     gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(b21),b21w);
+     gtk_container_add(GTK_CONTAINER(b21),b21w);
   
      b22 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+     gtk_widget_show(b22);
 
      b23 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+     gtk_widget_show(b23);
      eb->mw_list_box = GTK_BOX(b23);
 
      b24 = gtk_check_button_new_with_label(_("Close dialog after applying "
 					     "effect"));
+     gtk_widget_show(b24);
      eb->close_after = GTK_TOGGLE_BUTTON(b24);
 
-     b251 = gtk_button_new_from_stock(GTK_STOCK_APPLY);
+     b251 = gtk_button_new_with_mnemonic(C_("Stock label","_Apply"));
+     gtk_widget_show(b251);
      g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
 
-     b252 = gtk_button_new_from_stock(GTK_STOCK_CLOSE);
+     b252 = gtk_button_new_with_mnemonic(C_("Stock label","_Close"));
+     gtk_widget_show(b252);
      gtk_widget_add_accelerator (b252, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
      g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
 			      eb);
@@ -788,6 +829,7 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_box_pack_start(GTK_BOX(b25),b252,FALSE,FALSE,0);
 
      b2 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+     gtk_widget_show(b2);
      gtk_widget_set_vexpand(b21,TRUE);
      gtk_box_pack_start(GTK_BOX(b2),b21,FALSE,TRUE,0);
      gtk_box_pack_end(GTK_BOX(b2),b25,FALSE,FALSE,0);
@@ -796,6 +838,7 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_box_pack_end(GTK_BOX(b2),b22,FALSE,FALSE,0);
 
      b = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
+     gtk_widget_show(b);
      /* A pane that is smaller than its contents is cut off, and geom_push would
       * save the size of the contents */
      gtk_paned_pack1(GTK_PANED(b),b1,FALSE,FALSE);
@@ -811,7 +854,7 @@ static void effect_browser_init(EffectBrowser *eb)
      }
      if (!geometry_stack_pop(&geometry_stack,&c,GTK_WINDOW(eb))) {
 	 gtk_window_set_position (GTK_WINDOW (eb), GTK_WIN_POS_CENTER);
-	 gtk_window_set_default_size(GTK_WINDOW(eb),700,350);	 
+	 gtk_window_set_default_size(GTK_WINDOW(eb),760,350);	 
      } else {
 	  if (c != NULL) {
 	       x = strtoul(c,&d,10);
@@ -824,7 +867,6 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_container_add(GTK_CONTAINER(eb),b);
      gtk_widget_set_can_default(b251,TRUE);
      gtk_widget_grab_default(GTK_WIDGET(b251));
-     gtk_widget_show_all(b);
 }
 
 GtkWidget *effect_browser_new(Document *doc)

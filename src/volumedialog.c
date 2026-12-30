@@ -73,7 +73,7 @@ static void findtop(VolumeDialog *v)
      if (d == NULL) return;
      stopped = document_parse(d,findtop_proc,FALSE,TRUE,
 			      _("Calculating peak volume..."));
-     gdk_window_raise(gtk_widget_get_window(GTK_WIDGET(EFFECT_DIALOG(v)->eb)));
+     gtk_window_present(GTK_WINDOW(EFFECT_DIALOG(v)->eb));
      /* Read error or Esc */
      if (stopped && peak < 1.0) return;
      f = 100.0 * maximum_float_value(&(d->chunk->format)) / peak;
@@ -89,13 +89,17 @@ static void volume_dialog_init(VolumeDialog *v)
      GtkWidget *a,*b,*c;
 
      a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+     gtk_widget_show(a);
      gtk_box_pack_start(GTK_BOX(EFFECT_DIALOG(v)->input_area),a,FALSE,FALSE,0);
      b = gtk_grid_new();
+     gtk_widget_show(b);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
-     c = gtk_label_new (_("Start:"));     
+     c = gtk_label_new (_("Start:"));
+     gtk_widget_show(c);     
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_RIGHT);
      gtk_grid_attach(GTK_GRID(b),c,0,0,1,1);
      c = gtk_label_new (_("End:"));
+     gtk_widget_show(c);
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_RIGHT);
      gtk_grid_attach(GTK_GRID(b),c,0,1,1,1);
      c = floatbox_new(100.0);
@@ -109,14 +113,16 @@ static void volume_dialog_init(VolumeDialog *v)
      gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
      gtk_widget_show(c);
      c = gtk_label_new("%");
+     gtk_widget_show(c);
      gtk_grid_attach(GTK_GRID(b),c,2,0,1,1);
      c = gtk_label_new("%");
+     gtk_widget_show(c);
      gtk_grid_attach(GTK_GRID(b),c,2,1,1,1);
      c = gtk_button_new_with_label(_("Find top volume"));
+     gtk_widget_show(c);
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(findtop),v);
      gtk_widget_set_valign(c,GTK_ALIGN_END);
      gtk_box_pack_start(GTK_BOX(a),c,FALSE,FALSE,0);
-     gtk_widget_show_all(a);
 }
 
 static void volume_dialog_class_init(VolumeDialogClass *klass)

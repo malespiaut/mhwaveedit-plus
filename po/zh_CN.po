@@ -3789,6 +3789,62 @@ msgstr "添加声道"
 msgid "Alignment"
 msgstr ""
 
+# The entries with the context "Stock label" are from GTK 3.24.52
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Top"
+msgstr "到顶部(_T)"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Up"
+msgstr "向上(_U)"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Down"
+msgstr "向下(_D)"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Bottom"
+msgstr "到底部(_B)"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Apply"
+msgstr "应用(_A)"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Close"
+msgstr "关闭(_C)"
+
+#: src/gtkfiles.c
+msgctxt "Stock label"
+msgid "Save _As"
+msgstr "另存为(_A)"
+
+#: src/gtkfiles.c
+msgctxt "Stock label"
+msgid "_Open"
+msgstr "打开(_O)"
+
+#: src/gtkfiles.c src/um.c
+msgctxt "Stock label"
+msgid "_Cancel"
+msgstr "取消(_C)"
+
+#: src/um.c
+msgctxt "Stock label"
+msgid "_Yes"
+msgstr "是(_Y)"
+
+#: src/um.c
+msgctxt "Stock label"
+msgid "_No"
+msgstr "否(_N)"
+
 #~ msgid "Removing channel"
 #~ msgstr "删除声道"
 

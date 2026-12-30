@@ -4128,6 +4128,62 @@ msgstr "Ajout des canaux depuis : "
 msgid "Alignment"
 msgstr "Alignement"
 
+# The entries with the context "Stock label" are from GTK 3.24.52
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Top"
+msgstr "_Haut"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Up"
+msgstr "_Monter"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Down"
+msgstr "_Descendre"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Bottom"
+msgstr "_Bas"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Apply"
+msgstr "A_ppliquer"
+
+#: src/effectbrowser.c
+msgctxt "Stock label"
+msgid "_Close"
+msgstr "_Fermer"
+
+#: src/gtkfiles.c
+msgctxt "Stock label"
+msgid "Save _As"
+msgstr "Enregistrer _sous"
+
+#: src/gtkfiles.c
+msgctxt "Stock label"
+msgid "_Open"
+msgstr "_Ouvrir"
+
+#: src/gtkfiles.c src/um.c
+msgctxt "Stock label"
+msgid "_Cancel"
+msgstr "A_nnuler"
+
+#: src/um.c
+msgctxt "Stock label"
+msgid "_Yes"
+msgstr "_Oui"
+
+#: src/um.c
+msgctxt "Stock label"
+msgid "_No"
+msgstr "_Non"
+
 #~ msgid "double"
 #~ msgstr "double"
 

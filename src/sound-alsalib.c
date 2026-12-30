@@ -35,7 +35,7 @@ static struct {
      gboolean inside_ready_func;
      int rw_call_count;
      gboolean padded;
-     GVoidFunc ready_func;
+     GCallback ready_func;
 } alsa_data = { 0 };
 
 static gboolean alsa_output_want_data(void);
@@ -75,12 +75,13 @@ static void alsa_show_preferences(void)
      gtk_window_set_title(GTK_WINDOW(a),_("ALSA Preferences"));
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
      set_dialog_parent(GTK_WINDOW(a));
-     g_signal_connect(a,"delete_event",G_CALLBACK(gtk_false),NULL);
      b = gtk_grid_new();
+     gtk_widget_show(b);
      set_margins(b,5,5);
      gtk_container_add(GTK_CONTAINER(a),b);
      attach_label(_("Playback device: "),b,0,0);
      c = gtk_entry_new();
+     gtk_widget_show(c);
      gtk_entry_set_text(GTK_ENTRY(c),inifile_get("ALSAPlayDevice","default"));
      gtk_widget_set_hexpand(c,TRUE);
      set_margins(c,5,5);
@@ -88,12 +89,14 @@ static void alsa_show_preferences(void)
      attach_label(_("Recording device: "),b,1,0);
      g_object_set_data(G_OBJECT(a),"playentry",c);
      c = gtk_entry_new();
+     gtk_widget_show(c);
      gtk_entry_set_text(GTK_ENTRY(c),inifile_get("ALSARecDevice","default"));
      gtk_widget_set_hexpand(c,TRUE);
      set_margins(c,5,5);
      gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
      g_object_set_data(G_OBJECT(a),"recentry",c);
      c = gtk_check_button_new_with_label(_("Event driven I/O"));
+     gtk_widget_show(c);
      gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c),alsa_data.eventdriv);
      set_margins(c,5,5);
      gtk_grid_attach(GTK_GRID(b),c,0,2,2,1);
@@ -104,12 +107,14 @@ static void alsa_show_preferences(void)
      set_margins(c,0,5);
      gtk_grid_attach(GTK_GRID(b),c,0,3,2,1);
      d = gtk_button_new_with_label(_("OK"));
+     gtk_widget_show(d);
      g_signal_connect(d,"clicked",G_CALLBACK(alsa_prefs_ok),a);
      gtk_container_add(GTK_CONTAINER(c),d);
      d = gtk_button_new_with_label(_("Cancel"));
+     gtk_widget_show(d);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_widget_destroy),a);
      gtk_container_add(GTK_CONTAINER(c),d);     
-     gtk_widget_show_all(a);
+     gtk_widget_show(a);
 }
 
 static gboolean alsa_open_rw(snd_pcm_t **handp, Dataformat *fmtp, 
@@ -285,7 +290,7 @@ static int iogroup_ready_func(gpointer iogroup, int fd, gushort revents,
 
 static gboolean alsa_set_format(Dataformat *format,Dataformat *fmtp,
 				snd_pcm_t **handp,gboolean playback, 
-				GVoidFunc ready_func)
+				GCallback ready_func)
 {     
      snd_pcm_hw_params_t *par;
      int i;
@@ -381,20 +386,20 @@ static gboolean alsa_needs_polling(void)
      return FALSE;
 }
 
-static gboolean alsa_set_write_format(Dataformat *format, GVoidFunc ready_func)
+static gboolean alsa_set_write_format(Dataformat *format, GCallback ready_func)
 {
      return alsa_set_format(format,&(alsa_data.wfmt),&(alsa_data.whand),TRUE,
 			    ready_func);
 }
 
-static gboolean alsa_set_read_format(Dataformat *format, GVoidFunc ready_func)
+static gboolean alsa_set_read_format(Dataformat *format, GCallback ready_func)
 {
      return alsa_set_format(format,&(alsa_data.rfmt),&(alsa_data.rhand),FALSE,
 			    ready_func);
 }
 
 static gint alsa_output_select_format(Dataformat *format, gboolean silent,
-				      GVoidFunc ready_func)
+				      GCallback ready_func)
 {
      /* signal(SIGPIPE,SIG_IGN); */
      if (alsa_open_write(silent)) return silent?-1:+1;
@@ -407,7 +412,7 @@ static gint alsa_output_select_format(Dataformat *format, gboolean silent,
 }
 
 static gint alsa_input_select_format(Dataformat *format, gboolean silent, 
-				     GVoidFunc ready_func)
+				     GCallback ready_func)
 {
      if (alsa_open_read(silent)) return silent?-1:+1;
      if (alsa_set_read_format(format,ready_func)) {

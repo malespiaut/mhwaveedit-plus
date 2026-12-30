@@ -43,6 +43,12 @@ static gboolean status_bar_draw(GtkWidget *widget, cairo_t *cr)
 {
      StatusBar *bar = STATUSBAR(widget);
      
+     /* The labels don't shrink, so in a narrow window they can be wider than
+      * the status bar. */
+     cairo_rectangle(cr,0,0,gtk_widget_get_allocated_width(widget),
+		     gtk_widget_get_allocated_height(widget));
+     cairo_clip(cr);
+
      if (bar->mode == 1) {
 	  set_source_color(cr,PROGRESS);
 	  cairo_rectangle(cr,0,0,bar->bar_width,
@@ -54,7 +60,6 @@ static gboolean status_bar_draw(GtkWidget *widget, cairo_t *cr)
 
 static void status_bar_init(StatusBar *sb)
 {
-     GtkContainer *cont = GTK_CONTAINER(sb);
      GtkFixed *fix = GTK_FIXED(sb);
 
      sb->mode = 2;
@@ -66,9 +71,10 @@ static void status_bar_init(StatusBar *sb)
      gtk_fixed_put(fix,GTK_WIDGET(sb->fresh_label),LEFT_MARGIN,2);
      gtk_fixed_put(fix,GTK_WIDGET(sb->progress_label),LEFT_MARGIN,2);
      gtk_fixed_put(fix,GTK_WIDGET(sb->cursor),LEFT_MARGIN,2);
-     gtk_container_add(cont,GTK_WIDGET(sb->view));
-     gtk_container_add(cont,GTK_WIDGET(sb->sel));
+     gtk_fixed_put(fix,GTK_WIDGET(sb->view),0,0);
+     gtk_fixed_put(fix,GTK_WIDGET(sb->sel),0,0);
      gtk_widget_show(GTK_WIDGET(sb->fresh_label));     
+     gtk_widget_show(GTK_WIDGET(sb));
 }
 
 static void status_bar_get_preferred_width(GtkWidget *widget, gint *minimum,
@@ -202,7 +208,7 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      if (mdif) {
 	  /* gtk_fixed_move(sb->fixed,GTK_WIDGET(sb->cursor),p,2); */
 	  gtk_widget_show(GTK_WIDGET(sb->cursor));
-	  gtk_widget_size_request(GTK_WIDGET(sb->cursor),&req);
+	  gtk_widget_get_preferred_size(GTK_WIDGET(sb->cursor),&req,NULL);
 	  /* add some extra margin to be able to handle
 	   * larger values and a LOT of extra margin if using
 	   * 'Samples' display mode (slightly hackish I admit)
@@ -226,7 +232,7 @@ void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
      if (mdif) {
 	  gtk_fixed_move(GTK_FIXED(sb),GTK_WIDGET(sb->view),p,2);
 	  gtk_widget_show(GTK_WIDGET(sb->view));
-	  gtk_widget_size_request(GTK_WIDGET(sb->view),&req);
+	  gtk_widget_get_preferred_size(GTK_WIDGET(sb->view),&req,NULL);
 	  if (default_time_mode != 2)
 	       p = p + req.width + 10;
 	  else

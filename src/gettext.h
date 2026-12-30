@@ -68,4 +68,8 @@
 
 #define _(String) gettext(String)
 
+/* For strings that need another translation in a different context */
+#define C_(Context, String) \
+    g_dpgettext(NULL, Context "\004" String, sizeof(Context))
+
 #endif /* _LIBGETTEXT_H */

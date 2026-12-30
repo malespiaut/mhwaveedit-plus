@@ -2,6 +2,7 @@
 import('i18n').gettext('mhwaveedit', args: [
   '--directory=' + meson.project_build_root(),
   '--keyword=N_',
+  '--keyword=C_:1c,2',
   '--copyright-holder=Magnus Hjorth',
   '--msgid-bugs-address=magnus.hjorth@home.se',
 ])

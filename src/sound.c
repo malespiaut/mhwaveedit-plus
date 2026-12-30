@@ -35,7 +35,7 @@ static gboolean sound_delayed_quit=FALSE;
 static Dataformat playing_format;
 gboolean output_stereo_flag;
 gchar *driver_option = NULL;
-static GVoidFunc output_ready_func=NULL,input_ready_func=NULL;
+static GCallback output_ready_func=NULL,input_ready_func=NULL;
 static char zerobuf[1024];
 static int output_play_count;
 static gboolean output_want_data_cached;
@@ -69,7 +69,7 @@ struct sound_driver {
      void (*quit)(void);
 
      gint (*output_select_format)(Dataformat *format, gboolean silent, 
-				  GVoidFunc ready_func);
+				  GCallback ready_func);
      gboolean (*output_want_data)(void);
      guint (*output_play)(gchar *buffer, guint bufsize);
      gboolean (*output_stop)(gboolean);
@@ -79,7 +79,7 @@ struct sound_driver {
 
      GList *(*input_supported_formats)(gboolean *complete);
      gint (*input_select_format)(Dataformat *format, gboolean silent, 
-				 GVoidFunc ready_func);
+				 GCallback ready_func);
      void (*input_store)(Ringbuf *buffer);
      void (*input_stop)(void);   
      void (*input_stop_hint)(void);
@@ -360,7 +360,7 @@ static void sound_output_ready_func(void)
 }
 
 gint output_select_format(Dataformat *format, gboolean silent, 
-			  GVoidFunc ready_func)
+			  GCallback ready_func)
 {
      gint i;
 
@@ -416,7 +416,7 @@ gboolean input_supported(void)
 }
 
 gint input_select_format(Dataformat *format, gboolean silent, 
-			 GVoidFunc ready_func)
+			 GCallback ready_func)
 {
      gint i;
      if (sound_delayed_quit) delayed_output_stop();

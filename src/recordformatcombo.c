@@ -33,7 +33,7 @@ static char *choose_format_string = N_("Choose a sample format");
 
 static gboolean nosignal_flag = FALSE;
 
-static void record_format_combo_destroy(GtkWidget *obj)
+static void record_format_combo_dispose(GObject *obj)
 {
      RecordFormatCombo *rfc = RECORD_FORMAT_COMBO(obj);
      
@@ -45,7 +45,7 @@ static void record_format_combo_destroy(GtkWidget *obj)
 	  g_object_unref(rfc->nameless_presets);
 	  rfc->nameless_presets = NULL;
      }
-     GTK_WIDGET_CLASS(record_format_combo_parent_class)->destroy(obj);
+     G_OBJECT_CLASS(record_format_combo_parent_class)->dispose(obj);
 }
 
 static gchar *rf_string(Dataformat *fmt, gchar *name)
@@ -172,7 +172,7 @@ static void record_format_combo_selection_changed(Combo *obj)
 
 static void record_format_combo_class_init(RecordFormatComboClass *klass)
 {
-     GTK_WIDGET_CLASS(klass)->destroy = record_format_combo_destroy;
+     G_OBJECT_CLASS(klass)->dispose = record_format_combo_dispose;
      COMBO_CLASS(klass)->selection_changed = 
 	  record_format_combo_selection_changed;
      RECORD_FORMAT_COMBO_CLASS(klass)->format_changed = NULL;

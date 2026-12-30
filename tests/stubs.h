@@ -26,7 +26,7 @@ extern int stub_message_count;
 extern char stub_message[1024];
 
 /* Called by user_error, like the main loop while a real message is shown */
-extern GVoidFunc stub_error_func;
+extern GCallback stub_error_func;
 
 /* The answer to all questions */
 extern int stub_answer;
@@ -38,13 +38,13 @@ extern gboolean stub_cancel;
 extern guint stub_output_space;
 
 /* The player's function for sending more */
-extern GVoidFunc stub_output_ready;
+extern GCallback stub_output_ready;
 
 /* What was played since the buffers were last cleared, if it fits */
 extern gchar stub_output_data[65536];
 extern guint stub_output_size;
 
-/* The time in microseconds that g_get_current_time returns, unless it is 0 */
+/* The time in microseconds that g_get_monotonic_time returns, unless it is 0 */
 extern gint64 stub_time;
 
 #endif

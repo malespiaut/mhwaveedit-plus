@@ -85,20 +85,26 @@ static void samplerate_dialog_init(SamplerateDialog *v)
      int i,j;
 
      a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+     gtk_widget_show(a);
      gtk_box_pack_start (GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
      b = gtk_label_new ( _("(This changes the sample rate of \n"
 			 "the entire file, not just the selection)") );
+     gtk_widget_show(b);
      gtk_box_pack_start ( GTK_BOX(a),b,FALSE,FALSE,0 );
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+     gtk_widget_show(b);
      gtk_box_pack_start (GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_label_new ( _("New samplerate: ") );
+     gtk_widget_show(c);
      gtk_box_pack_start (GTK_BOX(b),c,FALSE,FALSE,0);
      c = intbox_new(0);
      v->rate = INTBOX(c);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+     gtk_widget_show(b);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_label_new(_("Method: "));
+     gtk_widget_show(c);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
 
      c = combo_new();
@@ -113,5 +119,4 @@ static void samplerate_dialog_init(SamplerateDialog *v)
      
      g_signal_connect(c,"selection_changed",G_CALLBACK(set_method),v);
 
-     gtk_widget_show_all(a);
 }

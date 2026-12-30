@@ -87,6 +87,7 @@ static void intbox_init(Intbox *fbox)
 {
      gtk_entry_set_width_chars(GTK_ENTRY(fbox),10);
      fbox->adj = NULL;
+     gtk_widget_show(GTK_WIDGET(fbox));
 }
 
 void intbox_set(Intbox *box, long val)
@@ -182,7 +183,7 @@ GtkWidget *intbox_create_scale(Intbox *box, long minval, long maxval)
      gtk_scale_set_digits(GTK_SCALE(w),0);
      /* The size of a hidden widget is 0 */
      gtk_widget_show(w);
-     gtk_widget_size_request(w,&req);
+     gtk_widget_get_preferred_size(w,&req,NULL);
      gtk_widget_set_size_request(w,req.width*5,req.height);
      return w;
 }

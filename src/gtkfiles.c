@@ -78,8 +78,10 @@ static gchar *get_filename_main(gchar *current_name, gchar *title_text,
      struct response sr = { savemode, FALSE, 0 };
      w = gtk_file_chooser_dialog_new(title_text,NULL,
 				     action,
-				     savemode?GTK_STOCK_SAVE_AS:GTK_STOCK_OPEN,
-				     GTK_RESPONSE_ACCEPT,GTK_STOCK_CANCEL,
+				     savemode?C_("Stock label","Save _As"):
+				     C_("Stock label","_Open"),
+				     GTK_RESPONSE_ACCEPT,
+				     C_("Stock label","_Cancel"),
 				     GTK_RESPONSE_CANCEL,NULL);
      fc = GTK_FILE_CHOOSER(w);
      get_filename_fc = fc;

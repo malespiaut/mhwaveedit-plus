@@ -143,7 +143,7 @@ static void stop_drag(ChunkView *cv)
      cv->autoscroll = FALSE;
 }
 
-static void chunk_view_destroy (GtkWidget *widget)
+static void chunk_view_dispose(GObject *widget)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      stop_drag(cv);
@@ -155,7 +155,7 @@ static void chunk_view_destroy (GtkWidget *widget)
 	  g_object_unref(cv->doc);
      }
      cv->doc = NULL;
-     GTK_WIDGET_CLASS(chunk_view_parent_class)->destroy(widget);
+     G_OBJECT_CLASS(chunk_view_parent_class)->dispose(widget);
      if (cv->cache) view_cache_free(cv->cache);
      cv->cache = NULL;
 }
@@ -286,13 +286,15 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
      gint c,i,j;
      PangoLayout *pl;
      GtkWidget *widget = GTK_WIDGET(view);
-     GtkStyle *style = gtk_widget_get_style(widget);
+     GdkRGBA color;
      GtkAllocation al;
      Document *d = view->doc;
      char *s;
      int ignctr = 0;
      
      gtk_widget_get_allocation(widget,&al);
+     gtk_style_context_get_color(gtk_widget_get_style_context(widget),
+				 gtk_widget_get_state_flags(widget),&color);
      for (c=0; c<npoints; c++) {
 	  
 	  while (ignctr < nignpoints && ignpoints[ignctr] < points[c])
@@ -323,7 +325,7 @@ static void draw_time_bars(ChunkView *view, cairo_t *cr,
 	       /* puts(buf); */
 	       pl = gtk_widget_create_pango_layout( widget, buf );
 	       pango_layout_get_pixel_size(pl, &i, NULL);
-	       gdk_cairo_set_source_color(cr,&style->fg[GTK_STATE_NORMAL]);
+	       gdk_cairo_set_source_rgba(cr,&color);
 	       cairo_move_to(cr,j-i/2,al.height-font_height);
 	       pango_cairo_show_layout(cr,pl);
 	       g_object_unref(G_OBJECT(pl));
@@ -697,7 +699,8 @@ static void chunk_view_motion(GtkEventControllerMotion *controller,
 	  x2 = -500;
      if (fabs(x-(double)x1)<3.0 || fabs(x-(double)x2)<3.0) {
 	  if (arrows == NULL)
-	       arrows = gdk_cursor_new(GDK_SB_H_DOUBLE_ARROW);
+	       arrows = gdk_cursor_new_from_name
+		    (gtk_widget_get_display(widget),"ew-resize");
 	  gdk_window_set_cursor(gtk_widget_get_window(widget),arrows);
      } else {
 	  gdk_window_set_cursor(gtk_widget_get_window(widget),NULL);
@@ -797,7 +800,7 @@ static void chunk_view_realize(GtkWidget *widget, gpointer user_data)
 static void chunk_view_class_init(ChunkViewClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
-     wc->destroy = chunk_view_destroy;
+     G_OBJECT_CLASS(klass)->dispose = chunk_view_dispose;
      wc->draw = chunk_view_draw;
      wc->get_preferred_width = chunk_view_get_preferred_width;
      wc->get_preferred_height = chunk_view_get_preferred_height;
@@ -821,6 +824,7 @@ static void chunk_view_init(ChunkView *cv)
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
+     gtk_widget_show(w);
      /* The last one gets the events first. When a second button is pressed, 
       * the right button must come before the others give up. */
      for (i=1; i<=3; i++) {

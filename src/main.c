@@ -210,7 +210,6 @@ int main(int argc, char **argv)
      /* Setup GTK */
      gtk_init(&argc,&argv);
 
-     /* gdk_window_set_debug_updates(TRUE); */
      /* Check for options. */
      for (i=1; i<argc; i++) {
 	  if (!strcmp(argv[i],"--no-ladspa")) {
@@ -258,26 +257,16 @@ int main(int argc, char **argv)
      return i;
 }
 
-static GdkColor color_table[LAST_COLOR] = {
-     [WHITE] = { 0, 0xffff, 0xffff, 0xffff }
+static GdkRGBA color_table[LAST_COLOR] = {
+     [BLACK] = { 0.0, 0.0, 0.0, 1.0 },
+     [WHITE] = { 1.0, 1.0, 1.0, 1.0 }
 };
-
-/* old defaults
-GdkColor factory_default_colors[] = {
-     { 0, 0, 0, 0 }, { 0, 0, 0, 0xFFFF }, { 0, 0xFFFF, 0, 0 },
-     { 0, 0x8000, 0x8000, 0x8000 }, { 0, 0x0f00, 0x8400, 0x6900 },
-     { 0, 0xE800, 0xA500, 0x4000 }, { 0, 0xff00, 0xff00, 0xff00 },
-     { 0, 0x8000, 0x8000, 0x8000 }
-};
-*/
 
 /* The progress bar must stand out, and leave the text on it readable, both in
  * light and in dark themes */
-GdkColor factory_default_colors[] = {
-     { 0, 0, 0, 0 }, { 0, 29952, 50176, 27392 }, { 0, 41216, 39936, 52992 },
-     { 0, 62720, 62720, 62720 }, { 0, 60160, 55552, 0 },
-     { 0, 43776, 11776, 0 }, { 0, 0x3500, 0x8400, 0xe400 },
-     { 0, 0x8000, 0x8000, 0x8000 }, { 0, 0x6200, 0x7c00, 0x5e00 }
+static gchar *factory_default_colors[] = {
+     "000000", "75c46b", "a19ccf", "f5f5f5", "ebd900", "ab2e00", "3584e4",
+     "808080", "627c5e"
 };
 
 gchar *color_names[] = {
@@ -301,17 +290,17 @@ gchar *color_inifile_entry[] = { NULL, NULL, "colorBG",
 				 "colorBars","colorBufpos"
 };
 
-GdkColor *get_color(enum Color c)
+GdkRGBA *get_color(enum Color c)
 {
      return &color_table[c];
 }
 
 void set_source_color(cairo_t *cr, enum Color c)
 {
-     gdk_cairo_set_source_color(cr,&color_table[c]);
+     gdk_cairo_set_source_rgba(cr,&color_table[c]);
 }
 
-static void parse_color(gchar *str, GdkColor *color)
+static void parse_color(gchar *str, GdkRGBA *color)
 {
      unsigned int i,j,k,rgb[3];
      for (i=0; i<3; i++,str+=2) {
@@ -321,31 +310,26 @@ static void parse_color(gchar *str, GdkColor *color)
 	  if (k == -1) return;
 	  rgb[i] = j*16+k;
      }
-     color->red = rgb[0] * 256;
-     color->green = rgb[1] * 256;
-     color->blue = rgb[2] * 256;
+     color->red = rgb[0] / 255.0;
+     color->green = rgb[1] / 255.0;
+     color->blue = rgb[2] / 255.0;
+     color->alpha = 1.0;
 }
 
-void set_custom_colors(GdkColor *c)
+void set_custom_colors(GdkRGBA *c)
 {
      gint i;
      gchar *d;
      if (!c) {
-	  set_custom_colors(factory_default_colors);
 	  for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++) {
+	       parse_color(factory_default_colors[i-FIRST_CUSTOM_COLOR],
+			   &color_table[i]);
 	       d = inifile_get(color_inifile_entry[i],NULL);
-	       /* printf("%s -> %s\n",color_inifile_entry[i],d); */
-	       if (d != NULL) {
-		    /* printf("Before: %x,%x,%x\n",color_table[i].red,
-		       color_table[i].green,color_table[i].blue); */
-		    parse_color(d,&color_table[i]);	       
-		    /* printf("After: %x,%x,%x\n",color_table[i].red,
-		       color_table[i].green,color_table[i].blue);  */
-	       }
+	       if (d != NULL) parse_color(d,&color_table[i]);	       
 	  }
      } else 
 	  memcpy(&color_table[FIRST_CUSTOM_COLOR],c,
-		 CUSTOM_COLOR_COUNT*sizeof(GdkColor));
+		 CUSTOM_COLOR_COUNT*sizeof(GdkRGBA));
      mainwindow_repaint_views();
 }
 
@@ -355,8 +339,9 @@ void save_colors(void)
      gchar triplet[7];
      for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++) {
 	  g_snprintf(triplet,sizeof(triplet),"%.2x%.2x%.2x",
-		     color_table[i].red/256, color_table[i].green/256,
-		     color_table[i].blue/256);
+		     (int)(color_table[i].red*255.0+0.5),
+		     (int)(color_table[i].green*255.0+0.5),
+		     (int)(color_table[i].blue*255.0+0.5));
 	  inifile_set(color_inifile_entry[i],triplet);
      }
 }
@@ -386,6 +371,7 @@ GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x)
      GtkWidget *l;
      l = gtk_label_new(text);
      gtk_label_set_xalign(GTK_LABEL(l),0);
+     gtk_widget_show(l);
      gtk_grid_attach(GTK_GRID(grid),l,x,y,1,1);
      return GTK_LABEL(l);
 }
@@ -403,6 +389,7 @@ GtkWidget *button_row_new(void)
      GtkWidget *b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_set_homogeneous(GTK_BOX(b),TRUE);
      gtk_widget_set_halign(b,GTK_ALIGN_END);
+     gtk_widget_show(b);
      return b;
 }
 

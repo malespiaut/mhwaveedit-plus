@@ -20,11 +20,9 @@
 
 
 /* Simple widget to display an xbm bitmap.
- * Supports two color modes (default is black color):
- *   Constant color - set using bitmap_set_color
- *   Themed - interpolated between the current theme's fg and bg colors
- *     Set using bitmap_set_fg (alpha=0.0 gives bg color, 1.0 gives fg color). 
- * In both modes the bitmap has transparent background.
+ * The color is interpolated between the current theme's fg and bg colors.
+ * Set using bitmap_set_fg (alpha=0.0 gives bg color, 1.0 gives fg color). 
+ * The bitmap has transparent background.
  */
 
 #ifndef BITMAP_H_INCLUDED
@@ -40,8 +38,6 @@ typedef struct {
      GtkWidget wid;
      const unsigned char *data;
      gint bmpw, bmph;
-     gint color_mode; /* 0=fixed, 1=between fg/bg */
-     GdkColor clr;
      gint alpha; /* 0..256 */
 } Bitmap;
 
@@ -52,7 +48,6 @@ typedef struct {
 GType bitmap_get_type(void);
 /* The data is not copied. */
 GtkWidget *bitmap_new_from_data(unsigned char *data, int width, int height);
-void bitmap_set_color(Bitmap *bmp, GdkColor *clr);
 void bitmap_set_fg(Bitmap *bmp, gfloat alpha);
 
 #endif

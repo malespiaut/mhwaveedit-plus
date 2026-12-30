@@ -102,8 +102,7 @@ static void format_selector_init(FormatSelector *fs)
      fs->channel_combo = NULL;
      fs->rate_box = NULL;
 
-     gtk_widget_show_all(a);
-     gtk_widget_hide(a);
+     gtk_widget_show(a);
 }
 
 /* Show channel and sample rate items */
