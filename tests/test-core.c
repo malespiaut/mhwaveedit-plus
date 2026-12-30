@@ -4158,7 +4158,7 @@ static void test_player_wrapped_range(void)
 		    g_assert_nonnull(c);
 	       } else {
 		    /* Play is pressed again */
-		    start = pos;
+		    start = 0;
 		    end = len-1000;
 		    rolling = -1;
 		    document_play(d,d->cursorpos,end,TRUE,1.0);
@@ -4187,6 +4187,125 @@ static void test_player_wrapped_range(void)
 	  }
      stub_output_space = 0;
      inifile_set("varispeed",NULL);
+}
+
+/* Fill the output, and check that it goes on from the first sample and then
+ * loops between start and end. Returns the first sample. */
+static gint assert_looping(off_t start, off_t end)
+{
+     const gint16 *out = (gint16 *)stub_output_data;
+     guint i,size;
+     off_t pos;
+
+     do {
+	  size = stub_output_size;
+	  g_assert_true(player_playing());
+	  stub_output_ready();
+     } while (stub_output_size > size);
+     for (pos=out[0], i=0; i<size/sizeof(gint16); i++) {
+	  g_assert_cmpint(out[i],==,pos);
+	  if (++pos == end) pos = start;
+     }
+     return out[0];
+}
+
+/* Play is pressed again while a loop is playing */
+static void test_player_play_again(void)
+{
+     static gint16 data[10000];
+     const off_t len = G_N_ELEMENTS(data);
+     Dataformat format = s16_mono;
+     Document *d;
+     Chunk *c;
+     guint i,varispeed;
+     off_t pos,sel;
+     gboolean moved;
+
+     for (i=0; i<len; i++) data[i] = i;
+     format.samplerate = 16000;
+     c = new_chunk(&format,data,sizeof(data));
+     d = g_object_ref_sink(document_new_with_chunk(c,NULL,NULL));
+     g_object_unref(c);
+     stub_output_space = G_MAXINT;
+     for (varispeed=0; varispeed<2; varispeed++) {
+	  g_test_message("varispeed: %u",varispeed);
+	  inifile_set_gboolean("varispeed",varispeed);
+
+	  /* The loop is not changed or interrupted, wherever the cursor and
+	   * the buffer position are, also if it fits in the output buffer */
+	  for (sel=0; sel<=100; sel+=100) {
+	       document_set_selection(d,0,sel);
+	       stub_output_size = 0;
+	       moved = FALSE;
+	       document_play_selection(d,TRUE,1.0);
+	       for (i=0; i<12; i++) {
+		    g_usleep(5000);
+		    stub_output_ready();
+		    if (d->cursorpos > 0) moved = TRUE;
+		    document_play(d,d->cursorpos,sel ? sel : len,TRUE,1.0);
+	       }
+	       g_assert_true(moved);
+	       g_assert_cmpint(assert_looping(0,sel ? sel : len),==,0);
+	  }
+
+	  /* The loop gets a new end, but keeps its start */
+	  document_set_selection(d,50,150);
+	  document_play_selection(d,TRUE,1.0);
+	  document_play_from_cursor(d,TRUE,1.0);
+	  g_assert_cmpint(assert_looping(50,len),<,150);
+	  document_set_cursor(d,5000);
+	  document_play_from_cursor(d,TRUE,1.0);
+	  g_assert_cmpint(assert_looping(50,len),==,5000);
+
+	  /* The cursor was moved to before the loop */
+	  document_set_cursor(d,20);
+	  document_play_from_cursor(d,TRUE,1.0);
+	  g_assert_cmpint(assert_looping(20,len),==,20);
+
+	  /* The cursor was moved to after the loop, and the rest of the file is
+	   * already in the output buffer */
+	  document_set_selection(d,50,150);
+	  document_play_selection(d,TRUE,1.0);
+	  document_set_cursor(d,len-1000);
+	  document_play_from_cursor(d,TRUE,1.0);
+	  g_assert_cmpint(assert_looping(50,len),>=,len-1000);
+	  document_stop(d,FALSE);
+
+	  /* A selection that starts at the cursor is looped from its start, also
+	   * if the buffer position is already after its end */
+	  for (sel=100; sel<=8000; sel+=7900) {
+	       document_play(d,0,len,TRUE,1.0);
+	       document_set_cursor(d,1000);
+	       document_set_selection(d,1000,1000+sel);
+	       document_play_selection(d,TRUE,1.0);
+	       g_assert_cmpint(assert_looping(1000,1000+sel),<,1000+sel);
+	       document_stop(d,FALSE);
+	  }
+
+	  /* The buffer position is before the selection, and the listener is
+	   * already after it */
+	  document_play(d,0,len,TRUE,1.0);
+	  do {
+	       pos = player_get_buffer_pos();
+	       stub_output_ready();
+	  } while (player_get_buffer_pos() >= pos);
+	  do {
+	       g_usleep(1000);
+	       stub_output_space = sizeof(gint16);
+	       stub_output_ready();
+	  } while (d->cursorpos <= player_get_buffer_pos());
+	  stub_output_space = G_MAXINT;
+	  sel = d->cursorpos;
+	  document_set_selection(d,sel,sel+10);
+	  while (player_get_real_pos() < sel+10) g_usleep(1000);
+	  document_play_selection(d,TRUE,1.0);
+	  g_assert_cmpint(assert_looping(sel,sel+10),==,sel);
+	  document_stop(d,FALSE);
+     }
+     stub_output_space = 0;
+     inifile_set("varispeed",NULL);
+     g_object_unref(d);
+     assert_clean();
 }
 
 /* ---- Dummy driver ---- */
@@ -4438,6 +4557,7 @@ int main(int argc, char **argv)
      g_test_add_func("/player/jump",test_player_jump);
      g_test_add_func("/player/stop-signal",test_player_stop_signal);
      g_test_add_func("/player/wrapped-range",test_player_wrapped_range);
+     g_test_add_func("/player/play-again",test_player_play_again);
      g_test_add_func("/dummy/input-formats",test_dummy_input_formats);
 #ifdef HAVE_LIBSAMPLERATE
      g_test_add_func("/player/no-converter",test_player_no_converter);
