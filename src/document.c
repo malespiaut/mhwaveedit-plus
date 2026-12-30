@@ -610,7 +610,8 @@ static void document_set_cursor_main(Document *d, off_t cursorpos,
 
      g_assert(cursorpos >= 0 && cursorpos <= d->chunk->length);
 
-     if (d->cursorpos == cursorpos) return;
+     /* When playback stops, always tell that the cursor isn't rolling */
+     if (d->cursorpos == cursorpos && (running || !playslave)) return;
 
      if (!playslave && playing_document == d && player_playing()) {
 	  player_set_buffer_pos(cursorpos);
