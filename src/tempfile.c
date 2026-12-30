@@ -458,10 +458,8 @@ static gboolean tempfile_write_main(struct temp *t, gchar *data, guint length)
 	  report_write_errors = (t->current == t->dirs-1);
 	  r = e_fwrite(data,length,t->handles[t->current]);
 	  report_write_errors = b;
-	  if (!r || (t->current == t->dirs-1)) {
-	       t->written_bytes[t->current] += length;
-	       return r;
-	  }	  
+	  if (!r) t->written_bytes[t->current] += length;
+	  if (!r || (t->current == t->dirs-1)) return r;
 	  t->current ++;
 	  /* Loop around */
      }     

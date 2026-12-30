@@ -3287,6 +3287,30 @@ static void test_tempfile_finish_error(void)
      assert_clean();
 }
 
+/* A recording that was stopped by a full disk has only what was written */
+static void test_tempfile_disk_full(void)
+{
+     static const gint16 data[1000] = { 1,2,3 };
+     struct rlimit limit,small;
+     TempFile tmp;
+     gboolean b;
+
+     g_assert_no_errno(getrlimit(RLIMIT_FSIZE,&limit));
+     small = limit;
+     small.rlim_cur = 44 + sizeof(data) + 100;
+     signal(SIGXFSZ,SIG_IGN);
+     tmp = tempfile_init(&s16_mono,TRUE);
+     g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&small));
+     g_assert_false(tempfile_write(tmp,(gpointer)data,sizeof(data)));
+     b = tempfile_write(tmp,(gpointer)data,sizeof(data));
+     g_assert_no_errno(setrlimit(RLIMIT_FSIZE,&limit));
+     g_assert_true(b);
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+     assert_chunk(tempfile_finished(tmp),&s16_mono,data,sizeof(data));
+     assert_clean();
+}
+
 static gboolean loud_proc(void *in, guint sample_size,
 			  chunk_writeout_func out_func, WriteoutID id,
 			  Dataformat *format)
@@ -5862,6 +5886,7 @@ int main(int argc, char **argv)
      g_test_add_func("/tempfile/recover",test_tempfile_recover);
      g_test_add_func("/tempfile/many-channels",test_tempfile_many_channels);
      g_test_add_func("/tempfile/finish-error",test_tempfile_finish_error);
+     g_test_add_func("/tempfile/disk-full",test_tempfile_disk_full);
      g_test_add_func("/tempfile/filter-finish-error",test_filter_finish_error);
      g_test_add_func("/tempfile/no-dir",test_tempfile_no_dir);
      g_test_add_func("/wav/small-in-memory",test_wav_small_in_memory);
