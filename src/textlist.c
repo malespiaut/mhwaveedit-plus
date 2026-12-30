@@ -41,9 +41,9 @@ static void text_list_class_init(TextListClass *klass)
 		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 
      /* Leave these to the default button of the window */
-     gtk_binding_entry_skip(bs,GDK_Return,0);
-     gtk_binding_entry_skip(bs,GDK_ISO_Enter,0);
-     gtk_binding_entry_skip(bs,GDK_KP_Enter,0);
+     gtk_binding_entry_skip(bs,GDK_KEY_Return,0);
+     gtk_binding_entry_skip(bs,GDK_KEY_ISO_Enter,0);
+     gtk_binding_entry_skip(bs,GDK_KEY_KP_Enter,0);
 }
 
 static void tree_selection_changed(GtkTreeSelection *sel, gpointer user_data)

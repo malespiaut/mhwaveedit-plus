@@ -781,7 +781,7 @@ static void effect_browser_init(EffectBrowser *eb)
      g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
 
      b252 = gtk_button_new_from_stock(GTK_STOCK_CLOSE);
-     gtk_widget_add_accelerator (b252, "clicked", ag, GDK_Escape, 0, (GtkAccelFlags) 0);
+     gtk_widget_add_accelerator (b252, "clicked", ag, GDK_KEY_Escape, 0, (GtkAccelFlags) 0);
      g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
 			      eb);
 

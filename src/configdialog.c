@@ -308,7 +308,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_widget_grab_default(d);
 
      d = gtk_button_new_with_mnemonic(_("_Cancel"));
-     gtk_widget_add_accelerator (d, "clicked", ag, GDK_Escape, 0,
+     gtk_widget_add_accelerator (d, "clicked", ag, GDK_KEY_Escape, 0,
 				 (GtkAccelFlags) 0);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(set_custom_colors),NULL);
      g_signal_connect_swapped(d,"clicked",G_CALLBACK(g_free),ctable);
@@ -998,9 +998,9 @@ static void config_dialog_init(ConfigDialog *cd)
 
 
     c = gtk_button_new_with_mnemonic(_("_OK"));
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KP_Enter, 0, 
+    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				(GtkAccelFlags) 0);
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_Return, 0, 
+    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
 				(GtkAccelFlags) 0);
     g_signal_connect(c,"clicked",G_CALLBACK(config_dialog_ok),cd);
 
@@ -1008,7 +1008,7 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_widget_set_can_default(c,TRUE);
 
     c = gtk_button_new_with_mnemonic(_("_Close"));
-    gtk_widget_add_accelerator (c, "clicked", ag, GDK_Escape, 0, 
+    gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				(GtkAccelFlags) 0);
     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),cd);
     gtk_container_add (GTK_CONTAINER (b), c);

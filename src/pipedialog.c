@@ -123,11 +123,11 @@ gpointer create_error_window(gchar *command)
      t = c;
      gtk_container_add(GTK_CONTAINER(b),c);
      c = gtk_button_new_with_label(_("Close"));
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KP_Enter, 0, 
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_KP_Enter, 0, 
 				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_Return, 0, 
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Return, 0, 
 				 (GtkAccelFlags) 0);
-     gtk_widget_add_accelerator (c, "clicked", ag, GDK_Escape, 0, 
+     gtk_widget_add_accelerator (c, "clicked", ag, GDK_KEY_Escape, 0, 
 				 (GtkAccelFlags) 0);
 
      g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_widget_destroy),a);
