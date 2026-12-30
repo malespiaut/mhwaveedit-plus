@@ -20,158 +20,78 @@
 
 #include <config.h>
 
-#include <string.h>
-#include "um.h"
 #include "gtkfiles.h"
 #include "efile.h"
-#include "main.h"
-#include "mainloop.h"
-#include "inifile.h"
 #include "gettext.h"
 
-static GtkFileChooser *get_filename_fc;
-
-struct response {
-     gboolean savemode;
-     gboolean responded;
-     gint r;
+struct answer {
+     GFile *(*finish)(GtkFileDialog *dialog, GAsyncResult *res, 
+		      GError **error);
+     FilenameAnswer cb;
+     gpointer user_data;
 };
 
-static gchar *get_path(GtkFileChooser *fc)
+static void answered(GObject *dialog, GAsyncResult *res, gpointer user_data)
 {
-     GFile *f = gtk_file_chooser_get_file(fc);
+     struct answer *a = user_data;
+     /* An error means that no file was chosen */
+     GFile *f = a->finish(GTK_FILE_DIALOG(dialog),res,NULL);
      gchar *c = f != NULL ? g_file_get_path(f) : NULL;
-     g_clear_object(&f);
-     return c;
-}
-
-static void set_path(GtkFileChooser *fc, gchar *path)
-{
-     GFile *f = g_file_new_for_path(path);
-     gtk_file_chooser_set_file(fc,f,NULL);
-     g_object_unref(f);
-}
-
-static void response(GtkDialog *dialog, gint arg1, gpointer user_data)
-{
-     struct response *sr = (struct response *)user_data;
-     gchar *c;
-     gboolean b;
-     if (sr->savemode && arg1 == GTK_RESPONSE_ACCEPT) {
-	  c = get_path(GTK_FILE_CHOOSER(dialog));
-	  b = c != NULL && file_exists(c) &&
-	       user_message(_("File already exists. Overwrite?"),
-			    UM_YESNOCANCEL) != MR_YES;
-	  g_free(c);
-	  if (b) return;
-     }
-     sr->responded = TRUE;
-     sr->r = arg1;
-}
-
-/* The name of a file that doesn't exist yet must be set separately. The 
- * functions for whole paths use the encoding of the file system, but the name 
- * is always UTF-8. */
-static void set_save_filename(GtkFileChooser *fc, gchar *filename)
-{
-     gchar *c;
-     set_path(fc,filename);
-     c = g_filename_display_basename(filename);
-     gtk_file_chooser_set_current_name(fc,c);
-     g_free(c);
-}
-
-static gchar *get_filename_main(gchar *current_name, gchar *title_text, 
-				gboolean savemode, 
-				GtkFileChooserAction action, 
-				gchar *geom_setting, GtkWidget *custom_widget)
-{
-     GtkWidget *w;
-     GtkFileChooser *fc;
-     GFile *f;
-     gchar *c,*d;
-     GtkAllocation all;
-     struct response sr = { savemode, FALSE, 0 };
-     w = gtk_file_chooser_dialog_new(title_text,NULL,
-				     action,
-				     savemode?C_("Stock label","Save _As"):
-				     C_("Stock label","_Open"),
-				     GTK_RESPONSE_ACCEPT,
-				     C_("Stock label","_Cancel"),
-				     GTK_RESPONSE_CANCEL,NULL);
-     fc = GTK_FILE_CHOOSER(w);
-     get_filename_fc = fc;
-     if (custom_widget != NULL)
-	  gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(w))),
-			 custom_widget);
-     
-     set_dialog_parent(GTK_WINDOW(w));
-     d = inifile_get(geom_setting,NULL);
-     if (d!=NULL && !savemode && inifile_get_gboolean("useGeometry",FALSE) &&
-	 !parse_geom(d,&all)) {
-	  gtk_window_set_default_size(GTK_WINDOW(w),all.width,all.height);
-     }
-     gtk_window_set_modal(GTK_WINDOW(w),TRUE);
-
-     if (current_name != NULL) {
-	  if (current_name[0] == '/' &&
-	      (action == GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER || 
-	       file_is_directory(current_name))) {
-	       f = g_file_new_for_path(current_name);
-	       gtk_file_chooser_set_current_folder(fc,f,NULL);
-	       g_object_unref(f);
-	  } else if (savemode && !g_str_has_suffix(current_name,"/"))
-	       set_save_filename(fc,current_name);
-	  else
-	       set_path(fc,current_name);
-     }
-     g_signal_connect(fc,"response",G_CALLBACK(response),&sr);
-     gtk_window_present(GTK_WINDOW(w));
-     while (!sr.responded) mainloop(); 
-     c = NULL;
-     if (sr.r == GTK_RESPONSE_ACCEPT) 
-	  c = get_path(fc);
-     if (sr.r != GTK_RESPONSE_DELETE_EVENT) {
-	  if (!savemode && inifile_get_gboolean("useGeometry",FALSE)) {
-	       d = get_geom(GTK_WINDOW(w));
-	       inifile_set(geom_setting,d);
-	       g_free(d);
-	  }
-	  gtk_window_destroy(GTK_WINDOW(w));
-     }
      if (c != NULL) cleanup_filename(c);
-     return c;
-}
-
-gchar *get_filename(gchar *current_name, gchar *title_text,
-		    gboolean savemode, GtkWidget *custom_widget)
-{
-     return get_filename_main(current_name,title_text,savemode,
-			      savemode?GTK_FILE_CHOOSER_ACTION_SAVE:
-			      GTK_FILE_CHOOSER_ACTION_OPEN,"fileGeometry",
-			      custom_widget);
-}
-
-gchar *get_directory(gchar *current_name, gchar *title_text)
-{
-     return get_filename_main(current_name,title_text,FALSE,
-			      GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER,
-			      "dirGeometry",NULL);
-}
-
-void get_filename_modify_extension(gchar *new_extension)
-{
-     gchar *c,*d,*e,*f;
-     c = get_path(get_filename_fc);
-     if (c == NULL) return;
-     d = strrchr(c,'.');
-     e = strrchr(c,'/');
-     if (d != NULL && (e == NULL || e < d))
-	  *d = 0;
-     if (c[0] != 0 && (e == NULL || e[1] != 0)) {
-	  f = g_strdup_printf("%s%s",c,new_extension);
-	  set_save_filename(get_filename_fc,f);
-	  g_free(f);
-     }
+     a->cb(c,a->user_data);
      g_free(c);
+     g_clear_object(&f);
+     g_free(a);
+}
+
+static GtkFileDialog *new_dialog(const gchar *current_name, 
+				 const gchar *title_text, gboolean folder)
+{
+     GtkFileDialog *d = gtk_file_dialog_new();
+     GFile *f;
+     gtk_file_dialog_set_title(d,title_text);
+     if (current_name == NULL || current_name[0] == 0) return d;
+     f = g_file_new_for_path(current_name);
+     if (folder || g_str_has_suffix(current_name,"/") || 
+	 file_is_directory((gchar *)current_name))
+	  gtk_file_dialog_set_initial_folder(d,f);
+     else
+	  gtk_file_dialog_set_initial_file(d,f);
+     g_object_unref(f);
+     return d;
+}
+
+void get_filename(GtkWindow *parent, const gchar *current_name, 
+		  const gchar *title_text, gboolean savemode, 
+		  GCancellable *cancellable, FilenameAnswer cb, 
+		  gpointer user_data)
+{
+     GtkFileDialog *d = new_dialog(current_name,title_text,FALSE);
+     struct answer *a = g_malloc(sizeof(*a));
+     a->cb = cb;
+     a->user_data = user_data;
+     if (savemode) {
+	  a->finish = gtk_file_dialog_save_finish;
+	  gtk_file_dialog_set_accept_label(d,C_("Stock label","Save _As"));
+	  gtk_file_dialog_save(d,parent,cancellable,answered,a);
+     } else {
+	  a->finish = gtk_file_dialog_open_finish;
+	  gtk_file_dialog_set_accept_label(d,C_("Stock label","_Open"));
+	  gtk_file_dialog_open(d,parent,cancellable,answered,a);
+     }
+     g_object_unref(d);
+}
+
+void get_directory(GtkWindow *parent, const gchar *current_name, 
+		   const gchar *title_text, FilenameAnswer cb, 
+		   gpointer user_data)
+{
+     GtkFileDialog *d = new_dialog(current_name,title_text,TRUE);
+     struct answer *a = g_malloc(sizeof(*a));
+     a->finish = gtk_file_dialog_select_folder_finish;
+     a->cb = cb;
+     a->user_data = user_data;
+     gtk_file_dialog_set_accept_label(d,C_("Stock label","_Open"));
+     gtk_file_dialog_select_folder(d,parent,NULL,answered,a);
+     g_object_unref(d);
 }

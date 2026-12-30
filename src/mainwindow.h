@@ -55,6 +55,8 @@ typedef struct _Mainwindow {
      gboolean esc_pressed_flag;
 
      Document *doc;
+     GCancellable *cancellable; /* Closes the open question */
+     Chunk *discarded; /* The changes that need not be saved. Only compared. */
 
      gboolean loopmode,bouncemode;     
      gboolean followmode;

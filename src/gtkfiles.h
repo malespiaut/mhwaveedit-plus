@@ -25,10 +25,19 @@
 
 #include <gtk/gtk.h>
 
-/* Meant to be called from signal handlers when inside get_filename */
-void get_filename_modify_extension(gchar *new_extension);
-gchar *get_filename(gchar *current_name, gchar *title_text,
-		    gboolean savemode, GtkWidget *custom_widget);
-gchar *get_directory(gchar *current_name, gchar *title_text);
+/* Gets NULL if the user cancelled. The name is freed after the call. */
+typedef void (*FilenameAnswer)(gchar *filename, gpointer user_data);
+
+/* These return at once and the dialog blocks its parent. The dialog is the one 
+ * of the desktop (from the file chooser portal) or else the one built into GTK. 
+ * With savemode, both ask before an existing file is chosen. current_name can be 
+ * a file, a folder or NULL. */
+void get_filename(GtkWindow *parent, const gchar *current_name, 
+		  const gchar *title_text, gboolean savemode, 
+		  GCancellable *cancellable, FilenameAnswer cb, 
+		  gpointer user_data);
+void get_directory(GtkWindow *parent, const gchar *current_name, 
+		   const gchar *title_text, FilenameAnswer cb, 
+		   gpointer user_data);
 
 #endif

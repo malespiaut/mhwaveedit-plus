@@ -546,7 +546,7 @@ static gboolean session_claim(struct session *s)
      if (s->lock != -1 && flock(s->lock,LOCK_EX|LOCK_NB) == 0 &&
 	 fstat(s->lock,&st) == 0 && st.st_nlink > 0) return FALSE;
      session_unlock(s);
-     user_error(_("Another instance of the program is using this session or has "
+     popup_error(_("Another instance of the program is using this session or has "
 		  "removed it."));
      return TRUE;
 }
@@ -920,7 +920,7 @@ gboolean session_recover(struct session *s, GList **docs)
 	  unlink_files(s->otherfiles);
      }
      if (s->damaged)
-	  user_error(_("The session file is damaged. Only the temporary files of "
+	  popup_error(_("The session file is damaged. Only the temporary files of "
 		       "the session can be opened, so documents may be missing "
 		       "or incomplete."));
      if (failed != NULL) {
@@ -928,7 +928,7 @@ gboolean session_recover(struct session *s, GList **docs)
 				"The session is kept, so that you can try again "
 				"the next time that the program starts, for "
 				"example after putting back a file."),failed);
-	  user_error(c);
+	  popup_error(c);
      }
      return FALSE;
 }

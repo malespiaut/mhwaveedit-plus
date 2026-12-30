@@ -251,7 +251,7 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 {
      gboolean ca,b,mwf;
      if (eb->dl->selected == NULL) {
-	  user_error(_("You have no open file to apply the effect to!"));
+	  tell_user(eb,_("You have no open file to apply the effect to!"));
 	  return;
      }
 

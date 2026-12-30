@@ -107,7 +107,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 	  if (LADSPA_IS_HINT_BOUNDED_BELOW(prhd) && f < l) {
 	       c = g_strdup_printf(_("Value for '%s' must not be below %f"),
 				   ld->effect->ports[0][i].name,l);
-	       user_error(c);
+	       tell_user(ed,c);
 	       g_free(c);
 	       return TRUE;
 	  }
@@ -115,7 +115,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 	       c = g_strdup_printf(_("Value for '%s' must not be above %f"),
 				   ld->effect->ports[0][i].name,
 				   u);
-	       user_error(c);
+	       tell_user(ed,c);
 	       g_free(c);
 	       return TRUE;
 	  }
@@ -149,7 +149,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 			       "output port to channel '%s'. You "
 			       "can only map one output port to "
 			       "each channel."),channel_name(k,ld->channels));
-			 user_error(d);
+			 tell_user(ed,d);
 			 g_free(d);
 			 return TRUE;
 		    } else output_mapped[k] = TRUE;

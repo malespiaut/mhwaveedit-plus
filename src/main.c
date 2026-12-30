@@ -128,7 +128,7 @@ static void startup(GtkApplication *app, gpointer user_data)
 
 static void activate(GtkApplication *app, gpointer user_data)
 {
-     if (!session_dialog()) gtk_window_present(GTK_WINDOW(mainwindow_new()));
+     session_dialog();
 }
 
 static void open_files(GtkApplication *app, GFile **files, gint n_files, 
@@ -355,7 +355,7 @@ void launch_mixer(void)
      GError *err = NULL;
      if (!g_spawn_async(NULL,argv,NULL,G_SPAWN_FILE_AND_ARGV_ZERO | 
 			G_SPAWN_CHILD_INHERITS_STDIN,NULL,NULL,NULL,&err)) {
-	  user_error(err->message);
+	  tell_user(NULL,err->message);
 	  g_error_free(err);
      }
 }
@@ -419,7 +419,7 @@ struct geometry_stack_item {
      gchar *extra;
 };
 
-static gboolean parse_geom_x(gchar *str, struct geometry_stack_item *result)
+static gboolean parse_geom(gchar *str, struct geometry_stack_item *result)
 {
      struct geometry_stack_item a;
      gchar *d,*e;
@@ -441,32 +441,6 @@ static gboolean parse_geom_x(gchar *str, struct geometry_stack_item *result)
      return FALSE;
 }
 
-gboolean parse_geom(gchar *str, GtkAllocation *result)
-{
-     struct geometry_stack_item item;
-     if (parse_geom_x(str,&item)) return TRUE;
-     if (item.extra) g_free(item.extra);
-     result->width = item.width;
-     result->height = item.height;
-     return FALSE;
-}
-
-
-static gchar *get_geom_x(GtkWindow *window, gchar *extra)
-{
-     gint width,height;
-     gtk_window_get_default_size(window,&width,&height);
-     if (extra == NULL)
-	  return g_strdup_printf("0_0_%d_%d",width,height);
-     else
-	  return g_strdup_printf("0_0_%d_%d_%s",width,height,extra);
-}
-
-gchar *get_geom(GtkWindow *window)
-{
-     return get_geom_x(window,NULL);
-}
-
 GSList *geometry_stack_from_inifile(gchar *ininame)
 {
      gchar *c,*d;
@@ -479,7 +453,7 @@ GSList *geometry_stack_from_inifile(gchar *ininame)
 	  while (g_slist_length(l) < 64) {
 	       d = strchr(c,'|');
 	       if (d) *d=0;
-	       boo = parse_geom_x(c,&a);
+	       boo = parse_geom(c,&a);
 	       if (d) *d='|';
 	       if (boo) break;
 	       if (a.width > 0 && a.height > 0) {

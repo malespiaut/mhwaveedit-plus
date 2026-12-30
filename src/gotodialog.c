@@ -44,7 +44,7 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
      f = strtod(c,&e);
      if (*e != 0) {
 	  e = g_strdup_printf(_("'%s' is not a number!"),c);
-	  user_error(e);
+	  tell_user(gd,e);
 	  g_free(e);
 	  return TRUE;
      }

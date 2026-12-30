@@ -199,7 +199,7 @@ gboolean spin_check(GtkSpinButton *spin, const gchar *valuename)
      else
 	  c = g_strdup_printf(_("Value for '%s' must be a number between %f "
 				"and %f"),valuename,min,max);
-     user_error(c);
+     tell_user(spin,c);
      g_free(c);
      return TRUE;
 }
