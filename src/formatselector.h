@@ -33,7 +33,7 @@
 
 typedef struct {
 
-     GtkTable table;
+     GtkGrid grid;
 
      Combo *samplesize_combo,*sign_combo,*endian_combo,*packing_combo;
      Combo *channel_combo;
@@ -42,7 +42,7 @@ typedef struct {
 } FormatSelector;
 
 typedef struct {
-     GtkTableClass table_class;
+     GtkGridClass grid_class;
 } FormatSelectorClass;
 
 GType format_selector_get_type(void);

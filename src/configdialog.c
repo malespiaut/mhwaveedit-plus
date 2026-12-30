@@ -265,10 +265,10 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_window_set_title(GTK_WINDOW(a),_("Colors"));
      gtk_window_set_resizable(GTK_WINDOW(a),FALSE);
      g_signal_connect_swapped(a,"delete_event",G_CALLBACK(g_free),ctable);
-     b = gtk_vbox_new(FALSE,5);
-     gtk_container_set_border_width(GTK_CONTAINER(b),5);
+     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+     set_margins(b,5,5);
      gtk_container_add(GTK_CONTAINER(a),b);
-     c = gtk_hbox_new(FALSE,10);
+     c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,10);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      d = text_list_new();
      g_signal_connect(cs,"color_changed",G_CALLBACK(color_set),d);
@@ -281,9 +281,9 @@ static void colors_click(GtkButton *button, gpointer user_data)
      g_signal_connect(d,"selection_changed",G_CALLBACK(color_select),cs);
      text_list_set_selection(TEXT_LIST(d),0);
      d = cs;
-     gtk_box_pack_start(GTK_BOX(c),d,TRUE,TRUE,0);
-     c = gtk_hbutton_box_new();
-     gtk_button_box_set_layout(GTK_BUTTON_BOX(c),GTK_BUTTONBOX_END);
+     gtk_widget_set_hexpand(d,TRUE);
+     gtk_box_pack_start(GTK_BOX(c),d,FALSE,TRUE,0);
+     c = button_row_new();
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      d = gtk_button_new_with_mnemonic(_("_Preview"));
      g_signal_connect(d,"clicked",G_CALLBACK(color_apply),ctable);     
@@ -398,7 +398,6 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_window_set_title(GTK_WINDOW(cd),_("Preferences"));
     gtk_window_set_modal(GTK_WINDOW(cd),TRUE);
     gtk_window_set_default_size(GTK_WINDOW(cd),10,400);
-    gtk_container_set_border_width(GTK_CONTAINER(cd),5);
 
     /* Create the main widgets */
 
@@ -673,41 +672,44 @@ static void config_dialog_init(ConfigDialog *cd)
 
     /* Layout the window */
     
-    a = gtk_vbox_new(FALSE,5);
+    a = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
+    set_margins(a,5,5);
     gtk_container_add(GTK_CONTAINER(cd),a);
     b = gtk_notebook_new();
     gtk_notebook_set_tab_pos(GTK_NOTEBOOK(b),GTK_POS_TOP);
-    gtk_box_pack_start(GTK_BOX(a),b,TRUE,TRUE,0);
+    gtk_widget_set_vexpand(b,TRUE);
+    gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
 
 
 
-    c = gtk_vbox_new(FALSE,14);
-    gtk_container_set_border_width(GTK_CONTAINER(c),8);
+    c = gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
+    set_margins(c,8,8);
     gtk_notebook_append_page(GTK_NOTEBOOK(b),c,gtk_label_new(_("Interface")));
     d = gtk_frame_new(_(" Main window "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
     f = GTK_WIDGET(cd->remember_geometry);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     f = GTK_WIDGET(cd->mainwin_front);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
-    f = gtk_hbox_new(FALSE,3);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_label_new(_("Number of recent files in File menu: "));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = GTK_WIDGET(cd->recent_files);
-    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,8);
+    set_margins(g,8,0);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
 
     d = gtk_frame_new(_(" View "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
     f = GTK_WIDGET(cd->improve);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
-    f = gtk_hbox_new(FALSE,3);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_button_new_with_mnemonic(_("Customize co_lors..."));
     g_signal_connect(g,"clicked",G_CALLBACK(colors_click),cd);
@@ -715,8 +717,8 @@ static void config_dialog_init(ConfigDialog *cd)
 
     d = gtk_frame_new(_(" Window contents "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
     f = GTK_WIDGET(cd->time_scale_default);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
@@ -730,33 +732,36 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     f = GTK_WIDGET(cd->bufpos_default);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
-    f = gtk_hbox_new(FALSE,3);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_label_new(_("Vertical zoom limit: "));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = GTK_WIDGET(cd->vzoom_max);
-    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,8);
+    set_margins(g,8,0);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = gtk_label_new(_("x"));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
 
 
-    c = gtk_vbox_new(FALSE,14);
-    gtk_container_set_border_width(GTK_CONTAINER(c),8);
+    c = gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
+    set_margins(c,8,8);
     gtk_notebook_append_page(GTK_NOTEBOOK(b),c,gtk_label_new(_("Sound")));
     d = gtk_frame_new(_(" Driver options "));    
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
-    f = gtk_hbox_new(FALSE,3);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_label_new_with_mnemonic(_("_Driver:"));
     gtk_label_set_mnemonic_widget(GTK_LABEL(g),GTK_WIDGET(cd->sound_driver));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = GTK_WIDGET(cd->sound_driver);
-    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,8);
+    set_margins(g,8,0);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = GTK_WIDGET(cd->sound_driver_prefs);
-    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,3);
+    set_margins(g,3,0);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     f = GTK_WIDGET(cd->driver_autodetect);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     f = GTK_WIDGET(cd->output_bswap);
@@ -768,8 +773,8 @@ static void config_dialog_init(ConfigDialog *cd)
 
     d = gtk_frame_new(_(" Fallback format "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
     f = gtk_label_new(_("Sample format to try when the sound file's format isn't"
 		      " supported."));
@@ -781,14 +786,14 @@ static void config_dialog_init(ConfigDialog *cd)
     
 
 
-    c = gtk_vbox_new(FALSE,14);
-    gtk_container_set_border_width(GTK_CONTAINER(c),8);
+    c = gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
+    set_margins(c,8,8);
     gtk_notebook_append_page(GTK_NOTEBOOK(b),c,gtk_label_new(_("Playback")));
 
     d = gtk_frame_new(_(" Playback settings "));    
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
     f = GTK_WIDGET(cd->mark_autoplay);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
@@ -799,8 +804,8 @@ static void config_dialog_init(ConfigDialog *cd)
     
     d = gtk_frame_new(_(" Variable speed "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
     f = GTK_WIDGET(cd->varispeed_enable);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
@@ -810,41 +815,46 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);    
     
 
-    c = gtk_vbox_new(FALSE,14);
-    gtk_container_set_border_width(GTK_CONTAINER(c),8);
+    c = gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
+    set_margins(c,8,8);
     gtk_notebook_append_page(GTK_NOTEBOOK(b),c,gtk_label_new(_("Files")));
 
     d = gtk_frame_new(_(" Temporary file directories "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
-    f = gtk_table_new(5,3,FALSE);
+    f = gtk_grid_new();
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_scrolled_window_new(NULL,NULL);
-    gtk_table_attach(GTK_TABLE(f),g,0,2,0,4,GTK_EXPAND|GTK_FILL,GTK_FILL,0,0);
+    gtk_widget_set_hexpand(g,TRUE);
+    gtk_grid_attach(GTK_GRID(f),g,0,0,2,4);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(g),GTK_POLICY_NEVER,
 				   GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(g),GTK_SHADOW_IN);
     h = GTK_WIDGET(cd->tempdirs);
     gtk_container_add(GTK_CONTAINER(g),h);
     g = GTK_WIDGET(cd->tempdir_up);
-    gtk_table_attach(GTK_TABLE(f),g,2,3,0,1,GTK_FILL,0,0,0);
+    gtk_grid_attach(GTK_GRID(f),g,2,0,1,1);
     g = GTK_WIDGET(cd->tempdir_down);
-    gtk_table_attach(GTK_TABLE(f),g,2,3,1,2,GTK_FILL,0,0,0);
+    gtk_grid_attach(GTK_GRID(f),g,2,1,1,1);
     g = GTK_WIDGET(cd->tempdir_remove);
-    gtk_table_attach(GTK_TABLE(f),g,2,3,2,3,GTK_FILL,0,0,0);
+    gtk_grid_attach(GTK_GRID(f),g,2,2,1,1);
     g = GTK_WIDGET(cd->tempdir_add_entry);
-    gtk_table_attach(GTK_TABLE(f),g,0,1,4,5,GTK_EXPAND|GTK_FILL,0,0,4);
+    gtk_widget_set_hexpand(g,TRUE);
+    set_margins(g,0,4);
+    gtk_grid_attach(GTK_GRID(f),g,0,4,1,1);
     g = GTK_WIDGET(cd->tempdir_browse);
-    gtk_table_attach(GTK_TABLE(f),g,1,2,4,5,GTK_FILL,0,0,4);
+    set_margins(g,0,4);
+    gtk_grid_attach(GTK_GRID(f),g,1,4,1,1);
     g = GTK_WIDGET(cd->tempdir_add);
-    gtk_table_attach(GTK_TABLE(f),g,2,3,4,5,GTK_FILL,0,0,4);
+    set_margins(g,0,4);
+    gtk_grid_attach(GTK_GRID(f),g,2,4,1,1);
 
     d = gtk_frame_new(_(" Temporary file settings "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
     f = gtk_label_new(_("To avoid rounding errors when applying more than one "
 		      "effect on the same data, floating-point temporary "
@@ -859,37 +869,40 @@ static void config_dialog_init(ConfigDialog *cd)
 			"file."));
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     gtk_label_set_line_wrap(GTK_LABEL(f),TRUE);
-    f = gtk_hbox_new(FALSE,3);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_label_new("Libsndfile ogg handling: ");
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = GTK_WIDGET(cd->oggmode);
-    gtk_box_pack_start(GTK_BOX(f),g,TRUE,TRUE,0);
+    gtk_widget_set_hexpand(g,TRUE);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,TRUE,0);
 
-    c = gtk_vbox_new(FALSE,14);
-    gtk_container_set_border_width(GTK_CONTAINER(c),8);
+    c = gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
+    set_margins(c,8,8);
     gtk_notebook_append_page(GTK_NOTEBOOK(b),c,gtk_label_new(_("Quality")));
     
     d = gtk_frame_new(_(" Rate conversions "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
     gtk_container_add(GTK_CONTAINER(d),e);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
-    f = gtk_table_new(2,2,FALSE);
+    set_margins(e,5,5);
+    f = gtk_grid_new();
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     attach_label(_("Varispeed: "),f,0,0);
     attach_label(_("Speed effect: "),f,1,0);
     g = GTK_WIDGET(cd->varispeed_method);
-    gtk_table_attach(GTK_TABLE(f),g,1,2,0,1,GTK_EXPAND|GTK_FILL,0,0,0);
+    gtk_widget_set_hexpand(g,TRUE);
+    gtk_grid_attach(GTK_GRID(f),g,1,0,1,1);
     g = GTK_WIDGET(cd->speed_method);
-    gtk_table_attach(GTK_TABLE(f),g,1,2,1,2,GTK_EXPAND|GTK_FILL,0,0,0);
-    gtk_table_set_row_spacings(GTK_TABLE(f),4);
+    gtk_widget_set_hexpand(g,TRUE);
+    gtk_grid_attach(GTK_GRID(f),g,1,1,1,1);
+    gtk_grid_set_row_spacing(GTK_GRID(f),4);
 
     d = gtk_frame_new(_(" Dithering "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
     gtk_container_add(GTK_CONTAINER(d),e);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    set_margins(e,5,5);
 
     f = GTK_WIDGET(cd->dither_editing);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
@@ -898,94 +911,102 @@ static void config_dialog_init(ConfigDialog *cd)
 
     d = gtk_frame_new(_(" Sample conversion "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
     gtk_container_add(GTK_CONTAINER(d),e);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
-    f = gtk_hbox_new(FALSE,0);
+    set_margins(e,5,5);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_label_new(_("Normalization mode: "));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = GTK_WIDGET(cd->convmode);
-    gtk_box_pack_start(GTK_BOX(f),g,TRUE,TRUE,0);
+    gtk_widget_set_hexpand(g,TRUE);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,TRUE,0);
 
-    c = gtk_vbox_new(FALSE,14);
-    gtk_container_set_border_width(GTK_CONTAINER(c),8);
+    c = gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
+    set_margins(c,8,8);
     gtk_notebook_append_page(GTK_NOTEBOOK(b),c,gtk_label_new(_("Other")));
 
     d = gtk_frame_new(_(" Time format "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);    
 
-    e = gtk_table_new(2,2,FALSE);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_grid_new();
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
-    gtk_table_set_row_spacings(GTK_TABLE(e),4);
+    gtk_grid_set_row_spacing(GTK_GRID(e),4);
 
     g = gtk_label_new_with_mnemonic(_("Display t_imes as: "));
     gtk_label_set_mnemonic_widget(GTK_LABEL(g),GTK_WIDGET(cd->time_display));
-    gtk_misc_set_alignment(GTK_MISC(g),0.0,0.5);
-    gtk_table_attach(GTK_TABLE(e),g,0,1,0,1,GTK_FILL,0,0,0);
+    gtk_label_set_xalign(GTK_LABEL(g),0);
+    gtk_grid_attach(GTK_GRID(e),g,0,0,1,1);
 
     g = GTK_WIDGET(cd->time_display);
-    gtk_table_attach(GTK_TABLE(e),g,1,2,0,1,GTK_FILL|GTK_EXPAND,0,0,0);
+    gtk_widget_set_hexpand(g,TRUE);
+    gtk_grid_attach(GTK_GRID(e),g,1,0,1,1);
 
 
     g = gtk_label_new_with_mnemonic(_("Times_cale format: "));
     gtk_label_set_mnemonic_widget(GTK_LABEL(g),
 				  GTK_WIDGET(cd->time_display_timescale));
-    gtk_misc_set_alignment(GTK_MISC(g),0.0,0.5);
-    gtk_table_attach(GTK_TABLE(e),g,0,1,1,2,GTK_FILL,0,0,0);
+    gtk_label_set_xalign(GTK_LABEL(g),0);
+    gtk_grid_attach(GTK_GRID(e),g,0,1,1,1);
 
     g = GTK_WIDGET(cd->time_display_timescale);
-    gtk_table_attach(GTK_TABLE(e),g,1,2,1,2,GTK_FILL|GTK_EXPAND,0,0,0);
+    gtk_widget_set_hexpand(g,TRUE);
+    gtk_grid_attach(GTK_GRID(e),g,1,1,1,1);
 
 
 
     d = gtk_frame_new(_(" External applications "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
-    f = gtk_hbox_new(FALSE,3);
-    gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,3);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
+    set_margins(f,0,3);
+    gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_label_new_with_mnemonic(_("Mi_xer utility: "));
     gtk_label_set_mnemonic_widget(GTK_LABEL(g),GTK_WIDGET(cd->mixer_utility));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = GTK_WIDGET(cd->mixer_utility);
-    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,8);
+    set_margins(g,8,0);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
 
     
-    c = gtk_vbox_new(FALSE,14);
-    gtk_container_set_border_width(GTK_CONTAINER(c),8);
+    c = gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
+    set_margins(c,8,8);
     gtk_notebook_append_page(GTK_NOTEBOOK(b),c,gtk_label_new(_("Advanced")));
     d = gtk_frame_new(_(" Advanced settings "));
     gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
-    e = gtk_vbox_new(FALSE,3);
-    gtk_container_set_border_width(GTK_CONTAINER(e),5);
+    e = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+    set_margins(e,5,5);
     gtk_container_add(GTK_CONTAINER(d),e);
-    f = gtk_hbox_new(FALSE,3);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_label_new_with_mnemonic(_("Disk editing _threshold: "));
     gtk_label_set_mnemonic_widget(GTK_LABEL(g),
 				  GTK_WIDGET(cd->disk_threshold));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);    
     g = GTK_WIDGET(cd->disk_threshold);
-    gtk_box_pack_start(GTK_BOX(f),g,TRUE,TRUE,8);
+    gtk_widget_set_hexpand(g,TRUE);
+    set_margins(g,8,0);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,TRUE,0);
     g = gtk_label_new("K ");
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     
-    f = gtk_hbox_new(FALSE,3);
+    f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_pack_start(GTK_BOX(e),f,FALSE,FALSE,0);
     g = gtk_label_new_with_mnemonic(_("View _quality:"));
     gtk_label_set_mnemonic_widget(GTK_LABEL(g),GTK_WIDGET(cd->view_quality));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);
     g = GTK_WIDGET(cd->view_quality);
-    gtk_box_pack_start(GTK_BOX(f),g,TRUE,TRUE,8);
+    gtk_widget_set_hexpand(g,TRUE);
+    set_margins(g,8,0);
+    gtk_box_pack_start(GTK_BOX(f),g,FALSE,TRUE,0);
     g = gtk_label_new(_("samples/pixel"));
     gtk_box_pack_start(GTK_BOX(f),g,FALSE,FALSE,0);    
 
-    b = gtk_hbutton_box_new();
-    gtk_button_box_set_layout(GTK_BUTTON_BOX(b),GTK_BUTTONBOX_END);
-    gtk_box_pack_start(GTK_BOX(a),b,FALSE,TRUE,0);
+    b = button_row_new();
+    gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
 
 
     c = gtk_button_new_with_mnemonic(_("_OK"));

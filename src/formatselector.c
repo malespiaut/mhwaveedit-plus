@@ -26,7 +26,7 @@
 #include "inifile.h"
 #include "gettext.h"
 
-G_DEFINE_TYPE(FormatSelector,format_selector,GTK_TYPE_TABLE)
+G_DEFINE_TYPE(FormatSelector,format_selector,GTK_TYPE_GRID)
 
 #define DEFAULT_CHANS 2
 #define DEFAULT_RATE 44100
@@ -56,8 +56,8 @@ static void format_selector_init(FormatSelector *fs)
      GtkWidget *a=GTK_WIDGET(fs),*b;
      GList *l;
 
-     gtk_table_set_row_spacings(GTK_TABLE(a),3);
-     gtk_table_set_col_spacings(GTK_TABLE(a),4);
+     gtk_grid_set_row_spacing(GTK_GRID(a),3);
+     gtk_grid_set_column_spacing(GTK_GRID(a),4);
      attach_label(_("Sample type: "),a,1,0);
      b = combo_new();
      l = g_list_append(NULL,_("8 bit PCM"));
@@ -71,7 +71,7 @@ static void format_selector_init(FormatSelector *fs)
      fs->samplesize_combo = COMBO(b);
      g_signal_connect(b,"selection_changed",G_CALLBACK(samplesize_changed),
 		      fs);
-     gtk_table_attach(GTK_TABLE(a),b,1,2,1,2,GTK_FILL,0,0,0);
+     gtk_grid_attach(GTK_GRID(a),b,1,1,1,1);
      attach_label(_("Signedness: "),a,2,0);
      b = combo_new();     
      l = g_list_append(NULL, _("Unsigned"));
@@ -79,7 +79,7 @@ static void format_selector_init(FormatSelector *fs)
      combo_set_items(COMBO(b),l,0);
      g_list_free(l);
      fs->sign_combo = COMBO(b);
-     gtk_table_attach(GTK_TABLE(a),b,1,2,2,3,GTK_FILL,0,0,0);
+     gtk_grid_attach(GTK_GRID(a),b,1,2,1,1);
      attach_label(_("Endianness: "),a,3,0);
      b = combo_new();
      l = g_list_append(NULL,_("Little endian"));
@@ -87,7 +87,7 @@ static void format_selector_init(FormatSelector *fs)
      combo_set_items(COMBO(b),l,0);
      g_list_free(l);
      fs->endian_combo = COMBO(b);
-     gtk_table_attach(GTK_TABLE(a),b,1,2,3,4,GTK_FILL,0,0,0);
+     gtk_grid_attach(GTK_GRID(a),b,1,3,1,1);
      attach_label(_("Alignment:"),a,4,0);
      b = combo_new();
      l = g_list_append(NULL,_("Packed"));
@@ -97,7 +97,7 @@ static void format_selector_init(FormatSelector *fs)
      g_list_free(l);
      fs->packing_combo = COMBO(b);
      gtk_widget_set_sensitive(b, FALSE);
-     gtk_table_attach(GTK_TABLE(a),b,1,2,4,5,GTK_FILL,0,0,0);
+     gtk_grid_attach(GTK_GRID(a),b,1,4,1,1);
      
      fs->channel_combo = NULL;
      fs->rate_box = NULL;
@@ -110,7 +110,7 @@ static void format_selector_init(FormatSelector *fs)
 static void format_selector_show_full(FormatSelector *fs)
 {
      GList *l=NULL;
-     GtkWidget *a=GTK_WIDGET(fs),*b,*c;
+     GtkWidget *a=GTK_WIDGET(fs),*b;
      guint i;
      attach_label(_("Channels: "),a,0,0);
      b = combo_new();
@@ -118,17 +118,15 @@ static void format_selector_show_full(FormatSelector *fs)
      combo_set_items(COMBO(b),l,DEFAULT_CHANS-1);
      g_list_foreach(l,(GFunc)g_free,NULL);
      g_list_free(l);
-     gtk_table_attach(GTK_TABLE(fs),b,1,2,0,1,GTK_FILL,0,0,0);
+     gtk_grid_attach(GTK_GRID(fs),b,1,0,1,1);
      fs->channel_combo = COMBO(b);
      gtk_widget_show(b);
      attach_label(_("Sample rate: "),a,5,0);
-     b = gtk_alignment_new(0.0,0.5,0.0,1.0);
-     gtk_table_attach(GTK_TABLE(fs),b,1,2,5,6,GTK_FILL,0,0,0);
+     b = intbox_new(DEFAULT_RATE);
+     gtk_widget_set_halign(b,GTK_ALIGN_START);
+     gtk_grid_attach(GTK_GRID(fs),b,1,5,1,1);
+     fs->rate_box = INTBOX(b);
      gtk_widget_show(b);
-     c = intbox_new(DEFAULT_RATE);
-     fs->rate_box = INTBOX(c);
-     gtk_container_add(GTK_CONTAINER(b),c);
-     gtk_widget_show(c);
 }
 
 GtkWidget *format_selector_new(gboolean show_full)

@@ -35,7 +35,7 @@ extern gboolean quality_mode;
 
 void launch_mixer(void);
 
-GtkLabel *attach_label(gchar *text, GtkWidget *table, guint y, guint x);
+GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x);
 
 /* Space at the left and right (x) and above and below (y) of a widget */
 void set_margins(GtkWidget *w, gint x, gint y);

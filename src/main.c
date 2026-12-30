@@ -381,12 +381,12 @@ void launch_mixer(void)
      }
 }
 
-GtkLabel *attach_label(gchar *text, GtkWidget *table, guint y, guint x)
+GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x)
 {
      GtkWidget *l;
      l = gtk_label_new(text);
-     gtk_misc_set_alignment(GTK_MISC(l),0.0,0.5);
-     gtk_table_attach(GTK_TABLE(table),l,x,x+1,y,y+1,GTK_FILL,0,0,0);
+     gtk_label_set_xalign(GTK_LABEL(l),0);
+     gtk_grid_attach(GTK_GRID(grid),l,x,y,1,1);
      return GTK_LABEL(l);
 }
 
