@@ -112,6 +112,7 @@ gpointer create_error_window(gchar *command)
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      gtk_window_set_child(GTK_WINDOW(a),b);
      c = gtk_text_view_new();
+     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(c),GTK_WRAP_WORD_CHAR);
      t = c;
      gtk_widget_set_vexpand(c,TRUE);
      gtk_box_append(GTK_BOX(b),c);
