@@ -25,7 +25,7 @@
 #include "um.h"
 #include "inifile.h"
 #include "formatselector.h"
-#include "int_box.h"
+#include "spin.h"
 #include "main.h"
 #include "gettext.h"
 #include "mainloop.h"
@@ -33,17 +33,18 @@
 static gboolean ok_flag, destroy_flag;
 static Dataformat fmt;
 static FormatSelector *fs;
-static Intbox *offset_box;
-static gint maxhdrsize;
+static GtkSpinButton *offset_box;
+static guint offset_val;
 
 static void rawdialog_ok(GtkButton *button, gpointer user_data)
 {
      if (format_selector_check(fs) || 
-	 intbox_check_limit(offset_box,0,maxhdrsize,_("header size"))) {
+	 spin_check(offset_box,_("header size"))) {
           g_signal_stop_emission_by_name(button,"clicked");
           return;
      }
      format_selector_get(fs,&fmt);
+     offset_val = gtk_spin_button_get_value(offset_box);
      ok_flag = TRUE;
 }
 
@@ -67,7 +68,6 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      fmt.sign = FALSE;
      fmt.bigendian = IS_BIGENDIAN;
      dataformat_get_from_inifile("rawDialog",TRUE,&fmt);    
-     maxhdrsize = filesize;
      
      w = GTK_WINDOW(gtk_window_new());
      gtk_window_set_title(w,_("Unknown file format"));
@@ -93,8 +93,9 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      gtk_box_append(GTK_BOX(a),b);
      c = gtk_label_new(_("Header bytes: "));
      gtk_box_append(GTK_BOX(b),c);
-     c = intbox_new(inifile_get_guint32("rawDialog_offset",0));
-     offset_box = INTBOX(c);
+     c = int_spin_new(inifile_get_guint32("rawDialog_offset",0),0,
+		      filesize);
+     offset_box = GTK_SPIN_BUTTON(c);
      gtk_box_append(GTK_BOX(b),c);
      b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
      gtk_box_append(GTK_BOX(a),b);
@@ -116,7 +117,7 @@ Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
      
      if (!ok_flag) return NULL;
 
-     *offset = (guint) offset_box->val;
+     *offset = offset_val;
      dataformat_save_to_inifile("rawDialog",&fmt,TRUE);
      inifile_set_guint32("rawDialog_offset",*offset);
      return &fmt;

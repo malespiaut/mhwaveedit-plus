@@ -27,7 +27,6 @@
 #include "effectdialog.h"
 #include "effectbrowser.h"
 #include "speeddialog.h"
-#include "float_box.h"
 #include "gettext.h"
 
 G_DEFINE_TYPE(SpeedDialog,speed_dialog,effect_dialog_get_type())
@@ -35,15 +34,15 @@ G_DEFINE_TYPE(SpeedDialog,speed_dialog,effect_dialog_get_type())
 static Chunk *apply_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
 {
      SpeedDialog *s = SPEED_DIALOG(user_data);
-     return chunk_convert_speed(chunk, s->speed->val / 100.0, dither_editing, 
-				bar);
+     return chunk_convert_speed(chunk, spin_get_float(s->speed) / 100.0,
+				dither_editing, bar);
 }
 
 static gboolean apply(EffectDialog *ed)
 {
      SpeedDialog *s = SPEED_DIALOG(ed);
-     if (floatbox_check(s->speed)) return TRUE; 
-     if (s->speed->val==100.0) return FALSE;
+     if (spin_check(s->speed,NULL)) return TRUE; 
+     if (spin_get_float(s->speed)==100.0) return FALSE;
      return document_apply_cb(EFFECT_BROWSER(EFFECT_DIALOG(s)->eb)->
 			      dl->selected, apply_proc,TRUE,s);
 }
@@ -59,8 +58,8 @@ static void speed_dialog_init(SpeedDialog *v)
      GtkWidget *c;
      c = gtk_label_new (_("Speed:"));
      gtk_box_append(GTK_BOX(ed->input_area),c);
-     c = floatbox_new(100.0);
-     v->speed = FLOATBOX(c);
+     c = float_spin_new(100.0,1.0);
+     v->speed = GTK_SPIN_BUTTON(c);
      gtk_box_append(GTK_BOX(ed->input_area),c);
      c = gtk_label_new("%");
      gtk_box_append(GTK_BOX(ed->input_area),c);

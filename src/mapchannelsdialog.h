@@ -24,7 +24,7 @@
 
 #include <gtk/gtk.h>
 #include "effectdialog.h"
-#include "int_box.h"
+#include "spin.h"
 
 #define MAP_CHANNELS_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,map_channels_dialog_get_type(),MapChannelsDialog)
 #define MAP_CHANNELS_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,map_channels_dialog_get_type(),MapChannelsDialogClass)
@@ -34,7 +34,7 @@ typedef struct {
      EffectDialog ed;
      guint channels_in,channels_out;
      GtkCheckButton *channel_map[8*8];
-     Intbox *outchannels;
+     GtkSpinButton *outchannels;
      GtkWidget *outnames[8];
 } MapChannelsDialog;
 

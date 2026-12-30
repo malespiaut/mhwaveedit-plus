@@ -64,12 +64,10 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     guint i;
     gint driver;
     ConfigDialog *cd = CONFIG_DIALOG(user_data);
-    if (intbox_check(cd->disk_threshold) ||
-	intbox_check(cd->view_quality) ||
-	intbox_check_limit(cd->recent_files,0,MAINWINDOW_RECENT_MAX,
-			   _("number of recent files")) ||
-        intbox_check_limit(cd->vzoom_max,1,MAINWINDOW_VZOOM_MAX,
-			   _("maximum vertical zoom")) ||
+    if (spin_check(cd->disk_threshold,_("disk editing threshold")) ||
+	spin_check(cd->view_quality,_("view quality")) ||
+	spin_check(cd->recent_files,_("number of recent files")) ||
+	spin_check(cd->vzoom_max,_("maximum vertical zoom")) ||
 	format_selector_check(cd->fallback_format))
         return;
     c = sound_driver_id_from_index(combo_selected_index(cd->sound_driver));
@@ -88,12 +86,12 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
 		     "activated until you restart the program"));
 
     /* The dialog shows whole kilobytes, so don't round an unchanged value */
-    if (cd->disk_threshold->val !=
-	inifile_get_guint32(INI_SETTING_REALMAX,
-			    INI_SETTING_REALMAX_DEFAULT)/1024)
-	 inifile_set_guint32(INI_SETTING_REALMAX,cd->disk_threshold->val*1024);
+    i = gtk_spin_button_get_value(cd->disk_threshold);
+    if (i != inifile_get_guint32(INI_SETTING_REALMAX,
+				 INI_SETTING_REALMAX_DEFAULT)/1024)
+	 inifile_set_guint32(INI_SETTING_REALMAX,i*1024);
     inifile_set_guint32(INI_SETTING_VIEW_QUALITY,
-			cd->view_quality->val);
+			gtk_spin_button_get_value(cd->view_quality));
     inifile_set_gboolean(INI_SETTING_TIMESCALE,
 			 gtk_check_button_get_active(cd->time_scale_default));
     inifile_set_gboolean(INI_SETTING_VZOOM,
@@ -153,9 +151,11 @@ static void config_dialog_ok(GtkButton *button, gpointer user_data)
     if (b || get_configured_temp_directory(i) != NULL) set_temp_directories(l);
     g_list_free(l);
 
-    inifile_set_guint32("recentFiles",cd->recent_files->val);
+    inifile_set_guint32("recentFiles",
+			gtk_spin_button_get_value(cd->recent_files));
 
-    inifile_set_guint32("vzoomMax",cd->vzoom_max->val);
+    inifile_set_guint32("vzoomMax",
+			gtk_spin_button_get_value(cd->vzoom_max));
 
     format_selector_get(cd->fallback_format,&player_fallback_format);
     format_selector_save_to_inifile(cd->fallback_format,"playerFallback");
@@ -371,9 +371,10 @@ static void config_dialog_init(ConfigDialog *cd)
 
     /* Create the main widgets */
 
-    w = intbox_new( inifile_get_guint32( INI_SETTING_REALMAX, 
-					 INI_SETTING_REALMAX_DEFAULT )/1024);
-    cd->disk_threshold = INTBOX(w);
+    w = int_spin_new(inifile_get_guint32(INI_SETTING_REALMAX,
+					 INI_SETTING_REALMAX_DEFAULT)/1024,
+		     0,G_MAXUINT32/1024);
+    cd->disk_threshold = GTK_SPIN_BUTTON(w);
 
     w = combo_new();
     cd->sound_driver = COMBO(w);
@@ -417,9 +418,10 @@ static void config_dialog_init(ConfigDialog *cd)
 						     INI_SETTING_MIXER_DEFAULT));
 
 
-    w = intbox_new(inifile_get_guint32(INI_SETTING_VIEW_QUALITY,
-				       INI_SETTING_VIEW_QUALITY_DEFAULT));
-    cd->view_quality = INTBOX(w);
+    w = int_spin_new(inifile_get_guint32(INI_SETTING_VIEW_QUALITY,
+					 INI_SETTING_VIEW_QUALITY_DEFAULT),
+		     0,G_MAXUINT32);
+    cd->view_quality = GTK_SPIN_BUTTON(w);
 
     w = gtk_check_button_new_with_mnemonic(_("Show _time scale by default"));
     cd->time_scale_default = GTK_CHECK_BUTTON(w);
@@ -576,11 +578,13 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_widget_set_sensitive(w,FALSE);
     cd->tempdir_down = GTK_BUTTON(w);
 
-    w = intbox_new(inifile_get_guint32("recentFiles",4));
-    cd->recent_files = INTBOX(w);
+    w = int_spin_new(inifile_get_guint32("recentFiles",4),0,
+		     MAINWINDOW_RECENT_MAX);
+    cd->recent_files = GTK_SPIN_BUTTON(w);
 
-    w = intbox_new(inifile_get_guint32("vzoomMax",100));
-    cd->vzoom_max = INTBOX(w);
+    w = int_spin_new(inifile_get_guint32("vzoomMax",100),1,
+		     MAINWINDOW_VZOOM_MAX);
+    cd->vzoom_max = GTK_SPIN_BUTTON(w);
     
     w = gtk_check_button_new_with_mnemonic(
 	 _("Keep main _window in front after applying effect"));

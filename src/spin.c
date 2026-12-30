@@ -1,0 +1,175 @@
+/*
+ * Copyright (C) 2002 2003 2004 2005 2011, Magnus Hjorth
+ *
+ * This file is part of mhWaveEdit.
+ *
+ * mhWaveEdit is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by        
+ * the Free Software Foundation; either version 2 of the License, or  
+ * (at your option) any later version.
+ *
+ * mhWaveEdit is distributed in the hope that it will be useful,   
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of  
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with mhWaveEdit; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+ */
+
+#include <config.h>
+
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "spin.h"
+#include "um.h"
+#include "util.h"
+#include "gettext.h"
+
+static void spin_format(GtkSpinButton *spin, gchar *buf, gint bufsize)
+{
+     gdouble f = gtk_spin_button_get_value(spin);
+     if (gtk_spin_button_get_digits(spin) == 0)
+	  g_snprintf(buf,bufsize,"%.0f",f);
+     else
+	  format_float(f,buf,bufsize);
+}
+
+/* TRUE = Not a number. An empty text is 0. */
+static gboolean spin_parse(GtkSpinButton *spin, gdouble *value)
+{
+     char *d;
+     gchar shown[30];
+     const char *c = gtk_editable_get_text(GTK_EDITABLE(spin));
+     /* The value can have more digits than the text */
+     spin_format(spin,shown,sizeof(shown));
+     if (!strcmp(c,shown)) {
+	  *value = gtk_spin_button_get_value(spin);
+	  return FALSE;
+     }
+     if (gtk_spin_button_get_digits(spin) == 0)
+	  *value = strtol(c,&d,10);
+     else {
+	  /* GtkAdjustment doesn't accept infinity, but SoX does. The largest
+	   * double is infinite again as a float. */
+	  *value = strtod(c,&d);
+	  *value = CLAMP(*value,-G_MAXDOUBLE,G_MAXDOUBLE);
+     }
+     return *d != 0 || isnan(*value);
+}
+
+static gboolean spin_parse_in_range(GtkSpinButton *spin, gdouble *value)
+{
+     gdouble min,max;
+     gtk_spin_button_get_range(spin,&min,&max);
+     if (spin_parse(spin,value)) return FALSE;
+     /* LADSPA limits are floats, 0.7 must not be above a limit of 0.7f */
+     if (gtk_spin_button_get_digits(spin) != 0)
+	  return (float)*value >= (float)min && (float)*value <= (float)max;
+     return *value >= min && *value <= max;
+}
+
+static gint spin_input(GtkSpinButton *spin, gdouble *value, gpointer user_data)
+{
+     if (spin_parse_in_range(spin,value))
+	  /* gtk_spin_button_update ignores changes below 1e-10 */
+	  gtk_adjustment_set_value(gtk_spin_button_get_adjustment(spin),
+				   *value);
+     else {
+	  /* The unchanged value makes the caller emit "output" once */
+	  *value = gtk_spin_button_get_value(spin);
+	  g_object_set_data(G_OBJECT(spin),"keep-text",spin);
+     }
+     return TRUE;
+}
+
+static gboolean spin_output(GtkSpinButton *spin, gpointer user_data)
+{
+     gchar c[30];
+     if (g_object_steal_data(G_OBJECT(spin),"keep-text") != NULL) return TRUE;
+     spin_format(spin,c,sizeof(c));
+     if (strcmp(c,gtk_editable_get_text(GTK_EDITABLE(spin))))
+	  gtk_editable_set_text(GTK_EDITABLE(spin),c);
+     return TRUE;
+}
+
+static GtkWidget *spin_new(gdouble value, gdouble min, gdouble max, 
+			   gdouble step, guint digits)
+{
+     guint i;
+     GtkWidget *w;
+     g_autoptr(GListModel) l = NULL;
+     w = gtk_spin_button_new(gtk_adjustment_new(value,min,max,step,step*10.0,0),
+			     step,digits);
+     g_signal_connect(w,"input",G_CALLBACK(spin_input),NULL);
+     g_signal_connect(w,"output",G_CALLBACK(spin_output),NULL);
+     gtk_editable_set_width_chars(GTK_EDITABLE(w),10);
+     gtk_spin_button_set_value(GTK_SPIN_BUTTON(w),value); /* Sets the text */
+     /* The mouse wheel should scroll the panel and not change the value */
+     l = gtk_widget_observe_controllers(w);
+     for (i=0; i<g_list_model_get_n_items(l); i++) {
+	  g_autoptr(GtkEventController) c = g_list_model_get_item(l,i);
+	  if (GTK_IS_EVENT_CONTROLLER_SCROLL(c))
+	       gtk_event_controller_set_propagation_phase(c,GTK_PHASE_NONE);
+     }
+     return w;
+}
+
+GtkWidget *int_spin_new(gdouble value, gdouble min, gdouble max)
+{
+     return spin_new(value,min,max,1.0,0);
+}
+
+GtkWidget *float_spin_new(gfloat value, gdouble step)
+{
+     return spin_new(value,-G_MAXDOUBLE,G_MAXDOUBLE,step,7);
+}
+
+gfloat spin_get_float(GtkSpinButton *spin)
+{
+     return gtk_spin_button_get_value(spin);
+}
+
+GtkWidget *spin_scale_new(GtkSpinButton *spin)
+{
+     GtkRequisition req;
+     GtkWidget *w = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL,
+				  gtk_spin_button_get_adjustment(spin));
+     gtk_scale_set_draw_value(GTK_SCALE(w),TRUE);
+     if (gtk_spin_button_get_digits(spin) == 0)
+	  gtk_scale_set_digits(GTK_SCALE(w),0);
+     gtk_widget_get_preferred_size(w,&req,NULL);
+     gtk_widget_set_size_request(w,req.width*5,req.height);
+     return w;
+}
+
+gboolean spin_is_invalid(GtkSpinButton *spin)
+{
+     gdouble f;
+     return !spin_parse_in_range(spin,&f);
+}
+
+gboolean spin_check(GtkSpinButton *spin, const gchar *valuename)
+{
+     gchar *c;
+     gdouble f,min,max;
+     if (!spin_is_invalid(spin)) {
+	  gtk_spin_button_update(spin);
+	  return FALSE;
+     }
+     gtk_spin_button_get_range(spin,&min,&max);
+     if (valuename == NULL || spin_parse(spin,&f))
+	  c = g_strdup_printf(_("'%s' is not a number!"),
+			      gtk_editable_get_text(GTK_EDITABLE(spin)));
+     else if (gtk_spin_button_get_digits(spin) == 0)
+	  c = g_strdup_printf(_("Value for %s must be a number between %ld "
+				"and %ld"),valuename,(long)min,(long)max);
+     else
+	  c = g_strdup_printf(_("Value for '%s' must be a number between %f "
+				"and %f"),valuename,min,max);
+     user_error(c);
+     g_free(c);
+     return TRUE;
+}

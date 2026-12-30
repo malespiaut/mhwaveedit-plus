@@ -59,7 +59,7 @@ static gboolean map_channels_dialog_apply(EffectDialog *ed)
 	  return TRUE;
      }
 
-     if (intbox_check_limit(mcd->outchannels,1,8,_("output channels")))
+     if (spin_check(mcd->outchannels,_("output channels")))
 	  return TRUE;
 
      map_matrix = g_malloc(mcd->channels_in*mcd->channels_out*
@@ -85,10 +85,10 @@ static void map_channels_dialog_target_changed(EffectDialog *ed)
 					   "mapchannels",'B');
 }
 
-static void numchannels_changed(Intbox *box, long int val, gpointer user_data)
+static void numchannels_changed(GtkSpinButton *box, gpointer user_data)
 {
      MapChannelsDialog *mcd = MAP_CHANNELS_DIALOG(user_data);
-     int i,j;
+     int i,j,val = gtk_spin_button_get_value(box);
 
      mcd->channels_out = val;
 
@@ -124,7 +124,7 @@ static void map_channels_setup(EffectDialog *ed)
     }
 
     mcd->channels_out = channels_in;
-    mcd->outchannels = INTBOX(intbox_new(8));
+    mcd->outchannels = GTK_SPIN_BUTTON(int_spin_new(8,1,8));
 
     z = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
     gtk_box_append(GTK_BOX(ed->input_area),z);
@@ -138,7 +138,7 @@ static void map_channels_setup(EffectDialog *ed)
 
     b = gtk_label_new(_("Output channels: "));
     gtk_box_append(GTK_BOX(a),b);
-    b = intbox_create_scale(mcd->outchannels,1,8);
+    b = spin_scale_new(mcd->outchannels);
     gtk_box_append(GTK_BOX(a),b);
     b = GTK_WIDGET(mcd->outchannels);
     gtk_box_append(GTK_BOX(a),b);
@@ -184,9 +184,9 @@ static void map_channels_setup(EffectDialog *ed)
     gtk_grid_set_column_spacing(GTK_GRID(c),4);
 
 
-    g_signal_connect(mcd->outchannels,"numchanged",
+    g_signal_connect(mcd->outchannels,"value-changed",
 		     G_CALLBACK(numchannels_changed),mcd);
-    intbox_set(mcd->outchannels,mcd->channels_out);
+    gtk_spin_button_set_value(mcd->outchannels,mcd->channels_out);
     
 }
 

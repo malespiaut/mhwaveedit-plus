@@ -25,7 +25,7 @@
 #include <gtk/gtk.h>
 #include "combo.h"
 #include "dataformat.h"
-#include "int_box.h"
+#include "spin.h"
 
 #define FORMAT_SELECTOR(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,format_selector_get_type(),FormatSelector)
 #define FORMAT_SELECTOR_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,format_selector_get_type(),FormatSelectorClass)
@@ -37,7 +37,7 @@ typedef struct {
 
      Combo *samplesize_combo,*sign_combo,*endian_combo,*packing_combo;
      Combo *channel_combo;
-     Intbox *rate_box;
+     GtkSpinButton *rate_box;
 
 } FormatSelector;
 

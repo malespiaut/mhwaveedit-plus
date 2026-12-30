@@ -22,7 +22,7 @@
 #define CONFIGDIALOG_H_INCLUDED
 
 #include <gtk/gtk.h>
-#include "int_box.h"
+#include "spin.h"
 #include "combo.h"
 #include "formatselector.h"
 #include "textlist.h"
@@ -33,7 +33,7 @@
 
 typedef struct {
      GtkWindow window;
-     Intbox *disk_threshold;
+     GtkSpinButton *disk_threshold;
      Combo *sound_driver;
      GtkButton *sound_driver_prefs;
      GtkEntry *mixer_utility;
@@ -44,9 +44,9 @@ typedef struct {
      GtkCheckButton *mainwin_front,*varispeed_enable,*varispeed_autoreset;
      GtkCheckButton *varispeed_fast,*dither_editing,*dither_playback;
      GtkCheckButton *driver_autodetect,*output_stereo;
-     Intbox *recent_files;
-     Intbox *vzoom_max;
-     Intbox *view_quality;
+     GtkSpinButton *recent_files;
+     GtkSpinButton *vzoom_max;
+     GtkSpinButton *view_quality;
      Combo *time_display,*time_display_timescale,*varispeed_method,
 	  *speed_method;
      GtkCheckButton *remember_geometry;

@@ -28,7 +28,6 @@
 #include "inifile.h"
 #include "sound.h"
 #include "um.h"
-#include "int_box.h"
 #include "formatselector.h"
 #include "textlist.h"
 #include "gettext.h"

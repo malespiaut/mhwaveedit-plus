@@ -119,10 +119,10 @@ static void format_selector_show_full(FormatSelector *fs)
      gtk_grid_attach(GTK_GRID(fs),b,1,0,1,1);
      fs->channel_combo = COMBO(b);
      attach_label(_("Sample rate: "),a,5,0);
-     b = intbox_new(DEFAULT_RATE);
+     b = int_spin_new(DEFAULT_RATE,1000,500000);
      gtk_widget_set_halign(b,GTK_ALIGN_START);
      gtk_grid_attach(GTK_GRID(fs),b,1,5,1,1);
-     fs->rate_box = INTBOX(b);
+     fs->rate_box = GTK_SPIN_BUTTON(b);
 }
 
 GtkWidget *format_selector_new(gboolean show_full)
@@ -153,7 +153,7 @@ void format_selector_set(FormatSelector *fs, Dataformat *fmt)
      if (fs->channel_combo != NULL)
 	  combo_set_selection(fs->channel_combo, fmt->channels-1);
      if (fs->rate_box != NULL)
-	  intbox_set(fs->rate_box, fmt->samplerate);
+	  gtk_spin_button_set_value(fs->rate_box, fmt->samplerate);
 }
 
 void format_selector_get(FormatSelector *fs, Dataformat *result)
@@ -180,8 +180,8 @@ void format_selector_get(FormatSelector *fs, Dataformat *result)
      else
 	  result->channels = DEFAULT_CHANS;
      if (fs->rate_box != NULL) {
-	  intbox_check(fs->rate_box);
-	  result->samplerate = fs->rate_box->val;
+	  spin_check(fs->rate_box,_("sample rate"));
+	  result->samplerate = gtk_spin_button_get_value(fs->rate_box);
      } else
 	  result->samplerate = DEFAULT_RATE;
      result->samplebytes = result->samplesize * result->channels;
@@ -204,7 +204,7 @@ void format_selector_save_to_inifile(FormatSelector *fs, gchar *ini_prefix)
 gboolean format_selector_check(FormatSelector *fs)
 {
      if (fs->rate_box != NULL)
-	  return intbox_check_limit(fs->rate_box,1000,500000,_("sample rate"));
+	  return spin_check(fs->rate_box,_("sample rate"));
      else
 	  return FALSE;
 }

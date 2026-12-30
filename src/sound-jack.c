@@ -25,7 +25,7 @@
 #include <jack/ringbuffer.h>
 
 #include <gtk/gtk.h>
-#include "int_box.h"
+#include "spin.h"
 #include "gettext.h"
 
 /* All variables/functions prefixed with mhjack_ since the jack library
@@ -61,7 +61,7 @@ struct mhjack_prefdlg {
      GtkWindow *wnd;
      GtkEntry *client_name;
      struct { 
-	  Intbox *maxports; 
+	  GtkSpinButton *maxports; 
 	  GtkEntry *portnames[8]; 
 	  GtkCheckButton *autoconnect;
      } ports[2];
@@ -113,16 +113,16 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
      guint i;
      gchar buf[32];
      /* Validate input */
-     if (intbox_check(dlg->ports[0].maxports) || 
-	 intbox_check(dlg->ports[1].maxports)) return;
-     if (dlg->ports[0].maxports->val > 8 || dlg->ports[0].maxports->val < 0) {
+     if (spin_is_invalid(dlg->ports[0].maxports)) {
 	  user_error(_("Invalid number of input ports."));
 	  return;
      }
-     if (dlg->ports[1].maxports->val > 8 || dlg->ports[1].maxports->val < 0) {
+     if (spin_is_invalid(dlg->ports[1].maxports)) {
 	  user_error(_("Invalid number of output ports."));
 	  return;
      }
+     gtk_spin_button_update(dlg->ports[0].maxports);
+     gtk_spin_button_update(dlg->ports[1].maxports);
      /* Apply settings */
      c = gtk_editable_get_text(GTK_EDITABLE(dlg->client_name));
      if (strcmp(c, mhjack.client_name)) {
@@ -133,9 +133,9 @@ static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
 	       user_info(_("The client name change won't take effect until "
 			   "you restart the program."));
      }
-     mhjack.maxinports = (guint)dlg->ports[0].maxports->val;
+     mhjack.maxinports = gtk_spin_button_get_value(dlg->ports[0].maxports);
      inifile_set_guint32("jackMaxportsIn",mhjack.maxinports);
-     mhjack.maxoutports = (guint)dlg->ports[1].maxports->val;
+     mhjack.maxoutports = gtk_spin_button_get_value(dlg->ports[1].maxports);
      inifile_set_guint32("jackMaxportsOut",mhjack.maxoutports);
      for (i=0; i<8; i++) {
 	  g_free(mhjack.inportnames[i]);
@@ -228,9 +228,10 @@ static void mhjack_preferences(void)
 	  gtk_box_append(GTK_BOX(e),f);
 	  g = gtk_label_new(_("Number of ports (0-8): "));
 	  gtk_box_append(GTK_BOX(f),g);
-	  g = intbox_new(i>0 ? mhjack.maxoutports : mhjack.maxinports);	  
+	  g = int_spin_new(i>0 ? mhjack.maxoutports : mhjack.maxinports,
+			   0,8);
 	  gtk_box_append(GTK_BOX(f),g);
-	  dlg->ports[i].maxports = INTBOX(g);
+	  dlg->ports[i].maxports = GTK_SPIN_BUTTON(g);
 	  f = gtk_grid_new();
 	  gtk_box_append(GTK_BOX(e),f);
 	  for (j=0; j<8; j++) {

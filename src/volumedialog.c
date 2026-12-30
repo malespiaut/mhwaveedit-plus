@@ -27,7 +27,6 @@
 #include "effectdialog.h"
 #include "effectbrowser.h"
 #include "volumedialog.h"
-#include "float_box.h"
 #include "gettext.h"
 
 G_DEFINE_TYPE(VolumeDialog,volume_dialog,effect_dialog_get_type())
@@ -37,18 +36,20 @@ static Chunk *volume_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 				       gpointer user_data)
 {
      VolumeDialog *v = VOLUME_DIALOG(user_data);
-     return chunk_volume_ramp(chunk,v->start_percent->val / 100.0,
-			      v->end_percent->val / 100.0,dither_editing,bar);
+     return chunk_volume_ramp
+	  (chunk,spin_get_float(v->start_percent) / 100.0,
+	   spin_get_float(v->end_percent) / 100.0,
+	   dither_editing,bar);
 }
 
 static gboolean volume_dialog_apply(EffectDialog *ed)
 {
      sample_t sv,ev;
      VolumeDialog *v = VOLUME_DIALOG(ed);
-     if (floatbox_check(v->start_percent) || floatbox_check(v->end_percent))
+     if (spin_check(v->start_percent,NULL) || spin_check(v->end_percent,NULL))
 	  return TRUE;
-     sv = v->start_percent->val / 100.0;
-     ev = v->end_percent->val / 100.0;
+     sv = spin_get_float(v->start_percent) / 100.0;
+     ev = spin_get_float(v->end_percent) / 100.0;
      if (sv == ev && sv == 1.0) return FALSE;
      return document_apply_cb(EFFECT_BROWSER(ed->eb)->dl->selected,
 			      volume_dialog_apply_proc,TRUE,v);
@@ -80,8 +81,8 @@ static void findtop(VolumeDialog *v)
      /* Silence, or so quiet floating point data that the value is infinite */
      if (f < 100.0 || peak <= silent_float_value(&(d->chunk->format)) ||
 	 isinf(f)) f = 100.0;
-     floatbox_set(v->start_percent,f);
-     floatbox_set(v->end_percent,f);
+     gtk_spin_button_set_value(v->start_percent,f);
+     gtk_spin_button_set_value(v->end_percent,f);
 }
 
 static void volume_dialog_init(VolumeDialog *v)
@@ -98,12 +99,12 @@ static void volume_dialog_init(VolumeDialog *v)
      c = gtk_label_new (_("End:"));
      gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_RIGHT);
      gtk_grid_attach(GTK_GRID(b),c,0,1,1,1);
-     c = floatbox_new(100.0);
-     v->start_percent = FLOATBOX(c);
+     c = float_spin_new(100.0,1.0);
+     v->start_percent = GTK_SPIN_BUTTON(c);
      set_margins(c,3,0);
      gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
-     c = floatbox_new(100.0);
-     v->end_percent = FLOATBOX(c);
+     c = float_spin_new(100.0,1.0);
+     v->end_percent = GTK_SPIN_BUTTON(c);
      set_margins(c,3,0);
      gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
      c = gtk_label_new("%");

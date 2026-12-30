@@ -24,7 +24,6 @@
 
 #include <gtk/gtk.h>
 #include "chunk.h"
-#include "int_box.h"
 #include "datasource.h"
 #include "vu_meter.h"
 #include "ringbuf.h"
