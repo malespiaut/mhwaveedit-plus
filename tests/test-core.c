@@ -2152,6 +2152,53 @@ static void test_efile_read_error(void)
      assert_clean();
 }
 
+#define assert_message(part) do { \
+     g_assert_cmpint(stub_message_count,==,1); \
+     g_assert_nonnull(strstr(stub_message,part)); \
+     stub_message_count = 0; } while (0)
+
+/* A file name can have any bytes, but the messages must be UTF-8. The stubs check
+ * that. */
+static void test_efile_other_charset(void)
+{
+     static const gchar *names[] = { "no\xe9.wav","no\xe9.raw","no\xe9.aiff" };
+     gchar *filename,*dirname;
+     Chunk *c;
+     Document *d;
+     guint i;
+     for (i=0; i<G_N_ELEMENTS(names); i++) {
+	  filename = g_build_filename(g_getenv("HOME"),names[i],NULL);
+	  g_assert_null(chunk_load(filename,DITHER_NONE,NULL));
+	  assert_message("does not exist");
+	  g_assert_no_errno(g_mkdir(filename,0700));
+	  g_assert_null(chunk_load(filename,DITHER_NONE,NULL));
+	  assert_message("not a regular file");
+	  dirname = filename;
+	  filename = g_build_filename(dirname,"missing",names[i],NULL);
+	  c = split_chunk();
+	  g_assert_true(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  assert_message("no");
+	  g_free(filename);
+
+	  /* The file itself keeps its name */
+	  filename = g_build_filename(dirname,names[i],NULL);
+	  g_assert_false(chunk_save(c,filename,-1,TRUE,DITHER_NONE,NULL));
+	  g_assert_true(g_file_test(filename,G_FILE_TEST_EXISTS));
+	  g_object_unref(c);
+	  if (!g_str_has_suffix(filename,".raw")) {
+	       d = g_object_ref_sink(document_new_with_file(filename,NULL));
+	       g_assert_cmpstr(d->filename,==,filename);
+	       g_assert_true(g_utf8_validate(d->titlename,-1,NULL));
+	       g_object_unref(d);
+	  }
+	  g_assert_no_errno(g_unlink(filename));
+	  g_assert_no_errno(g_rmdir(dirname));
+	  g_free(filename);
+	  g_free(dirname);
+     }
+     assert_clean();
+}
+
 static void test_efile_write_error(void)
 {
      EFILE *f = e_fopen("/dev/null",EFILE_READ);
@@ -5791,6 +5838,7 @@ int main(int argc, char **argv)
      g_test_add_func("/chunk/read-error",test_read_error);
      g_test_add_func("/chunk/read-again",test_read_again);
      g_test_add_func("/efile/read-error",test_efile_read_error);
+     g_test_add_func("/efile/other-charset",test_efile_other_charset);
      g_test_add_func("/efile/write-error",test_efile_write_error);
      g_test_add_func("/pipe/read-error",test_pipe_read_error);
      g_test_add_func("/convert/empty",test_convert_empty);

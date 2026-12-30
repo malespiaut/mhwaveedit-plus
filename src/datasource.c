@@ -390,8 +390,8 @@ static gboolean datasource_open_sndfile(Datasource *ds)
      i.format = 0;
      s = sf_open_fd(fd,SFM_READ,&i,TRUE);
      if (s == NULL) {	  
-	  d = g_strdup_printf(_("Couldn't open %s"),
-			      ds->data.sndfile.filename);
+	  g_autofree gchar *name = display_filename(ds->data.sndfile.filename);
+	  d = g_strdup_printf(_("Couldn't open %s"),name);
 	  efile_error(d);
 	  g_free(d);
 	  close(fd);
@@ -539,8 +539,8 @@ static void sndfile_read_error(Datasource *source)
      if (sf_error(source->data.sndfile.handle))
 	  sf_error_str(source->data.sndfile.handle,c,sizeof(c));
      else strcpy(c,_("Unexpected end of file"));
-     d = g_strdup_printf(_("Error reading %s: %s"),
-			 source->data.sndfile.filename, c);
+     g_autofree gchar *name = display_filename(source->data.sndfile.filename);
+     d = g_strdup_printf(_("Error reading %s: %s"),name,c);
      efile_error(d);
      g_free(d);
 }
@@ -557,8 +557,9 @@ static guint datasource_sndfile_read_array(Datasource *source,
      if (source->data.sndfile.pos != sampleno) {
 	  if (sf_seek(source->data.sndfile.handle,sampleno,SEEK_SET) == -1) {
 	       sf_error_str(source->data.sndfile.handle,c,sizeof(c));
-	       d = g_strdup_printf(_("Error seeking in %s: %s"),
-				   source->data.sndfile.filename, c);
+	       g_autofree gchar *name = 
+		    display_filename(source->data.sndfile.filename);
+	       d = g_strdup_printf(_("Error seeking in %s: %s"),name,c);
 	       efile_error(d);
 	       g_free(d);
 	       return 0;

@@ -101,7 +101,8 @@ void inifile_init(void)
 	  nameend = d;
 	  d = skipspace(d);
 	  if (nameend == namestart || *d != '=') {
-	       g_printerr(_("%s: Expected '=': %s\n"),ininame,c);
+	       g_autofree gchar *name = display_filename(ininame);
+	       g_printerr(_("%s: Expected '=': %s\n"),name,c);
 	       continue;
 	  }
 	  *nameend = 0;
@@ -289,10 +290,11 @@ static gboolean save_file(gchar *filename, GString *s)
      GError *err = NULL;
      EFILE *f;
      gchar *c;
+     g_autofree gchar *name = display_filename(filename);
 
      /* The file gets replaced, which would work for a read-only file too */
      if (access(filename,W_OK) != 0 && errno != ENOENT) {
-	  c = g_strdup_printf(_("Could not open %s: %s"),filename,
+	  c = g_strdup_printf(_("Could not open %s: %s"),name,
 			      strerror(errno));
 	  user_error(c);
 	  g_free(c);
@@ -314,8 +316,8 @@ static gboolean save_file(gchar *filename, GString *s)
      as_owner = (exists && geteuid() == 0 && st.st_uid != 0);
      if (as_owner &&
 	 (setegid(st.st_gid) != 0 || seteuid(st.st_uid) != 0)) {
-	  user_perror(filename);
-	  if (setegid(gid) != 0) console_perror(filename);
+	  user_perror(name);
+	  if (setegid(gid) != 0) console_perror(name);
 	  return TRUE;
      }
 
@@ -326,7 +328,7 @@ static gboolean save_file(gchar *filename, GString *s)
      b = !g_file_set_contents_full(filename,s->str,s->len,
 				   G_FILE_SET_CONTENTS_CONSISTENT,0600,&err);
      if (as_owner && (seteuid(0) != 0 || setegid(gid) != 0))
-	  console_perror(filename);
+	  console_perror(name);
      if (b) {
 	  user_error(err->message);
 	  g_error_free(err);
@@ -341,9 +343,10 @@ void inifile_save(void)
      gboolean changed;
 
      if (read_failed) {
+	  g_autofree gchar *name = display_filename(ininame);
 	  c = g_strdup_printf(_("The settings were not saved, because "
 				"%s could not be read when the program "
-				"started."),ininame);
+				"started."),name);
 	  user_error(c);
 	  g_free(c);
 	  return;

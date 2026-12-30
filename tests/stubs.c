@@ -142,6 +142,8 @@ gboolean um_use_gtk = FALSE;
 
 static void message(const char *msg)
 {
+     /* GTK shows nothing else */
+     g_assert_true(g_utf8_validate(msg,-1,NULL));
      g_test_message("%s",msg);
      g_strlcpy(stub_message,msg,sizeof(stub_message));
      stub_message_count++;

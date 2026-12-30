@@ -76,11 +76,13 @@ void session_init(void)
 
 	  i = stat(p,&st);
 	  if (i < 0) {
-	       console_perror(p);
+	       g_autofree gchar *name = display_filename(p);
+	       console_perror(name);
 	       g_free(p);
 	       continue;
 	  } else if (!S_ISREG(st.st_mode)) {
-	       q = g_strdup_printf(_("%s: Wrong file type"),p);
+	       g_autofree gchar *name = display_filename(p);
+	       q = g_strdup_printf(_("%s: Wrong file type"),name);
 	       console_message(q);
 	       g_free(q);
 	       g_free(p);
@@ -126,7 +128,8 @@ void session_init(void)
 	  c = (gchar *)list2->data;
 	  d = opendir(c);
 	  if (d == NULL) {
-	       console_perror(c);
+	       g_autofree gchar *name = display_filename(c);
+	       console_perror(name);
 	       continue;
 	  }
 	  while (1) {
@@ -150,11 +153,13 @@ void session_init(void)
 	       p = g_strdup_printf("%s/%s",c,de->d_name);
 	       n = stat(p,&st);
 	       if (n < 0) {
-		    console_perror(p);
+		    g_autofree gchar *name = display_filename(p);
+		    console_perror(name);
 		    g_free(p);
 		    continue;
 	       } else if (!S_ISREG(st.st_mode)) {
-		    q = g_strdup_printf(_("%s: Wrong file type"),p);
+		    g_autofree gchar *name = display_filename(p);
+		    q = g_strdup_printf(_("%s: Wrong file type"),name);
 		    console_message(q);
 		    g_free(p);
 		    g_free(q);

@@ -261,14 +261,16 @@ Chunk *chunk_load_x(gchar *filename, int dither_mode, StatusBar *bar,
 
      /* First, see if the file exists */
      if (!file_exists(filename)) {
-	  c = g_strdup_printf(_("The file %s does not exist!"),filename);
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf(_("The file %s does not exist!"),name);
 	  user_error(c);
 	  g_free(c);
 	  return NULL;
      }
 
      if (!file_is_normal(filename)) {
-	  c = g_strdup_printf(_("The file %s is not a regular file!"),filename);
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf(_("The file %s is not a regular file!"),name);
 	  user_error(c);
 	  g_free(c);
 	  return NULL;	  
@@ -321,9 +323,10 @@ static struct file_type *choose_format(gchar *filename)
 	  *z2 = ft->name;
      }
      *z2 = NULL;
+     g_autofree gchar *name = display_filename(filename);
      c = g_strdup_printf(_("The file name '%s' has an extension unknown to the "
 			 "program. Please specify in which format this file "
-			 "should be saved."),filename);
+			 "should be saved."),name);
      i = (guint)inifile_get_guint32("lastSaveFileType",0);
      if (i>=g_list_length(file_types)) i=0;
      x = user_choice(z, (guint)i, _("Unknown file type"), c);
@@ -352,7 +355,7 @@ static gboolean copy_permissions(gchar *from, gchar *to)
      struct stat old,new;
      mode_t mode;
      gboolean group_kept;
-     gchar *c;
+     gchar *c,*name;
      gint i;
 #ifdef __linux__
      static const gchar acl_name[] = "system.posix_acl_access";
@@ -388,10 +391,12 @@ static gboolean copy_permissions(gchar *from, gchar *to)
      errno = i;
 
 fail:
-     c = g_strdup_printf(_("Could not set the permissions of %s: %s"),to,
+     name = display_filename(to);
+     c = g_strdup_printf(_("Could not set the permissions of %s: %s"),name,
 			 strerror(errno));
      user_error(c);
      g_free(c);
+     g_free(name);
      return TRUE;
 }
 
@@ -423,9 +428,10 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
      
      if (!file_exists(filename) && 
 	 g_file_test(filename,G_FILE_TEST_IS_SYMLINK)) {
+	  g_autofree gchar *name = display_filename(filename);
 	  d = g_strdup_printf(_("The file was not saved, because %s is a "
 				"symbolic link to a file that does not "
-				"exist."),filename);
+				"exist."),name);
 	  user_error(d);
 	  g_free(d);
 	  return TRUE;
@@ -463,7 +469,8 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
            * to. */
           target = realpath(filename,NULL);
           if (target == NULL) {
-	       d = g_strdup_printf(_("Could not open %s: %s"),filename,
+	       g_autofree gchar *name = display_filename(filename);
+	       d = g_strdup_printf(_("Could not open %s: %s"),name,
 				   strerror(errno));
 	       user_error(d);
 	       g_free(d);
@@ -478,7 +485,8 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
 	  savedir = g_strdup_printf("%s/mhwaveedit-save-XXXXXX",d);
 	  g_free(d);
 	  if (g_mkdtemp(savedir) == NULL) {
-	       d = g_strdup_printf(_("Could not create %s: %s"),savedir,
+	       g_autofree gchar *name = display_filename(savedir);
+	       d = g_strdup_printf(_("Could not create %s: %s"),name,
 				   strerror(errno));
 	       user_error(d);
 	       g_free(d);
@@ -497,11 +505,12 @@ gboolean chunk_save(Chunk *chunk, gchar *filename, int filetype,
      res = ft->save(chunk,savename,settings,ft,dither_mode,bar,&b);
 
      if (res && b && !status_bar_progress(bar,0)) {
+	  g_autofree gchar *name = display_filename(filename);
 	  d = g_strdup_printf(_("The file %s was not saved since the saving "
 				"failed. If the file existed before, it has not "
 				"been changed. If the disk is full, free up "
 				"some space and save again. Otherwise, try "
-				"another file format."),filename);
+				"another file format."),name);
 	  user_warning(d);
 	  g_free(d);
      }
@@ -590,9 +599,10 @@ static off_t find_wav_chunk(EFILE *f, char *chunkname, gboolean be,
 
 static void warn_framebytes(char *filename)
 {
+     g_autofree gchar *name = display_filename(filename);
      char *c = g_strdup_printf(_("The header of the file %s is damaged (0 "
 				 "bytes per frame). The file is opened "
-				 "anyway."),filename);
+				 "anyway."),name);
      user_warning(c);
      g_free(c);
 }
@@ -616,7 +626,8 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
      if (!f) return NULL;
      if (e_fread(buf,12,f)) { e_fclose(f); return NULL; }
      if ((memcmp(buf,"RIFF",4) && memcmp(buf,"RIFX",4)) || memcmp(buf+8,"WAVE",4)) {
-	  c = g_strdup_printf (_("%s is not a valid wav file"),filename);
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf (_("%s is not a valid wav file"),name);
 	  user_error(c);
 	  g_free(c);
 	  e_fclose(f);
@@ -642,9 +653,10 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	       warn_framebytes(filename);
 	  return chunk;
 #else
+	  g_autofree gchar *name = display_filename(filename);
 	  c = g_strdup_printf (_("The file %s is a compressed wav file. This "
 			       "program can only work with uncompressed wav "
-			       "files."),filename);
+			       "files."),name);
 	  user_error(c);
 	  free(c);
 	  return NULL;
@@ -689,10 +701,11 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 	 (fmt.type == DATAFORMAT_PCM ? fmt.samplesize > 4 :
 	  (fmt.samplesize != sizeof(float) && 
 	   fmt.samplesize != sizeof(double)))) {
+	  g_autofree gchar *name = display_filename(filename);
 	  c = g_strdup_printf(_("The file %s can't be opened, because its "
 				"header is damaged or the format is not "
 				"supported (%u channels, %u Hz, %u bits per "
-				"sample)."),filename,channels,samplerate,bits);
+				"sample)."),name,channels,samplerate,bits);
 	  user_error(c);
 	  g_free(c);
 	  return NULL;
@@ -976,10 +989,11 @@ static void mpeg_check_rest(gchar *filename, off_t pos, off_t max)
      }
      fclose(f);
      if (max >= 0) return;
+     g_autofree gchar *name = display_filename(filename);
      c = g_strdup_printf(_("The file %s can't be read completely. It contains "
 			   "more audio after the part that was opened. If you "
 			   "save over the file, the rest will be lost."),
-			 filename);
+			 name);
      user_warning(c);
      g_free(c);
 }
@@ -1057,7 +1071,8 @@ static gboolean mpeg_feed_end(struct mpeg_feed *feed, gchar *filename)
      close(feed->file);
      feed->thread = NULL;
      if (err == 0) return FALSE;
-     c = g_strdup_printf(_("Could not read from %s: %s"),filename,
+     g_autofree gchar *name = display_filename(filename);
+     c = g_strdup_printf(_("Could not read from %s: %s"),name,
 			 strerror(err));
      user_error(c);
      g_free(c);
@@ -1155,7 +1170,8 @@ static Chunk *sndfile_load(gchar *filename, int dither_mode, StatusBar *bar)
      TempFile tmp;
      s = sf_open(filename, SFM_READ, &info);
      if (!s) {
-          ch = g_strdup_printf(_("Failed to open '%s'!"),filename);
+          g_autofree gchar *name = display_filename(filename);
+          ch = g_strdup_printf(_("Failed to open '%s'!"),name);
           user_error(ch);
           g_free(ch);
           return NULL;
@@ -1439,7 +1455,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
      
      s = sf_open(filename, SFM_WRITE, &info);
      if (!s) {
-          c = g_strdup_printf(_("Failed to open '%s'!"),filename);
+          g_autofree gchar *name = display_filename(filename);
+          c = g_strdup_printf(_("Failed to open '%s'!"),name);
           user_error(c);
           g_free(c);
           return -1;
@@ -1515,7 +1532,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 
 	  /* A full disk is only seen in sf_error() for SDS files */
 	  if (wc != n || sf_error(s)) {
-	       c = g_strdup_printf(_("Failed to write to '%s'!"),filename);
+	       g_autofree gchar *name = display_filename(filename);
+	       c = g_strdup_printf(_("Failed to write to '%s'!"),name);
 	       user_error(c);
 	       g_free(c);
 	       chunk_close(ch);
@@ -1576,7 +1594,8 @@ static gboolean sndfile_save_main(Chunk *chunk, gchar *filename,
 			    "samples."));
 	       return -1;
 	  }
-	  c = g_strdup_printf(_("Failed to write to '%s'!"),filename);
+	  g_autofree gchar *name = display_filename(filename);
+	  c = g_strdup_printf(_("Failed to write to '%s'!"),name);
 	  user_error(c);
 	  g_free(c);
 	  *fatal = TRUE;

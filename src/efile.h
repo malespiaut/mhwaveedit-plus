@@ -102,6 +102,10 @@ gchar *make_filename_rooted(gchar *name);
 /* Removes double slashes */
 void cleanup_filename(gchar *fn);
 
+/* Returns the name in a form that can be shown (UTF-8), and keeps errno. Free it
+ * with g_free. */
+gchar *display_filename(gchar *filename);
+
 gboolean fd_canread(int fd);
 gboolean fd_canwrite(int fd);
 
