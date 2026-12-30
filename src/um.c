@@ -32,7 +32,7 @@
 #include "mainloop.h"
 #include "gettext.h"
 
-gboolean um_use_gtk = FALSE;
+_Thread_local gboolean um_use_gtk = FALSE;
 
 /* Output each line of msg with "mhWaveEdit: " in front of it. */
 void console_message(const char *msg)

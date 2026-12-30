@@ -138,7 +138,7 @@ void g_rec_mutex_clear(GRecMutex *mutex)
 
 /* ---- coreui.h ---- */
 
-gboolean um_use_gtk = FALSE;
+_Thread_local gboolean um_use_gtk = FALSE;
 
 static void message(const char *msg)
 {

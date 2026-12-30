@@ -46,10 +46,18 @@ can load, save and filter audio, with these rules:
   needed, take them in this order: a Datasource, the one it refers to, the lock 
   in tempfile.c, and then one of those for a list or for the settings.
 - Never call user_error(), the status bar or a callback with a lock held. Code
-  that holds the lock of a Datasource uses efile_error() instead.
+  that holds the lock of a Datasource uses efile_error() instead. The exception 
+  is chunk_foreach(), so its callback must not create or release chunks.
 - Variables for the callbacks of chunk_filter() and chunk_parse() are 
   _Thread_local.
 - Don't use fork() or putenv(). GLib has g_spawn_*, which take the environment.
+These parts still work only on the main thread:
+- Opening files with lame, oggdec or mplayer, because run_decoder() in 
+  filetypes.c calls mainloop().
+- LADSPA effects. They use global variables, and call setlocale(), which changes 
+  the locale of all threads.
+- The functions in coreui.h that use GTK: progress display, questions and 
+  windows. Messages from other threads go to standard error (see um_use_gtk).
 
 The timers, sound driver events and background work in mainloop.h are GSources 
 in the default GLib main context, next to the events of GTK. Their priorities 

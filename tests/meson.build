@@ -5,7 +5,8 @@ test_core = executable('test-core',
   dependencies: core_deps,
   link_with: mhwcore)
 
-test('core', test_core, args: '--tap', protocol: 'tap')
+# ThreadSanitizer makes it much slower
+test('core', test_core, args: '--tap', protocol: 'tap', timeout: 300)
 
 test_mainloop = executable('test-mainloop',
   'test-mainloop.c',
