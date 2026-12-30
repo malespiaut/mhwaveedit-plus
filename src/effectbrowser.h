@@ -51,7 +51,6 @@ typedef struct {
      EffectDialog *dialogs[EFFECT_BROWSER_CACHE_SIZE];
      gpointer dialog_effects[EFFECT_BROWSER_CACHE_SIZE];
 
-     GtkContainer *effect_list_container;
      GtkBox *dialog_container;
 } EffectBrowser;
 

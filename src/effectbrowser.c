@@ -20,7 +20,6 @@
 
 
 #include <config.h>
-#include <gdk/gdkkeysyms.h>
 
 #include <string.h>
 #include "effectbrowser.h"
@@ -215,18 +214,16 @@ static void effect_browser_dispose(GObject *obj)
 {
      EffectBrowser *eb = EFFECT_BROWSER(obj);
      effect_browser_clear_cache(eb);
+     if (eb->popup != NULL) gtk_widget_unparent(GTK_WIDGET(eb->popup));
+     eb->popup = NULL;
      G_OBJECT_CLASS(effect_browser_parent_class)->dispose(obj);
 }
 
 static void geom_push(EffectBrowser *eb)
 {
      gchar *c;
-     guint pos;
-     GtkAllocation al;
-     /* This seems to be the only way to find out handle position */
-     gtk_widget_get_allocation(GTK_WIDGET(eb->effect_list_container),&al);
-     pos = al.width;
-     c = g_strdup_printf("%d",pos);
+     GtkWidget *paned = gtk_window_get_child(GTK_WINDOW(eb));
+     c = g_strdup_printf("%d",gtk_paned_get_position(GTK_PANED(paned)));
      geometry_stack_push(GTK_WINDOW(eb),c,&geometry_stack);
      g_free(c);
 }
@@ -584,13 +581,13 @@ static void create_popup(EffectBrowser *eb)
      gtk_widget_insert_action_group(GTK_WIDGET(eb),"win",
 				    G_ACTION_GROUP(actions));
      g_object_unref(actions);
-     eb->popup = GTK_POPOVER(
-	  gtk_popover_new_from_model(GTK_WIDGET(eb->list_widget),
-				     G_MENU_MODEL(menu)));
+     eb->popup = GTK_POPOVER(gtk_popover_menu_new_from_model
+			     (G_MENU_MODEL(menu)));
+     gtk_widget_set_parent(GTK_WIDGET(eb->popup),GTK_WIDGET(eb->list_widget));
      g_object_unref(menu);
 }
 
-static void list_right_click(GtkGestureMultiPress *gesture, gint n_press, 
+static void list_right_click(GtkGestureClick *gesture, gint n_press, 
 			     gdouble x, gdouble y, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
@@ -606,16 +603,22 @@ static gboolean list_keypress(GtkEventControllerKey *controller, guint keyval,
 			      gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     GtkAllocation al;
+     GdkRectangle r = { 0 };
+     graphene_rect_t b;
      if (keyval != GDK_KEY_Menu && 
 	 (keyval != GDK_KEY_F10 || (state & GDK_SHIFT_MASK) == 0))
 	  return FALSE;
      eb->clicked_index = text_list_selected_index(eb->list_widget);
      if (eb->clicked_index < 0) return FALSE;
-     gtk_widget_get_allocation
-	  (GTK_WIDGET(gtk_list_box_get_selected_row
-		      (GTK_LIST_BOX(eb->list_widget))),&al);
-     gtk_popover_set_pointing_to(eb->popup,&al);
+     if (gtk_widget_compute_bounds
+	 (GTK_WIDGET(gtk_list_box_get_selected_row(eb->list_widget->box)),
+	  GTK_WIDGET(eb->list_widget),&b)) {
+	  r.x = b.origin.x;
+	  r.y = b.origin.y;
+	  r.width = b.size.width;
+	  r.height = b.size.height;
+     }
+     gtk_popover_set_pointing_to(eb->popup,&r);
      gtk_popover_popup(eb->popup);
      return TRUE;
 }
@@ -723,7 +726,7 @@ static void effect_browser_init(EffectBrowser *eb)
      GtkGesture *gesture;
      GtkEventController *keys;
      gchar *c,*d;
-     gint x,h;
+     gint x;
 
      memset(eb->dialogs,0,sizeof(eb->dialogs));
      memset(eb->dialog_effects,0,sizeof(eb->dialog_effects));
@@ -732,13 +735,13 @@ static void effect_browser_init(EffectBrowser *eb)
      b11w = text_list_new();
      eb->list_widget = TEXT_LIST(b11w);
      create_popup(eb);
-     gesture = gtk_gesture_multi_press_new(b11w);
+     gesture = gtk_gesture_click_new();
      gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),3);
      g_signal_connect(gesture,"pressed",G_CALLBACK(list_right_click),eb);
-     give_controller(b11w,gesture);
-     keys = gtk_event_controller_key_new(b11w);
+     gtk_widget_add_controller(b11w,GTK_EVENT_CONTROLLER(gesture));
+     keys = gtk_event_controller_key_new();
      g_signal_connect(keys,"key-pressed",G_CALLBACK(list_keypress),eb);
-     give_controller(b11w,keys);
+     gtk_widget_add_controller(b11w,keys);
 
      effect_register_update_list();
      add_list_widget_items(eb);
@@ -751,11 +754,7 @@ static void effect_browser_init(EffectBrowser *eb)
 				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
      gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(b11),TRUE);
      gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(b11),b11w);
-     /* Under X11, GTK 3 cuts off a popover at the edge of the window */
-     gtk_widget_get_preferred_height(gtk_bin_get_child(GTK_BIN(eb->popup)),NULL,
-				     &h);
-     gtk_widget_set_size_request(GTK_WIDGET(b11),150,MAX(h,150));
-     eb->effect_list_container = GTK_CONTAINER(b11);
+     gtk_widget_set_size_request(b11,150,150);
 
      b121 = gtk_button_new_with_mnemonic(C_("Stock label","_Top"));
      g_signal_connect(b121,"clicked",G_CALLBACK(top_click),eb);
@@ -815,10 +814,12 @@ static void effect_browser_init(EffectBrowser *eb)
      gtk_box_append(GTK_BOX(b2),b25);
 
      b = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
-     /* A pane that is smaller than its contents is cut off, and geom_push would
-      * save the size of the contents */
-     gtk_paned_pack1(GTK_PANED(b),b1,FALSE,FALSE);
-     gtk_paned_pack2(GTK_PANED(b),b2,TRUE,FALSE);
+     /* A pane that is smaller than its contents is cut off */
+     gtk_paned_set_start_child(GTK_PANED(b),b1);
+     gtk_paned_set_resize_start_child(GTK_PANED(b),FALSE);
+     gtk_paned_set_shrink_start_child(GTK_PANED(b),FALSE);
+     gtk_paned_set_end_child(GTK_PANED(b),b2);
+     gtk_paned_set_shrink_end_child(GTK_PANED(b),FALSE);
 
      gtk_window_set_title(GTK_WINDOW(eb),_("Effects"));
 
@@ -828,7 +829,6 @@ static void effect_browser_init(EffectBrowser *eb)
 	  geometry_stack_inited = TRUE;
      }
      if (!geometry_stack_pop(&geometry_stack,&c,GTK_WINDOW(eb))) {
-	 gtk_window_set_position (GTK_WINDOW (eb), GTK_WIN_POS_CENTER);
 	 gtk_window_set_default_size(GTK_WINDOW(eb),760,350);	 
      } else {
 	  if (c != NULL) {
