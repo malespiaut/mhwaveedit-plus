@@ -834,6 +834,23 @@ static void test_view_cache_empty(void)
      assert_clean();
 }
 
+/* There is nothing to do before the view has a width */
+static void test_view_cache_no_width(void)
+{
+     Chunk *c = split_chunk();
+     ViewCache *vc = view_cache_new();
+     gint lo = -1,hi = -1;
+
+     g_assert_false(view_cache_update(vc,c,0,10,0,&lo,&hi));
+     g_assert_cmpint(lo,==,-1);
+     g_assert_cmpint(hi,==,-1);
+     assert_view(vc,c,5);
+
+     view_cache_free(vc);
+     g_object_unref(c);
+     assert_clean();
+}
+
 /* Audio that can't be read must not be drawn as the audio before it */
 static void test_view_cache_read_error(void)
 {
@@ -5422,6 +5439,7 @@ int main(int argc, char **argv)
      g_test_add_func("/document/marks",test_document_marks);
      g_test_add_func("/document/selection",test_document_selection);
      g_test_add_func("/view-cache/empty",test_view_cache_empty);
+     g_test_add_func("/view-cache/no-width",test_view_cache_no_width);
      g_test_add_func("/view-cache/quality",test_view_cache_quality);
      g_test_add_func("/view-cache/read-error",test_view_cache_read_error);
      g_test_add_func("/wav/formats",test_wav);

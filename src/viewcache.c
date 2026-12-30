@@ -109,6 +109,9 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	  return FALSE;
      }
 
+     /* The view hasn't been given a size yet */
+     if (xres == 0) return FALSE;
+
      chunk_change = (cache->chunk != chunk);
      range_change = (chunk != NULL) && (chunk_change ||
 					cache->start != start_samp || 
