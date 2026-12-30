@@ -3039,7 +3039,7 @@ static void test_tempfile_recover(void)
      g_assert_true(g_file_set_contents(files[0],"x",1,NULL));
      g_assert_true(g_file_set_contents(files[1],"xy",2,NULL));
 
-     session_init(NULL,NULL);
+     session_init();
      g_assert_false(g_file_test(empty,G_FILE_TEST_EXISTS));
      g_assert_cmpint(g_list_length(session_list),==,1);
      s = session_list->data;
@@ -3051,7 +3051,7 @@ static void test_tempfile_recover(void)
      g_assert_false(session_delete(s));
      session_quit();
 
-     session_init(NULL,NULL);
+     session_init();
      g_assert_null(session_list);
      g_assert_false(g_file_test(priv,G_FILE_TEST_EXISTS));
      session_quit();

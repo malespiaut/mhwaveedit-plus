@@ -101,7 +101,7 @@ static void session_dialog_select(TextList *list, gpointer user_data)
 
 static void session_dialog_exit(GtkWidget *widget, gpointer user_data)
 {
-     quitflag = TRUE;
+     g_application_quit(g_application_get_default());
 }
 
 static void session_dialog_resume_click(GtkWidget *widget, gpointer user_data)

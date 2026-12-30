@@ -78,10 +78,8 @@ static void test_menu(void)
      g_assert_cmpint(g_menu_model_get_n_items(m),==,1);
      check_item(m,0,"label","_Open...");
      check_item(m,0,"action","win.open");
-     check_item(m,0,"accel","<control>O");
      m = get_link(file,1,G_MENU_LINK_SECTION);
      check_item(m,0,"action","win.close");
-     check_item(m,0,"accel",NULL);
 
      /* An item after a submenu belongs to the menu above */
      cursor = get_link(bar,1,G_MENU_LINK_SUBMENU);

@@ -46,7 +46,7 @@ static gint session_compare_func(gconstpointer a, gconstpointer b)
      return (as->date > bs->date)?1:0;
 }
 
-void session_init(int *argc, char **argv)
+void session_init(void)
 {
      int highest_id = 0;
      gchar *c,*p,*q;

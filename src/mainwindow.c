@@ -92,7 +92,7 @@ static gboolean window_geometry_stack_inited = FALSE;
 static GSList *window_geometry_stack = NULL;
 static GList *recent_filenames = NULL;
 static GMenu *recent_menu = NULL; /* Shared by all windows */
-G_DEFINE_TYPE(Mainwindow,mainwindow,GTK_TYPE_WINDOW)
+G_DEFINE_TYPE(Mainwindow,mainwindow,GTK_TYPE_APPLICATION_WINDOW)
 
 static Chunk *clipboard = NULL;
 gboolean autoplay_mark_flag = FALSE;
@@ -424,7 +424,7 @@ static void mainwindow_destroy(GtkWidget *obj)
      if (list_object_get_size(mainwindow_objects) == 0) {
 	  if (clipboard) g_object_unref(clipboard);
 	  clipboard = NULL;
-	  quitflag = TRUE;
+	  g_application_quit(g_application_get_default());
 	  geometry_stack_save_to_inifile("windowGeometry",
 					 window_geometry_stack);
      }
@@ -2186,8 +2186,8 @@ static void update_actions(Mainwindow *w)
 	      d->chunk->length > al.width)
 	       available |= NEED_ZOOM;
      }
-     commands_set_enabled(G_ACTION_MAP(w->actions),commands,
-			  ARRAY_LENGTH(commands),available);
+     commands_set_enabled(G_ACTION_MAP(w),commands,ARRAY_LENGTH(commands),
+			  available);
 
      gtk_widget_set_sensitive(w->hzoom_slider,d != NULL);
      gtk_widget_set_sensitive(w->vzoom_slider,d != NULL);
@@ -2197,7 +2197,7 @@ static void update_actions(Mainwindow *w)
 
 static void set_action_state(Mainwindow *w, const gchar *name, gboolean state)
 {
-     GAction *a = g_action_map_lookup_action(G_ACTION_MAP(w->actions),name);
+     GAction *a = g_action_map_lookup_action(G_ACTION_MAP(w),name);
      g_simple_action_set_state(G_SIMPLE_ACTION(a),
 			       g_variant_new_boolean(state));
 }
@@ -2206,12 +2206,7 @@ static void create_actions(Mainwindow *w)
 {
      GAction *a;
 
-     w->actions = g_simple_action_group_new();
-     gtk_widget_insert_action_group(GTK_WIDGET(w),"win",
-				    G_ACTION_GROUP(w->actions));
-     g_object_unref(w->actions); /* Still in the window */
-     commands_add_actions(G_ACTION_MAP(w->actions),commands,
-			  ARRAY_LENGTH(commands),w);
+     commands_add_actions(G_ACTION_MAP(w),commands,ARRAY_LENGTH(commands),w);
 
      set_action_state(w,"time-scale",
 		      inifile_get_gboolean(INI_SETTING_TIMESCALE,
@@ -2238,42 +2233,23 @@ static void create_actions(Mainwindow *w)
      w->bouncemode = inifile_get_gboolean("bounceMode",FALSE);
      set_action_state(w,"auto-return",w->bouncemode);
 
-     a = g_action_map_lookup_action(G_ACTION_MAP(w->actions),"record");
+     a = g_action_map_lookup_action(G_ACTION_MAP(w),"record");
      g_simple_action_set_enabled(G_SIMPLE_ACTION(a),input_supported());
 }
 
-static gboolean shortcut_pressed(GtkAccelGroup *ag, GObject *window,
-				 guint key, GdkModifierType mods,
-				 const Command *command)
+void mainwindow_register_shortcuts(GtkApplication *app)
 {
-     GActionGroup *actions = G_ACTION_GROUP(MAINWINDOW(window)->actions);
-     /* Other widgets can use the key if the command is disabled */
-     if (!g_action_group_get_action_enabled(actions,command->entry.name))
-	  return FALSE;
-     g_action_group_activate_action(actions,command->entry.name,NULL);
-     return TRUE;
-}
-
-static void create_shortcuts(Mainwindow *w)
-{
-     GtkAccelGroup *ag = gtk_accel_group_new();
-     GdkModifierType mods;
-     gchar **v;
-     guint i,j,key;
+     gchar *c,**v;
+     guint i;
 
      for (i=0; i<ARRAY_LENGTH(commands); i++) {
 	  if (commands[i].accels == NULL) continue;
+	  c = g_strconcat("win.",commands[i].entry.name,NULL);
 	  v = g_strsplit(commands[i].accels," ",0);
-	  for (j=0; v[j]!=NULL; j++) {
-	       gtk_accelerator_parse(v[j],&key,&mods);
-	       gtk_accel_group_connect(
-		    ag,key,mods,0,g_cclosure_new(G_CALLBACK(shortcut_pressed),
-						 (gpointer)&commands[i],NULL));
-	  }
+	  gtk_application_set_accels_for_action(app,c,(const gchar **)v);
 	  g_strfreev(v);
+	  g_free(c);
      }
-     gtk_window_add_accel_group(GTK_WINDOW(w),ag);
-     g_object_unref(ag);
 }
 
 static GtkWidget *create_menu(Mainwindow *w)
@@ -2646,7 +2622,6 @@ static void mainwindow_init(Mainwindow *obj)
      a = gtk_vbox_new( FALSE, 0 );
      gtk_container_add(GTK_CONTAINER(obj),a);
      create_actions( obj );
-     create_shortcuts( obj );
      b = create_menu( obj );
      obj->menubar = b;
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
@@ -2756,7 +2731,8 @@ static void mainwindow_init(Mainwindow *obj)
 
 GtkWidget *mainwindow_new(void)
 {
-     return GTK_WIDGET( g_object_new(mainwindow_get_type(),NULL) );
+     return GTK_WIDGET( g_object_new(mainwindow_get_type(),"application",
+				     g_application_get_default(),NULL) );
 }
 
 GtkWidget *mainwindow_new_with_file(char *filename, gboolean log)

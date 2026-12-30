@@ -37,7 +37,7 @@
 #define MAINWINDOW_NUDGE_DELTA_RATIO 8
 
 typedef struct _Mainwindow {
-     GtkWindow window;
+     GtkApplicationWindow window;
 
      ChunkView *view;
      GtkAdjustment *view_adj,*zoom_adj,*vertical_zoom_adj,*speed_adj;
@@ -53,8 +53,6 @@ typedef struct _Mainwindow {
      gboolean show_labels;
      gboolean esc_pressed_flag;
 
-     GSimpleActionGroup *actions;
-
      Document *doc;
 
      gboolean loopmode,bouncemode;     
@@ -62,7 +60,7 @@ typedef struct _Mainwindow {
 } Mainwindow;
 
 typedef struct _MainwindowClass {
-     GtkWindowClass parent;
+     GtkApplicationWindowClass parent;
 } MainwindowClass;
 
 extern ListObject *mainwindow_objects;
@@ -70,6 +68,10 @@ extern ListObject *mainwindow_objects;
 extern gboolean autoplay_mark_flag, varispeed_reset_flag;
 
 GType mainwindow_get_type(void);
+
+/* Must be called before the first window is created */
+void mainwindow_register_shortcuts(GtkApplication *app);
+
 GtkWidget *mainwindow_new(void);
 GtkWidget *mainwindow_new_with_file(char *filename, gboolean log);
 

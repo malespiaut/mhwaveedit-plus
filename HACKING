@@ -41,7 +41,8 @@ calls, and/or clever coding. Some sound drivers use threads though.
 
 The timers, sound driver events and background work in mainloop.h are GSources 
 in the default GLib main context, next to the events of GTK. Their priorities 
-decide which activity runs first. mainloop() runs one iteration of the context 
+decide which activity runs first. The GtkApplication in main.c runs the context 
+until g_application_quit() is called. mainloop() runs one iteration of the context 
 and is used to wait inside a function, for example for the answer to a dialog.
 
 -- File handling --
@@ -72,7 +73,7 @@ edited, along with information on selection, view info, history etc.
 
 The Chunkview object is a graphical GTK component displaying a Document. 
 
-The Mainwindow is a GtkWindow subclass containing a Chunkview and a 
+The Mainwindow is a GtkApplicationWindow subclass containing a Chunkview and a 
 Document.
 
 -- Sound handling --
