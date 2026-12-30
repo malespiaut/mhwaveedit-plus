@@ -23,6 +23,7 @@
 
 #include <unistd.h>
 #include <errno.h>
+#include <math.h>
 
 #ifdef HAVE_LIBSAMPLERATE
 #include <samplerate.h>
@@ -41,6 +42,7 @@ struct driver_data {
      const gchar *id;
      gboolean is_realtime;
      gboolean prefers_float;
+     guint delay; /* In input frames */
      gpointer (*new_func)(struct driver_data *driver, gboolean realtime,
 			  Dataformat *format, guint32 outrate, 
 			  int dither_mode);
@@ -56,9 +58,11 @@ struct driver_data *repeat_driver;
 struct convdata_base {
      struct driver_data *driver;
      Ringbuf *passthru_buffer;
-     gboolean emptying;     
-     guint32 writecount,readcount;
-     guint32 empty_point;
+     guint samplebytes;
+     /* Input frames in the converter that haven't been read yet */
+     gdouble unread;
+     /* Bytes to read from the converter before using passthru_buffer */
+     guint old_bytes;
      guint32 inrate,outrate;
 };
 
@@ -526,8 +530,11 @@ static gint repeat_read(gpointer convdata, gpointer buf, guint bufsize)
 
      bufsize -= bufsize % data->format.samplebytes;
 
-     if (data->format.samplerate == data->b.outrate) 
+     if (data->format.samplerate == data->b.outrate) {
+	  /* cursamp is too old after this */
+	  data->fracpos = 1.0;
 	  return ringbuf_dequeue(data->databuf,buf,bufsize);     
+     }
 
      i = bufsize;
      fracpos = data->fracpos;
@@ -597,6 +604,8 @@ static void register_drivers(void)
 	  memcpy(d,&d2,sizeof(*d));
 	  d->name = c;	  
 	  d->id = g_strdup_printf("src%c",i+'1');
+	  /* These two repeat the first frame */
+	  d->delay = (i == SRC_ZERO_ORDER_HOLD || i == SRC_LINEAR) ? 1 : 0;
 	  drivers = g_list_append(drivers,d);
 	  realtime_drivers = g_list_append(realtime_drivers,d);
      }
@@ -607,6 +616,7 @@ static void register_drivers(void)
 
 	  d2.is_realtime = FALSE;
 	  d2.prefers_float = FALSE;
+	  d2.delay = 0;
 	  d2.new_func = sox_new;
 	  d2.destroy_func = sox_destroy;
 	  d2.write_func = sox_write;
@@ -632,6 +642,7 @@ static void register_drivers(void)
      d->id = "repeat";
      d->is_realtime = TRUE;
      d->prefers_float = FALSE;
+     d->delay = 0;
      d->new_func = repeat_new;
      d->destroy_func = repeat_destroy;
      d->write_func = repeat_write;
@@ -737,14 +748,16 @@ rateconv *rateconv_new(gboolean realtime, const char *driver_id,
 	       conv->driver = d;
 	       conv->inrate = format->samplerate;
 	       conv->outrate = outrate;
-	       if (passthru)
+	       /* The repeat driver doesn't change the samples when the rates
+		* are the same */
+	       if (passthru && d != repeat_driver)
 		    conv->passthru_buffer = 
 			 ringbuf_new(16384 - (16384%format->samplebytes));
 	       else
 		    conv->passthru_buffer = NULL;
-	       conv->emptying = FALSE;
-	       conv->readcount = conv->writecount = 0;
-	       conv->empty_point = 0;
+	       conv->samplebytes = format->samplebytes;
+	       conv->unread = d->delay;
+	       conv->old_bytes = 0;
 	       return conv;
 	  }
      }     
@@ -767,7 +780,7 @@ gint rateconv_write(rateconv *conv, void *data, guint bufsize)
 	  i = ringbuf_enqueue(convdata->passthru_buffer,data,j);
 	  g_assert(i == j);
      }
-     if (j > 0) convdata->writecount += j;
+     if (j > 0) convdata->unread += j / convdata->samplebytes;
      return j;
 }
 
@@ -775,6 +788,7 @@ gint rateconv_read(rateconv *conv, void *data, guint bufsize)
 {
      struct convdata_base *convdata = (struct convdata_base *)conv;
      gint i;
+     guint old;
 
      if (convdata->outrate == 0) {
 	  memset(data,0,bufsize);
@@ -782,35 +796,18 @@ gint rateconv_read(rateconv *conv, void *data, guint bufsize)
      }
 	  
      i = convdata->driver->read_func(conv,data,bufsize);
+     if (i > 0) convdata->unread -= (i / convdata->samplebytes) * 
+		     ((gdouble)convdata->inrate / convdata->outrate);
 
-     if (i > 0) {
+     if (i < 0 || convdata->passthru_buffer == NULL || 
+	 convdata->inrate != convdata->outrate) return i;
 
-	  convdata->readcount += i;
-	  while (convdata->readcount > convdata->outrate) {
-	       convdata->readcount -= convdata->outrate;
-
-	       if (convdata->empty_point > convdata->outrate)
-		    convdata->empty_point -= convdata->outrate;
-	       else
-		    convdata->empty_point = 0;
-
-	       if (convdata->writecount > convdata->inrate)
-		    convdata->writecount -= convdata->inrate;
-	       else
-		    convdata->writecount = 0;	       
-
-	  }
-
-	  if (convdata->emptying && 
-	      convdata->readcount >= convdata->empty_point)
-	       convdata->emptying = FALSE;
-
-	  if (convdata->passthru_buffer != NULL && 
-	      convdata->inrate == convdata->outrate && !convdata->emptying)
-	       return ringbuf_dequeue(convdata->passthru_buffer,data,i);
-
-     }
-     return i;
+     old = MIN(i,convdata->old_bytes);
+     convdata->old_bytes -= old;
+     /* The converter can end before the passthru buffer is empty */
+     if (i == 0) i = bufsize - bufsize % convdata->samplebytes;
+     return old + ringbuf_dequeue(convdata->passthru_buffer,
+				  (gchar *)data+old,i-old);
 }
 
 gboolean rateconv_hasdata(rateconv *conv)
@@ -826,22 +823,19 @@ void rateconv_destroy(rateconv *conv)
      convdata->driver->destroy_func(conv);
 }
 
-#define FLOAT(x) ((float)x)
-#define GUINT32(x) ((guint32)x)
-
 void rateconv_set_outrate(rateconv *conv, guint32 outrate)
 {
      struct convdata_base *convdata = (struct convdata_base *)conv;
      g_assert(convdata->driver->is_realtime);
+     if (outrate == convdata->outrate) return;
      if (outrate > 0) 
 	  convdata->driver->set_outrate_func(conv,outrate);
      convdata->outrate = outrate;
      if (convdata->passthru_buffer != NULL && 
 	 convdata->outrate == convdata->inrate) {
 	  ringbuf_drain(convdata->passthru_buffer);
-	  convdata->emptying = TRUE;
-	  convdata->empty_point = GUINT32(FLOAT(convdata->writecount) * 
-					  (FLOAT(convdata->outrate) / 
-					   FLOAT(convdata->inrate)));	  
+	  /* Allow for rounding errors in unread */
+	  convdata->old_bytes = ceil(MAX(convdata->unread-1e-6,0.0)) *
+	       convdata->samplebytes;
      }
 }

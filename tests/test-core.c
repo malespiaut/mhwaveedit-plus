@@ -3960,6 +3960,87 @@ static void test_inifile_read_error(void)
      assert_clean();
 }
 
+/* ---- Realtime rate conversion ---- */
+
+/* Convert a ramp while the speed is changed to the given one and back to 1.0,
+ * again and again. At 1.0, all samples must be heard, and only once. */
+static void check_speed_one(const gchar *driver_id, gdouble speed, gint first,
+			    gint interval)
+{
+     static gfloat in[50000],out[1024];
+     const gint len = G_N_ELEMENTS(in);
+     Dataformat format = dataformat_single;
+     rateconv *conv;
+     gint i,j,n,written=0,since=0,change_pos=0;
+     gdouble step,prev=0.0;
+     gboolean other=FALSE,near_end=FALSE;
+
+     g_test_message("%s, speed %f, first %d, interval %d",driver_id,speed,
+		    first,interval);
+     for (i=0; i<len; i++) in[i] = i;
+     format.samplerate = 16000;
+     format.channels = 1;
+     format.samplebytes = sizeof(in[0]);
+     conv = rateconv_new(TRUE,driver_id,&format,16000,DITHER_NONE,TRUE);
+     g_assert_nonnull(conv);
+
+     for (i=0; ; i++) {
+	  if (i >= first && (i-first) % interval == 0) {
+	       other = !other;
+	       rateconv_set_outrate(conv,other ? 16000/speed : 16000);
+	       since = 0;
+	       change_pos = written;
+	  } else if (!other && i % 4 == 3)
+	       /* This is not a change */
+	       rateconv_set_outrate(conv,16000);
+	  while (written < len) {
+	       n = rateconv_write(conv,in+written,
+				  MIN(len-written,2048)*sizeof(in[0]));
+	       if (n == 0) break;
+	       written += n/sizeof(in[0]);
+	  }
+	  if (written == len) rateconv_write(conv,NULL,0);
+	  n = rateconv_read(conv,out,sizeof(out))/sizeof(out[0]);
+	  if (n == 0) break;
+	  for (j=0; j<n; j++,since++) {
+	       step = out[j]-prev;
+	       prev = out[j];
+	       /* The best methods calculate a sample from many others, so the start
+		* and the end of the ramp are not exact */
+	       if (prev > len-600) near_end = TRUE;
+	       if ((other && since > 0) || near_end || prev < 600) continue;
+	       /* The first step after a change can have either speed. The last
+		* change to 1.0 can have left less than a sample to skip. */
+	       if (since == 0)
+		    g_assert_cmpfloat(step,<,ceil(speed)+(other ? 1.0 : 0.2));
+	       else
+		    g_assert_cmpfloat(step,<,1.1);
+	       /* The methods that repeat samples can do it once more here */
+	       g_assert_cmpfloat(step,>,(since == 0) ? -0.1 : 0.01);
+	  }
+     }
+     g_assert_true(near_end);
+     if (!other && change_pos < len) g_assert_cmpfloat(prev,==,len-1);
+     rateconv_destroy(conv);
+}
+
+static void test_rateconv_speed_one(void)
+{
+     static const gdouble speeds[] = { 1.0/3.0, 0.8, 1.3, 2.0, 3.0 };
+     /* The number of reads before the first change, and between changes. The
+      * converters can hold more than 16 of them. */
+     static const gint first[] = { 0, 1, 10, 40 }, interval[] = { 1, 5, 30 };
+     guint i,j,k;
+     gint d;
+
+     for (d=0; d<rateconv_driver_count(TRUE); d++)
+	  for (i=0; i<G_N_ELEMENTS(speeds); i++)
+	       for (j=0; j<G_N_ELEMENTS(first); j++)
+		    for (k=0; k<G_N_ELEMENTS(interval); k++)
+			 check_speed_one(rateconv_driver_id(TRUE,d),speeds[i],
+					 first[j],interval[k]);
+}
+
 /* ---- Player ---- */
 
 static void test_player_position(void)
@@ -4700,9 +4781,7 @@ static void test_player_random(void)
 		    break;
 	       case 5:
 		    if (!varispeed || stub_time < next_speed) break;
-		    /* A smooth change to 1.0 can skip samples, see issue 204 */
-		    player_set_speed(speeds[g_rand_int_range(
-			      r,0,varispeed_smooth_flag ? 2 : 3)]);
+		    player_set_speed(speeds[g_rand_int_range(r,0,3)]);
 		    /* The position is only an average when two older speeds are
 		     * waiting to be heard */
 		    if (varispeed_smooth_flag) 
@@ -4837,7 +4916,8 @@ static void test_player_no_converter(void)
 	  } else {
 	       /* The default method works, but the setting is changed */
 	       inifile_set("varispeedConv",NULL);
-	       document_play(wide,1000,2000,action==3,1.0);
+	       /* This loop is longer than what the converter can hold */
+	       document_play(wide,action==3 ? 500 : 1000,2000,action==3,1.0);
 	       g_assert_true(playing_document == wide);
 	       inifile_set_guint32("varispeedConv",0);
 	       if (action == 1) {
@@ -4853,7 +4933,7 @@ static void test_player_no_converter(void)
 		    /* This needs new buffers when only the buffer position is
 		     * back at the start of the loop */
 		    player_change_range(0,2000);
-		    while (player_get_buffer_pos() >= 1000)
+		    while (player_get_buffer_pos() >= 500)
 			 stub_output_ready();
 		    player_change_range(0,1900);
 	       }
@@ -5007,6 +5087,7 @@ int main(int argc, char **argv)
      g_test_add_func("/inifile/owner",test_inifile_owner);
      g_test_add_func("/inifile/failed",test_inifile_failed);
      g_test_add_func("/inifile/read-error",test_inifile_read_error);
+     g_test_add_func("/rateconv/speed-one",test_rateconv_speed_one);
      g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/player/jump",test_player_jump);
