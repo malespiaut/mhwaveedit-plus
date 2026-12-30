@@ -4126,6 +4126,59 @@ static void test_rateconv_speed_at_end(void)
      g_rand_free(r);
 }
 
+/* With frames this large, few of them fit in 16 kB. All samples must still be
+ * heard in order after the speed is changed to 1.0. */
+static void test_rateconv_many_channels(void)
+{
+     static const struct { const gchar *id; gint channels; } methods[] = {
+	  { "src1", 16 }, { "src2", 48 }, { "src3", 108 } };
+     const gint len = 6000;
+     Dataformat format = dataformat_single;
+     rateconv *conv;
+     gdouble *in,*out,prev;
+     gint i,n,written;
+     guint m;
+
+     format.samplerate = 16000;
+     format.samplesize = sizeof(gdouble);
+     for (m=0; m<G_N_ELEMENTS(methods); m++) {
+	  if (rateconv_driver_index(TRUE,methods[m].id) == -1) continue;
+	  g_test_message("%s",methods[m].id);
+	  format.channels = methods[m].channels;
+	  format.samplebytes = format.channels*sizeof(in[0]);
+	  in = g_malloc(len*format.samplebytes);
+	  out = g_malloc(len*format.samplebytes);
+	  for (i=0; i<len*format.channels; i++) in[i] = i/format.channels;
+	  conv = rateconv_new(TRUE,methods[m].id,&format,16000/1.3,DITHER_NONE,
+			      TRUE);
+	  written = rateconv_write(conv,in,2000*format.samplebytes) / 
+	       format.samplebytes;
+	  g_assert_cmpint(written,==,2000);
+	  n = rateconv_read(conv,out,1000*format.samplebytes) / 
+	       format.samplebytes;
+	  g_assert_cmpint(n,==,1000);
+	  prev = out[(n-1)*format.channels];
+	  rateconv_set_outrate(conv,16000);
+	  while (1) {
+	       written += rateconv_write(conv,in+written*format.channels,
+					 (len-written)*format.samplebytes) /
+		    format.samplebytes;
+	       if (written == len) rateconv_write(conv,NULL,0);
+	       n = rateconv_read(conv,out,100*format.samplebytes) / 
+		    format.samplebytes;
+	       if (n == 0) break;
+	       for (i=0; i<n; i++) {
+		    g_assert_cmpfloat(fabs(out[i*format.channels]-prev-1.0),<,0.5);
+		    prev = out[i*format.channels];
+	       }
+	  }
+	  g_assert_cmpfloat(prev,==,len-1);
+	  rateconv_destroy(conv);
+	  g_free(in);
+	  g_free(out);
+     }
+}
+
 /* ---- Player ---- */
 
 static void test_player_position(void)
@@ -5175,6 +5228,7 @@ int main(int argc, char **argv)
      g_test_add_func("/rateconv/speed-one",test_rateconv_speed_one);
      g_test_add_func("/rateconv/last-sample",test_rateconv_last_sample);
      g_test_add_func("/rateconv/speed-at-end",test_rateconv_speed_at_end);
+     g_test_add_func("/rateconv/many-channels",test_rateconv_many_channels);
      g_test_add_func("/player/position",test_player_position);
      g_test_add_func("/player/speed",test_player_speed);
      g_test_add_func("/player/jump",test_player_jump);

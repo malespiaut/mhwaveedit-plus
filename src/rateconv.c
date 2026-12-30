@@ -792,8 +792,12 @@ rateconv *rateconv_new(gboolean realtime, const char *driver_id,
 	       /* The repeat driver doesn't change the samples when the rates
 		* are the same */
 	       if (passthru && d != repeat_driver)
+		    /* The converter gets no more input when this is full, so it
+		     * must hold more frames than any method needs in advance.
+		     * That is 144, for the best one in libsamplerate 0.2.2. */
 		    conv->passthru_buffer = 
-			 ringbuf_new(16384 - (16384%format->samplebytes));
+			 ringbuf_new(MAX(16384/format->samplebytes,256) *
+				     format->samplebytes);
 	       else
 		    conv->passthru_buffer = NULL;
 	       conv->samplebytes = format->samplebytes;
