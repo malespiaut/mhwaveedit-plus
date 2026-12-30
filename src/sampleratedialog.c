@@ -84,19 +84,19 @@ static void samplerate_dialog_init(SamplerateDialog *v)
      GList *l = NULL;
      int i,j;
 
-     a = gtk_vbox_new ( FALSE, 3 );
+     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
      gtk_box_pack_start (GTK_BOX(ed->input_area),a,FALSE,FALSE,0);
      b = gtk_label_new ( _("(This changes the sample rate of \n"
 			 "the entire file, not just the selection)") );
      gtk_box_pack_start ( GTK_BOX(a),b,FALSE,FALSE,0 );
-     b = gtk_hbox_new ( FALSE, 3 );
+     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      gtk_box_pack_start (GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_label_new ( _("New samplerate: ") );
      gtk_box_pack_start (GTK_BOX(b),c,FALSE,FALSE,0);
      c = intbox_new(0);
      v->rate = INTBOX(c);
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
-     b = gtk_hbox_new( FALSE, 3 );
+     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
      gtk_box_pack_start(GTK_BOX(a),b,FALSE,FALSE,0);
      c = gtk_label_new(_("Method: "));
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);

@@ -122,21 +122,25 @@ static void sandwich_dialog_init(SandwichDialog *obj)
      g_signal_connect(obj->marker_entry,"changed",
 		      G_CALLBACK(marker_entry_changed),obj);
      
-     a = gtk_vbox_new(FALSE,3);
-     b = gtk_hbox_new(FALSE,0);
+     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
+     /* Otherwise the list below makes the whole dialog expand */
+     gtk_widget_set_hexpand(a,FALSE);
+     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_container_add(GTK_CONTAINER(a),b);
      c = gtk_label_new(_("Add channels from: "));
      gtk_box_pack_start(GTK_BOX(b),c,FALSE,FALSE,0);
      c = GTK_WIDGET(obj->docsel);
-     gtk_box_pack_start(GTK_BOX(b),c,TRUE,TRUE,0);
+     gtk_widget_set_hexpand(c,TRUE);
+     gtk_box_pack_start(GTK_BOX(b),c,FALSE,TRUE,0);
      b = gtk_frame_new(_("Alignment"));
      gtk_container_add(GTK_CONTAINER(a),b);
-     c = gtk_vbox_new(TRUE,0);          
+     c = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
+     gtk_box_set_homogeneous(GTK_BOX(c),TRUE);
      gtk_container_add(GTK_CONTAINER(b),c);
-     gtk_container_set_border_width(GTK_CONTAINER(c),3);
+     set_margins(c,3,3);
      gtk_box_pack_start(GTK_BOX(c),GTK_WIDGET(obj->align_begin),FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(c),GTK_WIDGET(obj->align_end),FALSE,FALSE,0);
-     d = gtk_hbox_new(FALSE,0);
+     d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
      gtk_box_pack_start(GTK_BOX(c),d,FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(d),GTK_WIDGET(obj->align_marker),FALSE,FALSE,0);
      gtk_box_pack_start(GTK_BOX(d),GTK_WIDGET(obj->marker_entry),FALSE,FALSE,0);
