@@ -37,12 +37,13 @@
 #define IS_TEXT_LIST(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,text_list_get_type())
 
 typedef struct {
-     GtkListBox parent;
+     GtkWidget parent;
+     GtkListBox *box;
      gboolean scroll_to_selected,had_focus;
 } TextList;
 
 typedef struct {
-     GtkListBoxClass parent_class;
+     GtkWidgetClass parent_class;
      void (*selection_changed)(TextList *obj);
 } TextListClass;
 
