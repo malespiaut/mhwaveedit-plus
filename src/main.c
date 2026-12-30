@@ -238,7 +238,11 @@ int main(int argc, char **argv)
 	  if (b && !strcmp(argv[i],"--")) b = FALSE;
 	  else if (b && !strcmp(argv[i],"--driver")) { i++; continue; }
 	  else if (b && argv[i][0] == '-') continue;
-	  else argv[n++] = make_filename_rooted(argv[i]);
+	  else {
+	       /* GFile removes ".." without looking at symbolic links */
+	       c = strstr(argv[i],"..") ? realpath(argv[i],NULL) : NULL;
+	       argv[n++] = c ? c : make_filename_rooted(argv[i]);
+	  }
      }
 
      /* Crash recovery needs one process for each instance */
