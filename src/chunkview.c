@@ -51,6 +51,14 @@ static void chunk_view_changed(Document *d, gpointer user_data)
      gtk_widget_queue_draw(GTK_WIDGET(cv));
 }
 
+static void chunk_view_state_changed(Document *d, gpointer user_data)
+{
+     ChunkView *cv = CHUNKVIEW(user_data);
+     /* A drag goes on, but the file may be shorter now */
+     cv->dragstart = MIN(cv->dragstart,d->chunk->length);
+     chunk_view_changed(d,cv);
+}
+
 static void chunk_view_selection_changed(Document *d, gpointer user_data)
 {
      off_t os,oe,ns,ne;
@@ -703,6 +711,9 @@ static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
      if (diff > 10000) {
 
 	  cv->autoscroll_start = current_time;
+	  /* The view may have moved since the last time */
+	  cv->dragend = (cv->autoscroll_amount < 0.0) ? 
+	       cv->doc->viewstart : cv->doc->viewend;
 	  
 	  /* Convert diff -> smp */
 	  gtk_widget_get_allocation(GTK_WIDGET(cv),&al);
@@ -834,7 +845,7 @@ void chunk_view_set_document(ChunkView *cv, Document *doc)
 	  g_signal_connect(doc,"view_changed",
 			   G_CALLBACK(chunk_view_changed),cv);
 	  g_signal_connect(doc,"state_changed",
-			   G_CALLBACK(chunk_view_changed),cv);
+			   G_CALLBACK(chunk_view_state_changed),cv);
 	  g_signal_connect(doc,"selection_changed",
 			   G_CALLBACK(chunk_view_selection_changed),cv);
 	  g_signal_connect(doc,"cursor_changed",
