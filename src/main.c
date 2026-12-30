@@ -46,8 +46,8 @@
 #include "session.h"
 #include "sessiondialog.h"
 
-gboolean quitflag;
 gboolean quality_mode = TRUE;
+static gboolean ladspa = TRUE;
 
 const char *strip_context(const char *s)
 {
@@ -70,11 +70,99 @@ static int idle_work(gpointer csource, gpointer user_data)
      return -1;
 }
 
+static void startup(GtkApplication *app, gpointer user_data)
+{
+     GDBusConnection *bus;
+
+     /* By default, GLib kills the process if the session bus goes away */
+     bus = g_application_get_dbus_connection(G_APPLICATION(app));
+     if (bus != NULL) g_dbus_connection_set_exit_on_close(bus,FALSE);
+
+     /* Call init functions. */
+     inifile_init();
+     sound_init();
+     session_init();
+
+     /* Setup some global flags from inifile */
+     status_bar_roll_cursor=inifile_get_gboolean("rollCursor",FALSE);
+     view_follow_strict_flag = inifile_get_gboolean("centerCursor",TRUE);
+     autoplay_mark_flag = inifile_get_gboolean("autoPlayMark",FALSE);
+     varispeed_reset_flag = inifile_get_gboolean("speedReset",FALSE);
+     varispeed_smooth_flag = inifile_get_gboolean("speedSmooth",TRUE);
+     dataformat_get_from_inifile("playerFallback",TRUE,
+				 &player_fallback_format);
+     chunk_filter_use_floating_tempfiles = 
+	  inifile_get_gboolean("tempfilesFP",TRUE);
+     dither_editing = inifile_get_guint32("ditherEditing",DITHER_MINIMAL);
+     if (dither_editing < 0 || dither_editing > DITHER_MAX)
+	  dither_editing = DITHER_MINIMAL;
+     dither_playback = inifile_get_gboolean("ditherPlayback",DITHER_NONE);
+     if (dither_playback < 0 || dither_playback > DITHER_MAX)
+	  dither_playback = DITHER_NONE;
+     sample_convert_mode = inifile_get_guint32("sampleMode",CONVERT_MODE_NOOFFS);
+     if (sample_convert_mode < 0 || sample_convert_mode > CONVERT_MODE_MAX)
+	  sample_convert_mode = CONVERT_MODE_NOOFFS;
+
+     mainwindow_objects = list_object_new(FALSE);
+     document_objects = list_object_new(FALSE);
+
+     default_time_mode = inifile_get_guint32(INI_SETTING_TIME_DISPLAY,0);
+     if (default_time_mode > 6) default_time_mode = 0;
+     default_timescale_mode = 
+	  inifile_get_guint32(INI_SETTING_TIME_DISPLAY_SCALE,1);
+     if (default_timescale_mode > 6) default_timescale_mode = 0;
+
+     /* Some color related stuff */
+     set_custom_colors(NULL);
+
+     /* Register effects */
+     effect_register_init();
+     if (ladspa) ladspa_dialog_register();
+     sox_dialog_register();
+
+     um_use_gtk = TRUE;
+
+     mainwindow_register_shortcuts(app);
+
+     /* Add low priority idle function */
+     mainloop_constant_source_add(idle_work,NULL,TRUE);
+}
+
+static void activate(GtkApplication *app, gpointer user_data)
+{
+     if (!session_dialog()) gtk_widget_show(mainwindow_new());
+}
+
+static void open_files(GtkApplication *app, GFile **files, gint n_files, 
+		       gchar *hint, gpointer user_data)
+{
+     gint i;
+     gchar *c;
+     for (i=0; i<n_files; i++) {
+	  c = g_file_get_path(files[i]);
+	  gtk_widget_show(mainwindow_new_with_file(c,TRUE));
+	  g_free(c);
+     }
+}
+
+static void shutdown_app(GtkApplication *app, gpointer user_data)
+{
+     player_stop();
+     if (playing_document != NULL) {
+	  g_object_unref(playing_document);
+	  playing_document = NULL;
+     }
+     sound_quit();
+     effect_browser_shutdown();
+     inifile_quit();
+     session_quit();
+     g_assert ( chunk_alive_count() == 0 && datasource_count() == 0);     
+}
+
 int main(int argc, char **argv)
 {
-     int i;
-     int wavefile_count=0;
-     gboolean ladspa = TRUE;
+     int i,n=1;
+     GtkApplication *app;
      gboolean b;
      gchar *c;
 
@@ -143,88 +231,28 @@ int main(int argc, char **argv)
 	  }
      }
 
-     /* Call init functions. */
-     inifile_init();
-     sound_init();
-     session_init(&argc,argv);
-
-     /* Setup some global flags from inifile */
-     status_bar_roll_cursor=inifile_get_gboolean("rollCursor",FALSE);
-     view_follow_strict_flag = inifile_get_gboolean("centerCursor",TRUE);
-     autoplay_mark_flag = inifile_get_gboolean("autoPlayMark",FALSE);
-     varispeed_reset_flag = inifile_get_gboolean("speedReset",FALSE);
-     varispeed_smooth_flag = inifile_get_gboolean("speedSmooth",TRUE);
-     dataformat_get_from_inifile("playerFallback",TRUE,
-				 &player_fallback_format);
-     chunk_filter_use_floating_tempfiles = 
-	  inifile_get_gboolean("tempfilesFP",TRUE);
-     dither_editing = inifile_get_guint32("ditherEditing",DITHER_MINIMAL);
-     if (dither_editing < 0 || dither_editing > DITHER_MAX)
-	  dither_editing = DITHER_MINIMAL;
-     dither_playback = inifile_get_gboolean("ditherPlayback",DITHER_NONE);
-     if (dither_playback < 0 || dither_playback > DITHER_MAX)
-	  dither_playback = DITHER_NONE;
-     sample_convert_mode = inifile_get_guint32("sampleMode",CONVERT_MODE_NOOFFS);
-     if (sample_convert_mode < 0 || sample_convert_mode > CONVERT_MODE_MAX)
-	  sample_convert_mode = CONVERT_MODE_NOOFFS;
-
-     mainwindow_objects = list_object_new(FALSE);
-     document_objects = list_object_new(FALSE);
-
-     default_time_mode = inifile_get_guint32(INI_SETTING_TIME_DISPLAY,0);
-     if (default_time_mode > 6) default_time_mode = 0;
-     default_timescale_mode = 
-	  inifile_get_guint32(INI_SETTING_TIME_DISPLAY_SCALE,1);
-     if (default_timescale_mode > 6) default_timescale_mode = 0;
-
-     /* Some color related stuff */
-     set_custom_colors(NULL);
-
-     /* Register effects */
-     effect_register_init();
-     if (ladspa) ladspa_dialog_register();
-     sox_dialog_register();
-
-     um_use_gtk = TRUE;
-
-     /* Search command line for filenames and create windows */
+     /* Only the files are left on the command line. GApplication doesn't take
+      * an absolute path for an option or an URI. */
      b = TRUE;
      for (i=1;i<argc;i++) {	  
 	  if (b && !strcmp(argv[i],"--")) b = FALSE;
 	  else if (b && !strcmp(argv[i],"--driver")) { i++; continue; }
 	  else if (b && argv[i][0] == '-') continue;
-	  gtk_widget_show(mainwindow_new_with_file(argv[i],TRUE));
-	  wavefile_count++;
+	  else argv[n++] = make_filename_rooted(argv[i]);
      }
-     if (wavefile_count==0 && !session_dialog()) 
-	  gtk_widget_show(mainwindow_new());
 
-     /* gtk_idle_add(idle_work,NULL); */
-
-     /* Add low priority idle function */
-     mainloop_constant_source_add(idle_work,NULL,TRUE);
-
-     /* Run it! */
-     while (!quitflag)
-	  mainloop();
-
-
-
-     /* Cleanup */
-     player_stop();
-     if (playing_document != NULL) {
-	  g_object_unref(playing_document);
-	  playing_document = NULL;
-     }
-     sound_quit();
-     effect_browser_shutdown();
-     inifile_quit();
-     session_quit();
-     g_assert ( chunk_alive_count() == 0 && datasource_count() == 0);     
-     return 0;
+     /* Crash recovery needs one process for each instance */
+     app = gtk_application_new("io.github.malespiaut.mhwaveedit",
+			       G_APPLICATION_HANDLES_OPEN | 
+			       G_APPLICATION_NON_UNIQUE);
+     g_signal_connect(app,"startup",G_CALLBACK(startup),NULL);
+     g_signal_connect(app,"activate",G_CALLBACK(activate),NULL);
+     g_signal_connect(app,"open",G_CALLBACK(open_files),NULL);
+     g_signal_connect(app,"shutdown",G_CALLBACK(shutdown_app),NULL);
+     i = g_application_run(G_APPLICATION(app),n,argv);
+     g_object_unref(app);
+     return i;
 }
-
-
 
 static GdkColor color_table[LAST_COLOR] = {
      [WHITE] = { 0, 0xffff, 0xffff, 0xffff }

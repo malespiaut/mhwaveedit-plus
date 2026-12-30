@@ -27,8 +27,6 @@
 #include <gtk/gtk.h>
 #include "util.h"
 
-extern gboolean quitflag;
-
 extern gboolean quality_mode;
 
 

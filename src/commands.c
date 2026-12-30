@@ -76,11 +76,6 @@ GMenu *commands_menu_new(const Command *commands, guint n)
 	       s = g_strconcat("win.",c->entry.name,NULL);
 	       item = g_menu_item_new(label,s);
 	       g_free(s);
-	       if (c->accels != NULL) {
-		    s = g_strndup(c->accels,strcspn(c->accels," "));
-		    g_menu_item_set_attribute(item,"accel","s",s);
-		    g_free(s);
-	       }
 	       g_menu_append_item(sections[depth],item);
 	       g_object_unref(item);
 	       continue;

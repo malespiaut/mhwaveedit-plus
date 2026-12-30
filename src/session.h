@@ -49,7 +49,7 @@ struct session {
 };
 
 /* Set up session handling system. */
-void session_init(int *argc, char **argv);
+void session_init(void);
 
 gint session_get_id(void);
 
