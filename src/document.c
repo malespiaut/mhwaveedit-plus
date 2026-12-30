@@ -285,21 +285,25 @@ static void cursor_cb(off_t pos, off_t bufpos, gboolean is_running)
 void document_play(Document *d, off_t start, off_t end, gboolean loop, 
 		   gfloat speed)
 {     
-     off_t ps,pe,pc;
+     off_t ps,pe;
      
      g_assert(d != NULL);
      /* This special if case was introduced to avoid a skipping sound
       * caused by the cursor not matching the actual playing positon when
       * pressing the "play" button and you're already playing. This
       * becomes a "wobbling" sound when holding down the ',' key due
-      * to the keyboard auto-repeating. */
+      * to the keyboard auto-repeating.
+      * In a loop, the buffer position can also be behind the cursor. */
      if (player_playing() && playing_document == d && 
 	 BOOLEQ(player_looping(),loop) && start == d->cursorpos 
-	 && d->cursorpos < player_get_buffer_pos()) {
-	  /* Keep everything intact except end */
+	 && (loop || d->cursorpos < player_get_buffer_pos())) {
+	  /* Keep everything intact except end. The cursor moves, so a loop that
+	   * starts there would get shorter every time. A selection is always
+	   * looped from its own start. */
 	  player_get_range(&ps,&pe);
-	  pc = player_get_buffer_pos();
-	  player_change_range(pc,end);	  
+	  if (start < ps || (start == d->selstart && end == d->selend))
+	       ps = start;
+	  player_change_range(ps,end);
      } else {
 
 	  /* General case */
