@@ -23,8 +23,12 @@
 
 #include <gio/gio.h>
 #include "commands.h"
+#include "coreui.h"
 
 static int calls = 0;
+static int operations = 0;
+
+int status_bar_progress_count(void) { return operations; }
 
 static void activate(GSimpleAction *action, GVariant *parameter,
 		     gpointer user_data)
@@ -110,6 +114,12 @@ static void test_actions(void)
 
      g_action_group_activate_action(a,"open",NULL);
      g_assert_cmpint(calls,==,1);
+     operations = 1;
+     g_action_group_activate_action(a,"open",NULL);
+     g_assert_cmpint(calls,==,1);
+     operations = 0;
+     g_action_group_activate_action(a,"open",NULL);
+     g_assert_cmpint(calls,==,2);
      g_action_group_activate_action(a,"loop",NULL);
      v = g_action_group_get_action_state(a,"loop");
      g_assert_true(g_variant_get_boolean(v));
