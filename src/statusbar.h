@@ -47,14 +47,15 @@ struct _StatusBar {
      GtkLabel *fresh_label;
 
      /* These are used in progress mode: */
-     GtkLabel *progress_label; /* Also used when newly started. */
+     GtkProgressBar *progress_bar;
+     GtkLabel *progress_label;
      off_t progress_cur,progress_max; 
      guint bar_width; /* Progress bar width in pixels. */
      gboolean progress_break;
 
      /* These are used in regular mode: */
+     GtkBox *info_box; /* Contains the labels */
      GtkLabel *cursor,*view,*sel;
-     gint view_x,sel_x; /* Their positions */
      off_t cur,vs,ve,ss,se,max;
      gboolean rolling;
 };
@@ -82,6 +83,9 @@ void status_bar_reset(StatusBar *sb);
 void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
 			 off_t viewstart, off_t viewend, off_t selstart, 
 			 off_t selend, off_t samplerate, off_t maxvalue);
+
+/* Call this when the color of the progress bar has changed. */
+void status_bar_update_color(void);
 
 /* Causes future calls to status_bar_progress to return TRUE */
 void status_bar_break_progress(StatusBar *sb);
