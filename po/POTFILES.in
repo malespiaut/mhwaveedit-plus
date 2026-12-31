@@ -65,6 +65,7 @@ src/viewcache.c
 src/viewcachedraw.c
 src/volumedialog.c
 src/volumedialog.ui
+src/worker.c
 src/vu_meter.c
 src/document.c
 src/session.c

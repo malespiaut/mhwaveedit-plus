@@ -257,6 +257,7 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress)
 }
 
 off_t status_bar_get_progress(StatusBar *sb) { return 0; }
+void status_bar_announce(StatusBar *sb, const gchar *text) { }
 
 gpointer mp3_get_settings(void)
 {
