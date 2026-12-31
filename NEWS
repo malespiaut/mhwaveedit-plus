@@ -56,6 +56,8 @@ many of them have moved. All changes since 1.4.24:
  * Saving a file after everything was cut crashed and removed the file
  * Saving over a file changed its permissions
  * Saving as Ogg Vorbis with libsndfile did not work
+ * Saving crashed with "Open with MPlayer" as the file type, and saving 8-bit 
+   sound with big-endian byte order as WAV
  * 8-bit sound was saved wrong in many formats, and too loud samples were not 
    clipped in some
  * Crashes and errors with damaged WAV files, MP3 in WAV files and files with

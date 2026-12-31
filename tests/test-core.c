@@ -1232,11 +1232,12 @@ static void test_wav(void)
 	       /* A format that wav files can't have must be converted */
 	       be = f;
 	       be.bigendian = TRUE;
-	       if (f.samplesize > 1) {
+	       if (f.samplesize > 1)
 		    d = g_object_ref_sink(chunk_convert_sampletype(c,&be));
-		    check_wav(d,&f,data,size);
-		    g_object_unref(d);
-	       }
+	       else
+		    d = new_chunk(&be,data,size);
+	       check_wav(d,&f,data,size);
+	       g_object_unref(d);
 	       g_object_unref(c);
 	  }
      }
@@ -2515,6 +2516,16 @@ static void assert_file(gchar *filename, gconstpointer data, gsize size)
      g_assert_true(g_file_get_contents(filename,&contents,&length,NULL));
      g_assert_cmpmem(contents,length,data,size);
      g_free(contents);
+}
+
+/* The user can choose each of them in Save As */
+static void test_save_formats(void)
+{
+     guint i;
+     for (i=0; i<fileformat_count(); i++) {
+	  g_assert_nonnull(fileformat_name(i));
+	  g_assert_nonnull(fileformat_extension(i));
+     }
 }
 
 /* If the saving fails, the old file must still be there. main() checks that no
@@ -6056,6 +6067,7 @@ int main(int argc, char **argv)
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/convert/default-method",test_convert_default_method);
      g_test_add_func("/convert/bad-rate",test_convert_bad_rate);
+     g_test_add_func("/save/formats",test_save_formats);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
 #ifdef HAVE_LIBSNDFILE

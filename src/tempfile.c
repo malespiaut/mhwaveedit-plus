@@ -123,7 +123,7 @@ guint get_wav_header(Dataformat *format, off_t datasize, void *buffer)
      guint8 *c = buffer;
 
      if (format->type == DATAFORMAT_PCM) {
-	  bigendian = format->bigendian;
+	  bigendian = format->bigendian && format->samplesize > 1;
 	  l = datasize + 36;
      } else {
 	  bigendian = FALSE;

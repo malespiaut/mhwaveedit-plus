@@ -172,6 +172,8 @@ static void setup_types(void)
 				   raw_load, raw_save, 0);
      mplayer_type = register_file_type(_("Open with MPlayer"), NULL,TRUE,NULL,
 				       try_mplayer, NULL, 0);
+     /* The list is also for saving, and MPlayer can't do that */
+     file_types = g_list_remove(file_types,mplayer_type);
      g_once_init_leave(&done,1);
 }
 
@@ -757,7 +759,10 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	  /* Check that the sign and endian-ness is correct */
 	  if (fmt->samplesize == 1) q = FALSE;
 	  else q = TRUE;
-	  if (XOR(fmt->sign,q) || fmt->bigendian || fmt->packing!=0) {
+	  /* chunk_convert does nothing if only the byte order of 8-bit samples
+	   * is different */
+	  if (XOR(fmt->sign,q) || (fmt->bigendian && fmt->samplesize > 1) || 
+	      fmt->packing!=0) {
 	       memcpy(&cfmt,fmt,sizeof(cfmt));
 	       cfmt.sign = q;
 	       cfmt.bigendian = FALSE;
@@ -804,7 +809,7 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	  */
 	  g_assert_not_reached();
      }    
-     if (fmt->type == DATAFORMAT_PCM && fmt->bigendian == TRUE) {
+     if (fmt->type == DATAFORMAT_PCM && fmt->samplesize>1 && fmt->bigendian) {
 	  /* user_error(_("wav files must be in little endian format!")); */
 	  g_assert_not_reached();
      }
