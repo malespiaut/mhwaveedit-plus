@@ -21,6 +21,7 @@
 
 #include <config.h>
 
+#include <string.h>
 #include <gtk/gtk.h>
 
 #include "main.h"
@@ -34,18 +35,18 @@
 
 G_DEFINE_TYPE(PipeDialog,pipe_dialog,effect_dialog_get_type())
 
+struct params {
+     gboolean sendwav;
+     gchar cmd[];
+};
+
 static Chunk *pipe_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 				     gpointer user_data)
 {
-     gchar *cmd;
-     gboolean sendwav;
-     PipeDialog *pd = PIPE_DIALOG(user_data);
+     struct params *p = user_data;
      Chunk *r;
      off_t clipcount = 0;
-     cmd = history_box_get_value(pd->cmd);
-     sendwav = gtk_check_button_get_active(pd->sendwav);
-     inifile_set_gboolean("PipeDialog_sendWav",sendwav);
-     r = pipe_dialog_pipe_chunk(chunk,cmd,sendwav,dither_editing,bar,
+     r = pipe_dialog_pipe_chunk(chunk,p->cmd,p->sendwav,dither_editing,bar,
 				&clipcount);
      if (r != NULL && clipwarn(clipcount,TRUE)) {
 	  object_sink(r);
@@ -57,12 +58,15 @@ static Chunk *pipe_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 
 static gboolean pipe_dialog_apply(EffectDialog *ed)
 {
-     gboolean b;
      PipeDialog *pd = PIPE_DIALOG(ed);
-     b = document_apply_cb(EFFECT_BROWSER(ed->eb)->dl->selected,
-			   pipe_dialog_apply_proc,TRUE,pd);
+     gchar *cmd = history_box_get_value(pd->cmd);
+     struct params *p = g_malloc(sizeof(*p)+strlen(cmd)+1);
+     strcpy(p->cmd,cmd);
+     p->sendwav = gtk_check_button_get_active(pd->sendwav);
+     inifile_set_gboolean("PipeDialog_sendWav",p->sendwav);
      history_box_rotate_history(pd->cmd);
-     return b;
+     effect_dialog_run(ed,pipe_dialog_apply_proc,TRUE,p);
+     return FALSE;
 }
 
 static void pipe_dialog_init(PipeDialog *pd)

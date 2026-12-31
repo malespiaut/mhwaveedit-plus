@@ -94,6 +94,8 @@ struct _Datasource {
       * type, opencount, the temporary areas and most of data. Always taken from
       * a source to the one it refers to. */
      GRecMutex lock;
+     guint depth; /* How often the owner of the lock has taken it */
+     gint waiting; /* Threads that wait for the lock. Atomic. */
 
      gint type;
 

@@ -33,18 +33,18 @@ G_DEFINE_TYPE(SpeedDialog,speed_dialog,effect_dialog_get_type())
 
 static Chunk *apply_proc(Chunk *chunk, StatusBar *bar, gpointer user_data)
 {
-     SpeedDialog *s = SPEED_DIALOG(user_data);
-     return chunk_convert_speed(chunk, spin_get_float(s->speed) / 100.0,
+     return chunk_convert_speed(chunk, *((gfloat *)user_data) / 100.0,
 				dither_editing, bar);
 }
 
 static gboolean apply(EffectDialog *ed)
 {
      SpeedDialog *s = SPEED_DIALOG(ed);
+     gfloat f;
      if (spin_check(s->speed,NULL)) return TRUE; 
-     if (spin_get_float(s->speed)==100.0) return FALSE;
-     return document_apply_cb(EFFECT_BROWSER(EFFECT_DIALOG(s)->eb)->
-			      dl->selected, apply_proc,TRUE,s);
+     f = spin_get_float(s->speed);
+     if (f != 100.0) effect_dialog_run(ed,apply_proc,TRUE,g_memdup2(&f,sizeof(f)));
+     return FALSE;
 }
 
 static void speed_dialog_class_init(SpeedDialogClass *klass)

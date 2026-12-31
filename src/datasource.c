@@ -33,6 +33,7 @@
 #include "datasource.h"
 #include "tempfile.h"
 #include "session.h"
+#include "worker.h"
 #include "gettext.h"
 
 G_DEFINE_TYPE(Datasource,datasource,G_TYPE_INITIALLY_UNOWNED)
@@ -63,12 +64,22 @@ GList *datasource_get_all(void)
 void datasource_lock(Datasource *ds)
 {
      efile_hold_errors();
-     g_rec_mutex_lock(&ds->lock);
+     if (!g_rec_mutex_trylock(&ds->lock)) {
+	  g_atomic_int_inc(&ds->waiting);
+	  g_rec_mutex_lock(&ds->lock);
+	  g_atomic_int_add(&ds->waiting,-1);
+     }
+     ds->depth++;
 }
 
 void datasource_unlock(Datasource *ds)
 {
+     gboolean released = (--ds->depth == 0);
      g_rec_mutex_unlock(&ds->lock);
+     /* A mutex isn't fair. If the disk or the decoder is slow, an operation would 
+      * take it again before playback wakes up. */
+     if (released && worker_is_current())
+	  while (g_atomic_int_get(&ds->waiting) > 0) g_usleep(50);
      efile_release_errors();
 }
 

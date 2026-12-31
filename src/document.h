@@ -123,18 +123,30 @@ typedef Chunk *(*document_apply_proc)(Chunk *chunk, StatusBar *bar,
 
 typedef void (*DocumentDone)(gboolean failed, gpointer user_data);
 
+/* d is a new document, or NULL if the file could not be loaded */
+typedef void (*DocumentLoaded)(Document *d, gpointer user_data);
+
 
 
 GType document_get_type(void);
 
-Document *document_new_with_file(gchar *filename, StatusBar *bar);
+/* Loads a file in the worker thread (see worker.h) and returns at once. done is called
+ * in the main thread, exactly once. If another operation is running, it's called
+ * right away with NULL. */
+void document_load(gchar *filename, StatusBar *bar, DocumentLoaded done, 
+		   gpointer user_data);
+
 Document *document_new_with_chunk(Chunk *chunk, gchar *sourcename, 
 				  StatusBar *bar);
 
 void document_set_status_bar(Document *d, StatusBar *bar);
 
-gboolean document_save(Document *d, gchar *filename, gint type_id, 
-		       gboolean use_defs);
+/* The same for saving. selection_only saves the selection to a file of its own, and
+ * the document doesn't change. done can be NULL. The end of the program waits for
+ * this operation, so that the file isn't lost. */
+void document_save(Document *d, gboolean selection_only, gchar *filename, 
+		   gint type_id, gboolean use_defs, DocumentDone done, 
+		   gpointer user_data);
 
 
 
@@ -171,7 +183,8 @@ void document_update_select(Document *d, Chunk *new_chunk, off_t movestart,
  * returned Chunk replaces the selection. After that, done (can be NULL) is called
  * in the main thread, exactly once. If another operation is running, it's called
  * right away with failed=TRUE.
- * proc must not use widgets. user_data is for proc and done. */
+ * proc must not use widgets. user_data is for proc and done. If proc returns NULL,
+ * the document doesn't change. */
 void document_run(Document *d, document_apply_proc proc, 
 		  gboolean selection_only, DocumentDone done, 
 		  gpointer user_data);
@@ -181,20 +194,6 @@ void document_apply(Document *d, chunk_filter_proc proc,
 		    chunk_filter_proc eof_proc, gint amount,
 		    gboolean convert, gchar *title, DocumentDone done, 
 		    gpointer user_data);
-
-/* Applies a function to the selection (or to the whole file if nothing selected),
- * but just parses the data, doesn't change it. Returns
- * TRUE if it stopped early: proc returned TRUE, a read error or Esc. */
-gboolean document_parse(Document *d, chunk_parse_proc proc, 
-			gboolean allchannels, gboolean convert, gchar *title);
-
-/* Call a procedure with a chunk representing the selection (or the whole
- * file if nothing selected). The returned Chunk from the procedure will
- * replace the selection. 
- */
-gboolean document_apply_cb(Document *d, document_apply_proc proc, 
-			   gboolean selection_only, gpointer user_data);
-
 
 
 

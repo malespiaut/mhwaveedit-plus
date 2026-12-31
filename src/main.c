@@ -156,23 +156,35 @@ static void activate(GtkApplication *app, gpointer user_data)
      session_dialog();
 }
 
+/* Runs again when the file is loaded. Each one gets a window, also if it fails. */
+static void open_next(Document *d, gpointer user_data)
+{
+     GQueue *files = user_data;
+     gchar *c;
+     if (g_queue_is_empty(files) || worker_quitting()) {
+	  g_queue_free_full(files,g_free);
+	  return;
+     }
+     c = g_queue_pop_head(files);
+     mainwindow_new_with_file(c,TRUE,open_next,files);
+     g_free(c);
+}
+
 static void open_files(GtkApplication *app, GFile **files, gint n_files, 
 		       gchar *hint, gpointer user_data)
 {
+     GQueue *queue = g_queue_new();
      gint i;
-     gchar *c;
-     for (i=0; i<n_files; i++) {
-	  c = g_file_get_path(files[i]);
-	  gtk_window_present(GTK_WINDOW(mainwindow_new_with_file(c,TRUE)));
-	  g_free(c);
-     }
+     for (i=0; i<n_files; i++)
+	  g_queue_push_tail(queue,g_file_get_path(files[i]));
+     open_next(NULL,queue);
 }
 
 /* Normally all windows are closed already. When the desktop session ends, GTK
  * calls g_application_quit() without asking us. */
 static void shutdown_app(GtkApplication *app, gpointer user_data)
 {
-     /* Cancels an operation while its window and questions still exist */
+     /* Ends an operation while its window and questions still exist */
      worker_quit();
      /* Don't wait for an answer to an error message */
      if (gtk_application_get_windows(app) != NULL) um_use_gtk = FALSE;
@@ -208,6 +220,10 @@ int main(int argc, char **argv)
     /* If gtk is allowed to set the locale, then it will override the above */
     /* setlocale for LC_NUMERIC. */
      gtk_disable_setlocale();
+
+     /* This thread keeps these settings when a LADSPA plugin calls setlocale() in
+      * the worker thread */
+     uselocale(duplocale(LC_GLOBAL_LOCALE));
 
 #ifdef ENABLE_NLS
      /* Setup message domain */

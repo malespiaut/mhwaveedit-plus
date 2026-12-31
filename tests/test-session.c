@@ -164,9 +164,11 @@ static void die(void)
 
 static Document *open_document(gchar *filename)
 {
-     Document *d = document_new_with_file(filename,NULL);
-     g_assert_nonnull(d);
-     return g_object_ref_sink(d);
+     /* Not in the worker thread, because a child has no thread for it if its parent
+      * had one before fork() */
+     Chunk *c = chunk_load(filename,DITHER_NONE,NULL);
+     g_assert_nonnull(c);
+     return g_object_ref_sink(document_new_with_chunk(c,filename,NULL));
 }
 
 /* Starts a session and recovers the only earlier one */
@@ -626,7 +628,7 @@ static void too_long_chain_child(void)
      if (!g_file_test(home_file("save"),G_FILE_TEST_EXISTS)) 
 	  kill(getpid(),SIGKILL);
      /* Do what the message says */
-     g_assert_false(document_save(d,home_file("saved.wav"),-1,TRUE));
+     g_assert_false(save_document(d,home_file("saved.wav")));
      g_object_unref(d);
      e = open_document(home_file("saved.wav"));
      do_cut(e,1,1,&clip);
@@ -677,7 +679,7 @@ static void saved_child(void)
      do_cut(open_document(file),5,5,&clip);
      do_cut(d,1,1,&clip);
      /* The other document still needs the old file */
-     g_assert_false(document_save(d,file,-1,TRUE));
+     g_assert_false(save_document(d,file));
      die();
 }
 
@@ -694,9 +696,30 @@ static void replaced_child(void)
      die();
 }
 
+static Chunk *replace_and_die(Chunk *chunk, StatusBar *bar, gpointer file)
+{
+     g_assert_false(chunk_save(chunk,file,-1,TRUE,DITHER_NONE,bar));
+     kill(getpid(),SIGKILL);
+     return NULL;
+}
+
+/* The worker thread waits until the session file knows that the old file moved */
+static void worker_child(void)
+{
+     Chunk *clip;
+     Document *d;
+     gchar *file = home_file("large.wav");
+     session_init();
+     d = open_document(file);
+     do_cut(d,1,1,&clip);
+     store_expected();
+     run_document(d,replace_and_die,file);
+}
+
 static void test_saving(void)
 {
-     void (*children[])(void) = { moved_child, saved_child, replaced_child };
+     void (*children[])(void) = { moved_child, saved_child, replaced_child,
+				  worker_child };
      GList *docs;
      guint i;
      for (i=0; i<G_N_ELEMENTS(children); i++) {
@@ -723,7 +746,7 @@ static void unused_child(void)
      g_assert_false(document_can_undo(d));
      d = open_document(home_file("small.wav"));
      do_effect(d,1,10);
-     g_assert_false(document_save(d,home_file("saved.wav"),-1,TRUE));
+     g_assert_false(save_document(d,home_file("saved.wav")));
      g_assert_cmpint(count_files(get_temp_directory(0)),==,2);
      die();
 }

@@ -30,6 +30,7 @@ struct operation {
      /* Closes the questions */
      GCancellable *closed;
      gboolean use_gtk;
+     gboolean keep;
 };
 
 /* Only the main thread uses these */
@@ -87,6 +88,7 @@ void worker_run(StatusBar *bar, WorkerProc proc, WorkerDone done,
      op->cancellable = g_cancellable_new();
      op->closed = g_cancellable_new();
      op->use_gtk = um_use_gtk;
+     op->keep = FALSE;
      current = op;
      if (quitting) worker_close(bar);
      /* Blocks the window. The operation sets the length and the description. */
@@ -116,13 +118,24 @@ void worker_close(StatusBar *bar)
      g_cancellable_cancel(current->closed);
 }
 
+void worker_keep(void)
+{
+     current->keep = TRUE;
+}
+
 void worker_quit(void)
 {
      quitting = TRUE;
      while (current != NULL) {
-	  worker_close(current->bar);
+	  if (current->keep) g_cancellable_cancel(current->closed);
+	  else worker_close(current->bar);
 	  g_main_context_iteration(NULL,TRUE);
      }
+}
+
+gboolean worker_quitting(void)
+{
+     return quitting;
 }
 
 gboolean worker_is_current(void)

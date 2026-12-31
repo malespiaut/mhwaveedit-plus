@@ -64,25 +64,18 @@ static gchar *supported_effect_names[] = {
 
 #define COMPAND_LINES 6
 
-static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar, 
-					 gpointer user_data)
+/* Returns the effect with its arguments and saves the settings */
+static gchar *sox_dialog_get_effect(EffectDialog *ed)
 {
-     SoxDialog *sd = SOX_DIALOG(user_data);
-     EffectDialog *ed = &(sd->ed);
+     SoxDialog *sd = SOX_DIALOG(ed);
      gchar fmt_buf[45];
-     gchar cmd_buf[512],*c;
+     gchar cmd_buf[512],*c=cmd_buf;
      gchar *t1,*t2;
      gfloat f;
      guint i,j;
      gint idx,low,high,length;
      gboolean b;
-     off_t clipcount = 0;
-     Chunk *r;
 
-     sox_dialog_format_string(fmt_buf,sizeof(fmt_buf),&(chunk->format));
-     g_snprintf(cmd_buf,sizeof(cmd_buf),"sox %s - %s - ",fmt_buf,fmt_buf);
-     
-     c=strchr(cmd_buf,0);     
      if (!strcmp(ed->effect_name,"flanger") && sox_version >= 1300) {
 	  /* SoX 13 replaced the gain-in, gain-out, delay and decay arguments.
 	   * The new effect divides its output by gain-in+decay, the vol effect
@@ -234,8 +227,21 @@ static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar,
      } else {
 	  g_assert_not_reached();
      }
-     r = pipe_dialog_pipe_chunk(chunk,cmd_buf,FALSE,dither_editing,bar,
-				&clipcount);
+     return g_strdup(cmd_buf);
+}
+
+static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar, 
+					 gpointer user_data)
+{
+     gchar fmt_buf[45];
+     g_autofree gchar *cmd = NULL;
+     off_t clipcount = 0;
+     Chunk *r;
+
+     sox_dialog_format_string(fmt_buf,sizeof(fmt_buf),&(chunk->format));
+     cmd = g_strdup_printf("sox %s - %s - %s",fmt_buf,fmt_buf,
+			   (gchar *)user_data);
+     r = pipe_dialog_pipe_chunk(chunk,cmd,FALSE,dither_editing,bar,&clipcount);
      if (r != NULL && clipwarn(clipcount,TRUE)) {
 	  object_sink(r);
 	  return NULL;
@@ -270,8 +276,6 @@ static Chunk *sox_dialog_apply_proc(Chunk *chunk, StatusBar *bar,
 static gboolean sox_dialog_apply(EffectDialog *ed)
 {
      SoxDialog *sd = SOX_DIALOG(ed);
-     Document *d = EFFECT_BROWSER(ed->eb)->dl->selected;
-     /* Chunk *chunk = d->chunk; */
      guint i,j;
      /*
      if (chunk->format.samplesize != 1 &&
@@ -294,7 +298,8 @@ static gboolean sox_dialog_apply(EffectDialog *ed)
 	  if (sd->fba[i] != NULL)	       
 	       for (j=0; j<sd->i1; j++)
 		    if (spin_check(sd->fba[i][j],NULL)) return TRUE;
-     return document_apply_cb(d,sox_dialog_apply_proc,TRUE,ed);
+     effect_dialog_run(ed,sox_dialog_apply_proc,TRUE,sox_dialog_get_effect(ed));
+     return FALSE;
 }
 
 static void setup_filter(EffectDialog *ed, gchar *bw_name, gboolean nm)

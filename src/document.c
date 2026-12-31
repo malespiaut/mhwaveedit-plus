@@ -183,18 +183,6 @@ static void document_class_init(DocumentClass *klass)
 		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
-Document *document_new_with_file(gchar *filename, StatusBar *bar)
-{
-     Chunk *c;
-     gboolean b;
-     Document *d;
-     c = chunk_load_x(filename,dither_editing,bar,&b);
-     if (c == NULL) return NULL;
-     d = document_new_with_chunk(c,filename,bar);
-     d->lossy = b;
-     return d;
-}
-
 static void document_set_filename(Document *d, gchar *filename, 
 				  gboolean do_notify)
 {
@@ -255,27 +243,47 @@ Document *document_new_with_chunk(Chunk *chunk, gchar *sourcename,
      return d;
 }
 
-gboolean document_save(Document *d, gchar *filename, gint type_id, 
-		       gboolean use_defs)
+struct load {
+     gchar *filename;
+     StatusBar *bar;
+     gboolean lossy;
+     DocumentLoaded done;
+     gpointer user_data;
+};
+
+static Chunk *load_proc(StatusBar *bar, gpointer user_data)
 {
-     gboolean b;
-     int i;
-     if (d->filename != NULL && !strcmp(filename,d->filename) &&
-	 d->lossy) {
-	  i = user_message(_("Loading and then saving files with 'lossy' "
-			     "formats (like mp3 and ogg) leads to a quality "
-			     "loss, also for the unmodified parts of the "
-			     "file."), UM_OKCANCEL);
-	  if (i == MR_CANCEL) return TRUE;
+     struct load *l = user_data;
+     return chunk_load_x(l->filename,dither_editing,bar,&(l->lossy));
+}
+
+static void load_done(Chunk *result, gpointer user_data)
+{
+     struct load *l = user_data;
+     Document *d = NULL;
+     if (result != NULL) {
+	  d = document_new_with_chunk(result,l->filename,l->bar);
+	  d->lossy = l->lossy;
      }
-     b = chunk_save(d->chunk,filename,type_id,use_defs,dither_editing,d->bar);
-     if (!b) {
-	  clear_history(d->history_pos);
-	  d->history_pos = NULL;
-	  document_set_filename(d,filename,TRUE);
-	  g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
+     l->done(d,l->user_data);
+     g_free(l->filename);
+     g_free(l);
+}
+
+void document_load(gchar *filename, StatusBar *bar, DocumentLoaded done, 
+		   gpointer user_data)
+{
+     struct load *l;
+     if (worker_busy()) {
+	  done(NULL,user_data);
+	  return;
      }
-     return b;
+     l = g_new0(struct load,1);
+     l->filename = g_strdup(filename);
+     l->bar = bar;
+     l->done = done;
+     l->user_data = user_data;
+     worker_run(bar,load_proc,load_done,l);
 }
 
 static void cursor_cb(off_t pos, off_t bufpos, gboolean is_running)
@@ -610,42 +618,6 @@ void document_apply(Document *d, chunk_filter_proc proc,
      document_run(d,filter_proc,TRUE,filter_done,f);
 }
 
-gboolean document_parse(Document *d, chunk_parse_proc proc, 
-			gboolean allchannels, gboolean convert, gchar *title)
-{
-     Chunk *c;
-     gboolean b;
-     if ((d->selstart == d->selend) ||
-	 (d->selstart==0 && d->selend >= d->chunk->length)) {
-	  /* procstart(w); */
-	  b = chunk_parse(d->chunk,proc,allchannels,convert,
-			  dither_editing,d->bar,title,0,FALSE);
-	  /* procend(w); */
-     } else {
-	  c = chunk_get_part(d->chunk,d->selstart,
-			     d->selend - d->selstart);
-	  /* procstart(w); */
-	  b = chunk_parse(c,proc,allchannels,convert,dither_editing,
-			  d->bar,title,0,FALSE);
-	  /* procend(w); */
-	  object_sink(c);
-     }
-     return b;
-}
-
-
-gboolean document_apply_cb(Document *d, document_apply_proc proc, 
-			   gboolean selection_only, gpointer user_data)
-{
-     off_t start;
-     Chunk *p = get_part(d,selection_only,&start);
-     Chunk *r = proc( p, d->bar, user_data );
-     if (r) replace_part(d,start,p->length,r);
-     g_object_unref(p);
-     return r == NULL;
-}
-
-
 static void document_set_cursor_main(Document *d, off_t cursorpos, 
 				     gboolean playslave, gboolean running,
 				     off_t bufpos)
@@ -869,6 +841,75 @@ void document_foreach_mark(Document *d,
      int i;
      for (i=0; i<d->marks.length; i++)
 	  func(d->marks.names[i],d->marks.places[i],user_data);
+}
+
+struct save {
+     Document *d;
+     Chunk *chunk;
+     gboolean selection_only,lossy;
+     gchar *filename;
+     gint type_id;
+     gboolean use_defs;
+     gboolean failed;
+     DocumentDone done;
+     gpointer user_data;
+};
+
+static Chunk *save_proc(StatusBar *bar, gpointer user_data)
+{
+     struct save *s = user_data;
+     if (s->lossy &&
+	 user_message(_("Loading and then saving files with 'lossy' "
+			"formats (like mp3 and ogg) leads to a quality "
+			"loss, also for the unmodified parts of the "
+			"file."), UM_OKCANCEL) == MR_CANCEL) return NULL;
+     s->failed = chunk_save(s->chunk,s->filename,s->type_id,s->use_defs,
+			    dither_editing,bar);
+     return NULL;
+}
+
+/* A Cancel that comes after the file was written has no effect */
+static void save_done(Chunk *result, gpointer user_data)
+{
+     struct save *s = user_data;
+     Document *d = s->d;
+     if (!s->failed && !s->selection_only) {
+	  clear_history(d->history_pos);
+	  d->history_pos = NULL;
+	  document_set_filename(d,s->filename,TRUE);
+	  g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
+     }
+     g_object_unref(s->chunk);
+     if (s->done != NULL) s->done(s->failed,s->user_data);
+     g_object_unref(d);
+     g_free(s->filename);
+     g_free(s);
+}
+
+void document_save(Document *d, gboolean selection_only, gchar *filename, 
+		   gint type_id, gboolean use_defs, DocumentDone done, 
+		   gpointer user_data)
+{
+     struct save *s;
+     off_t start;
+     if (worker_busy()) {
+	  if (done != NULL) done(TRUE,user_data);
+	  return;
+     }
+     s = g_new(struct save,1);
+     s->d = g_object_ref(d);
+     s->chunk = get_part(d,selection_only,&start);
+     s->selection_only = selection_only;
+     s->lossy = !selection_only && d->lossy && d->filename != NULL && 
+	  !strcmp(filename,d->filename);
+     s->filename = g_strdup(filename);
+     s->type_id = type_id;
+     s->use_defs = use_defs;
+     s->failed = TRUE;
+     s->done = done;
+     s->user_data = user_data;
+     worker_run(d->bar,save_proc,save_done,s);
+     worker_keep();
 }
 
 gboolean document_is_unsaved(Document *d)

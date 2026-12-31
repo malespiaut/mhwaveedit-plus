@@ -33,6 +33,7 @@
 #include "coreui.h"
 #include "sound.h"
 #include "stubs.h"
+#include "worker.h"
 
 int stub_message_count = 0;
 char stub_message[1024];
@@ -317,3 +318,44 @@ guint output_play(gchar *buffer, guint bufsize)
 }
 void output_clear_buffers(void) { stub_output_size = 0; }
 off_t output_delay(void) { return stub_delay; }
+
+/* ---- Operations ---- */
+
+static Document *loaded;
+static gboolean operation_failed;
+
+static void load_document_done(Document *d, gpointer user_data)
+{
+     loaded = d;
+}
+
+static void operation_done(gboolean failed, gpointer user_data)
+{
+     operation_failed = failed;
+}
+
+static void wait_for_worker(void)
+{
+     while (worker_busy()) g_main_context_iteration(NULL,TRUE);
+}
+
+Document *load_document(gchar *filename)
+{
+     document_load(filename,NULL,load_document_done,NULL);
+     wait_for_worker();
+     return loaded;
+}
+
+gboolean save_document(Document *d, gchar *filename)
+{
+     document_save(d,FALSE,filename,-1,TRUE,operation_done,NULL);
+     wait_for_worker();
+     return operation_failed;
+}
+
+gboolean run_document(Document *d, document_apply_proc proc, gpointer user_data)
+{
+     document_run(d,proc,TRUE,operation_done,user_data);
+     wait_for_worker();
+     return operation_failed;
+}

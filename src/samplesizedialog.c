@@ -29,23 +29,25 @@
 
 G_DEFINE_TYPE(SamplesizeDialog,samplesize_dialog,effect_dialog_get_type())
 
+struct params {
+     Dataformat format;
+     gboolean gurumode;
+};
+
 static Chunk *samplesize_apply_proc(Chunk *chunk, StatusBar *bar,
 				    gpointer user_data)
 {
-     Dataformat df;
-     SamplesizeDialog *ssd = SAMPLESIZE_DIALOG(user_data);
-     memcpy(&(df),&(chunk->format),sizeof(Dataformat));
-     format_selector_get(ssd->fs,&df);
-     if (ssd->gurumode) 
-	  return chunk_clone_df(chunk,&df);
+     struct params *p = user_data;
+     if (p->gurumode) 
+	  return chunk_clone_df(chunk,&(p->format));
      else
-	  return chunk_convert_sampletype(chunk,&df);
+	  return chunk_convert_sampletype(chunk,&(p->format));
 }
 
 
 static gboolean samplesize_apply(EffectDialog *ed)
 {
-     gboolean b;
+     struct params *p;
      Document *d = EFFECT_BROWSER(ed->eb)->dl->selected;
      Dataformat df = d->chunk->format;
      format_selector_get(SAMPLESIZE_DIALOG(ed)->fs,&df);
@@ -53,10 +55,11 @@ static gboolean samplesize_apply(EffectDialog *ed)
 	  tell_user(ed,_("File already has the selected sample format"));
 	  return TRUE;
      }
-     b = document_apply_cb(d,
-			   samplesize_apply_proc,FALSE,ed);
-     mainwindow_update_texts();
-     return b;
+     p = g_new(struct params,1);
+     p->format = df;
+     p->gurumode = SAMPLESIZE_DIALOG(ed)->gurumode;
+     effect_dialog_run(ed,samplesize_apply_proc,FALSE,p);
+     return FALSE;
 }
 
 static void samplesize_setup(EffectDialog *ed)
