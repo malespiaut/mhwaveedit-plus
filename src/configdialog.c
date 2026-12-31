@@ -674,7 +674,7 @@ static void config_dialog_init(ConfigDialog *cd)
     gtk_box_append(GTK_BOX(e),f);
     f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
     gtk_box_append(GTK_BOX(e),f);
-    g = gtk_label_new(_("Number of recent files in File menu: "));
+    g = gtk_label_new(_("Number of recent files in the Open menu: "));
     gtk_box_append(GTK_BOX(f),g);
     g = GTK_WIDGET(cd->recent_files);
     set_margins(g,8,0);

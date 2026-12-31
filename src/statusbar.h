@@ -19,12 +19,9 @@
  */
 
 
-/* This is the status bar that is at the bottom of each
- * Mainwindow. During normal editing, it displays cursor position, view
- * start and endpoint and selection start/end. It can be switch into
- * progress mode, then it displays a progress bar with a string over
- * it. The labels are its children. 
- */
+/* This is the row at the bottom of each Mainwindow that shows the progress of an
+ * operation, with a button to cancel it. It's hidden when there is no operation and
+ * at the start of one. The layout is in statusbar.ui. */
 
 #ifndef STATUSBAR_H_INCLUDED
 #define STATUSBAR_H_INCLUDED
@@ -37,52 +34,28 @@
 #define IS_STATUSBAR(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,status_bar_get_type())
 
 struct _StatusBar {
-     GtkWidget widget;
+     GtkBox box;
 
-     /* This flag decides whether we're in regular mode (0),  progress
-      * mode (1), or newly started (2). */
-     gint mode;
-
-     /* Used in newly started mode: */
-     GtkLabel *fresh_label;
-
-     /* These are used in progress mode: */
+     /* These are in statusbar.ui */
+     GtkLabel *description,*percent;
      GtkProgressBar *progress_bar;
-     GtkLabel *progress_label;
+
+     gboolean active; /* TRUE during an operation, even if it isn't shown yet */
+     gint64 start;
+     guint timer; /* Shows the progress */
      off_t progress_cur,progress_max; /* Protected by the lock */
      gchar *new_description; /* Protected by the lock, usually NULL */
-     guint timer; /* Shows the progress */
-
-     /* These are used in regular mode: */
-     GtkBox *info_box; /* Contains the labels */
-     GtkLabel *cursor,*view,*sel;
-     off_t cur,vs,ve,ss,se,max;
-     gboolean rolling;
 };
 
 typedef struct {
-     GtkWidgetClass widget_class;
-     
+     GtkBoxClass parent;
+
      void (*progress_begin)(StatusBar *bar);
      void (*progress_end)(StatusBar *bar);
 
 } StatusBarClass;
 
-/* Global variable that decides whether the cursor position text
- * should update while playing. */
-extern gboolean status_bar_roll_cursor;
-
 GType status_bar_get_type(void);
-GtkWidget *status_bar_new(void);
-
-/* Reset the status bar to the original condition ("no file loaded") */
-void status_bar_reset(StatusBar *sb);
-
-/* Set the information shown during regular editing. This will switch
-   the status bar into regular mode. */
-void status_bar_set_info(StatusBar *sb, off_t cursorpos, gboolean is_rolling,
-			 off_t viewstart, off_t viewend, off_t selstart, 
-			 off_t selend, off_t samplerate, off_t maxvalue);
 
 /* Call this when the color of the progress bar has changed. */
 void status_bar_update_color(void);

@@ -22,7 +22,7 @@
 #ifndef MAINWINDOW_H_INCLUDED
 #define MAINWINDOW_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "chunkview.h"
 #include "statusbar.h"
 #include "listobject.h"
@@ -37,22 +37,31 @@
 #define MAINWINDOW_NUDGE_DELTA_RATIO 8
 
 typedef struct _Mainwindow {
-     GtkApplicationWindow window;
+     AdwApplicationWindow window;
 
+     /* These are in mainwindow.ui */
+     AdwWindowTitle *title;
+     AdwSplitButton *open_button,*paste_button;
+     GtkMenuButton *selection_button,*cursor_button,*view_button,*effects_button;
+     GMenu *main_menu,*more_menu,*most_menu;
+     GtkStack *stack;
+     AdwToastOverlay *toasts;
+     GtkWidget *edit_tools,*empty_page,*transport;
      ChunkView *view;
      GtkAdjustment *view_adj,*zoom_adj,*vertical_zoom_adj,*speed_adj;
-     gdouble zoom_pos; /* Position of zoom_adj for the current view */
+     GtkWidget *hzoom_box,*vzoom_box,*speed_box;
+     GtkWidget *hzoom_slider,*vzoom_slider,*speed_slider;
+     GtkLabel *hzoom_label,*vzoom_label,*speed_label;
+     GtkLabel *cursor_label,*sel_label,*view_label;
      StatusBar *statusbar; 
 
-     gboolean sensitive;
-     GtkWidget *menubar,*toolbar;          
-     GtkWidget *last_focus; /* Not a menu */
+     gdouble zoom_pos; /* Position of zoom_adj for the current view */
+     off_t shown_max; /* The labels are wide enough for this time */
+     off_t shown_cursor;
+     gboolean shown_rolling;
 
-     GtkWidget *vzoom_icon,*vzoom_slider,*hzoom_icon,*hzoom_slider;
-     GtkWidget *speed_icon,*speed_slider;
-     GtkLabel *vzoom_label, *speed_label;
-     gboolean show_labels;
-     gboolean esc_pressed_flag;
+     gboolean sensitive; /* FALSE during an operation */
+     gboolean can_record;
 
      Document *doc;
      GCancellable *cancellable; /* Closes the open question */
@@ -63,12 +72,16 @@ typedef struct _Mainwindow {
 } Mainwindow;
 
 typedef struct _MainwindowClass {
-     GtkApplicationWindowClass parent;
+     AdwApplicationWindowClass parent;
 } MainwindowClass;
 
 extern ListObject *mainwindow_objects;
 
 extern gboolean autoplay_mark_flag, varispeed_reset_flag;
+
+/* Global variable that decides whether the cursor position text
+ * should update while playing. */
+extern gboolean status_bar_roll_cursor;
 
 GType mainwindow_get_type(void);
 
@@ -88,12 +101,12 @@ void mainwindow_new_with_file(char *filename, gboolean log, DocumentLoaded done,
 			      gpointer user_data);
 GtkWidget *mainwindow_new_with_document(Document *d);
 
+/* Call this when the format of times has changed */
 void mainwindow_update_texts(void);
 void mainwindow_repaint_views(void);
-void mainwindow_set_sensitive(Mainwindow *mw, gboolean sensitive);
-void mainwindow_set_all_sensitive(gboolean active);
 void mainwindow_set_speed_sensitive(gboolean s);
 
-Mainwindow *mainwindow_playing_window(void);
+/* Checks that every command is in a menu or on a button. Returns TRUE if not. */
+gboolean mainwindow_selftest(void);
 
 #endif

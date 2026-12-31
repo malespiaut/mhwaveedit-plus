@@ -1,0 +1,24 @@
+/* AdwApplication loads this file by its name */
+
+.edit-tools {
+  padding: 0 6px 6px 6px;
+}
+
+.transport {
+  padding: 6px 12px;
+}
+
+/* The width must not depend on the digits. Some fonts have kerning between tabular
+ * digits. */
+.numbers {
+  font-feature-settings: "tnum", "kern" 0;
+}
+
+.clock {
+  font-size: 1.35em;
+  font-weight: 600;
+}
+
+.slider-label {
+  font-size: 0.8em;
+}

@@ -133,6 +133,9 @@ AdwAlertDialog *ask_user(GtkWindow *parent, int type, const gchar *heading,
       * low and writes a warning. Any child gives it enough height. */
      if (extra == NULL) extra = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      adw_alert_dialog_set_extra_child(d,extra);
+     /* The question is inside the window, which can be behind others */
+     if (parent != NULL && gtk_widget_get_visible(GTK_WIDGET(parent)))
+	  gtk_window_present(parent);
      adw_alert_dialog_choose(d,(GtkWidget *)parent,cancellable,answered,a);
      return d;
 }
