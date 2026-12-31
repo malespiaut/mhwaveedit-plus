@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <locale.h>
+#include <math.h>
 #include <signal.h>
 #include <adwaita.h>
 #include "mainwindow.h"
@@ -57,6 +58,9 @@ const char *strip_context(const char *s)
      } 
      return s;
 }
+
+static void init_colors(void);
+static gboolean color_selftest(void);
 
 /* Lets the desktop warn the user before logging out */
 static void update_inhibit(ListObject *list, gpointer item, gpointer user_data)
@@ -123,7 +127,7 @@ static void startup(GtkApplication *app, gpointer user_data)
      if (default_timescale_mode > 6) default_timescale_mode = 0;
 
      /* Some color related stuff */
-     set_custom_colors(NULL);
+     init_colors();
 
      /* Register effects */
      effect_register_init();
@@ -233,6 +237,7 @@ int main(int argc, char **argv)
 		puts(_("Testing conversion functions finished."));
 		b = sox_dialog_selftest() || b;
 		b = mainwindow_selftest() || b;
+		b = color_selftest() || b;
 		return b ? 1 : 0;
 	  } else if (!strcmp(argv[i],"--perftest")) {
 	       conversion_performance_test();
@@ -297,10 +302,20 @@ static GdkRGBA color_table[LAST_COLOR] = {
      [WHITE] = { 1.0, 1.0, 1.0, 1.0 }
 };
 
-/* The progress bar must stand out, and leave the text on it readable, both in
- * light and in dark themes */
-static gchar *factory_default_colors[] = {
-     "000000", "75c46b", "a19ccf", "f5f5f5", "ebd900", "ab2e00", "3584e4",
+/* The colors that the user has chosen. The alpha is 0 for the others. */
+static GdkRGBA chosen_colors[CUSTOM_COLOR_COUNT];
+
+/* For light and for dark mode. color_selftest() checks the contrast. */
+static gchar *default_colors[2][CUSTOM_COLOR_COUNT] = {
+     { "ffffff", "0c5220", "4f2f96", "000000", "7d2b00", "6695db", "1a5fb4",
+       "6e6e73", "a0522d" },
+     { "19191c", "86d57c", "bbb6f5", "ffffff", "ffdf4d", "3867a2", "a9cdf7",
+       "8c8c91", "b88a5a" }
+};
+
+/* The defaults of older versions, which saved all colors if one was changed */
+static gchar *old_default_colors[CUSTOM_COLOR_COUNT] = {
+     "000000", "75c46b", "a19ccf", "f5f5f5", "ebd900", "ab2e00", "ffffff",
      "808080", "627c5e"
 };
 
@@ -351,35 +366,167 @@ static void parse_color(gchar *str, GdkRGBA *color)
      color->alpha = 1.0;
 }
 
+/* Relative luminance, see https://www.w3.org/TR/WCAG22/#dfn-relative-luminance */
+static gdouble luminance(const GdkRGBA *c)
+{
+     gfloat v[] = { c->red, c->green, c->blue };
+     gdouble l[3];
+     gint i;
+     for (i=0; i<3; i++)
+	  l[i] = v[i] <= 0.04045 ? v[i]/12.92 : pow((v[i]+0.055)/1.055,2.4);
+     return 0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2];
+}
+
+gboolean background_is_dark(void)
+{
+     /* At this luminance, black and white have the same contrast */
+     return luminance(get_color(BACKGROUND)) < 0.179;
+}
+
+static void update_colors(void)
+{
+     gboolean dark = adw_style_manager_get_dark(adw_style_manager_get_default());
+     enum Color c;
+     /* The background is first, because the other colors of the view must be
+      * visible on it, also if the user chose it */
+     for (c=FIRST_CUSTOM_COLOR; c<LAST_COLOR; c++) {
+	  if (chosen_colors[c-FIRST_CUSTOM_COLOR].alpha > 0)
+	       color_table[c] = chosen_colors[c-FIRST_CUSTOM_COLOR];
+	  else
+	       parse_color(default_colors[c == BACKGROUND || c == PROGRESS ?
+					  dark : background_is_dark()]
+			   [c-FIRST_CUSTOM_COLOR],&color_table[c]);
+     }
+     status_bar_update_color();
+     mainwindow_repaint_views();
+}
+
+/* Before the defaults followed the light or dark mode, a saved color could be an
+ * old default that nobody chose. If one color of the view was chosen, all of them
+ * stay, because it was chosen to go with the others. "" means the default, also in
+ * older versions. */
+static void forget_old_defaults(gchar **colors)
+{
+     gint i;
+     gboolean chosen = FALSE;
+     GdkRGBA c;
+     for (i=0; i<CUSTOM_COLOR_COUNT; i++) {
+	  c.alpha = 0;
+	  parse_color(colors[i],&c);
+	  /* The older versions used the default for these */
+	  if (c.alpha == 0) colors[i] = old_default_colors[i];
+	  if (i+FIRST_CUSTOM_COLOR == PROGRESS) {
+	       if (!g_ascii_strcasecmp(colors[i],old_default_colors[i]) ||
+		   !g_ascii_strcasecmp(colors[i],"3584e4"))
+		    colors[i] = "";
+	  } else if (g_ascii_strcasecmp(colors[i],old_default_colors[i]))
+	       chosen = TRUE;
+     }
+     for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	  if (!chosen && i+FIRST_CUSTOM_COLOR != PROGRESS) colors[i] = "";
+}
+
+static void init_colors(void)
+{
+     gchar *colors[CUSTOM_COLOR_COUNT];
+     gint i;
+     if (!inifile_get_gboolean("colorsFollowMode",FALSE)) {
+	  for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	       colors[i] = inifile_get
+		    (color_inifile_entry[FIRST_CUSTOM_COLOR+i],"");
+	  forget_old_defaults(colors);
+	  for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	       inifile_set(color_inifile_entry[FIRST_CUSTOM_COLOR+i],colors[i]);
+	  inifile_set_gboolean("colorsFollowMode",TRUE);
+     }
+     set_custom_colors(NULL);
+     g_signal_connect(adw_style_manager_get_default(),"notify::dark",
+		      G_CALLBACK(update_colors),NULL);
+}
+
 void set_custom_colors(GdkRGBA *c)
 {
      gint i;
-     gchar *d;
      if (!c) {
-	  for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++) {
-	       parse_color(factory_default_colors[i-FIRST_CUSTOM_COLOR],
-			   &color_table[i]);
-	       d = inifile_get(color_inifile_entry[i],NULL);
-	       if (d != NULL) parse_color(d,&color_table[i]);	       
-	  }
+	  memset(chosen_colors,0,sizeof(chosen_colors));
+	  for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	       parse_color(inifile_get
+			   (color_inifile_entry[FIRST_CUSTOM_COLOR+i],""),
+			   &chosen_colors[i]);
      } else 
-	  memcpy(&color_table[FIRST_CUSTOM_COLOR],c,
-		 CUSTOM_COLOR_COUNT*sizeof(GdkRGBA));
-     status_bar_update_color();
-     mainwindow_repaint_views();
+	  memcpy(chosen_colors,c,sizeof(chosen_colors));
+     update_colors();
+}
+
+void get_custom_colors(GdkRGBA *c)
+{
+     memcpy(c,chosen_colors,sizeof(chosen_colors));
 }
 
 void save_colors(void)
 {
      int i;
      gchar triplet[7];
-     for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++) {
-	  g_snprintf(triplet,sizeof(triplet),"%.2x%.2x%.2x",
-		     (int)(color_table[i].red*255.0+0.5),
-		     (int)(color_table[i].green*255.0+0.5),
-		     (int)(color_table[i].blue*255.0+0.5));
-	  inifile_set(color_inifile_entry[i],triplet);
+     GdkRGBA *c;
+     for (i=0; i<CUSTOM_COLOR_COUNT; i++) {
+	  c = &chosen_colors[i];
+	  triplet[0] = 0;
+	  if (c->alpha > 0)
+	       g_snprintf(triplet,sizeof(triplet),"%.2x%.2x%.2x",
+			  (int)(c->red*255.0+0.5),(int)(c->green*255.0+0.5),
+			  (int)(c->blue*255.0+0.5));
+	  inifile_set(color_inifile_entry[FIRST_CUSTOM_COLOR+i],triplet);
      }
+}
+
+/* Are the default colors easy to tell apart? */
+static gboolean color_selftest(void)
+{
+     static const struct { enum Color a,b; gdouble min; } pairs[] = {
+	  { WAVE1, BACKGROUND, 7.0 }, { WAVE2, BACKGROUND, 7.0 },
+	  { CURSOR, BACKGROUND, 7.0 }, { MARK, BACKGROUND, 7.0 },
+	  { SELECTION, BACKGROUND, 3.0 }, { BARS, BACKGROUND, 3.0 },
+	  { BUFPOS, BACKGROUND, 3.0 }, { WAVE1, SELECTION, 3.0 }, 
+	  { WAVE2, SELECTION, 3.0 }, { CURSOR, SELECTION, 3.0 },
+	  { MARK, SELECTION, 3.0 }
+     };
+     /* The user of an older version chose the waveforms and the progress bar */
+     gchar *saved[CUSTOM_COLOR_COUNT] = { "000000", "ffff00", "00ffff", "f5f5f5",
+					  "", "ab2e00", "123456", "808080",
+					  "627c5e" };
+     GdkRGBA c;
+     gdouble a,b,ratio;
+     gboolean result = FALSE;
+     gint i,dark;
+     forget_old_defaults(saved);
+     if (strcmp(saved[0],"000000") || strcmp(saved[1],"ffff00") ||
+	 strcmp(saved[4],"ebd900") || strcmp(saved[6],"123456")) {
+	  puts("The chosen colors were changed");
+	  result = TRUE;
+     }
+     saved[1] = "75C46B";
+     saved[2] = "a19ccf";
+     forget_old_defaults(saved);
+     if (saved[0][0] || saved[1][0] || saved[4][0] ||
+	 strcmp(saved[6],"123456")) {
+	  puts("The old defaults were kept");
+	  result = TRUE;
+     }
+     for (dark=0; dark<2; dark++)
+	  for (i=0; i<ARRAY_LENGTH(pairs); i++) {
+	       parse_color(default_colors[dark][pairs[i].a-FIRST_CUSTOM_COLOR],&c);
+	       a = luminance(&c);
+	       parse_color(default_colors[dark][pairs[i].b-FIRST_CUSTOM_COLOR],&c);
+	       b = luminance(&c);
+	       ratio = (MAX(a,b)+0.05) / (MIN(a,b)+0.05);
+	       printf("%s: %s / %s: contrast %.2f\n",dark?"Dark":"Light",
+		      color_names[pairs[i].a],color_names[pairs[i].b],ratio);
+	       if (ratio < pairs[i].min) {
+		    puts("Too low");
+		    result = TRUE;
+	       }
+	  }
+     return result;
 }
 
 void launch_mixer(void)

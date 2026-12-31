@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Part of mhWaveEdit. SPDX-License-Identifier: GPL-2.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128">
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffa348"/>
+    <stop offset="1" stop-color="#3dd4c9"/>
+  </linearGradient>
+  <clipPath id="tile">
+    <rect x="12" y="8" width="104" height="104" rx="12"/>
+  </clipPath>
+  <rect x="12" y="12" width="104" height="104" rx="12" fill="#1c7f78"/>
+  <rect x="12" y="8" width="104" height="104" rx="12" fill="url(#sky)"/>
+  <!-- The letters MH and WE are the waveforms of two channels -->
+  <g clip-path="url(#tile)" fill="none" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 38.875h104M12 81.125h104" stroke="#fff" stroke-width="3"/>
+    <g stroke="#0d156d">
+      <polyline points="5.5,36.2 12,41.9 29.9,58.9 29.9,24 42.9,38.6 55.9,24 55.9,58.9 78.6,58.9 78.6,24"/>
+      <polyline points="78.6,40.2 96.5,40.2"/>
+      <polyline points="96.5,24 96.5,58.9 116,41.9 122.5,36.2"/>
+    </g>
+    <g stroke="#1c2dea">
+      <polyline points="5.5,33.2 12,38.9 29.9,55.9 29.9,21 42.9,35.6 55.9,21 55.9,55.9 78.6,55.9 78.6,21"/>
+      <polyline points="78.6,37.2 96.5,37.2"/>
+      <polyline points="96.5,21 96.5,55.9 116,38.9 122.5,33.2"/>
+    </g>
+    <g stroke="#770000">
+      <polyline points="5.5,89.8 12,84.1 29.9,68.7 29.9,103.6 42.9,89 55.9,103.6 55.9,68.7 98.1,68.7 116,84.1 122.5,89.8"/>
+      <polyline points="78.6,68.7 78.6,103.6 99.8,103.6"/>
+      <polyline points="78.6,85.8 96.5,85.8"/>
+    </g>
+    <g stroke="#e60000">
+      <polyline points="5.5,86.8 12,81.1 29.9,65.7 29.9,100.6 42.9,86 55.9,100.6 55.9,65.7 98.1,65.7 116,81.1 122.5,86.8"/>
+      <polyline points="78.6,65.7 78.6,100.6 99.8,100.6"/>
+      <polyline points="78.6,82.8 96.5,82.8"/>
+    </g>
+  </g>
+</svg>

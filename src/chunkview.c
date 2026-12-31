@@ -172,6 +172,13 @@ static void fill_rect(GtkSnapshot *snapshot, enum Color c, gint x, gint y,
 			       &GRAPHENE_RECT_INIT(x,y,w,h));
 }
 
+/* The edges keep the line visible in front of the waveform */
+static void draw_line(GtkSnapshot *snapshot, enum Color c, gint x, gint h)
+{
+     fill_rect(snapshot,BACKGROUND,x-1,0,3,h);
+     fill_rect(snapshot,c,x,0,1,h);
+}
+
 static void draw_text(GtkSnapshot *snapshot, PangoLayout *pl, 
 		      const GdkRGBA *color, gfloat x, gfloat y)
 {
@@ -347,14 +354,17 @@ static void draw_mark(gchar *label, off_t position, gpointer user_data)
      PangoLayout *pl;
      Document *d = cv->doc;
      guint i;
+     gint w,h,y;
 
      if ( position >= d->viewstart && position <= d->viewend ) {
 	  i = calc_x( cv, position, dd->width );
-	  fill_rect(dd->snapshot,MARK,i,0,1,dd->height);
+	  draw_line(dd->snapshot,MARK,i,dd->height);
 	  /* Render the text */
 	  pl = gtk_widget_create_pango_layout( widget, label );
-	  draw_text(dd->snapshot,pl,get_color(MARK),i+2,font_height+2-
-		    pango_layout_get_baseline(pl)/(gfloat)PANGO_SCALE);
+	  pango_layout_get_pixel_size(pl,&w,&h);
+	  y = font_height+2-pango_layout_get_baseline(pl)/PANGO_SCALE;
+	  fill_rect(dd->snapshot,BACKGROUND,i+1,y,w+2,h);
+	  draw_text(dd->snapshot,pl,get_color(MARK),i+2,y);
 	  g_object_unref(pl);
      }
 }
@@ -387,7 +397,9 @@ static void draw_time_bars(ChunkView *view, GtkSnapshot *snapshot,
 
 	  /* printf("draw_time_bars: f=%f, h=%f\n",f,h); */
 	  i = small?3:7;
-	  fill_rect(snapshot,WHITE,j,height-font_height-i,1,i+1);
+	  /* Above the line is the background of the view, not of the window */
+	  fill_rect(snapshot,background_is_dark()?WHITE:BLACK,
+		    j,height-font_height-i,1,i);
 
 	  if (text >= 0) {
 
@@ -421,9 +433,12 @@ static void draw_timescale(ChunkView *view, GtkSnapshot *snapshot, gint width,
      int npoints,nmidpoints,nminorpoints;
 
      guint midtext,minortext;
+     GdkRGBA color;
 
      /* Draw the horizontal line */
-     fill_rect(snapshot,WHITE,0,height-font_height,width,1);
+     gtk_widget_get_color(GTK_WIDGET(view),&color);
+     gtk_snapshot_append_color(snapshot,&color,&GRAPHENE_RECT_INIT
+			       (0,height-font_height,width,1));
      if (d->viewstart == d->viewend) return;
      /* pixels/sec */
 
@@ -498,7 +513,7 @@ static void draw_all(ChunkView *cv, GtkSnapshot *snapshot, gint width,
      if ( (cv->show_bufpos) &&
 	  d->playbufpos >= d->viewstart && d->playbufpos <= d->viewend ) {
 	  i = calc_x( cv, d->playbufpos, width );
-	  fill_rect(snapshot,BUFPOS,i,0,1,h);
+	  draw_line(snapshot,BUFPOS,i,h);
      }
      /* Draw the marks */
      dd.view = cv;
@@ -510,7 +525,7 @@ static void draw_all(ChunkView *cv, GtkSnapshot *snapshot, gint width,
      if ( d->cursorpos >= d->viewstart && 
 	  d->cursorpos <= d->viewend ) {
 	  i = calc_x( cv, d->cursorpos, width );
-	  fill_rect(snapshot,CURSOR,i,0,1,h);
+	  draw_line(snapshot,CURSOR,i,h);
      }
      /* Draw the time scale */
      if (d->chunk && cv->timescale) 

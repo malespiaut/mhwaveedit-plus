@@ -1,6 +1,6 @@
 install_data('applications/mhwaveedit.desktop',
   install_dir: get_option('datadir') / 'applications')
-foreach size : ['32x32', '64x64']
-  install_data('icons/hicolor' / size / 'apps/mhwaveedit.png',
-    install_dir: get_option('datadir') / 'icons/hicolor' / size / 'apps')
-endforeach
+install_data('icons/hicolor/scalable/apps/mhwaveedit.svg',
+  install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps')
+install_data('icons/hicolor/symbolic/apps/mhwaveedit-symbolic.svg',
+  install_dir: get_option('datadir') / 'icons/hicolor/symbolic/apps')
