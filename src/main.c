@@ -53,16 +53,6 @@
 gboolean quality_mode = TRUE;
 static gboolean ladspa = TRUE;
 
-const char *strip_context(const char *s)
-{
-     const char *c;
-     if (s[0] == '|') {
-	  c = strchr(s+1,'|');
-	  if (c != NULL) return c+1;
-     } 
-     return s;
-}
-
 static void init_colors(void);
 static gboolean color_selftest(void);
 

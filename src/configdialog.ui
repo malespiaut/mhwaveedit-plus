@@ -4,6 +4,8 @@
   <template class="ConfigDialog" parent="AdwPreferencesDialog">
     <property name="title" translatable="yes">Preferences</property>
     <property name="search-enabled">True</property>
+    <!-- Wide enough for the names of the pages in Russian -->
+    <property name="content-width">820</property>
     <property name="content-height">640</property>
     <child>
       <object class="AdwPreferencesPage">

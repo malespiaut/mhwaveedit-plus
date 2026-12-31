@@ -10,8 +10,6 @@ If you speak a language other than English and mhWaveEdit isn't translated to yo
 
 It's possible to edit po-files by hand, but I recommend a program such as Poedit (https://poedit.com) for editing translations. 
 
-Note that for those translatable strings that look like "RecordStatus|Paused", you should ignore what's to the left and only translate the string to the right ("Paused" in this example). This convention is there to make it possible to translate the same string to different things depending on context. 
-
 After you've filled in all the translations you want (you don't have to translate all the strings), open a pull request with the po file on the project page, or ask in the bug tracker how to send it (see contact info). 
 
 If a translation is incomplete, you're very welcome to translate the remaining untranslated messages and send them in the same way. Corrections to translations are also appreciated, but they may need to be checked with the previous translator before including them. 

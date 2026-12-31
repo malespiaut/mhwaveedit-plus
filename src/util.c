@@ -580,18 +580,6 @@ GSList *hash_table_lookup_keys(GHashTable *hash_table, gconstpointer value)
      return p.keys;
 }
 
-char *translate_strip(const char *s)
-{
-     char *c;
-     c = _(s);
-     if (c == s) {
-	  c = strchr(s,'|');
-	  g_assert(c != NULL);
-	  return c+1;
-     } else
-	  return c;
-}
-
 void format_float(float f, char *r, int maxsz)
 {
      gchar *c;
