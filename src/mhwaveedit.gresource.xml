@@ -4,6 +4,7 @@
     <file>configdialog.ui</file>
     <file>effectbrowser.ui</file>
     <file>gotodialog.ui</file>
+    <file>helpwindow.ui</file>
     <file>mainwindow.ui</file>
     <file>mapchannelsdialog.ui</file>
     <file>mp3dialog.ui</file>
@@ -14,10 +15,12 @@
     <file>sandwichdialog.ui</file>
     <file>saveformat.ui</file>
     <file>sessiondialog.ui</file>
+    <file>shortcutsdialog.ui</file>
     <file>speeddialog.ui</file>
     <file>statusbar.ui</file>
     <file>style.css</file>
     <file>volumedialog.ui</file>
+    <file alias="AUTHORS">../AUTHORS</file>
   </gresource>
   <!-- GtkApplication adds this folder to the icon theme -->
   <gresource prefix="/io/github/malespiaut/mhwaveedit/icons/scalable/actions">

@@ -23,7 +23,6 @@
 #define HELP_H_INCLUDED
 
 #define HELP_PAGE_SHORTCUTS 9
-#define HELP_PAGE_DEFAULT HELP_PAGE_SHORTCUTS
 
 extern int help_page_count;
 extern const char *help_page_titles[];

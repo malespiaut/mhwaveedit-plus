@@ -17,6 +17,8 @@ src/gotodialog.c
 src/gotodialog.ui
 src/gtkfiles.c
 src/help.c
+src/helpwindow.c
+src/helpwindow.ui
 src/historybox.c
 src/inifile.c
 src/ladspacore.c
@@ -68,6 +70,7 @@ src/session.c
 src/saveformat.ui
 src/sessiondialog.c
 src/sessiondialog.ui
+src/shortcutsdialog.ui
 src/mapchannelsdialog.c
 src/mapchannelsdialog.ui
 src/sandwichdialog.c
