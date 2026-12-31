@@ -2850,7 +2850,7 @@ msgid "_Selection"
 msgstr ""
 
 #: src/mainwindow.ui:625
-msgid "_Cursor"
+msgid "C_ursor"
 msgstr ""
 
 #: src/mainwindow.ui:637
@@ -2878,7 +2878,7 @@ msgid "Open a sound file, drop one here, or make a recording"
 msgstr ""
 
 #: src/mainwindow.ui:708
-msgid "Open _File…"
+msgid "O_pen File…"
 msgstr ""
 
 #: src/mainwindow.ui:747

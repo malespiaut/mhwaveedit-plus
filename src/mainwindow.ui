@@ -622,7 +622,7 @@
             </child>
             <child>
               <object class="GtkMenuButton" id="cursor_button">
-                <property name="label" translatable="yes">_Cursor</property>
+                <property name="label" translatable="yes">C_ursor</property>
                 <property name="use-underline">True</property>
                 <property name="always-show-arrow">True</property>
                 <property name="focus-on-click">False</property>
@@ -705,7 +705,7 @@
                     <property name="line-spacing">12</property>
                     <child>
                       <object class="GtkButton">
-                        <property name="label" translatable="yes">Open _File…</property>
+                        <property name="label" translatable="yes">O_pen File…</property>
                         <property name="use-underline">True</property>
                         <property name="action-name">win.open</property>
                         <style>

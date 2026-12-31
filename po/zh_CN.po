@@ -3082,8 +3082,8 @@ msgid "_Selection"
 msgstr "选择(_S)"
 
 #: src/mainwindow.ui:625
-msgid "_Cursor"
-msgstr "光标(_C)"
+msgid "C_ursor"
+msgstr "光标(_U)"
 
 #: src/mainwindow.ui:637
 msgid "_View"
@@ -3118,7 +3118,7 @@ msgstr ""
 #: src/mainwindow.ui:708
 #, fuzzy
 #| msgid "Launch mixer"
-msgid "Open _File…"
+msgid "O_pen File…"
 msgstr "启动混音"
 
 #: src/mainwindow.ui:747

@@ -2576,6 +2576,51 @@ static gboolean names_selftest(void)
      return result;
 }
 
+/* Marks the letters after "_" in the labels of the buttons */
+static gboolean mark_mnemonics(const gchar *file, gboolean *found)
+{
+     g_autofree gchar *path = g_strconcat
+	  ("/io/github/malespiaut/mhwaveedit/",file,NULL);
+     GBytes *b = g_resources_lookup_data(path,0,NULL);
+     const gchar *ui = g_bytes_get_data(b,NULL);
+     GRegex *r = g_regex_new("<property name=\"label\"[^>]*>[^<]*_([a-z])",
+			     G_REGEX_CASELESS,0,NULL);
+     g_autoptr(GMatchInfo) m = NULL;
+     gboolean result = FALSE;
+     /* The status bar is a part of the main window */
+     if (strstr(ui,"class=\"StatusBar\" id=") != NULL) 
+	  result = mark_mnemonics("statusbar.ui",found);
+     for (g_regex_match(r,ui,0,&m); g_match_info_matches(m); 
+	  g_match_info_next(m,NULL)) {
+	  g_autofree gchar *c = g_match_info_fetch(m,1);
+	  gboolean *f = &found[g_ascii_tolower(*c)];
+	  if (*f) {
+	       printf("%s: Alt+%s is on two buttons\n",file,c);
+	       result = TRUE;
+	  }
+	  *f = TRUE;
+     }
+     g_regex_unref(r);
+     g_bytes_unref(b);
+     return result;
+}
+
+/* Does every button of a window have its own letter? This checks the English texts,
+ * and only the .ui files. */
+static gboolean mnemonics_selftest(void)
+{
+     g_auto(GStrv) v = g_resources_enumerate_children
+	  ("/io/github/malespiaut/mhwaveedit/",0,NULL);
+     gboolean result = FALSE;
+     guint i;
+     for (i=0; v[i]!=NULL; i++) {
+	  gboolean found[128] = { FALSE };
+	  if (g_str_has_suffix(v[i],".ui"))
+	       result = mark_mnemonics(v[i],found) || result;
+     }
+     return result;
+}
+
 gboolean mainwindow_selftest(void)
 {
      GBytes *b = g_resources_lookup_data
@@ -2608,6 +2653,7 @@ gboolean mainwindow_selftest(void)
      }
      g_bytes_unref(b);
      result = names_selftest() || result;
+     result = mnemonics_selftest() || result;
      return shortcuts_selftest() || result;
 }
 

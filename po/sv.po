@@ -3372,7 +3372,7 @@ msgid "_Selection"
 msgstr "Ma_rkering"
 
 #: src/mainwindow.ui:625
-msgid "_Cursor"
+msgid "C_ursor"
 msgstr "_Markör"
 
 #: src/mainwindow.ui:637
@@ -3408,7 +3408,7 @@ msgstr ""
 #: src/mainwindow.ui:708
 #, fuzzy
 #| msgid "Launch mixer"
-msgid "Open _File…"
+msgid "O_pen File…"
 msgstr "Öppna mixer"
 
 #: src/mainwindow.ui:747
