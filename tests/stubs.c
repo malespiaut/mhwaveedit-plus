@@ -249,7 +249,12 @@ int user_message(char *msg, int type)
 }
 
 void status_bar_begin_progress(StatusBar *sb, off_t progress_length,
-			       gchar *description) { }
+			       gchar *description)
+{
+     /* worker_run() calls this before the worker starts */
+     if (stub_cancel && !worker_is_current()) worker_cancel(sb);
+}
+
 void status_bar_end_progress(StatusBar *sb) { }
 gboolean status_bar_progress(StatusBar *sb, off_t progress)
 {

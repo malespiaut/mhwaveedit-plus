@@ -495,7 +495,6 @@ static void test_document_save(void)
      /* Cancelled before the start */
      stub_cancel = TRUE;
      document_save(d,FALSE,file,-1,TRUE,store_result,&result);
-     worker_cancel(NULL);
      wait_done();
      stub_cancel = FALSE;
      g_assert_cmpint(result,==,2);
