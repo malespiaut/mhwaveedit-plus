@@ -48,8 +48,48 @@ static gboolean alsa_init(gboolean silent)
      return TRUE;
 }
 
+/* snd_pcm_drain blocks with the plugins for sound servers, so it runs in a thread of
+ * its own, which then closes the device. The count is the number of threads. */
+static GMutex alsa_drain_mutex;
+static GCond alsa_drain_cond;
+static guint alsa_drain_count = 0;
+
+static gpointer alsa_drain_thread(gpointer hand)
+{
+     snd_pcm_drain(hand);
+     snd_pcm_close(hand);
+     g_mutex_lock(&alsa_drain_mutex);
+     alsa_drain_count--;
+     g_cond_signal(&alsa_drain_cond);
+     g_mutex_unlock(&alsa_drain_mutex);
+     return NULL;
+}
+
+static void alsa_drain_and_close(snd_pcm_t *hand)
+{
+     g_mutex_lock(&alsa_drain_mutex);
+     alsa_drain_count++;
+     g_mutex_unlock(&alsa_drain_mutex);
+     g_thread_unref(g_thread_new("alsa-drain",alsa_drain_thread,hand));
+}
+
+/* Waits until all devices are closed, but not forever if a server hangs. Returns
+ * FALSE if none was open. */
+static gboolean alsa_wait_drain(void)
+{
+     gint64 end = g_get_monotonic_time() + 2*G_USEC_PER_SEC;
+     gboolean b;
+     g_mutex_lock(&alsa_drain_mutex);
+     b = (alsa_drain_count > 0);
+     while (alsa_drain_count > 0 &&
+	    g_cond_wait_until(&alsa_drain_cond,&alsa_drain_mutex,end)) { }
+     g_mutex_unlock(&alsa_drain_mutex);
+     return b;
+}
+
 static void alsa_quit(void)
 {
+     alsa_wait_drain();
 }
 
 static void alsa_prefs_ok(GtkButton *button, gpointer user_data)
@@ -121,6 +161,10 @@ static gboolean alsa_open_rw(snd_pcm_t **handp, Dataformat *fmtp,
 	  devname = inifile_get(devini,"default");
 	  i = snd_pcm_open(handp,devname,str,
 			   SND_PCM_NONBLOCK);
+	  /* The end of the last playback can keep a device busy */
+	  if (i<0 && alsa_wait_drain())
+	       i = snd_pcm_open(handp,devname,str,
+				SND_PCM_NONBLOCK);
 	  if (i<0) {
 	       if (!silent) {
 		    c = g_strdup_printf((str == SND_PCM_STREAM_CAPTURE)?
@@ -432,10 +476,11 @@ static gboolean alsa_output_stop(gboolean must_flush)
      alsa_stop_iosource();
      if (alsa_data.whand != NULL) {
 	  if (must_flush)
-	       snd_pcm_drain(alsa_data.whand);
-	  else
+	       alsa_drain_and_close(alsa_data.whand);
+	  else {
 	       snd_pcm_drop(alsa_data.whand);
-	  snd_pcm_close(alsa_data.whand);
+	       snd_pcm_close(alsa_data.whand);
+	  }
 	  alsa_data.whand = NULL;
      }
      return must_flush;
