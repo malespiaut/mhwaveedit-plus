@@ -1,63 +1,68 @@
 Effects
 
-mhWaveEdit has a few simple effects, which are available from the 'Effects' menu. 
+mhWaveEdit has a few simple effects, which are available from the 'Effects' menu. Most of them change the selection, or the entire file if nothing is selected. 
 
- * Fade in/out
+ * Fade In, Fade Out
 
    This creates a linear fade in or fade out effect.
 
- * Normalize, Normalize to...
+ * Normalize, Normalize To...
 
-   This amplifies the sound as much as possible without getting clipping distortion. The "Normalize to..." item lets you specify which level to normalize to.
+   This amplifies the sound as much as possible without getting clipping distortion. The "Normalize To..." item lets you specify which level to normalize to.
 
- * Volume adjust/fade...
+ * Volume and Fade...
 
-   This effect lets you select a starting volume and a ending volume and amplifies the selection fading from the starting volume to the ending volume.
+   This effect lets you select a starting volume and an ending volume and amplifies the selection fading from the starting volume to the ending volume.
 
-   Note that volumes above 100% may cause sound distortion. Use the 'Find top volume' to find out the maximum amplification possible without distortion. (You can use this for normalizing samples.) 
+   Note that volumes above 100% may cause sound distortion. Use 'Find top volume' to find out the maximum amplification possible without distortion. (You can use this for normalizing samples.) 
 
    By setting starting volume and ending volume to the same value you get a simple amplification of the sound. 
 
- * Convert samplerate...
+ * Convert > Sample Rate...
 
-   This converts the samplerate of the entire file to one you specify. There are different methods for doing this, usually the one in the top has the best quality but can take longer than the other methode.
+   This converts the sample rate of the entire file to one you specify. There are different methods for doing this, usually the one in the top has the best quality but can take longer than the other methods.
 
- * Convert sample format...
+ * Convert > Sample Format...
 
    This converts the sample format of the entire file.
 
    The 'Don't actually change the data' option can be used if the program was wrong about the file's format.
 
- * Byte swap
+ * Convert > Byte Swap
 
-   This "byte swaps" the selected part. It can be used to repair damaged files where the byte order is wrong. Note that if the sound looks alright but plays wrong, you should not use this option, instead you should use the "byte-swap output" option in the Preferences dialog.
+   This "byte swaps" the selected part. It can be used to repair damaged files where the byte order is wrong. Note that if the sound looks alright but plays wrong, you should not use this option, instead you should use the "Swap Bytes" option on the Sound page of the Preferences dialog.
 
- * Mix to mono
+ * Channels > Mix to Mono
 
    This mixes all channels of the file together to a mono sound.
 
- * Add channel
+ * Channels > Add Channel
 
    This copies the first channel to a new channel in the sound, converting mono to stereo etc.
 
- * Map channels...
+ * Channels > Map Channels...
    
    With this effect, you can change the number of channels in the file. You can also rearrange and add (i.e. mix) channels.
 
- * Combine channels...
+ * Channels > Combine Channels...
 
    This effect lets you create a new sound by a linear combination of the old channels. This means you can do channel mixing / swapping / balance / panning / amplification etc. by entering different values. For example, to swap the left and right channel, you select that the new Channel 1 should be 0% of the old Channel 1 and 100% of the old Channel 2, and the new Channel 2 should be 100% of the old Channel 1 and 0% of the old Channel 2 
 
- * Speed adjustment...
+ * Channels > Add From Other File...
+
+   This adds the channels of another open file to the file. You can use it to put two mono files together to a stereo file.
+
+ * Speed...
 
    This effect changes the speed of the selection. The tone will change as well.
- * Pipe through program...
+
+ * Pipe Through Program...
  
    This effect is for advanced users wanting to pipe raw audio data through an external program. The output of the program is read back and replaces the processed part. 
 
-mhWaveEdit supports LADSPA effects and can also make use of most of the SoX utility's effects. To find the LADSPA plugins the environment variable LADSPA_PATH must be properly set up. 
+mhWaveEdit supports LADSPA effects and can also make use of most of the SoX utility's effects. The environment variable LADSPA_PATH tells where the LADSPA plugins are. If it is not set, the usual folders are searched. 
 
-All supported effects can be found by choosing the 'Effects...' menu item. Below the name of each effect, the list shows where it comes from: built-in, LADSPA or SoX.
+All supported effects can be found by choosing the 'All Effects...' menu item. Below the name of each effect, the list shows where it comes from: built-in, LADSPA or SoX.
 
 The list can be searched with the field above it or with Ctrl+F. The buttons below it move the selected effect up or down. The menus of the list, one in the corner and one that appears when you right-click on an effect, can also sort it.
 

@@ -1,5 +1,5 @@
-If you have something you would like to add to this list, send a mail to
-magnus.hjorth@home.se
+If you have something you would like to add to this list, tell us at
+https://github.com/malespiaut/mhwaveedit-plus/issues
 
 Things I would like to do sooner or later:
 
@@ -42,7 +42,6 @@ Playback/recording:
 * Separating input and output driver where possible.
 * Show remaining possible recording time while recording.
 * Do recording in completely separate thread/process
-* Place cursor exactly where we stopped on low-latency sound drivers.
 * Record a few seconds "ahead" so you can start recording a bit too
   late without missing anything.
 * Change the start/endpoint of a loop in real-time as the selection 

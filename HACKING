@@ -1,43 +1,94 @@
 Info for hackers
 ----------------
 
--- Document history --
-
-Oct 28, 2006: First version
+How to build is in INSTALL. This file says where things are, and which rules the 
+code follows. Most headers in src/ explain their functions.
 
 -- General info --
 
-mhWaveEdit is written completely in C, and tries to be as portable as 
-possible. There's no point in being more portable than GTK though, 
-since we depend on it. 
+mhWaveEdit is written in C. The only hard dependencies are GLib, GTK, version 4.24 
+or newer, and libadwaita, version 1.10 or newer. Meson finds the other libraries by 
+itself. Separate programs, such as Lame and SoX, are often better than libraries, 
+because the program can look for them when it runs, and the user can install them 
+later.
 
-The only hard dependencies are GTK, version 4.24 or newer, and libadwaita, 
-version 1.10 or newer. All other dependencies should be autodetected by 
-Meson or at runtime. In general I prefer calling separate programs, such as 
-Lame and SoX, rather than using libraries, because programs can be 
-portably detected at runtime so the user can install these programs 
-after installing mhWaveEdit. 
+The philosophy is to never remove a feature. If a behavior is changed, there should 
+be an option to get the old back (unless it's a bug of course).
 
-The philosophy is to never remove a feature. If a behavior is changed, 
-there should be an option to get the old back (unless it's a bug of 
-course).
+All settings should be in the Preferences dialog. There should not be any hidden
+settings, except for "automatic" things like recently opened files etc.
 
-All settings should be configurable via the Preferences menu, there 
-should not be any hidden settings, except for "automatic" things like 
-recently opened files etc. Settings are handled through inifile.h.
+-- Where to find things --
+
+In src/, from the bottom to the top. "xyz.c" also means xyz.h, and a dialog has
+its layout in xyz.ui.
+
+Core library, without GTK (the full list is in src/meson.build):
+  efile.c               File functions that report errors to the user
+  dataformat.c          Sample formats and conversion between them
+  datasource.c          One piece of audio: in a file, in memory or converted
+  chunk.c               Audio made of parts of Datasources, and the effects on it
+  document.c            An open file: Chunk, selection, marks, undo history
+  filetypes.c           Opening and saving of all file formats
+  tempfile.c            Temporary files and their folders
+  session.c             Session file and recovery after a crash
+  player.c, rateest.c   Playback, and the position that is heard now
+  rateconv.c            Sample rate conversion
+  ladspacore.c, sox.c   LADSPA plugins, and what the installed SoX can do
+  pipe.c                Running other programs
+  worker.c              The worker thread
+  mainloop.c            Timers and other event sources
+  inifile.c             The settings file
+  viewcache.c           Values for drawing the waveform
+  util.c, ringbuf.c     Small helpers and a lock-free ring buffer
+
+Between the library and the rest:
+  coreui.h              What the library asks from the user interface
+  sound.c, sound-*.c    The sound drivers
+
+User interface:
+  main.c                Start and end of the program, colors
+  mainwindow.c          The main window, its commands and keys
+  commands.c            Turns a table of commands into actions
+  chunkview.c           The waveform
+  statusbar.c           Progress of a long operation
+  effectbrowser.c       The Effects window and the list of effects
+  effectdialog.c        Parent class of the effect panels. The panels are
+                        volumedialog.c, soxdialog.c, ladspadialog.c and others.
+  recorddialog.c        The recording window
+  configdialog.c        Preferences
+  sessiondialog.c       The Sessions window
+  gotodialog.c          The Go to Position window
+  helpwindow.c          Help and About
+  um.c, gtkfiles.c      Messages, questions and file dialogs
+  icons/, style.css     Symbolic icons and styles
+
+Elsewhere:
+  docgen/               Text of the Help window and of the README
+  share/                Desktop file, AppStream metadata, icons
+  po/                   Translations
+  tests/                Tests of the library
+  docs/baseline/        How the GTK 2 version looked. It is history.
 
 -- Code conventions --
 
-Most functions returning a boolean return TRUE on failure and FALSE on 
-success. The function that fails is usually responsible for displaying 
-an error message, so if a function returns TRUE an error message has 
-already been displayed. 
+Most functions returning a boolean return TRUE on failure and FALSE on success. The 
+function that fails is usually responsible for displaying an error message, so if a 
+function returns TRUE an error message has already been displayed.
 
-I have avoided threads for several reasons. The main reasons are 
-that it's not portable, makes the program much more complex and a lot 
-harder to debug. Most problems that are solved by threads can be 
-solved by other means, for example forking, non-blocking IO, select 
-calls, and/or clever coding. Some sound drivers use threads though.
+-- The core library and coreui.h --
+
+The core files are built as a static library, mhwcore, without the GTK include 
+paths. They must not include GTK or any other header of the user interface.
+
+The library calls functions that it does not contain, so every program that links 
+it must supply them:
+- coreui.h: everything that reaches the user interface, that is progress display, 
+  messages and questions, file format dialogs and the process output window.
+- sound.h: the output_* functions, called by player.c. sound.c includes the drivers.
+  It is outside the library so that the tests can replace it.
+
+-- Threads --
 
 The user interface, the player and the sound drivers run on the main thread. 
 Long operations on a document run in a worker thread, see below. 
@@ -69,7 +120,7 @@ Effect panels use effect_dialog_run(), and files are opened and saved with
 document_load() and document_save(). Things to keep in mind:
 - Read the widgets before the start. The function that runs in the worker must not
   touch them. It can read settings: inifile.c has a lock, and variables such as 
-  dither_editing only change in the Preferences window, which is blocked during an
+  dither_editing only change in the Preferences dialog, which is blocked during an
   operation. It must not change them.
 - document_run() returns at once and calls a function when the operation has 
   ended. The document is changed in the main thread, just before that. The 
@@ -89,6 +140,8 @@ document_load() and document_save(). Things to keep in mind:
 - worker_quit() cancels the operation when the program ends. An operation that
   must be finished first calls worker_keep(), as saving does.
 
+-- Main loop --
+
 The timers, sound driver events and background work in mainloop.h are GSources 
 in the default GLib main context, next to the events of GTK. Their priorities 
 decide which activity runs first. The AdwApplication in main.c runs the context 
@@ -101,44 +154,15 @@ A ChunkView draws its waveform roughly first and improves it with an idle functi
 which exists only while there is something to improve. An idle or timeout function
 that never ends would keep the CPU busy.
 
-At the end of playback the ALSA driver drains and closes the device in a thread of
-its own, because snd_pcm_drain() blocks with the plugins for sound servers.
+-- Documents --
 
--- File handling --
+Datasource and Chunk objects are "immutable", meaning that their audio never changes 
+after they have been created. An effect makes a new Chunk, and undo goes back to the 
+old one. Both are GObjects with reference counting, so data in memory and temporary 
+files are removed when nobody needs them anymore.
 
-File handling is separated into layers. 
-
-The lowest layer is the efile functions in efile.h, that provides a 
-wrapper around the C library IO functions. 
-
-Above that is the Datasource layer. Each Datasource object gives access 
-to some audio data. The data can be in a file, in memory or converted 
-from another datasource. The Datasources are "immutable", meaning the 
-data never changes after the datasource has been created. The objects 
-are using the standard GObject reference counting scheme so data in 
-memory and temporary files are removed when nobody needs them anymore.
-
-The Chunk layer is above the Datasource layer. A Chunk object is a 
-collection of data from different Datasource objects. Each Chunk 
-contains a list of Datasources, positions and lengths of data. Chunk 
-objects are also immutable.
-
-The filetypes.h and tempfile.h functions are in both the Chunk layer and 
-the Datasource layer. This is because sometimes temporary data end up 
-in multiple files, so a Chunk must be returned to represent the data. 
-
-The Document object contains a Chunk with the file currently being 
-edited, along with information on selection, view info, history etc.
-
-The Chunkview object is a graphical GTK component displaying a Document. 
-
-The Mainwindow is an AdwApplicationWindow subclass containing a Chunkview and a 
-Document. The layout and the menus are in mainwindow.ui, and the table "commands"
-in mainwindow.c has the shortcuts and functions. Every command must be in a menu 
-or on a button, which mhwaveedit --test checks. The keys that aren't commands, such 
-as those of the marks, are in the table "keys" in the same file. The Keyboard 
-Shortcuts dialog is shortcutsdialog.ui. When you add or change a key, change it too, 
-or the same test fails.
+Temporary data can end up in several files, so the functions in filetypes.h and
+tempfile.h return a Chunk and not a Datasource.
 
 -- Recovery after a crash --
 
@@ -168,8 +192,8 @@ When the desktop session ends, GTK calls g_application_quit() while the windows
 are open. shutdown_app() in main.c cancels an operation in the worker thread (but
 a file that is being saved is finished first) and turns an unfinished recording
 into a document. If any document is unsaved, session_suspend() keeps the session
-file and all temporary files, as after a crash. An unfinished File > Exit counts
-as cancelled, so documents that the user has just discarded are kept too. The
+file and all temporary files, as after a crash. An unfinished Exit counts as 
+cancelled, so documents that the user has just discarded are kept too. The
 name of the session file then ends with "s", which means that no running process
 is using it. Then the windows are closed without questions, so the check for
 forgotten chunks at the end works as usual.
@@ -178,45 +202,49 @@ the desktop is told that there are unsaved changes (see update_inhibit). If the
 desktop kills the program instead, the next start recovers the documents as after
 any other crash.
 
--- Sound handling --
+-- Sound --
 
-The sound handling is also separated into layers.
+Each sound driver is in a file called sound-xyz.c. They are not compiled separately, 
+but are included in sound.c, which has a table with the functions of each driver, see 
+struct sound_driver. sound.c also swaps the bytes of the output and can keep the 
+device open when playback stops, if the user wants that.
 
-The lowest layer is the sound driver. Each sound driver is in a file 
-called sound-xyz.c. The sound drivers are not compiled separately, but 
-are included in sound.c
+A driver has no widgets. Its settings are a table of SoundSetting (sound.h), and
+Preferences makes the rows from it. To add a driver, write the file, include it in
+sound.c, add it to the tables "drivers" and "autodetect_order", and add its library to
+meson.build and meson_options.txt.
 
-The layer above is the sound.h module. This contains glue code for the 
-drivers and handles byte-swapping of output and locking of driver (an 
-option to not actually stop the driver when playback stops).
+player.h is the layer above. It reads the Chunk that is played, loops, converts the
+sample format if the driver doesn't support it, changes the speed and sends the audio 
+to the driver. player_work() has to be called periodically. The position and the speed 
+can be changed during playback, and player_switch() goes on with an edited Chunk.
+rateest.h calculates how much of the audio has been heard, from the clock and from what
+the driver says is still waiting (output_delay in sound.h).
 
-The layer above the sound module is the player.h module. This handles 
-many things; reading data from the playing chunk, looping, converting 
-speed (optional) and sending the data to the sound driver. Also 
-estimating cursor position. The player has a function called player_work 
-that has to be called periodically. 
+At the end of playback the ALSA driver drains and closes the device in a thread of
+its own, because snd_pcm_drain() blocks with the plugins for sound servers.
 
-The playback position and speed can be changed at runtime. There are 
-also functions for smooth switching of playback between two Chunks to 
-allow editing while playing.
-
-The player layer handles sample type conversion if the sound driver 
-doesn't support the file's sample type. Sample rate conversion is done 
-at the same time when applying varispeed.
-
-Recording is done through the recorddialog.h module, which is above the 
-sound.h layer. The recording window is modal, so nothing can be played while 
-recording. It gives the recording to a callback when it is closed, no matter how,
-unless the user chose to discard it. It is a window and not an AdwDialog, because 
-it must block all main windows and keep the recording if its parent goes away.
+Recording is done in recorddialog.c. The recording window is modal, so nothing can be 
+played while recording. It gives the recording to a callback when it is closed, no 
+matter how, unless the user chose to discard it. It is a window and not an AdwDialog, 
+because it must block all main windows and keep the recording if its parent goes away.
 The time is only in the title for the window manager, because screen readers say
 the name of a window each time that it changes.
 
+-- Commands and keys --
+
+The menus and buttons of the main window are in mainwindow.ui. The table "commands" in 
+mainwindow.c has the shortcut and the function of each command, and when it can be 
+used. Every command must be in a menu or on a button. The keys that aren't commands, 
+such as those of the marks, are in the table "keys" in the same file. The Keyboard 
+Shortcuts dialog is shortcutsdialog.ui. When you add or change a key, change it there
+and in docgen/D09_keyboard.doc too. mhwaveedit --test checks all this, except the text
+in docgen/.
+
 -- Dialogs --
 
-The windows are gradually being rewritten with libadwaita widgets, and with the 
-layout in a GtkBuilder file. gotodialog.c and gotodialog.ui show the pattern. To 
-add a dialog:
+Dialogs use libadwaita widgets, and most have their layout in a GtkBuilder file. 
+gotodialog.c and gotodialog.ui show the pattern. To add a dialog:
 - Write the layout in src/NAME.ui, as a <template> for the class of the dialog. 
   Mark texts with translatable="yes".
 - List the file in src/mhwaveedit.gresource.xml and in po/POTFILES.in.
@@ -243,8 +271,7 @@ A dialog for a question of the worker thread (see worker_ask() in worker.h) must
 answer exactly once, also when it is closed without a choice and when the operation 
 is cancelled because the program ends. See rawdialog.c.
 
-The texts of the Help window (helpwindow.c) come from the files in docgen/, and the 
-names in the About dialog from AUTHORS.
+The names in the About dialog come from AUTHORS.
 
 -- Preferences --
 
@@ -253,9 +280,6 @@ row in configdialog.ui, whose id is the key in the settings file, and a line in 
 table settings[], with the default and what to update. If it is only used later, 
 say when in the row. No key or value may change its meaning, because older versions
 read the same file.
-
-The sound drivers have no widgets. Each has a table of SoundSetting (sound.h), and
-the dialog makes the rows from it.
 
 While the dialog is open, the other windows are blocked and no command that changes
 a file works.
@@ -268,6 +292,11 @@ the user chose is always used. forget_old_defaults() handles the colors that old
 versions saved. When you change a default, "mhwaveedit --test" prints the contrast
 and fails if it is too low.
 
+The icons in src/icons/ and share/icons/ were drawn for mhWaveEdit and have its 
+licence. Other symbolic icons come from the icon theme.
+
+-- Accessibility --
+
 Everything must work with the keyboard and with a screen reader. A button with only an
 icon needs a tooltip, which is also its name, and mhwaveedit --test checks this. The 
 label of a widget and the unit of a number must be connected to it, which 
@@ -278,43 +307,36 @@ reason, a VuMeter gets a new value only once per second there. Long operations a
 announced with status_bar_announce(). When a widget with the focus becomes insensitive,
 GTK removes the focus, and the Mainwindow gives it to the ChunkView.
 
-The icons in src/icons/ and share/icons/ were drawn for mhWaveEdit and have its 
-licence. Other symbolic icons come from the icon theme.
+-- Help, documents and translations --
 
--- Utility modules --
+docgen/README.docgen describes the files of the Help window. Each line there is one
+text for the translators, so change only the lines that need it.
 
-The core files are built as a static library, mhwcore, without the GTK 
-include paths. The list is in src/meson.build. They must not include GTK or 
-any other header of the user interface.
+po/POTFILES.in lists the files with texts to translate. INSTALL says how to update the
+template.
 
-The library calls functions that it does not contain, so every program that 
-links it must supply them:
-- coreui.h: everything that reaches the user interface, that is progress 
-  display, messages and questions, file format dialogs and the process output 
-  window.
-- sound.h: the output_* functions, called by player.c. sound.c includes the 
-  drivers. It is outside the library so that the tests can replace it.
+-- Tests --
 
-tests/test-*.c test the library, with replacements for those functions in 
-tests/stubs.c. test-worker.c answers the questions of an operation with a 
-main context that has no windows. Run it with "meson test". The tests need no 
-display and no sound, and they use a temporary home directory. test-programs.c puts its own 
-scripts in PATH instead of the external programs. test-jack.c includes the JACK 
-driver and calls its process callback without a server. ThreadSanitizer makes 
-test-threads and test-worker more useful:
+"meson test -C build" runs mhwaveedit --test, which checks sample conversion, commands, 
+keys and colors, and the programs in tests/. These test the library, with replacements
+for the functions that it needs in tests/stubs.c. They need no display and no sound, 
+and they use a temporary home directory.
+  test-core.c           Most of the library, also playback
+  test-session.c        Recovery after a crash
+  test-worker.c         Operations and their questions, without windows
+  test-threads.c        Several threads with the same audio
+  test-programs.c       Other programs, replaced by scripts of its own
+  test-mainloop.c       Timers and other event sources
+  test-commands.c       Tables of commands
+  test-jack.c           The JACK driver, without a server
+
+Run them with the sanitizers too when you change the library. AddressSanitizer finds
+wrong use of memory and leaks, and ThreadSanitizer finds mistakes with threads, mostly
+in test-threads and test-worker:
+  meson setup -Db_sanitize=address,undefined -Db_lundef=false build-asan
+  meson test -C build-asan
   meson setup -Db_sanitize=thread -Db_lundef=false build-tsan
   meson test -C build-tsan
 
-um.h adds functions for messages and simple input that don't wait for the user to 
-the ones in coreui.h, which do.
-
-rateest.h calculates how much of the audio sent to the sound driver has been
-heard, using the clock and what the driver says is still waiting
-(output_delay in sound.h).
-
-ringbuf.h contains a lock-free ring buffer implementation.
-
-util.h has utility macros and functions that need only GLib.
-
-main.h contains apart from the main() function main loop, some GUI utility 
-functions. 
+The user interface has no automatic tests except mhwaveedit --test. Use a temporary
+HOME and "--driver dummy" when you try it, so that your settings stay as they are.

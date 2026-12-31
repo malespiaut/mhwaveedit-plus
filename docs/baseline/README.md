@@ -1,5 +1,8 @@
 # GTK 2 baseline
 
+**This is history. It describes the old GTK 2 version and is not updated.** For the
+program as it is now, see `docs/screenshots` and the Help window.
+
 How mhWaveEdit looked and behaved before the GTK 4 port (roadmap: #48).
 Compare against this to tell a regression from existing behaviour.
 

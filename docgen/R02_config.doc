@@ -7,7 +7,7 @@ For most people, just using meson setup build without any arguments should work 
 -Dpulse=disabled
   
   Specifying this option will leave out a sound driver, even if 
-  it's libs and headers are found. Use enabled instead of disabled to 
+  its libs and headers are found. Use enabled instead of disabled to 
   make a missing library an error.
 
 -Dlibsndfile=disabled
@@ -36,7 +36,7 @@ For most people, just using meson setup build without any arguments should work 
 
 -Ddefault_mixerapp=command
 
-  Default command for the "launch mixer" button.
+  Default command for "Open Mixer".
 
 -Dbuild_date=string
 -Dbuild_time=string

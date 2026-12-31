@@ -1,14 +1,32 @@
 Installation
 ============
 
-mhWaveEdit is built with Meson (0.62 or newer) and Ninja. It requires
-GTK 4.24 and libadwaita 1.10 or newer. All other libraries are optional and
-detected automatically.
+You need these programs and libraries, with the development files of the
+libraries:
 
+   * A C compiler, Meson 0.62 or newer, Ninja, pkg-config and GNU gettext
+   * GTK 4.24 or newer
+   * libadwaita 1.10 or newer
+
+   These are optional. Meson uses them if it finds them:
+
+   * ALSA, JACK and libpulse, for sound. Without any of them, only the
+     dummy driver is left, which makes no sound.
+   * libsndfile 1.1.0 or newer, for more file formats
+   * libsamplerate 0.2.0 or newer, for better sample rate conversion
+
+   Get the source and build it with these commands:
+
+     git clone https://github.com/malespiaut/mhwaveedit-plus
+     cd mhwaveedit-plus
      meson setup build
      meson compile -C build
      meson test -C build
      meson install -C build
+
+   `meson setup' ends with a list of the features and sound drivers that
+it found. To try the program without installing it, run
+`build/src/mhwaveedit'. It uses the settings in `~/.mhwaveedit'.
 
    The program is installed under `/usr/local' by default. Use
 `meson setup build --prefix=PATH' to change that, and
@@ -21,3 +39,7 @@ also part of the README generated in `build/docgen/README'. Run
 
    To update the translation template after changing messages, run
 `meson compile -C build mhwaveedit-pot' in a compiled build directory.
+
+   While it runs, the program can use SoX for more effects, LAME for mp3
+files, OggDec and OggEnc for Ogg files, MPlayer for other formats, and
+LADSPA plugins. They are not needed to build it.
