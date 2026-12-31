@@ -51,8 +51,12 @@ static void build_preset_list(void)
      /* Support reading both old and new style formats */
      if (inifile_get("recordFormat1",NULL) == NULL &&
 	 inifile_get("recordFormat1_Name",NULL) == NULL) {
-	  inifile_set("recordFormat1","16/2/44100/S/CD Quality");
-	  inifile_set("recordFormat2","8/1/8000//Low quality");
+	  s1 = g_strconcat("16/2/44100/S/",_("CD Quality"),NULL);
+	  s2 = g_strconcat("8/1/8000//",_("Low quality"),NULL);
+	  inifile_set("recordFormat1",s1);
+	  inifile_set("recordFormat2",s2);
+	  g_free(s1);
+	  g_free(s2);
      }
      for (i=1; ; i++) {
 	  s1 = g_strdup_printf("recordFormat%d",i);

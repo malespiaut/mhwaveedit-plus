@@ -139,7 +139,7 @@ static EffectDialog *builtin_get_func(gchar *name, gchar source_tag,
 void effect_register_init(void)
 {
      /* Add built-in effects source */
-     effect_register_add_source("Built-in",'B',builtin_rebuild_func,NULL,
+     effect_register_add_source(N_("Built-in"),'B',builtin_rebuild_func,NULL,
 				builtin_get_func,NULL);
 }
 

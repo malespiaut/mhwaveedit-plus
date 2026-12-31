@@ -404,7 +404,7 @@ static EffectDialog *ladspa_dialog_get(gchar *name, gchar source_tag,
 
 void ladspa_dialog_register(void)
 {
-     effect_register_add_source("LADSPA Plugin",'L',ladspa_dialog_rebuild,
+     effect_register_add_source(N_("LADSPA Plugin"),'L',ladspa_dialog_rebuild,
 				NULL,ladspa_dialog_get,NULL);
 }
 

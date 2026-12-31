@@ -15,7 +15,7 @@ option('default_driver', type: 'combo', value: 'auto',
 option('default_ladspa_path', type: 'string', value: '/usr/lib/ladspa:/usr/local/lib/ladspa',
   description: 'Path to use if the LADSPA_PATH variable is not set')
 option('default_mixerapp', type: 'string', value: 'xmixer',
-  description: 'Default command for the "launch mixer" button')
+  description: 'Default command for "Open Mixer"')
 option('build_date', type: 'string', value: '',
   description: 'Fixed string to use instead of __DATE__')
 option('build_time', type: 'string', value: '',

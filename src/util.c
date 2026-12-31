@@ -104,7 +104,7 @@ void byteswap(void *buffer, int element_size, int buffer_size)
 
 gchar *channel_name(guint chan, guint total)
 {
-     static gchar buf[15];
+     static gchar buf[64]; /* Letters can take several bytes */
      if (total == 1) return _("Mono");
      else if (chan == 0) return _("Left");
      else if (chan == 1) return _("Right");
@@ -123,11 +123,12 @@ gchar channel_char(guint chan)
 
 gchar *channel_format_name(guint chans)
 {
-     static gchar buf[15];
+     static gchar buf[64]; /* Letters can take several bytes */
      if (chans == 1) return _("Mono");
      else if (chans == 2) return _("Stereo");
      else {
-	  g_snprintf(buf,sizeof(buf),_("%d channels"),chans);
+	  g_snprintf(buf,sizeof(buf),ngettext("%d channel","%d channels",chans),
+		     chans);
 	  return buf;
      }
 }

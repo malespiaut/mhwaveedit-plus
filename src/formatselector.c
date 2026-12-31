@@ -101,9 +101,9 @@ static void format_selector_init(FormatSelector *fs)
      spin_activates_default(GTK_SPIN_BUTTON(w));
      fs->rate_box = GTK_SPIN_BUTTON(w);
      adw_action_row_add_suffix(ADW_ACTION_ROW(row),w);
-     adw_action_row_add_suffix(ADW_ACTION_ROW(row),gtk_label_new("Hz"));
+     adw_action_row_add_suffix(ADW_ACTION_ROW(row),gtk_label_new(_("Hz")));
      adw_action_row_set_activatable_widget(ADW_ACTION_ROW(row),w);
-     spin_describe_unit(GTK_SPIN_BUTTON(w),"Hz");
+     spin_describe_unit(GTK_SPIN_BUTTON(w),_("Hz"));
      gtk_widget_set_focusable(row,FALSE);
      adw_preferences_group_add(ADW_PREFERENCES_GROUP(fs),row);
 }

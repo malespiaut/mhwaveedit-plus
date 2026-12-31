@@ -223,7 +223,7 @@ static void fix_title(Mainwindow *w)
 	  title = g_strconcat(document_is_unsaved(d) ? "• " : "",d->titlename,
 			      NULL);
 	  c = format_name(&d->chunk->format);
-	  subtitle = g_strdup_printf("%g kHz · %s · %s",
+	  subtitle = g_strdup_printf(_("%g kHz · %s · %s"),
 				     d->chunk->format.samplerate/1000.0,
 				     channel_format_name(d->chunk->format.channels),
 				     c);
@@ -1817,10 +1817,14 @@ static void recorded(Chunk *c, int noverruns, off_t *overrun_locs,
 				      overrun_locs[i]/c->format.samplebytes);
 	       }
 	       str = g_strdup_printf
-		    (_("%d overruns were detected while recording. "
-		       "This means the recording may be damaged. The "
-		       "locations where the overruns happened have been "
-		       "indicated with markers."),noverruns);
+		    (ngettext("%d overrun was detected while recording. "
+			      "This means the recording may be damaged. The "
+			      "location where the overrun happened has been "
+			      "indicated with a marker.",
+			      "%d overruns were detected while recording. "
+			      "This means the recording may be damaged. The "
+			      "locations where the overruns happened have been "
+			      "indicated with markers.",noverruns),noverruns);
 	       tell_user(wnd,str);
 	       g_free(str);
 	  }

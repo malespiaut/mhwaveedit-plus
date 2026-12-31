@@ -41,6 +41,7 @@ src/rawdialog.c
 src/rawdialog.ui
 src/recorddialog.c
 src/recorddialog.ui
+src/recordformatcombo.c
 src/ringbuf.c
 src/sampleratedialog.c
 src/sampleratedialog.ui

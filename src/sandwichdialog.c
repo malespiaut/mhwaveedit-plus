@@ -105,7 +105,7 @@ static gboolean sandwich_dialog_apply(EffectDialog *ed)
 	  c1ap = document_get_mark(d1,c);
 	  c2ap = document_get_mark(d2,c);
 	  if (c1ap == DOCUMENT_BAD_MARK || c2ap == DOCUMENT_BAD_MARK) {
-	       tell_user(ed,"Mark does not exist in both documents.");
+	       tell_user(ed,_("Mark does not exist in both documents."));
 	       return TRUE;
 	  }
 	  break;

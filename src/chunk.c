@@ -798,8 +798,9 @@ Chunk *chunk_mix(Chunk *c1, Chunk *c2, int dither_mode, StatusBar *bar)
      /* Warn if clipping occured */
      if (clipcount > 0) {
 	  if (clipcount > 1000000000) clipcount = 1000000000;
-	  str = g_strdup_printf(_("The mixed result was clipped %d times."),
-				(int)clipcount);
+	  str = g_strdup_printf(ngettext("The mixed result was clipped %d time.",
+					 "The mixed result was clipped %d times.",
+					 clipcount),(int)clipcount);
 	  user_warning(str);
 	  g_free(str);
      }
@@ -1919,8 +1920,10 @@ gboolean clipwarn(off_t clipcount, gboolean maycancel)
      if (clipcount > 0) {
 	  if (clipcount > 1000000000)
 	       clipcount = 1000000000;
-	  c = g_strdup_printf(_("The input was clipped %d times during "
-				"processing."),(int)clipcount);
+	  c = g_strdup_printf(ngettext("The input was clipped %d time during "
+				       "processing.",
+				       "The input was clipped %d times during "
+				       "processing.",clipcount),(int)clipcount);
 	  if (maycancel)
 	       b = (user_message(c,UM_OKCANCEL) != MR_OK);
 	  else

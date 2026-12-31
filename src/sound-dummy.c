@@ -75,7 +75,7 @@ static gboolean dummy_output_stop(gboolean must_flush)
 {
      g_assert(dummy_data.state == 2 || dummy_data.state == 3);
      dummy_data.state = 2;
-     return TRUE;
+     return must_flush;
 }
 
 static off_t dummy_output_delay(void)
