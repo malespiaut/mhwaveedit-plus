@@ -796,6 +796,42 @@ static void test_document_selection(void)
      free_document(d);
 }
 
+/* The cursor can be after the last sample, but a selection can't start there */
+static void test_document_selection_cursor(void)
+{
+     static const struct { off_t cursor,start,end,start1,end1,start2,end2; } t[] = {
+	  /* Cursor, selection, after setting the start, after setting the end */
+	  { 0, 0,0, 0,10, 0,1 },
+	  { 4, 0,0, 4,10, 0,5 },
+	  { 9, 0,0, 9,10, 0,10 },
+	  { 10, 0,0, 0,0, 0,10 },
+	  { 0, 3,8, 0,8, 0,3 },
+	  { 10, 3,8, 8,10, 3,10 },
+	  { 10, 3,10, 0,0, 3,10 },
+	  { 0, 0,10, 0,10, 0,0 }
+     };
+     Document *d = new_document();
+     guint i;
+
+     for (i=0; i<ARRAY_LENGTH(t); i++) {
+	  document_set_cursor(d,t[i].cursor);
+	  document_set_selection(d,t[i].start,t[i].end);
+	  document_set_selection_start_at_cursor(d);
+	  assert_selection(d,t[i].start1,t[i].end1);
+	  document_set_selection(d,t[i].start,t[i].end);
+	  document_set_selection_end_at_cursor(d);
+	  assert_selection(d,t[i].start2,t[i].end2);
+     }
+
+     document_update(d,chunk_remove_part(d->chunk,0,10),0,-10);
+     g_assert_cmpint(d->chunk->length,==,0);
+     document_set_selection_start_at_cursor(d);
+     assert_selection(d,0,0);
+     document_set_selection_end_at_cursor(d);
+     assert_selection(d,0,0);
+     free_document(d);
+}
+
 /* ---- View cache ---- */
 
 static void assert_view(ViewCache *vc, Chunk *c, gint xres)
@@ -5820,6 +5856,8 @@ int main(int argc, char **argv)
      g_test_add_func("/document/update-select",test_document_update_select);
      g_test_add_func("/document/marks",test_document_marks);
      g_test_add_func("/document/selection",test_document_selection);
+     g_test_add_func("/document/selection-cursor",
+		     test_document_selection_cursor);
      g_test_add_func("/view-cache/empty",test_view_cache_empty);
      g_test_add_func("/view-cache/lines",test_view_cache_lines);
      g_test_add_func("/view-cache/no-width",test_view_cache_no_width);
