@@ -26,6 +26,7 @@ src/main.c
 src/mainwindow.c
 src/mainwindow.ui
 src/mp3dialog.c
+src/mp3dialog.ui
 src/documentlist.c
 src/pipe.c
 src/pipedialog.c
@@ -34,6 +35,7 @@ src/processoutput.ui
 src/rateconv.c
 src/rateest.c
 src/rawdialog.c
+src/rawdialog.ui
 src/recorddialog.c
 src/ringbuf.c
 src/sampleratedialog.c

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkStringList" id="presets">
+    <items>
+      <item translatable="yes">Standard (high quality)</item>
+      <item translatable="yes">Extreme (higher quality)</item>
+      <item translatable="yes">Insane (highest possible quality)</item>
+    </items>
+  </object>
+  <template class="Mp3Dialog" parent="AdwDialog">
+    <property name="title" translatable="yes">MP3 Settings</property>
+    <property name="content-width">480</property>
+    <property name="default-widget">ok_button</property>
+    <property name="focus-widget">type</property>
+    <property name="child">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar">
+            <property name="show-start-title-buttons">False</property>
+            <property name="show-end-title-buttons">False</property>
+            <child type="start">
+              <object class="GtkButton">
+                <property name="label" translatable="yes" context="Stock label">_Cancel</property>
+                <property name="use-underline">True</property>
+                <signal name="clicked" handler="adw_dialog_close" swapped="yes"/>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkButton" id="ok_button">
+                <property name="label" translatable="yes">_Save</property>
+                <property name="use-underline">True</property>
+                <signal name="clicked" handler="mp3_dialog_save" swapped="yes"/>
+                <style>
+                  <class name="suggested-action"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <property name="content">
+          <object class="AdwPreferencesPage">
+            <child>
+              <object class="AdwPreferencesGroup">
+                <child>
+                  <object class="AdwComboRow" id="type">
+                    <property name="title" translatable="yes">Encoding Type</property>
+                    <property name="use-subtitle">True</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item translatable="yes">Variable bitrate (default)</item>
+                          <item translatable="yes">Average bitrate</item>
+                          <item translatable="yes">Constant bitrate</item>
+                          <item translatable="yes">Custom argument</item>
+                        </items>
+                      </object>
+                    </property>
+                    <signal name="notify::selected" handler="type_changed" swapped="yes"/>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="quality">
+                    <property name="title" translatable="yes">Quality</property>
+                    <property name="use-subtitle">True</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwEntryRow" id="arg">
+                    <property name="title" translatable="yes">Custom Argument for LAME</property>
+                    <property name="activates-default">True</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <child>
+                  <object class="AdwSwitchRow" id="set_default">
+                    <property name="title" translatable="yes">Use This Setting by Default</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </template>
+</interface>

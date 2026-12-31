@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2002 2003 2005 2007, Magnus Hjorth
+ * Copyright (C) 2006 2009, Magnus Hjorth
  *
  * This file is part of mhWaveEdit.
  *
@@ -21,118 +21,130 @@
 
 #include <config.h>
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "um.h"
-#include "efile.h"
+#include "util.h"
 #include "inifile.h"
 #include "formatselector.h"
 #include "spin.h"
-#include "main.h"
 #include "gettext.h"
 #include "worker.h"
 
-static gboolean ok_flag;
-static Dataformat fmt;
-static FormatSelector *fs;
-static GtkSpinButton *offset_box;
-static guint offset_val;
-
-static void rawdialog_ok(GtkButton *button, gpointer user_data)
-{
-     if (format_selector_check(fs) || 
-	 spin_check(offset_box,_("header size"))) {
-          g_signal_stop_emission_by_name(button,"clicked");
-          return;
-     }
-     format_selector_get(fs,&fmt);
-     offset_val = gtk_spin_button_get_value(offset_box);
-     ok_flag = TRUE;
-}
-
-static void rawdialog_destroy(GtkWidget *widget, gpointer user_data)
-{
-     worker_answer(ok_flag ? MR_OK : MR_CANCEL,user_data);
-}
-
+/* The question of raw_load(), which waits for the answer in the worker thread */
 struct file {
      gchar *filename;
      off_t filesize;
+     Dataformat *fmt;
+     guint *offset;
 };
+
+typedef struct {
+     AdwDialog parent;
+     AdwPreferencesPage *page;
+     FormatSelector *format;
+     GtkSpinButton *offset;
+     struct file *file;
+     gpointer question; /* NULL after the answer */
+} RawDialog;
+
+typedef AdwDialogClass RawDialogClass;
+
+G_DEFINE_TYPE(RawDialog,raw_dialog,ADW_TYPE_DIALOG)
+
+static void raw_dialog_answer(RawDialog *rd, int answer)
+{
+     if (rd->question != NULL) worker_answer(answer,rd->question);
+     rd->question = NULL;
+}
+
+static void raw_dialog_closed(AdwDialog *dialog)
+{
+     raw_dialog_answer((RawDialog *)dialog,MR_CANCEL);
+}
+
+static void raw_dialog_cancelled(RawDialog *rd)
+{
+     raw_dialog_answer(rd,MR_CANCEL);
+     adw_dialog_force_close(ADW_DIALOG(rd));
+}
+
+static void raw_dialog_open(RawDialog *rd)
+{
+     GtkSpinButton *bad = NULL;
+     if (rd->question == NULL) return;
+     if (format_selector_check(rd->format)) bad = rd->format->rate_box;
+     else if (spin_check(rd->offset,_("header size"))) bad = rd->offset;
+     if (bad != NULL) {
+	  gtk_widget_grab_focus(GTK_WIDGET(bad));
+	  return;
+     }
+     format_selector_get(rd->format,rd->file->fmt);
+     *rd->file->offset = gtk_spin_button_get_value(rd->offset);
+     raw_dialog_answer(rd,MR_OK);
+     adw_dialog_close(ADW_DIALOG(rd));
+}
+
+static void raw_dialog_dispose(GObject *object)
+{
+     gtk_widget_dispose_template(GTK_WIDGET(object),raw_dialog_get_type());
+     G_OBJECT_CLASS(raw_dialog_parent_class)->dispose(object);
+}
+
+static void raw_dialog_class_init(RawDialogClass *klass)
+{
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     G_OBJECT_CLASS(klass)->dispose = raw_dialog_dispose;
+     ADW_DIALOG_CLASS(klass)->closed = raw_dialog_closed;
+     g_type_ensure(format_selector_get_type());
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/rawdialog.ui");
+     gtk_widget_class_bind_template_child(wc,RawDialog,page);
+     gtk_widget_class_bind_template_child(wc,RawDialog,format);
+     gtk_widget_class_bind_template_child(wc,RawDialog,offset);
+     gtk_widget_class_bind_template_callback(wc,raw_dialog_open);
+     gtk_widget_class_bind_template_callback(wc,adw_dialog_close);
+}
+
+static void raw_dialog_init(RawDialog *rd)
+{
+     gtk_widget_init_template(GTK_WIDGET(rd));
+     adw_dialog_set_focus(ADW_DIALOG(rd),GTK_WIDGET(rd->format->channel_combo));
+}
 
 static void show_rawdialog(gpointer question, GCancellable *cancellable,
 			   gpointer user_data)
 {
      struct file *file = user_data;
-     GtkWindow *w;
-     GtkWidget *a,*b,*c;
-     gchar *ch;
-     
-     memset(&fmt,0,sizeof(fmt));
-     fmt.type = DATAFORMAT_PCM;
-     fmt.samplerate = 22050;
-     fmt.channels = 1;
-     fmt.samplesize = 1;
-     fmt.samplebytes= fmt.samplesize * fmt.channels;
-     fmt.sign = FALSE;
-     fmt.bigendian = IS_BIGENDIAN;
-     dataformat_get_from_inifile("rawDialog",TRUE,&fmt);    
-     
-     w = GTK_WINDOW(gtk_window_new());
-     gtk_window_set_title(w,_("Unknown file format"));
-     gtk_window_set_modal(w,TRUE);
-     set_dialog_parent(w);
-     g_signal_connect(w,"destroy",G_CALLBACK(rawdialog_destroy),
-		      question);
-     if (cancellable != NULL)
-	  g_signal_connect_object(cancellable,"cancelled",
-				  G_CALLBACK(gtk_window_destroy),w,
-				  G_CONNECT_SWAPPED);
-     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     set_margins(a,5,5);
-     gtk_window_set_child(GTK_WINDOW(w),a);
+     RawDialog *rd = g_object_new(raw_dialog_get_type(),NULL);
+     Dataformat fmt = { .type = DATAFORMAT_PCM, .samplerate = 22050, 
+			.channels = 1, .samplesize = 1, .samplebytes = 1, 
+			.sign = FALSE, .bigendian = IS_BIGENDIAN };
      g_autofree gchar *name = display_filename(file->filename);
-     ch = g_strdup_printf(_("The format of file '%s' could not be recognized.\n\n"
-			  "Please specify the sample format below."),name);
-     b = gtk_label_new(ch);
-     gtk_label_set_wrap(GTK_LABEL(b),TRUE);
-     gtk_label_set_max_width_chars(GTK_LABEL(b),60);
-     gtk_widget_set_vexpand(b,TRUE);
-     gtk_box_append(GTK_BOX(a),b);
-     g_free(ch);
-     b = format_selector_new();
-     fs = FORMAT_SELECTOR(b);
-     format_selector_set(fs,&fmt);
-     gtk_box_append(GTK_BOX(a),b);
-     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_label_new(_("Header bytes: "));
-     gtk_box_append(GTK_BOX(b),c);
-     c = int_spin_new(inifile_get_guint32("rawDialog_offset",0),0,
-		      MIN(file->filesize,G_MAXUINT32));
-     offset_box = GTK_SPIN_BUTTON(c);
-     gtk_box_append(GTK_BOX(b),c);
-     b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_append(GTK_BOX(a),b);
-     b = button_row_new();
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_button_new_with_label(_("OK"));
-     g_signal_connect(c,"clicked",G_CALLBACK(rawdialog_ok),NULL);
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),w);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_button_new_with_label(_("Cancel"));
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),w);
-     gtk_box_append(GTK_BOX(b),c);
-     
-     ok_flag = FALSE;
-     gtk_window_present(GTK_WINDOW(w));
+     g_autofree gchar *text = g_strdup_printf
+	  (_("The format of file '%s' could not be recognized.\n\n"
+	     "Please specify the sample format below."),name);
+     g_autofree gchar *markup = g_markup_escape_text(text,-1);
+
+     rd->file = file;
+     rd->question = question;
+     g_signal_connect_object(cancellable,"cancelled",
+			     G_CALLBACK(raw_dialog_cancelled),rd,
+			     G_CONNECT_SWAPPED);
+     adw_preferences_page_set_description(rd->page,markup);
+     dataformat_get_from_inifile("rawDialog",TRUE,&fmt);
+     format_selector_set(rd->format,&fmt);
+     int_spin_setup(rd->offset,inifile_get_guint32("rawDialog_offset",0),0,
+		    MIN(file->filesize,G_MAXUINT32));
+     adw_dialog_present(ADW_DIALOG(rd),GTK_WIDGET(current_window()));
 }
 
 Dataformat *rawdialog_execute(gchar *filename, off_t filesize, guint *offset)
 {
-     struct file file = { filename, filesize };
+     static Dataformat fmt;
+     struct file file = { filename, filesize, &fmt, offset };
+     memset(&fmt,0,sizeof(fmt));
      if (worker_ask(show_rawdialog,&file) != MR_OK) return NULL;
 
-     *offset = offset_val;
      dataformat_save_to_inifile("rawDialog",&fmt,TRUE);
      inifile_set_guint32("rawDialog_offset",*offset);
      return &fmt;

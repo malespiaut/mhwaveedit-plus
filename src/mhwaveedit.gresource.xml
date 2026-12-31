@@ -6,7 +6,9 @@
     <file>gotodialog.ui</file>
     <file>mainwindow.ui</file>
     <file>mapchannelsdialog.ui</file>
+    <file>mp3dialog.ui</file>
     <file>processoutput.ui</file>
+    <file>rawdialog.ui</file>
     <file>sampleratedialog.ui</file>
     <file>samplesizedialog.ui</file>
     <file>sandwichdialog.ui</file>
