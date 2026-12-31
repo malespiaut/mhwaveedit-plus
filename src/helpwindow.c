@@ -84,9 +84,11 @@ static gchar *get_page_markup(int page)
      /* The effects are a list with headings */
      replace(&c,"\\n+ \\* (.+)\\n+","\n\n<b>\\1</b>\n");
      replace(&c,"^ +","");
-     replace(&c,"\\bhttps?://[^\\s<>()]*[^\\s<>().,]","<a href=\"\\0\">\\0</a>");
+     /* GTK 4.24 gives a link no name for screen readers, only this description */
+     replace(&c,"\\bhttps?://[^\\s<>()]*[^\\s<>().,]",
+	     "<a href=\"\\0\" title=\"\\0\">\\0</a>");
      replace(&c,"[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+",
-	     "<a href=\"mailto:\\0\">\\0</a>");
+	     "<a href=\"mailto:\\0\" title=\"\\0\">\\0</a>");
      return c;
 }
 
