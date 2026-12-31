@@ -26,7 +26,6 @@
 #include <locale.h>
 #include <signal.h>
 #include <adwaita.h>
-#include "mainloop.h"
 #include "mainwindow.h"
 #include "datasource.h"
 #include "player.h"
@@ -57,18 +56,6 @@ const char *strip_context(const char *s)
 	  if (c != NULL) return c+1;
      } 
      return s;
-}
-
-static int idle_work(gpointer csource, gpointer user_data)
-{
-     if (!idle_work_flag) {
-	  idle_work_flag = TRUE;
-	  return 1;
-     }     
-     /* This runs again after the event that ends the operation */
-     if (status_bar_progress_count() > 0) return -1;
-     if (mainwindow_update_caches()) return 1;
-     return -1;
 }
 
 /* Lets the desktop warn the user before logging out */
@@ -146,9 +133,6 @@ static void startup(GtkApplication *app, gpointer user_data)
      um_use_gtk = TRUE;
 
      mainwindow_register_shortcuts(app);
-
-     /* Add low priority idle function */
-     mainloop_constant_source_add(idle_work,NULL,TRUE);
 }
 
 static void activate(GtkApplication *app, gpointer user_data)

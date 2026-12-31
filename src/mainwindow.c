@@ -195,11 +195,17 @@ static void procstart(StatusBar *bar, gpointer user_data)
      gtk_window_set_modal(GTK_WINDOW(w),TRUE);
 }
 
+static void queue_view_update(Mainwindow *w)
+{
+     chunk_view_queue_update(w->view);
+}
+
 static void procend(StatusBar *bar, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      mainwindow_set_sensitive(w,TRUE);
      mainwindow_update_texts();
+     list_object_foreach(mainwindow_objects,(GFunc)queue_view_update,NULL);
      gtk_window_set_modal(GTK_WINDOW(w),FALSE);
 }
 
@@ -1607,25 +1613,6 @@ static void edit_stop(GSimpleAction *action, GVariant *parameter,
 	  document_stop(w->doc, w->bouncemode);
 }
 
-
-gboolean mainwindow_update_caches(void)
-{
-     static guint last = 0;
-     guint i,s;
-     Mainwindow *wnd;
-
-     s = list_object_get_size(mainwindow_objects);
-     if (s == 0) return FALSE;
-     if (last >= s) last=0;
-     i = last+1;
-     while (1) {	  
-	  if (i >= s) i = 0;
-	  wnd = MAINWINDOW(list_object_get(mainwindow_objects, i));
-	  if (chunk_view_update_cache(wnd->view)) { last = i; return TRUE; }
-	  if (i == last) return FALSE;
-	  i++;
-     }
-}
 
 static void edit_playselection(GSimpleAction *action, GVariant *parameter,
 			       gpointer user_data)

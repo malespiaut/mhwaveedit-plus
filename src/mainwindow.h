@@ -88,8 +88,6 @@ void mainwindow_new_with_file(char *filename, gboolean log, DocumentLoaded done,
 			      gpointer user_data);
 GtkWidget *mainwindow_new_with_document(Document *d);
 
-gboolean mainwindow_update_caches(void);
-
 void mainwindow_update_texts(void);
 void mainwindow_repaint_views(void);
 void mainwindow_set_sensitive(Mainwindow *mw, gboolean sensitive);
