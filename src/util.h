@@ -165,19 +165,6 @@ gdouble parse_time(gchar *timestr);
 /* Lookup all keys corresponding to a certain value in a hash table. */
 GSList *hash_table_lookup_keys(GHashTable *hash_table, gconstpointer value);
 
-/*
- * Tries to translate the string s. 
- *
- * If the string gets translated, returns the translated string.
- * If the string doesn't get translated, returns a pointer to after the first
- * pipe char ('|') in the string.
- *
- * This is used when you want different translations for the same string, 
- * depending on context. "X|Z" and "Y|Z" both return "Z" if not translated,
- * but can be translated to different things. 
- */
-char *translate_strip(const char *s);
-
 void format_float(float f, char *r, int maxsz);
 
 /* Returns 0.3 for 0.3f, which is really 0.300000012. The result is always the

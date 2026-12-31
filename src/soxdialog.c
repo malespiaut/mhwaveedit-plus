@@ -395,8 +395,8 @@ static void setup_echos(EffectDialog *ed, gint lines, gfloat gain, gfloat delay,
 			gboolean show_mtype)
 {
      const gchar *mtypes[] = {
-	  translate_strip(N_("Modulation|Sinusoidal")),
-	  translate_strip(N_("Modulation|Triangular")),NULL 
+	  C_("Modulation","Sinusoidal"),
+	  C_("Modulation","Triangular"),NULL 
      };
      const struct { gchar *title,*unit; gfloat value; gdouble step; } cols[] = {
 	  { _("Delay"), _("ms"), delay, 1.0 },
@@ -538,14 +538,14 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	       /* This effect was rewritten in SoX 14.2 and has no interpolation
 		* and fade arguments. */
 	       const gchar *interpolations[] = {
-		    translate_strip(N_("Interpolation|Cubic")),
-		    translate_strip(N_("Interpolation|Linear")),NULL 
+		    C_("Interpolation","Cubic"),
+		    C_("Interpolation","Linear"),NULL 
 	       };
 	       const gchar *fades[] = {
-		    translate_strip(N_("Fade|Cos")),
-		    translate_strip(N_("Fade|Hamming")),
-		    translate_strip(N_("Fade|Linear")),
-		    translate_strip(N_("Fade|Trapezoid")),NULL 
+		    C_("Fade","Cos"),
+		    C_("Fade","Hamming"),
+		    C_("Fade","Linear"),
+		    C_("Fade","Trapezoid"),NULL 
 	       };
 	       sd->c1 = add_choice(group,_("Interpolation"),interpolations);
 	       sd->c2 = add_choice(group,_("Fade"),fades);

@@ -757,8 +757,8 @@ static void record_dialog_start(RecordDialog *rd)
 	  /* Toggle pause mode */
 	  rd->paused = !rd->paused;	  
 	  set_status(rd,rd->paused?
-		     translate_strip(N_("RecordStatus|Paused")):
-		     translate_strip(N_("RecordStatus|Recording")));
+		     C_("RecordStatus","Paused"):
+		     C_("RecordStatus","Recording"));
 	  update_buttons(rd);
 	  return;
      }
@@ -791,7 +791,7 @@ static void record_dialog_start(RecordDialog *rd)
      if (i>-1) rd->overruns_before_start = i;
      rd->overruns = 0;
      update_limit(rd); /* Now in bytes */
-     set_status(rd,translate_strip(N_("RecordStatus|Recording")));
+     set_status(rd,C_("RecordStatus","Recording"));
      update_buttons(rd);
      show_progress(rd);
 }
