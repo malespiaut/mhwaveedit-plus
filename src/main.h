@@ -64,6 +64,9 @@ extern gchar *color_inifile_entry[];
 GdkRGBA *get_color(enum Color c);
 void set_source_color(cairo_t *cr, enum Color c);
 
+/* Is white easier to see on the background of the view than black? */
+gboolean background_is_dark(void);
+
 /* The CUSTOM_COLOR_COUNT colors that the user has chosen. An alpha of 0 means the 
  * default color, which follows the light or dark mode. NULL sets the saved ones. */
 void set_custom_colors(GdkRGBA *c);

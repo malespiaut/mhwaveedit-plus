@@ -377,47 +377,68 @@ static gdouble luminance(const GdkRGBA *c)
      return 0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2];
 }
 
+gboolean background_is_dark(void)
+{
+     /* At this luminance, black and white have the same contrast */
+     return luminance(get_color(BACKGROUND)) < 0.179;
+}
+
 static void update_colors(void)
 {
      gboolean dark = adw_style_manager_get_dark(adw_style_manager_get_default());
-     gboolean dark_view = dark;
-     gint i;
-     /* The other colors must be visible on a background that the user chose. At 
-      * this luminance, black and white have the same contrast. */
-     if (chosen_colors[0].alpha > 0) 
-	  dark_view = luminance(&chosen_colors[0]) < 0.179;
-     for (i=0; i<CUSTOM_COLOR_COUNT; i++) {
-	  if (chosen_colors[i].alpha > 0)
-	       color_table[FIRST_CUSTOM_COLOR+i] = chosen_colors[i];
+     enum Color c;
+     /* The background is first, because the other colors of the view must be
+      * visible on it, also if the user chose it */
+     for (c=FIRST_CUSTOM_COLOR; c<LAST_COLOR; c++) {
+	  if (chosen_colors[c-FIRST_CUSTOM_COLOR].alpha > 0)
+	       color_table[c] = chosen_colors[c-FIRST_CUSTOM_COLOR];
 	  else
-	       parse_color(default_colors[i+FIRST_CUSTOM_COLOR == PROGRESS ? 
-					  dark : dark_view][i],
-			   &color_table[FIRST_CUSTOM_COLOR+i]);
+	       parse_color(default_colors[c == BACKGROUND || c == PROGRESS ?
+					  dark : background_is_dark()]
+			   [c-FIRST_CUSTOM_COLOR],&color_table[c]);
      }
      status_bar_update_color();
      mainwindow_repaint_views();
 }
 
 /* Before the defaults followed the light or dark mode, a saved color could be an
- * old default that nobody chose. "" means the default, also in older versions. */
-static void forget_old_defaults(void)
+ * old default that nobody chose. If one color of the view was chosen, all of them
+ * stay, because it was chosen to go with the others. "" means the default, also in
+ * older versions. */
+static void forget_old_defaults(gchar **colors)
 {
      gint i;
-     gchar *d;
-     if (inifile_get_gboolean("colorsFollowMode",FALSE)) return;
+     gboolean chosen = FALSE;
+     GdkRGBA c;
      for (i=0; i<CUSTOM_COLOR_COUNT; i++) {
-	  d = inifile_get(color_inifile_entry[FIRST_CUSTOM_COLOR+i],"");
-	  if (!g_ascii_strcasecmp(d,old_default_colors[i]) ||
-	      (i+FIRST_CUSTOM_COLOR == PROGRESS && 
-	       !g_ascii_strcasecmp(d,"3584e4")))
-	       inifile_set(color_inifile_entry[FIRST_CUSTOM_COLOR+i],"");
+	  c.alpha = 0;
+	  parse_color(colors[i],&c);
+	  /* The older versions used the default for these */
+	  if (c.alpha == 0) colors[i] = old_default_colors[i];
+	  if (i+FIRST_CUSTOM_COLOR == PROGRESS) {
+	       if (!g_ascii_strcasecmp(colors[i],old_default_colors[i]) ||
+		   !g_ascii_strcasecmp(colors[i],"3584e4"))
+		    colors[i] = "";
+	  } else if (g_ascii_strcasecmp(colors[i],old_default_colors[i]))
+	       chosen = TRUE;
      }
-     inifile_set_gboolean("colorsFollowMode",TRUE);
+     for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	  if (!chosen && i+FIRST_CUSTOM_COLOR != PROGRESS) colors[i] = "";
 }
 
 static void init_colors(void)
 {
-     forget_old_defaults();
+     gchar *colors[CUSTOM_COLOR_COUNT];
+     gint i;
+     if (!inifile_get_gboolean("colorsFollowMode",FALSE)) {
+	  for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	       colors[i] = inifile_get
+		    (color_inifile_entry[FIRST_CUSTOM_COLOR+i],"");
+	  forget_old_defaults(colors);
+	  for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	       inifile_set(color_inifile_entry[FIRST_CUSTOM_COLOR+i],colors[i]);
+	  inifile_set_gboolean("colorsFollowMode",TRUE);
+     }
      set_custom_colors(NULL);
      g_signal_connect(adw_style_manager_get_default(),"notify::dark",
 		      G_CALLBACK(update_colors),NULL);
@@ -469,10 +490,28 @@ static gboolean color_selftest(void)
 	  { WAVE2, SELECTION, 3.0 }, { CURSOR, SELECTION, 3.0 },
 	  { MARK, SELECTION, 3.0 }
      };
+     /* The user of an older version chose the waveforms and the progress bar */
+     gchar *saved[CUSTOM_COLOR_COUNT] = { "000000", "ffff00", "00ffff", "f5f5f5",
+					  "", "ab2e00", "123456", "808080",
+					  "627c5e" };
      GdkRGBA c;
      gdouble a,b,ratio;
      gboolean result = FALSE;
      gint i,dark;
+     forget_old_defaults(saved);
+     if (strcmp(saved[0],"000000") || strcmp(saved[1],"ffff00") ||
+	 strcmp(saved[4],"ebd900") || strcmp(saved[6],"123456")) {
+	  puts("The chosen colors were changed");
+	  result = TRUE;
+     }
+     saved[1] = "75C46B";
+     saved[2] = "a19ccf";
+     forget_old_defaults(saved);
+     if (saved[0][0] || saved[1][0] || saved[4][0] ||
+	 strcmp(saved[6],"123456")) {
+	  puts("The old defaults were kept");
+	  result = TRUE;
+     }
      for (dark=0; dark<2; dark++)
 	  for (i=0; i<ARRAY_LENGTH(pairs); i++) {
 	       parse_color(default_colors[dark][pairs[i].a-FIRST_CUSTOM_COLOR],&c);

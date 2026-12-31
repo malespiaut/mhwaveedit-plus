@@ -397,8 +397,9 @@ static void draw_time_bars(ChunkView *view, GtkSnapshot *snapshot,
 
 	  /* printf("draw_time_bars: f=%f, h=%f\n",f,h); */
 	  i = small?3:7;
-	  gtk_snapshot_append_color(snapshot,&color,&GRAPHENE_RECT_INIT
-				    (j,height-font_height-i,1,i+1));
+	  /* Above the line is the background of the view, not of the window */
+	  fill_rect(snapshot,background_is_dark()?WHITE:BLACK,
+		    j,height-font_height-i,1,i);
 
 	  if (text >= 0) {
 
@@ -862,8 +863,6 @@ static void chunk_view_init(ChunkView *cv)
      cv->timescale = TRUE;
      cv->scale_factor = 1.0;
      cv->cache = view_cache_new();
-     /* The edges of a line can be outside */
-     gtk_widget_set_overflow(w,GTK_OVERFLOW_HIDDEN);
      /* The last one gets the events first. When a second button is pressed, 
       * the right button must come before the others give up. */
      for (i=1; i<=3; i++) {

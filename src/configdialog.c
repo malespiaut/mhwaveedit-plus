@@ -227,21 +227,28 @@ static void color_apply(GtkButton *button, gpointer user_data)
      set_custom_colors(c);
 }
 
-static void colors_reset(GtkGrid *grid, gpointer user_data)
+/* The defaults depend on the mode and on the background */
+static void colors_update_buttons(GtkGrid *grid)
 {
-     GdkRGBA *c = g_object_get_data(G_OBJECT(gtk_widget_get_root
-					     (GTK_WIDGET(grid))),"colors");
+     GdkRGBA *c = g_object_get_data(G_OBJECT(grid),"colors");
      gint i;
+     for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	  g_object_set(gtk_grid_get_child_at(grid,1,i),"rgba",
+		       c[i].alpha > 0 ? &c[i] :
+		       get_color(i+FIRST_CUSTOM_COLOR),NULL);
+}
+
+static void colors_reset(GtkGrid *grid)
+{
+     GdkRGBA *c = g_object_get_data(G_OBJECT(grid),"colors");
      memset(c,0,CUSTOM_COLOR_COUNT*sizeof(*c));
      set_custom_colors(c);
-     for (i=0; i<CUSTOM_COLOR_COUNT; i++)
-	  g_object_set(gtk_grid_get_child_at(grid,1,i),
-		       "rgba",get_color(i+FIRST_CUSTOM_COLOR),NULL);
+     colors_update_buttons(grid);
 }
 
 static void colors_click(GtkButton *button, gpointer user_data)
 {
-     GtkWidget *a,*b,*c,*d;
+     GtkWidget *a,*b,*c,*d,*grid;
      GtkLabel *l;
      gint i;
      ConfigDialog *cd = CONFIG_DIALOG(user_data);
@@ -255,11 +262,14 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_window_set_transient_for(GTK_WINDOW(a),GTK_WINDOW(cd));
      gtk_window_set_title(GTK_WINDOW(a),_("Colors"));
      gtk_window_set_resizable(GTK_WINDOW(a),FALSE);
-     g_object_set_data_full(G_OBJECT(a),"colors",ctable,g_free);
      b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
      set_margins(b,5,5);
      gtk_window_set_child(GTK_WINDOW(a),b);
-     c = gtk_grid_new();
+     c = grid = gtk_grid_new();
+     g_object_set_data_full(G_OBJECT(grid),"colors",ctable,g_free);
+     g_signal_connect_object(adw_style_manager_get_default(),"notify::dark",
+			     G_CALLBACK(colors_update_buttons),grid,
+			     G_CONNECT_SWAPPED);
      gtk_grid_set_column_spacing(GTK_GRID(c),10);
      gtk_box_append(GTK_BOX(b),c);
      for (i=0; i<CUSTOM_COLOR_COUNT; i++) {
@@ -282,6 +292,8 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_mnemonic(_("_Preview"));
      g_signal_connect(d,"clicked",G_CALLBACK(color_apply),ctable);     
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(colors_update_buttons),
+			      grid);
      gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_mnemonic(_("_OK"));
      g_signal_connect(d,"clicked",G_CALLBACK(color_apply),ctable);
