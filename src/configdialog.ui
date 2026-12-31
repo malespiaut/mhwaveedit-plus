@@ -43,7 +43,7 @@
         <child>
           <object class="AdwPreferencesGroup">
             <property name="title" translatable="yes">New Windows</property>
-            <property name="description" translatable="yes">What a new window shows. The main menu changes it for one window.</property>
+            <property name="description" translatable="yes">What a new window shows. The View menu changes it for one window.</property>
             <child>
               <object class="AdwSwitchRow" id="showTimeScale">
                 <property name="title" translatable="yes">Time Scale</property>
@@ -222,7 +222,7 @@
             <child>
               <object class="AdwSwitchRow" id="ditherPlayback">
                 <property name="title" translatable="yes">Dither</property>
-                <property name="subtitle" translatable="yes">Adds a very quiet noise that hides rounding errors</property>
+                <property name="subtitle" translatable="yes">Adds a very quiet noise that hides rounding errors. With some conversion methods, a change is used from the next playback</property>
               </object>
             </child>
             <child>
