@@ -22,7 +22,7 @@
 #ifndef MAPCHANNELSDIALOG_H_INCLUDED
 #define MAPCHANNELSDIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "effectdialog.h"
 #include "spin.h"
 
@@ -36,6 +36,8 @@ typedef struct {
      GtkCheckButton *channel_map[8*8];
      GtkSpinButton *outchannels;
      GtkWidget *outnames[8];
+     AdwPreferencesGroup *main_group;
+     GtkWidget *outchannels_row,*map_group,*grid;
 } MapChannelsDialog;
 
 typedef struct {

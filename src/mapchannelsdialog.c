@@ -92,111 +92,78 @@ static void numchannels_changed(GtkSpinButton *box, gpointer user_data)
      mcd->channels_out = val;
 
      for (i=0; i<8; i++) {
-
-	  if (i < val)
-	       gtk_widget_set_visible(mcd->outnames[i],TRUE);
-	  else
-	       gtk_widget_set_visible(mcd->outnames[i],FALSE);
-
-	  for (j=0; j<mcd->channels_in; j++) {
-	       if (i < val)
-		    gtk_widget_set_visible(GTK_WIDGET(mcd->channel_map[j*8+i]),TRUE);
-	       else
-		    gtk_widget_set_visible(GTK_WIDGET(mcd->channel_map[j*8+i]),FALSE);
-	  }
+	  gtk_widget_set_visible(mcd->outnames[i],i < val);
+	  for (j=0; j<mcd->channels_in; j++)
+	       gtk_widget_set_visible(GTK_WIDGET(mcd->channel_map[j*8+i]),
+				      i < val);
      }      
 }
 
 static void map_channels_setup(EffectDialog *ed)
 {
     int i,j;
-    GtkWidget *z,*a,*b,*c,*d;
+    GtkWidget *w;
     GtkLabel *l;
     guint channels_in = EFFECT_BROWSER(ed->eb)->dl->format.channels;
     MapChannelsDialog *mcd = MAP_CHANNELS_DIALOG(ed);
 
     mcd->channels_in = channels_in;
     if (channels_in > 8) {
-	 a = gtk_label_new(_(too_many_channels));
-	 gtk_box_append(GTK_BOX(ed->input_area),a);
+	 adw_preferences_group_set_description(mcd->main_group,
+					       _(too_many_channels));
+	 gtk_widget_set_visible(mcd->outchannels_row,FALSE);
+	 gtk_widget_set_visible(mcd->map_group,FALSE);
 	 return;
     }
 
     mcd->channels_out = channels_in;
-    mcd->outchannels = GTK_SPIN_BUTTON(int_spin_new(8,1,8));
+    int_spin_setup(mcd->outchannels,8,1,8);
 
-    z = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-    gtk_box_append(GTK_BOX(ed->input_area),z);
-    
-    a = gtk_label_new(_("This effect applies to the whole file, "
-			"not just the selection"));
-    gtk_box_append(GTK_BOX(z),a);
-
-    a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-    gtk_box_append(GTK_BOX(z),a);
-
-    b = gtk_label_new(_("Output channels: "));
-    gtk_box_append(GTK_BOX(a),b);
-    b = spin_scale_new(mcd->outchannels);
-    gtk_box_append(GTK_BOX(a),b);
-    b = GTK_WIDGET(mcd->outchannels);
-    gtk_box_append(GTK_BOX(a),b);
-
-    a = gtk_frame_new(_("Map"));
-    gtk_box_append(GTK_BOX(z),a);
-
-
-    b = gtk_grid_new();
-    gtk_frame_set_child(GTK_FRAME(a),b);
-    attach_label("x",b,1,1);
-    c = gtk_label_new(_("Source"));
-    set_margins(c,4,0);
-    gtk_grid_attach(GTK_GRID(b),c,0,2,1,channels_in);
-    attach_label(_("Destination"),b,0,2);
-    /*
-    c = gtk_label_new(_("Destination"));
-    gtk_label_set_xalign(GTK_LABEL(c),0);
-    set_margins(c,10,0);
-    gtk_grid_attach(GTK_GRID(b),c,2,0,1,1);
-    */
-    
-    c = gtk_grid_new();
-    /* To stay beside the names of the source channels */
-    gtk_grid_set_row_homogeneous(GTK_GRID(c),TRUE);
-    gtk_grid_attach(GTK_GRID(b),c,2,1,1,1+channels_in);
-    
-    for (i=0; i<8; i++) {
-	 l = attach_label(channel_name(i,8),c,0,i);
-	 mcd->outnames[i] = GTK_WIDGET(l);
-    }
+    for (i=0; i<8; i++)
+	 mcd->outnames[i] = GTK_WIDGET(attach_label(channel_name(i,8),
+						    mcd->grid,1,1+i));
     for (i=0; i<channels_in; i++) {
-	 attach_label(channel_name(i,channels_in),b,2+i,1);
+	 l = attach_label(channel_name(i,channels_in),mcd->grid,2+i,0);
 	 for (j=0; j<8; j++) {
-	      d = gtk_check_button_new();
-	      if (i == j)
-		   gtk_check_button_set_active(GTK_CHECK_BUTTON(d),TRUE);
-	      mcd->channel_map[i*8+j] = GTK_CHECK_BUTTON(d);
-	      gtk_grid_attach(GTK_GRID(c),d,j,1+i,1,1);
+	      w = gtk_check_button_new();
+	      gtk_check_button_set_active(GTK_CHECK_BUTTON(w),i == j);
+	      gtk_accessible_update_relation
+		   (GTK_ACCESSIBLE(w),GTK_ACCESSIBLE_RELATION_LABELLED_BY,
+		    l,mcd->outnames[j],NULL,-1);
+	      mcd->channel_map[i*8+j] = GTK_CHECK_BUTTON(w);
+	      gtk_grid_attach(GTK_GRID(mcd->grid),w,1+j,2+i,1,1);
 	 }
     }
-
-    gtk_grid_set_column_spacing(GTK_GRID(c),4);
-
 
     g_signal_connect(mcd->outchannels,"value-changed",
 		     G_CALLBACK(numchannels_changed),mcd);
     gtk_spin_button_set_value(mcd->outchannels,mcd->channels_out);
-    
+}
+
+static void map_channels_dialog_dispose(GObject *object)
+{
+     gtk_widget_dispose_template(GTK_WIDGET(object),map_channels_dialog_get_type());
+     G_OBJECT_CLASS(map_channels_dialog_parent_class)->dispose(object);
 }
 
 static void map_channels_dialog_class_init(MapChannelsDialogClass *klass)
 {
-    EFFECT_DIALOG_CLASS(klass)->apply = map_channels_dialog_apply;
-    EFFECT_DIALOG_CLASS(klass)->setup = map_channels_setup;
-    EFFECT_DIALOG_CLASS(klass)->target_changed =
-	map_channels_dialog_target_changed;
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     EFFECT_DIALOG_CLASS(klass)->apply = map_channels_dialog_apply;
+     EFFECT_DIALOG_CLASS(klass)->setup = map_channels_setup;
+     EFFECT_DIALOG_CLASS(klass)->target_changed =
+	  map_channels_dialog_target_changed;
+     G_OBJECT_CLASS(klass)->dispose = map_channels_dialog_dispose;
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/mapchannelsdialog.ui");
+     gtk_widget_class_bind_template_child(wc,MapChannelsDialog,main_group);
+     gtk_widget_class_bind_template_child(wc,MapChannelsDialog,outchannels_row);
+     gtk_widget_class_bind_template_child(wc,MapChannelsDialog,outchannels);
+     gtk_widget_class_bind_template_child(wc,MapChannelsDialog,map_group);
+     gtk_widget_class_bind_template_child(wc,MapChannelsDialog,grid);
 }
 
 static void map_channels_dialog_init(MapChannelsDialog *obj)
 {
+     gtk_widget_init_template(GTK_WIDGET(obj));
 }

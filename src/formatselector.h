@@ -46,11 +46,15 @@ typedef struct {
 } FormatSelectorClass;
 
 GType format_selector_get_type(void);
-GtkWidget *format_selector_new(gboolean show_full);
+GtkWidget *format_selector_new(void);
 void format_selector_set(FormatSelector *fs, Dataformat *format);
 void format_selector_get(FormatSelector *fs, Dataformat *result);
 void format_selector_set_from_inifile(FormatSelector *fs, gchar *ini_prefix);
 void format_selector_save_to_inifile(FormatSelector *fs, gchar *ini_prefix);
 gboolean format_selector_check(FormatSelector *fs);
+
+/* The place of the sample type in the list of a format selector, and back */
+int format_type_index(Dataformat *fmt);
+void format_set_type(Dataformat *result, int type, int packing);
 
 #endif

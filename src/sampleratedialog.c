@@ -36,12 +36,6 @@
 
 G_DEFINE_TYPE(SamplerateDialog,samplerate_dialog,effect_dialog_get_type())
 
-static void set_method(Combo *cbo, gpointer user_data)
-{
-     SamplerateDialog *s = SAMPLERATE_DIALOG(user_data);
-     s->method = combo_selected_index(cbo);
-}
-
 struct params {
      gint32 rate;
      const gchar *method;
@@ -58,12 +52,13 @@ static gboolean apply(EffectDialog *ed)
 {
      struct params *p;
      SamplerateDialog *s = SAMPLERATE_DIALOG(ed);
+     guint method = adw_combo_row_get_selected(s->method);
      if (spin_check(s->rate,_("sample rate"))) return TRUE;
 
-     inifile_set_guint32("srate_method",s->method);
+     inifile_set_guint32("srate_method",method);
      p = g_new(struct params,1);
      p->rate = gtk_spin_button_get_value(s->rate);
-     p->method = rateconv_driver_id(FALSE,s->method);
+     p->method = rateconv_driver_id(FALSE,method);
      effect_dialog_run(ed,apply_proc,FALSE,p);
      return FALSE;
 }
@@ -74,46 +69,35 @@ static void samplerate_dialog_setup(EffectDialog *ed)
 		EFFECT_BROWSER(ed->eb)->dl->format.samplerate);
 }
 
+static void samplerate_dialog_dispose(GObject *object)
+{
+     gtk_widget_dispose_template(GTK_WIDGET(object),samplerate_dialog_get_type());
+     G_OBJECT_CLASS(samplerate_dialog_parent_class)->dispose(object);
+}
+
 static void samplerate_dialog_class_init(SamplerateDialogClass *klass)
 {
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
      EFFECT_DIALOG_CLASS(klass)->apply = apply;
      EFFECT_DIALOG_CLASS(klass)->setup = samplerate_dialog_setup;
+     G_OBJECT_CLASS(klass)->dispose = samplerate_dialog_dispose;
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/sampleratedialog.ui");
+     gtk_widget_class_bind_template_child(wc,SamplerateDialog,rate);
+     gtk_widget_class_bind_template_child(wc,SamplerateDialog,method);
 }
 
 static void samplerate_dialog_init(SamplerateDialog *v)
 {
-     EffectDialog *ed = EFFECT_DIALOG(v);
-     GtkWidget *a,*b,*c;
-     GList *l = NULL;
-     int i,j;
+     GtkStringList *l = gtk_string_list_new(NULL);
+     guint32 method = inifile_get_guint32("srate_method",0);
+     int i,n = rateconv_driver_count(FALSE);
 
-     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     gtk_box_append(GTK_BOX(ed->input_area),a);
-     b = gtk_label_new ( _("(This changes the sample rate of \n"
-			 "the entire file, not just the selection)") );
-     gtk_box_append(GTK_BOX(a),b);
-     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_label_new ( _("New samplerate: ") );
-     gtk_box_append(GTK_BOX(b),c);
-     c = int_spin_new(1,1,G_MAXINT);
-     v->rate = GTK_SPIN_BUTTON(c);
-     gtk_box_append(GTK_BOX(b),c);
-     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_label_new(_("Method: "));
-     gtk_box_append(GTK_BOX(b),c);
-
-     c = combo_new();
-     gtk_box_append(GTK_BOX(b),c);
-     i = rateconv_driver_count(FALSE);
-     for (j=0; j<i; j++)
-	  l = g_list_append(l,(gpointer)rateconv_driver_name(FALSE,j));
-     v->method = inifile_get_guint32("srate_method",0);
-     if (v->method >= g_list_length(l)) v->method = 0;
-     combo_set_items(COMBO(c),l,v->method);
-     g_list_free(l);
-     
-     g_signal_connect(c,"selection_changed",G_CALLBACK(set_method),v);
-
+     gtk_widget_init_template(GTK_WIDGET(v));
+     int_spin_setup(v->rate,1,1,G_MAXINT);
+     for (i=0; i<n; i++)
+	  gtk_string_list_append(l,rateconv_driver_name(FALSE,i));
+     adw_combo_row_set_model(v->method,G_LIST_MODEL(l));
+     g_object_unref(l);
+     adw_combo_row_set_selected(v->method,method < n ? method : 0);
 }

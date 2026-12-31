@@ -7,6 +7,7 @@ src/convert_inc.c
 src/dataformat.c
 src/datasource.c
 src/effectbrowser.c
+src/effectbrowser.ui
 src/effectdialog.c
 src/efile.c
 src/filetypes.c
@@ -34,7 +35,9 @@ src/rawdialog.c
 src/recorddialog.c
 src/ringbuf.c
 src/sampleratedialog.c
+src/sampleratedialog.ui
 src/samplesizedialog.c
+src/samplesizedialog.ui
 src/sound-alsalib.c
 src/sound.c
 src/sound-dummy.c
@@ -43,6 +46,7 @@ src/sound-pulse.c
 src/sox.c
 src/soxdialog.c
 src/speeddialog.c
+src/speeddialog.ui
 src/spin.c
 src/statusbar.c
 src/statusbar.ui
@@ -53,9 +57,12 @@ src/util.c
 src/viewcache.c
 src/viewcachedraw.c
 src/volumedialog.c
+src/volumedialog.ui
 src/vu_meter.c
 src/document.c
 src/session.c
 src/sessiondialog.c
 src/mapchannelsdialog.c
+src/mapchannelsdialog.ui
 src/sandwichdialog.c
+src/sandwichdialog.ui

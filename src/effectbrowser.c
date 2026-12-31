@@ -58,7 +58,7 @@ static GSList *sources = NULL;
 static GSList *geometry_stack = NULL;
 static gboolean geometry_stack_inited = FALSE;
 
-G_DEFINE_TYPE(EffectBrowser,effect_browser,GTK_TYPE_WINDOW)
+G_DEFINE_TYPE(EffectBrowser,effect_browser,ADW_TYPE_WINDOW)
 
 static void list_widget_rebuild(EffectBrowser *eb);
 
@@ -192,9 +192,7 @@ void effect_register_rebuild(void)
 static void effect_browser_remove_effect(EffectBrowser *eb)
 {
      if (eb->current_dialog >= 0) 
-	  gtk_box_remove
-	       (eb->dialog_container,
-		GTK_WIDGET(eb->dialogs[eb->current_dialog]));
+	  adw_bin_set_child(eb->panel,NULL);
      eb->current_dialog = -1;
 }
 
@@ -215,40 +213,18 @@ static void effect_browser_dispose(GObject *obj)
 {
      EffectBrowser *eb = EFFECT_BROWSER(obj);
      effect_browser_clear_cache(eb);
-     if (eb->popup != NULL) gtk_widget_unparent(GTK_WIDGET(eb->popup));
-     eb->popup = NULL;
+     gtk_widget_dispose_template(GTK_WIDGET(obj),effect_browser_get_type());
      G_OBJECT_CLASS(effect_browser_parent_class)->dispose(obj);
-}
-
-static void geom_push(EffectBrowser *eb)
-{
-     gchar *c;
-     GtkWidget *paned = gtk_window_get_child(GTK_WINDOW(eb));
-     c = g_strdup_printf("%d",gtk_paned_get_position(GTK_PANED(paned)));
-     geometry_stack_push(GTK_WINDOW(eb),c,&geometry_stack);
-     g_free(c);
 }
 
 static gboolean effect_browser_close_request(GtkWindow *window)
 {
-     geom_push(EFFECT_BROWSER(window));
+     geometry_stack_push(window,NULL,&geometry_stack);
      return GTK_WINDOW_CLASS(effect_browser_parent_class)->
 	  close_request(window);
 }
 
-static void effect_browser_class_init(EffectBrowserClass *klass)
-{
-     G_OBJECT_CLASS(klass)->dispose = effect_browser_dispose;
-     GTK_WINDOW_CLASS(klass)->close_request = effect_browser_close_request;
-}
-
-static void effect_browser_close(EffectBrowser *eb)
-{
-     geom_push(eb);
-     gtk_window_destroy(GTK_WINDOW(eb));
-}
-
-static void apply_click(GtkWidget *widget, EffectBrowser *eb)
+static void apply_main(EffectBrowser *eb, gboolean close_after)
 {
      gboolean b;
      if (worker_busy()) return;
@@ -257,8 +233,8 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
 	  return;
      }
 
-     if (gtk_check_button_get_active(eb->close_after)) 
-	  gtk_widget_set_visible(GTK_WIDGET(eb),FALSE);     
+     eb->close_after = close_after;
+     if (close_after) gtk_widget_set_visible(GTK_WIDGET(eb),FALSE);
      
      b = effect_dialog_apply(eb->dialogs[eb->current_dialog]);
      
@@ -266,15 +242,27 @@ static void apply_click(GtkWidget *widget, EffectBrowser *eb)
      if (!worker_busy()) effect_browser_applied(b,g_object_ref(eb));
 }
 
+static void apply_click(EffectBrowser *eb)
+{
+     apply_main(eb,FALSE);
+}
+
+static void apply_close_click(EffectBrowser *eb)
+{
+     apply_main(eb,TRUE);
+}
+
 void effect_browser_applied(gboolean failed, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     if (gtk_check_button_get_active(eb->close_after)) {
+     if (eb->close_after) {
 	  if (failed) 
 	       gtk_widget_set_visible(GTK_WIDGET(eb),TRUE);
 	  else
-	       effect_browser_close(eb);
-     } else if (!inifile_get_gboolean("mainwinFront",TRUE))
+	       gtk_window_close(GTK_WINDOW(eb));
+     } else if (!inifile_get_gboolean("mainwinFront",TRUE) &&
+		/* Not if the user has closed the window */
+		gtk_widget_get_visible(GTK_WIDGET(eb)))
 	  gtk_window_present(GTK_WINDOW(eb));
      g_object_unref(eb);
 }
@@ -282,11 +270,9 @@ void effect_browser_applied(gboolean failed, gpointer user_data)
 static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
 {
      EffectDialog *ed;
-     GtkWidget *w;
      ed = g_object_new(effect_dialog_get_type(),NULL);
-     w = gtk_label_new(_("This effect could not be loaded."));
-     gtk_widget_set_hexpand(w,TRUE);
-     gtk_box_append(ed->input_area,w);
+     gtk_box_append(ed->input_area,
+		    gtk_label_new(_("This effect could not be loaded.")));
      return ed;
 }
 
@@ -332,7 +318,7 @@ static void effect_browser_set_effect_main(EffectBrowser *eb, struct effect *e)
 	       if (src->tag == e->source_tag) {
 		    ed = src->get_func(e->name, e->source_tag,
 				       src->get_func_data);
-		    effect_dialog_setup(ed, e->name, eb);
+		    if (ed != NULL) effect_dialog_setup(ed, e->name, eb);
 		    break;
 	       }
 	  }
@@ -348,8 +334,10 @@ static void effect_browser_set_effect_main(EffectBrowser *eb, struct effect *e)
 
      eb->current_dialog = i;
 
-     gtk_box_append(eb->dialog_container,
-		       GTK_WIDGET(eb->dialogs[i]));
+     adw_bin_set_child(eb->panel,GTK_WIDGET(eb->dialogs[i]));
+     adw_navigation_page_set_title(eb->panel_page,e->title);
+     gtk_adjustment_set_value
+	  (gtk_scrolled_window_get_vadjustment(eb->scrolled),0.0);
 
      c = g_strdup_printf("%c%s",e->source_tag,e->name);
      inifile_set("lastEffect",c);
@@ -381,14 +369,39 @@ void effect_browser_invalidate_effect(EffectBrowser *eb, gchar *effect_name,
      if (displayed) effect_browser_set_effect_main(eb,e);
 }
 
-static void effect_browser_select(TextList *list, gpointer user_data)
+static struct effect *item_effect(AdwSidebarItem *item)
 {
-     EffectBrowser *eb = EFFECT_BROWSER(user_data);     
-     struct effect *effect;
-     
-     effect = text_list_get_data(list,text_list_selected_index(list));
-     if (effect == NULL) return; /* The list is being rebuilt */
-     effect_browser_set_effect_main(eb,effect);
+     return g_object_get_data(G_OBJECT(item),"effect");
+}
+
+/* Returns NULL after the last effect in the list */
+static struct effect *get_effect(EffectBrowser *eb, int i)
+{
+     AdwSidebarItem *item = adw_sidebar_get_item(eb->list,i);
+     return item != NULL ? item_effect(item) : NULL;
+}
+
+static void effect_browser_select(EffectBrowser *eb)
+{
+     AdwSidebarItem *item = adw_sidebar_get_selected_item(eb->list);
+     if (item != NULL) effect_browser_set_effect_main(eb,item_effect(item));
+}
+
+/* In a narrow window, only the list or the panel is visible */
+static void effect_browser_show_panel(EffectBrowser *eb)
+{
+     adw_navigation_split_view_set_show_content(eb->split_view,TRUE);
+}
+
+/* The list selects its first item by itself */
+static void block_select(EffectBrowser *eb)
+{
+     g_signal_handlers_block_by_func(eb->list,effect_browser_select,eb);
+}
+
+static void unblock_select(EffectBrowser *eb)
+{
+     g_signal_handlers_unblock_by_func(eb->list,effect_browser_select,eb);
 }
 
 static void save_effect_order(EffectBrowser *eb)
@@ -396,7 +409,7 @@ static void save_effect_order(EffectBrowser *eb)
      gint i;
      gchar *c,*d;
      struct effect *effect;
-     for (i=0; (effect=text_list_get_data(eb->list_widget,i)) != NULL; i++) {
+     for (i=0; (effect=get_effect(eb,i)) != NULL; i++) {
 	  c = g_strdup_printf("effectBrowserOrder%d",i);
 	  d = g_strdup_printf("%c%s",effect->source_tag,effect->name);
 	  inifile_set(c,d);
@@ -408,62 +421,87 @@ static void save_effect_order(EffectBrowser *eb)
      g_free(c);
 }
 
-static void moveup_main(EffectBrowser *eb, int i)
+/* The list has no function that scrolls to an item, but it does so when the item 
+ * gets the focus. The new row must have its place first. */
+static gboolean scroll_idle(gpointer user_data)
 {
-     if (i <= 0) return;
-     text_list_move(eb->list_widget,i,i-1);
-     save_effect_order(eb);    
+     EffectBrowser *eb = EFFECT_BROWSER(user_data);
+     GtkWidget *f = gtk_window_get_focus(GTK_WINDOW(eb));
+     if (eb->list != NULL) {
+	  /* The focus may be in a menu that goes away with this */
+	  if (f != NULL && !gtk_widget_is_ancestor(f,eb->move_buttons)) f = NULL;
+	  gtk_widget_grab_focus(GTK_WIDGET(eb->list));
+	  if (f != NULL) gtk_widget_grab_focus(f);
+     }
+     g_object_unref(eb);
+     return FALSE;
 }
 
-static void movedown_main(EffectBrowser *eb, int i)
+/* Back from the panel in a narrow window */
+static void list_shown(EffectBrowser *eb)
 {
-     if (i < 0) return;
-     text_list_move(eb->list_widget,i,i+1);
-     save_effect_order(eb);    
+     if (adw_navigation_split_view_get_collapsed(eb->split_view))
+	  gtk_widget_grab_focus(GTK_WIDGET(eb->list));
 }
 
-static void movetop_main(EffectBrowser *eb, int i)
+static void move_main(EffectBrowser *eb, int from, int to)
 {
-     if (i < 0) return;
-     text_list_move(eb->list_widget,i,0);
-     save_effect_order(eb);    
+     AdwSidebarItem *item,*selected;
+     if (from < 0 || to < 0 || from == to || get_effect(eb,from) == NULL ||
+	 get_effect(eb,to) == NULL)
+	  return;
+     item = g_object_ref(adw_sidebar_get_item(eb->list,from));
+     selected = adw_sidebar_get_selected_item(eb->list);
+     block_select(eb);
+     adw_sidebar_section_remove(eb->section,item);
+     adw_sidebar_section_insert(eb->section,item,to);
+     if (selected != NULL)
+	  adw_sidebar_set_selected(eb->list,
+				   adw_sidebar_item_get_index(selected));
+     unblock_select(eb);
+     save_effect_order(eb);
+     if (item == selected) g_idle_add(scroll_idle,g_object_ref(eb));
 }
 
-static void movebot_main(EffectBrowser *eb, int i)
+static int last_index(EffectBrowser *eb)
 {
-     int last = 0;
-     if (i < 0) return;
-     while (text_list_get_data(eb->list_widget,last+1) != NULL) last++;
-     text_list_move(eb->list_widget,i,last);
-     save_effect_order(eb);    
+     g_autoptr(GtkSelectionModel) items = adw_sidebar_get_items(eb->list);
+     return g_list_model_get_n_items(G_LIST_MODEL(items))-1;
+}
+
+/* The item whose menu is open, or the selected one */
+static int clicked_index(EffectBrowser *eb)
+{
+     return eb->clicked != NULL ? (int)adw_sidebar_item_get_index(eb->clicked) :
+	  (int)adw_sidebar_get_selected(eb->list);
 }
 
 static void list_item_moveup(GSimpleAction *action, GVariant *parameter,
 			     gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     moveup_main(eb,eb->clicked_index);
+     move_main(eb,clicked_index(eb),clicked_index(eb)-1);
 }
 
 static void list_item_movedown(GSimpleAction *action, GVariant *parameter,
 			       gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movedown_main(eb,eb->clicked_index);
+     move_main(eb,clicked_index(eb),clicked_index(eb)+1);
 }
 
 static void list_item_movetotop(GSimpleAction *action, GVariant *parameter,
 				gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movetop_main(eb,eb->clicked_index);
+     move_main(eb,clicked_index(eb),0);
 }
 
 static void list_item_movetobottom(GSimpleAction *action, GVariant *parameter,
 				   gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movebot_main(eb,eb->clicked_index);
+     move_main(eb,clicked_index(eb),last_index(eb));
 }
 
 static void list_item_sort_main(EffectBrowser *eb, GCompareFunc compfunc)
@@ -474,7 +512,7 @@ static void list_item_sort_main(EffectBrowser *eb, GCompareFunc compfunc)
      gint i;
      struct effect *e;
      gchar *c,*d;
-     for (i=0; (e=text_list_get_data(eb->list_widget,i)) != NULL; i++)
+     for (i=0; (e=get_effect(eb,i)) != NULL; i++)
 	  m = g_list_insert_sorted(m,e,compfunc);
      for (l=m,i=0; l!=NULL; l=l->next,i++) {
 	  e = (struct effect *)l->data;
@@ -579,100 +617,107 @@ static const Command popup_commands[] = {
      { N_("/Rebuild Effect List"), NULL, 0, { "rebuild", list_item_rebuild } }
 };
 
-static void create_popup(EffectBrowser *eb)
+/* The part of the menu that is about the whole list */
+#define LIST_COMMANDS 5
+
+static void create_menus(EffectBrowser *eb)
 {
      GSimpleActionGroup *actions = g_simple_action_group_new();
-     GMenu *menu = commands_menu_new(popup_commands,
-				     ARRAY_LENGTH(popup_commands));
+     GMenu *menu;
      commands_add_actions(G_ACTION_MAP(actions),popup_commands,
 			  ARRAY_LENGTH(popup_commands),eb);
      gtk_widget_insert_action_group(GTK_WIDGET(eb),"win",
 				    G_ACTION_GROUP(actions));
+     eb->actions = actions;
      g_object_unref(actions);
-     eb->popup = GTK_POPOVER(gtk_popover_menu_new_from_model
-			     (G_MENU_MODEL(menu)));
-     gtk_widget_set_parent(GTK_WIDGET(eb->popup),GTK_WIDGET(eb->list_widget));
+     menu = commands_menu_new(popup_commands,ARRAY_LENGTH(popup_commands));
+     adw_sidebar_set_menu_model(eb->list,G_MENU_MODEL(menu));
+     g_object_unref(menu);
+     menu = commands_menu_new(popup_commands+LIST_COMMANDS,
+			      ARRAY_LENGTH(popup_commands)-LIST_COMMANDS);
+     gtk_menu_button_set_menu_model(eb->menu_button,G_MENU_MODEL(menu));
      g_object_unref(menu);
 }
 
-static void list_right_click(GtkGestureClick *gesture, gint n_press, 
-			     gdouble x, gdouble y, gpointer user_data)
+static void setup_menu(AdwSidebar *list, AdwSidebarItem *item, 
+		       EffectBrowser *eb)
 {
-     EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     GdkRectangle r = { x, y, 1, 1 };
-     eb->clicked_index = text_list_index_at_y(eb->list_widget,y);
-     if (eb->clicked_index < 0) return;
-     gtk_popover_set_pointing_to(eb->popup,&r);
-     gtk_popover_popup(eb->popup);
+     eb->clicked = item;
 }
 
-static gboolean list_keypress(GtkEventControllerKey *controller, guint keyval,
-			      guint keycode, GdkModifierType state, 
-			      gpointer user_data)
+/* The places in a filtered list say nothing about the whole list */
+static void search_changed(EffectBrowser *eb)
 {
-     EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     GdkRectangle r = { 0 };
-     graphene_rect_t b;
-     if (keyval != GDK_KEY_Menu && 
-	 (keyval != GDK_KEY_F10 || (state & GDK_SHIFT_MASK) == 0))
-	  return FALSE;
-     eb->clicked_index = text_list_selected_index(eb->list_widget);
-     if (eb->clicked_index < 0) return FALSE;
-     if (gtk_widget_compute_bounds
-	 (GTK_WIDGET(gtk_list_box_get_selected_row(eb->list_widget->box)),
-	  GTK_WIDGET(eb->list_widget),&b)) {
-	  r.x = b.origin.x;
-	  r.y = b.origin.y;
-	  r.width = b.size.width;
-	  r.height = b.size.height;
-     }
-     gtk_popover_set_pointing_to(eb->popup,&r);
-     gtk_popover_popup(eb->popup);
-     return TRUE;
+     guint i;
+     gboolean all = 
+	  gtk_editable_get_text(GTK_EDITABLE(eb->search))[0] == 0;
+     gtk_widget_set_sensitive(eb->move_buttons,all);
+     for (i=0; i<LIST_COMMANDS-1; i++)
+	  g_simple_action_set_enabled
+	       (G_SIMPLE_ACTION(g_action_map_lookup_action
+				(G_ACTION_MAP(eb->actions),
+				 popup_commands[i].entry.name)),all);
+}
+
+static void stop_search(EffectBrowser *eb)
+{
+     GtkEditable *e = GTK_EDITABLE(eb->search);
+     if (gtk_editable_get_text(e)[0] != 0) gtk_editable_set_text(e,"");
+     else gtk_window_close(GTK_WINDOW(eb));
+}
+
+static gboolean start_search(GtkWidget *widget, GVariant *args,
+			     gpointer user_data)
+{
+     EffectBrowser *eb = EFFECT_BROWSER(widget);
+     adw_navigation_split_view_set_show_content(eb->split_view,FALSE);
+     return gtk_widget_grab_focus(eb->search);
 }
 
 static void add_list_item_main(struct effect *e, EffectBrowser *eb)
 {
-     gchar *c,*d;
-     c = g_strdup_printf("[%c] %s",e->source_tag,e->title);
-
-     /* Translate here for keeping compatibility with old translations */
-     /* New translations should translate the title without the prefix */
-     if (e->source_tag == 'B' || e->source_tag == 'S') d = _(c); else d = c;
-
-     text_list_append(eb->list_widget,d,e);
+     GSList *s;
+     struct source *src;
+     AdwSidebarItem *item = adw_sidebar_item_new(e->title);
+     gchar *c = g_markup_escape_text(e->title,-1);
+     adw_sidebar_item_set_tooltip(item,c); /* Long names are cut off */
      g_free(c);
+     for (s=sources; s!=NULL; s=s->next) {
+	  src = (struct source *)s->data;
+	  if (src->tag == e->source_tag) {
+	       adw_sidebar_item_set_subtitle(item,_(src->name));
+	       break;
+	  }
+     }
+     g_object_set_data(G_OBJECT(item),"effect",e);
+     adw_sidebar_section_append(eb->section,item);
 }
 
 static void add_list_item(gpointer item, gpointer user_data)
 {
-     EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     struct effect *e = (struct effect *)item;
-     add_list_item_main(e,eb);
+     add_list_item_main((struct effect *)item,EFFECT_BROWSER(user_data));
 }
 
-static void top_click(GtkButton *button, gpointer user_data)
+static void top_click(EffectBrowser *eb)
 {     
-     EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movetop_main(eb,text_list_selected_index(eb->list_widget));
+     move_main(eb,adw_sidebar_get_selected(eb->list),0);
 }
 
-static void bottom_click(GtkButton *button, gpointer user_data)
+static void bottom_click(EffectBrowser *eb)
 {
-     EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movebot_main(eb,text_list_selected_index(eb->list_widget));
+     move_main(eb,adw_sidebar_get_selected(eb->list),last_index(eb));
 }
 
-static void up_click(GtkButton *button, gpointer user_data)
+static void up_click(EffectBrowser *eb)
 {
-     EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     moveup_main(eb, text_list_selected_index(eb->list_widget));
+     move_main(eb,adw_sidebar_get_selected(eb->list),
+	       (int)adw_sidebar_get_selected(eb->list)-1);
 }
 
-static void down_click(GtkButton *button, gpointer user_data)
+static void down_click(EffectBrowser *eb)
 {
-     EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     movedown_main(eb, text_list_selected_index(eb->list_widget));
+     move_main(eb,adw_sidebar_get_selected(eb->list),
+	       (int)adw_sidebar_get_selected(eb->list)+1);
 }
 
 static void add_list_widget_items(EffectBrowser *eb)
@@ -712,8 +757,17 @@ static void add_list_widget_items(EffectBrowser *eb)
 
 static void list_widget_rebuild(EffectBrowser *eb)
 {
-     text_list_clear(eb->list_widget);
+     int i;
+     struct effect *e = NULL;
+     if (eb->current_dialog >= 0) e = eb->dialog_effects[eb->current_dialog];
+     block_select(eb);
+     adw_sidebar_section_remove_all(eb->section);
      add_list_widget_items(eb);
+     for (i=last_index(eb); i>=0; i--)
+	  if (get_effect(eb,i) == e) break;
+     /* -1 is GTK_INVALID_LIST_POSITION */
+     adw_sidebar_set_selected(eb->list,i);
+     unblock_select(eb);
 }
 
 static void effect_list_rebuilt(ListObject *list, gpointer item,
@@ -729,126 +783,82 @@ static void effect_list_rebuilt(ListObject *list, gpointer item,
 
 static void effect_browser_init(EffectBrowser *eb)
 {
-     GtkWidget *b,*b1,*b11,*b11w,*b12,*b121,*b122,*b123,*b124,*b2,*b21;
-     GtkWidget *b21w,*b22,*b23,*b24,*b25,*b251,*b252;
-     GtkGesture *gesture;
-     GtkEventController *keys;
-     gchar *c,*d;
-     gint x;
+     gchar *c = NULL;
 
      memset(eb->dialogs,0,sizeof(eb->dialogs));
      memset(eb->dialog_effects,0,sizeof(eb->dialog_effects));
      eb->current_dialog = -1;
-     
-     b11w = text_list_new();
-     eb->list_widget = TEXT_LIST(b11w);
-     create_popup(eb);
-     gesture = gtk_gesture_click_new();
-     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture),3);
-     g_signal_connect(gesture,"pressed",G_CALLBACK(list_right_click),eb);
-     gtk_widget_add_controller(b11w,GTK_EVENT_CONTROLLER(gesture));
-     keys = gtk_event_controller_key_new();
-     g_signal_connect(keys,"key-pressed",G_CALLBACK(list_keypress),eb);
-     gtk_widget_add_controller(b11w,keys);
+
+     gtk_widget_init_template(GTK_WIDGET(eb));
+     create_menus(eb);
+     gtk_search_entry_set_key_capture_widget(GTK_SEARCH_ENTRY(eb->search),
+					     GTK_WIDGET(eb->list));
 
      effect_register_update_list();
-     add_list_widget_items(eb);
+     list_widget_rebuild(eb);
 
      g_signal_connect_object(effect_list,"item-notify",
 			     G_CALLBACK(effect_list_rebuilt),eb,0);
-
-     b11 = gtk_scrolled_window_new();
-     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b11),
-				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
-     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(b11),TRUE);
-     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(b11),b11w);
-     gtk_widget_set_size_request(b11,150,150);
-
-     b121 = gtk_button_new_with_mnemonic(C_("Stock label","_Top"));
-     g_signal_connect(b121,"clicked",G_CALLBACK(top_click),eb);
-     b122 = gtk_button_new_with_mnemonic(C_("Stock label","_Up"));
-     g_signal_connect(b122,"clicked",G_CALLBACK(up_click),eb);
-     b123 = gtk_button_new_with_mnemonic(C_("Stock label","_Down"));
-     g_signal_connect(b123,"clicked",G_CALLBACK(down_click),eb);
-     b124 = gtk_button_new_with_mnemonic(C_("Stock label","_Bottom"));
-     g_signal_connect(b124,"clicked",G_CALLBACK(bottom_click),eb);
-
-     b12 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
-     gtk_box_append(GTK_BOX(b12),b121);
-     gtk_box_append(GTK_BOX(b12),b122);
-     gtk_box_append(GTK_BOX(b12),b123);
-     gtk_box_append(GTK_BOX(b12),b124);
-
-     b1 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     gtk_widget_set_vexpand(b11,TRUE);
-     gtk_box_append(GTK_BOX(b1),b11);
-     gtk_box_append(GTK_BOX(b1),b12);
-
-     b21w = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     eb->dialog_container = GTK_BOX(b21w);
-     
-     b21 = gtk_scrolled_window_new();
-     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(b21),
-				    GTK_POLICY_AUTOMATIC,GTK_POLICY_AUTOMATIC);
-     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(b21),b21w);
-  
-     b22 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-
-     b23 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     eb->mw_list_box = GTK_BOX(b23);
-
-     b24 = gtk_check_button_new_with_label(_("Close dialog after applying "
-					     "effect"));
-     eb->close_after = GTK_CHECK_BUTTON(b24);
-
-     b251 = gtk_button_new_with_mnemonic(C_("Stock label","_Apply"));
-     g_signal_connect(b251,"clicked",G_CALLBACK(apply_click),eb);
-
-     b252 = gtk_button_new_with_mnemonic(C_("Stock label","_Close"));
-     add_button_key(b252,GDK_KEY_Escape);
-     g_signal_connect_swapped(b252,"clicked",G_CALLBACK(effect_browser_close),
-			      eb);
-
-     b25 = button_row_new();
-     gtk_box_append(GTK_BOX(b25),b251);
-     gtk_box_append(GTK_BOX(b25),b252);
-
-     b2 = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     gtk_widget_set_vexpand(b21,TRUE);
-     gtk_box_append(GTK_BOX(b2),b21);
-     gtk_box_append(GTK_BOX(b2),b22);
-     gtk_box_append(GTK_BOX(b2),b23);
-     gtk_box_append(GTK_BOX(b2),b24);
-     gtk_box_append(GTK_BOX(b2),b25);
-
-     b = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
-     /* A pane that is smaller than its contents is cut off */
-     gtk_paned_set_start_child(GTK_PANED(b),b1);
-     gtk_paned_set_resize_start_child(GTK_PANED(b),FALSE);
-     gtk_paned_set_shrink_start_child(GTK_PANED(b),FALSE);
-     gtk_paned_set_end_child(GTK_PANED(b),b2);
-     gtk_paned_set_shrink_end_child(GTK_PANED(b),FALSE);
-
-     gtk_window_set_title(GTK_WINDOW(eb),_("Effects"));
 
      if (!geometry_stack_inited) {
 	  if (inifile_get_gboolean("useGeometry",FALSE))
 	       geometry_stack = geometry_stack_from_inifile("effectGeometry");
 	  geometry_stack_inited = TRUE;
      }
-     if (!geometry_stack_pop(&geometry_stack,&c,GTK_WINDOW(eb))) {
-	 gtk_window_set_default_size(GTK_WINDOW(eb),760,350);	 
-     } else {
-	  if (c != NULL) {
-	       x = strtoul(c,&d,10);
-	       if (*d == 0 && *c != 0)
-		    gtk_paned_set_position(GTK_PANED(b),x);	       
-	       g_free(c);
-	  }
-     }
-     set_margins(b,5,5);
-     gtk_window_set_child(GTK_WINDOW(eb),b);
-     gtk_window_set_default_widget(GTK_WINDOW(eb),b251);
+     /* Older versions also saved the width of the list */
+     if (geometry_stack_pop(&geometry_stack,&c,GTK_WINDOW(eb))) g_free(c);
+}
+
+static void effect_browser_map(GtkWidget *widget)
+{
+     GTK_WIDGET_CLASS(effect_browser_parent_class)->map(widget);
+     /* Start in the panel, unless the user has to choose an effect. This only works
+      * for visible widgets. */
+     if (gtk_window_get_focus(GTK_WINDOW(widget)) == NULL)
+	  gtk_widget_child_focus(GTK_WIDGET(EFFECT_BROWSER(widget)->panel),
+				 GTK_DIR_TAB_FORWARD);
+}
+
+static void effect_browser_class_init(EffectBrowserClass *klass)
+{
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     G_OBJECT_CLASS(klass)->dispose = effect_browser_dispose;
+     GTK_WINDOW_CLASS(klass)->close_request = effect_browser_close_request;
+     wc->map = effect_browser_map;
+
+     g_type_ensure(document_list_get_type());
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/effectbrowser.ui");
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,dl);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,target_label);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,split_view);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,list);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,section);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,search);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,menu_button);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,move_buttons);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,panel_page);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,scrolled);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,panel);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,apply_button);
+     gtk_widget_class_bind_template_child(wc,EffectBrowser,apply_close_button);
+     gtk_widget_class_bind_template_callback(wc,effect_browser_select);
+     gtk_widget_class_bind_template_callback(wc,effect_browser_show_panel);
+     gtk_widget_class_bind_template_callback(wc,setup_menu);
+     gtk_widget_class_bind_template_callback(wc,search_changed);
+     gtk_widget_class_bind_template_callback(wc,list_shown);
+     gtk_widget_class_bind_template_callback(wc,stop_search);
+     gtk_widget_class_bind_template_callback(wc,top_click);
+     gtk_widget_class_bind_template_callback(wc,up_click);
+     gtk_widget_class_bind_template_callback(wc,down_click);
+     gtk_widget_class_bind_template_callback(wc,bottom_click);
+     gtk_widget_class_bind_template_callback(wc,apply_click);
+     gtk_widget_class_bind_template_callback(wc,apply_close_click);
+
+     gtk_widget_class_add_binding(wc,GDK_KEY_f,GDK_CONTROL_MASK,start_search,
+				  NULL);
+     gtk_widget_class_add_binding_action(wc,GDK_KEY_Escape,0,"window.close",
+					 NULL);
 }
 
 GtkWidget *effect_browser_new(Document *doc)
@@ -860,20 +870,17 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
 					  gchar source_tag, 
 					  gboolean close_after)
 {
-     GtkWidget *w;
      EffectBrowser *eb = 
 	  EFFECT_BROWSER(g_object_new(effect_browser_get_type(),NULL));
-     g_signal_connect(eb->list_widget,"selection_changed",
-		      G_CALLBACK(effect_browser_select),eb);
+     GtkWidget *button;
+     gboolean choose = (effect == NULL);
 
-     w = gtk_label_new(_("Apply to: "));
-     gtk_box_append(eb->mw_list_box,w);
-     w = document_list_new(doc);
-     gtk_widget_set_hexpand(w,TRUE);
-     gtk_box_append(eb->mw_list_box,w);
-     eb->dl = DOCUMENT_LIST(w);
+     document_list_setup(eb->dl,doc);
+     gtk_accessible_update_relation
+	  (GTK_ACCESSIBLE(COMBO(eb->dl)->dropdown),
+	   GTK_ACCESSIBLE_RELATION_LABELLED_BY,eb->target_label,NULL,-1);
 
-     if (effect == NULL) {
+     if (choose) {
 	  effect = inifile_get("lastEffect","Bvolume");
 	  source_tag = effect[0];
 	  effect++;
@@ -881,7 +888,13 @@ GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect,
      effect_browser_set_effect(eb,effect,source_tag);
      if (eb->current_dialog < 0) effect_browser_set_effect(eb,"volume",'B');
      g_assert(eb->current_dialog >= 0);
-     gtk_check_button_set_active(eb->close_after,close_after);
+     button = close_after ? eb->apply_close_button : eb->apply_button;
+     gtk_widget_add_css_class(button,"suggested-action");
+     gtk_window_set_default_widget(GTK_WINDOW(eb),button);
+     if (choose)
+	  gtk_widget_grab_focus(GTK_WIDGET(eb->list));
+     else
+	  effect_browser_show_panel(eb);
      return GTK_WIDGET(eb);
 }
 
@@ -889,23 +902,12 @@ void effect_browser_set_effect(EffectBrowser *eb, gchar *effect,
 			       gchar source_tag)
 {
      struct effect *e;
-     GList *l;
-     gpointer p;
      int i;
-     
-     for (l=effect_list->list; l!=NULL; l=l->next) {
-	  e = (struct effect *)l->data;
+     for (i=0; (e=get_effect(eb,i)) != NULL; i++)
 	  if (e->source_tag == source_tag && !strcmp(e->name, effect)) {
-	       /* Find the list item which points to this effect */
-	       for (i=0; (p=text_list_get_data(eb->list_widget,i)) != NULL; i++)
-		    if (p == e) {
-			 text_list_set_selection(eb->list_widget,i);
-			 return;
-		    }
-	       /* Effect exists but not in list, shouldn't happen */
-	       g_assert_not_reached();
-	  }	  
-     }
+	       adw_sidebar_set_selected(eb->list,i);
+	       return;
+	  }
      /* Effect doesn't exist - do nothing */
 }
 

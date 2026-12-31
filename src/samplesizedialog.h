@@ -22,9 +22,8 @@
 #ifndef SAMPLESIZE_DIALOG_H_INCLUDED
 #define SAMPLESIZE_DIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "effectdialog.h"
-#include "formatselector.h"
 
 #define SAMPLESIZE_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,samplesize_dialog_get_type(),SamplesizeDialog)
 #define SAMPLESIZE_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,samplesize_dialog_get_type(),SamplesizeDialogClass)
@@ -34,9 +33,8 @@ typedef struct _SamplesizeDialog {
 
      EffectDialog ed;
 
-     gboolean gurumode;
-
-     FormatSelector *fs;
+     AdwComboRow *type,*sign,*endian,*packing;
+     AdwSwitchRow *gurumode;
 
 } SamplesizeDialog;
 

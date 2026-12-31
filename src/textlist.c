@@ -85,17 +85,12 @@ static void text_list_size_allocate(GtkWidget *widget, int width, int height,
 				    int baseline)
 {
      TextList *list = TEXT_LIST(widget);
-     GtkWidget *w;
      gtk_widget_allocate(GTK_WIDGET(list->box),width,height,baseline,NULL);
      /* The list needs it for the Page Up and Page Down keys */
      gtk_list_box_set_adjustment(list->box,get_adjustment(list));
      /* The scrolled window ignores a new position while it places the list */
      if (list->scroll_to_selected) g_idle_add(scroll_idle,g_object_ref(list));
      list->scroll_to_selected = FALSE;
-     /* The popup menu of the owner */
-     for (w=gtk_widget_get_first_child(widget); w!=NULL;
-	  w=gtk_widget_get_next_sibling(w))
-	  if (GTK_IS_POPOVER(w)) gtk_popover_present(GTK_POPOVER(w));
 }
 
 /* The rows may not have their positions yet */
@@ -224,10 +219,4 @@ void text_list_set_selection(TextList *list, int index)
      if (has_focus(list))
 	  gtk_widget_grab_focus(GTK_WIDGET(row));
      scroll_to_selected(list);
-}
-
-int text_list_index_at_y(TextList *list, gint y)
-{
-     GtkListBoxRow *row = gtk_list_box_get_row_at_y(list->box,y);
-     return row != NULL ? gtk_list_box_row_get_index(row) : -1;
 }

@@ -88,30 +88,30 @@ static void combine_channels_dialog_target_changed(EffectDialog *ed)
 static void combine_channels_setup(EffectDialog *ed)
 {
     int i,j;
-    GtkWidget *a,*b,*c;
+    AdwPreferencesGroup *group;
+    GtkWidget *row,*spin;
     guint channels = EFFECT_BROWSER(ed->eb)->dl->format.channels;
     CombineChannelsDialog *ccd = COMBINE_CHANNELS_DIALOG(ed);
     ccd->channels = channels;
     ccd->combination_matrix = g_new(GtkSpinButton *,channels*channels);
-    for (i=0; i<channels*channels; i++)
-        ccd->combination_matrix[i] = 
-        GTK_SPIN_BUTTON(float_spin_new((i%(channels+1)==0) ? 100.0 : 0.0,1.0));
-    for (i=0; i<ccd->channels; i++) {
-        a=gtk_frame_new(channel_name(i,channels));
-	set_margins(a,3,3);
-        gtk_box_append(GTK_BOX(ed->input_area),a);
-        b = gtk_grid_new();
-        gtk_frame_set_child(GTK_FRAME(a),b);
+    for (i=0; i<channels; i++) {
+        group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
+        adw_preferences_group_set_title(group,channel_name(i,channels));
+        gtk_box_append(GTK_BOX(ed),GTK_WIDGET(group));
         for (j=0; j<channels; j++) {
-            c=gtk_label_new(channel_name(j,channels));
-            set_margins(c,3,3);
-            gtk_grid_attach(GTK_GRID(b),c,0,j,1,1);
-            c = GTK_WIDGET(ccd->combination_matrix[i*channels+j]);
-            set_margins(c,3,3);
-            gtk_grid_attach(GTK_GRID(b),c,1,j,1,1);
-            c = gtk_label_new("%");
-            set_margins(c,0,3);
-            gtk_grid_attach(GTK_GRID(b),c,2,j,1,1);
+            spin = float_spin_new(i==j ? 100.0 : 0.0,1.0);
+            gtk_widget_set_valign(spin,GTK_ALIGN_CENTER);
+            gtk_editable_set_width_chars(GTK_EDITABLE(spin),5);
+            gtk_editable_set_max_width_chars(GTK_EDITABLE(spin),10);
+            ccd->combination_matrix[i*channels+j] = GTK_SPIN_BUTTON(spin);
+            row = adw_action_row_new();
+            gtk_widget_set_focusable(row,FALSE);
+            adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),
+                                          channel_name(j,channels));
+            adw_action_row_add_suffix(ADW_ACTION_ROW(row),spin);
+            adw_action_row_add_suffix(ADW_ACTION_ROW(row),gtk_label_new("%"));
+            adw_action_row_set_activatable_widget(ADW_ACTION_ROW(row),spin);
+            adw_preferences_group_add(group,row);
         }
     }
 }
@@ -135,4 +135,5 @@ static void combine_channels_dialog_class_init(CombineChannelsDialogClass *klass
 
 static void combine_channels_dialog_init(CombineChannelsDialog *obj)
 {
+    gtk_box_set_spacing(GTK_BOX(obj),24);
 }

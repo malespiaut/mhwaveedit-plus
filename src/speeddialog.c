@@ -47,20 +47,24 @@ static gboolean apply(EffectDialog *ed)
      return FALSE;
 }
 
+static void speed_dialog_dispose(GObject *object)
+{
+     gtk_widget_dispose_template(GTK_WIDGET(object),speed_dialog_get_type());
+     G_OBJECT_CLASS(speed_dialog_parent_class)->dispose(object);
+}
+
 static void speed_dialog_class_init(SpeedDialogClass *klass)
 {
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
      EFFECT_DIALOG_CLASS(klass)->apply = apply;
+     G_OBJECT_CLASS(klass)->dispose = speed_dialog_dispose;
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/speeddialog.ui");
+     gtk_widget_class_bind_template_child(wc,SpeedDialog,speed);
 }
 
 static void speed_dialog_init(SpeedDialog *v)
 {
-     EffectDialog *ed = EFFECT_DIALOG(v);
-     GtkWidget *c;
-     c = gtk_label_new (_("Speed:"));
-     gtk_box_append(GTK_BOX(ed->input_area),c);
-     c = float_spin_new(100.0,1.0);
-     v->speed = GTK_SPIN_BUTTON(c);
-     gtk_box_append(GTK_BOX(ed->input_area),c);
-     c = gtk_label_new("%");
-     gtk_box_append(GTK_BOX(ed->input_area),c);
+     gtk_widget_init_template(GTK_WIDGET(v));
+     float_spin_setup(v->speed,100.0,1.0);
 }

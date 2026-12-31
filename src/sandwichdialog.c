@@ -92,12 +92,15 @@ static gboolean sandwich_dialog_apply(EffectDialog *ed)
      c1 = d1->chunk;
      c2 = d2->chunk;
 
-     if (gtk_check_button_get_active(sd->align_begin)) {
+     switch (adw_combo_row_get_selected(sd->align)) {
+     case SANDWICH_ALIGN_BEGIN:
 	  c1ap = c2ap = 0;
-     } else if (gtk_check_button_get_active(sd->align_end)) {
+	  break;
+     case SANDWICH_ALIGN_END:
 	  c1ap = c1->length-1;
 	  c2ap = c2->length-1;
-     } else if (gtk_check_button_get_active(sd->align_marker)) {
+	  break;
+     case SANDWICH_ALIGN_MARKER:
 	  c = gtk_editable_get_text(GTK_EDITABLE(sd->marker_entry));
 	  c1ap = document_get_mark(d1,c);
 	  c2ap = document_get_mark(d2,c);
@@ -105,8 +108,8 @@ static gboolean sandwich_dialog_apply(EffectDialog *ed)
 	       tell_user(ed,"Mark does not exist in both documents.");
 	       return TRUE;
 	  }
-     } else {
-	  c1ap = c2ap = 0; /* Silence compiler */
+	  break;
+     default:
 	  g_assert_not_reached();
      }
 
@@ -117,61 +120,37 @@ static gboolean sandwich_dialog_apply(EffectDialog *ed)
      return FALSE;
 }
 
-static void sandwich_dialog_class_init(SandwichDialogClass *klass)
-{     
-     EFFECT_DIALOG_CLASS(klass)->apply = sandwich_dialog_apply;
-}
-
 static void marker_entry_changed(GtkEditable *editable, gpointer user_data)
 {
-     SandwichDialog *obj = SANDWICH_DIALOG(user_data);
-     gtk_check_button_set_active(obj->align_marker,TRUE);
+     adw_combo_row_set_selected(SANDWICH_DIALOG(user_data)->align,
+				SANDWICH_ALIGN_MARKER);
+}
+
+static void sandwich_dialog_dispose(GObject *object)
+{
+     gtk_widget_dispose_template(GTK_WIDGET(object),sandwich_dialog_get_type());
+     G_OBJECT_CLASS(sandwich_dialog_parent_class)->dispose(object);
+}
+
+static void sandwich_dialog_class_init(SandwichDialogClass *klass)
+{     
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     EFFECT_DIALOG_CLASS(klass)->apply = sandwich_dialog_apply;
+     g_type_ensure(document_list_get_type());
+     G_OBJECT_CLASS(klass)->dispose = sandwich_dialog_dispose;
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/sandwichdialog.ui");
+     gtk_widget_class_bind_template_child(wc,SandwichDialog,docsel_row);
+     gtk_widget_class_bind_template_child(wc,SandwichDialog,docsel);
+     gtk_widget_class_bind_template_child(wc,SandwichDialog,align);
+     gtk_widget_class_bind_template_child(wc,SandwichDialog,marker_entry);
+     gtk_widget_class_bind_template_callback(wc,marker_entry_changed);
 }
 
 static void sandwich_dialog_init(SandwichDialog *obj)
 {
-     GtkWidget *a,*b,*c,*d;
-
-     a = document_list_new(NULL);
-     obj->docsel = DOCUMENT_LIST(a);
-     a = gtk_check_button_new_with_label(_("Align beginning of files"));
-     obj->align_begin = GTK_CHECK_BUTTON(a);
-     a = gtk_check_button_new_with_label(_("Align end of files"));
-     obj->align_end = GTK_CHECK_BUTTON(a);
-     a = gtk_check_button_new_with_label(_("Align at marker: "));
-     obj->align_marker = GTK_CHECK_BUTTON(a);
-     gtk_check_button_set_group(obj->align_end,obj->align_begin);
-     gtk_check_button_set_group(obj->align_marker,obj->align_begin);
-     gtk_check_button_set_active(obj->align_begin,TRUE);
-     a = gtk_entry_new();
-     obj->marker_entry = GTK_ENTRY(a);
-     gtk_editable_set_width_chars(GTK_EDITABLE(obj->marker_entry), 7);
-     gtk_editable_set_text(GTK_EDITABLE(obj->marker_entry), "0");
-     g_signal_connect(obj->marker_entry,"changed",
-		      G_CALLBACK(marker_entry_changed),obj);
-     
-     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     /* Otherwise the list below makes the whole dialog expand */
-     gtk_widget_set_hexpand(a,FALSE);
-     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_label_new(_("Add channels from: "));
-     gtk_box_append(GTK_BOX(b),c);
-     c = GTK_WIDGET(obj->docsel);
-     gtk_widget_set_hexpand(c,TRUE);
-     gtk_box_append(GTK_BOX(b),c);
-     b = gtk_frame_new(_("Alignment"));
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_box_set_homogeneous(GTK_BOX(c),TRUE);
-     gtk_frame_set_child(GTK_FRAME(b),c);
-     set_margins(c,3,3);
-     gtk_box_append(GTK_BOX(c),GTK_WIDGET(obj->align_begin));
-     gtk_box_append(GTK_BOX(c),GTK_WIDGET(obj->align_end));
-     d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_box_append(GTK_BOX(c),d);
-     gtk_box_append(GTK_BOX(d),GTK_WIDGET(obj->align_marker));
-     gtk_box_append(GTK_BOX(d),GTK_WIDGET(obj->marker_entry));
-
-     gtk_box_append(GTK_BOX(EFFECT_DIALOG(obj)->input_area),a);
+     gtk_widget_init_template(GTK_WIDGET(obj));
+     document_list_setup(obj->docsel,NULL);
+     adw_action_row_set_activatable_widget
+	  (obj->docsel_row,GTK_WIDGET(COMBO(obj->docsel)->dropdown));
 }

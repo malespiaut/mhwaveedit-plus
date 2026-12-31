@@ -510,7 +510,7 @@ static void other_format_dialog(RecordFormatCombo *rfc, RecordDialog *rd)
      gtk_window_set_transient_for(other_dialog.wnd,GTK_WINDOW(rd));
      gtk_window_set_destroy_with_parent(other_dialog.wnd,TRUE);
 
-     other_dialog.fs = FORMAT_SELECTOR(format_selector_new(TRUE));
+     other_dialog.fs = FORMAT_SELECTOR(format_selector_new());
 
      other_dialog.name_entry = GTK_ENTRY(gtk_entry_new());
 

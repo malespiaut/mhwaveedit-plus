@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/io/github/malespiaut/mhwaveedit">
+    <file>effectbrowser.ui</file>
     <file>gotodialog.ui</file>
     <file>mainwindow.ui</file>
+    <file>mapchannelsdialog.ui</file>
+    <file>sampleratedialog.ui</file>
+    <file>samplesizedialog.ui</file>
+    <file>sandwichdialog.ui</file>
+    <file>speeddialog.ui</file>
     <file>statusbar.ui</file>
     <file>style.css</file>
+    <file>volumedialog.ui</file>
   </gresource>
   <!-- GtkApplication adds this folder to the icon theme -->
   <gresource prefix="/io/github/malespiaut/mhwaveedit/icons/scalable/actions">

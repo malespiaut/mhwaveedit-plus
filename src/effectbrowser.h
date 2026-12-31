@@ -23,9 +23,9 @@
 #define EFFECTBROWSER_H_INCLUDED
 
 
+#include <adwaita.h>
 #include "documentlist.h"
 #include "effectdialog.h"
-#include "textlist.h"
 
 
 #define EFFECT_BROWSER(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,effect_browser_get_type(),EffectBrowser)
@@ -36,27 +36,34 @@
 #define EFFECT_BROWSER_CACHE_SIZE 8
 
 typedef struct {    
-     GtkWindow window;
+     AdwWindow window;
 
      DocumentList *dl;
+     GtkWidget *target_label;
 
-     GtkBox *mw_list_box;
-     TextList *list_widget;
-     int clicked_index;
-     GtkPopover *popup;
+     AdwNavigationSplitView *split_view;
+     AdwSidebar *list;
+     AdwSidebarSection *section;
+     AdwSidebarItem *clicked; /* Its menu is open */
+     GtkWidget *search,*move_buttons;
+     GtkMenuButton *menu_button;
+     GSimpleActionGroup *actions; /* Owned by the window */
 
-     GtkCheckButton *close_after;
+     GtkWidget *apply_button,*apply_close_button;
+     gboolean close_after;
 
      gint current_dialog;
      EffectDialog *dialogs[EFFECT_BROWSER_CACHE_SIZE];
      gpointer dialog_effects[EFFECT_BROWSER_CACHE_SIZE];
 
-     GtkBox *dialog_container;
+     AdwNavigationPage *panel_page;
+     GtkScrolledWindow *scrolled;
+     AdwBin *panel; /* Contains the current dialog */
 } EffectBrowser;
 
 
 typedef struct {
-     GtkWindowClass window_class;
+     AdwWindowClass window_class;
 } EffectBrowserClass;
 
 typedef void (*effect_register_rebuild_func)(gchar source_tag,

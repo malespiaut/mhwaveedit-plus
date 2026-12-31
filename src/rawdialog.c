@@ -99,7 +99,7 @@ static void show_rawdialog(gpointer question, GCancellable *cancellable,
      gtk_widget_set_vexpand(b,TRUE);
      gtk_box_append(GTK_BOX(a),b);
      g_free(ch);
-     b = format_selector_new(TRUE);
+     b = format_selector_new();
      fs = FORMAT_SELECTOR(b);
      format_selector_set(fs,&fmt);
      gtk_box_append(GTK_BOX(a),b);

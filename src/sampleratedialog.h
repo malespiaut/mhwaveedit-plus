@@ -22,7 +22,7 @@
 #ifndef SAMPLERATE_DIALOG_H_INCLUDED
 #define SAMPLERATE_DIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "mainwindow.h"
 #include "effectdialog.h"
 #include "spin.h"
@@ -34,7 +34,7 @@
 typedef struct _SamplerateDialog {
      EffectDialog ed;
      GtkSpinButton *rate;
-     guint method;
+     AdwComboRow *method;
 } SamplerateDialog;
 
 typedef struct _SamplerateDialogClass {

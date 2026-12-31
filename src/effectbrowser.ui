@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="EffectBrowser" parent="AdwWindow">
+    <property name="title" translatable="yes">Effects</property>
+    <property name="width-request">360</property>
+    <property name="height-request">300</property>
+    <property name="default-width">900</property>
+    <property name="default-height">600</property>
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>max-width: 700sp</condition>
+        <setter object="split_view" property="collapsed">True</setter>
+      </object>
+    </child>
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>max-width: 480sp</condition>
+        <setter object="split_view" property="collapsed">True</setter>
+        <setter object="bottom_bar" property="orientation">vertical</setter>
+      </object>
+    </child>
+    <property name="content">
+      <object class="AdwNavigationSplitView" id="split_view">
+        <property name="min-sidebar-width">240</property>
+        <property name="max-sidebar-width">320</property>
+        <property name="sidebar-width-fraction">0.33</property>
+        <property name="sidebar">
+          <object class="AdwNavigationPage">
+            <property name="title" translatable="yes">Effects</property>
+            <signal name="shown" handler="list_shown" swapped="yes"/>
+            <property name="child">
+              <object class="AdwToolbarView">
+                <child type="top">
+                  <object class="AdwHeaderBar">
+                    <child type="end">
+                      <object class="GtkMenuButton" id="menu_button">
+                        <property name="icon-name">view-more-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Sort and Rebuild List</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child type="top">
+                  <object class="GtkSearchEntry" id="search">
+                    <property name="placeholder-text" translatable="yes">Search effects</property>
+                    <property name="margin-start">12</property>
+                    <property name="margin-end">12</property>
+                    <property name="margin-bottom">6</property>
+                    <signal name="notify::text" handler="search_changed" swapped="yes"/>
+                    <signal name="stop-search" handler="stop_search" swapped="yes"/>
+                    <accessibility>
+                      <property name="label" translatable="yes">Search effects</property>
+                    </accessibility>
+                  </object>
+                </child>
+                <property name="content">
+                  <!-- Always in sidebar mode, because the page mode doesn't show which effect
+                       is selected, and the buttons below move that one -->
+                  <object class="AdwSidebar" id="list">
+                    <property name="filter">
+                      <object class="GtkStringFilter">
+                        <property name="expression">
+                          <lookup name="title" type="AdwSidebarItem"/>
+                        </property>
+                        <property name="search" bind-source="search" bind-property="text" bind-flags="sync-create"/>
+                      </object>
+                    </property>
+                    <property name="placeholder">
+                      <object class="AdwStatusPage">
+                        <property name="icon-name">system-search-symbolic</property>
+                        <property name="title" translatable="yes">No Results Found</property>
+                        <style>
+                          <class name="compact"/>
+                        </style>
+                      </object>
+                    </property>
+                    <signal name="notify::selected-item" handler="effect_browser_select" swapped="yes"/>
+                    <signal name="activated" handler="effect_browser_show_panel" swapped="yes"/>
+                    <signal name="setup-menu" handler="setup_menu"/>
+                    <child>
+                      <object class="AdwSidebarSection" id="section"/>
+                    </child>
+                  </object>
+                </property>
+                <child type="bottom">
+                  <object class="GtkBox" id="move_buttons">
+                    <property name="halign">center</property>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="icon-name">go-top-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Move to Top</property>
+                        <signal name="clicked" handler="top_click" swapped="yes"/>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="icon-name">go-up-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Move Up</property>
+                        <signal name="clicked" handler="up_click" swapped="yes"/>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="icon-name">go-down-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Move Down</property>
+                        <signal name="clicked" handler="down_click" swapped="yes"/>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="icon-name">go-bottom-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Move to Bottom</property>
+                        <signal name="clicked" handler="bottom_click" swapped="yes"/>
+                      </object>
+                    </child>
+                    <style>
+                      <class name="toolbar"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </property>
+        <property name="content">
+          <object class="AdwNavigationPage" id="panel_page">
+            <property name="title" translatable="yes">Effect</property>
+            <property name="child">
+              <object class="AdwToolbarView">
+                <property name="bottom-bar-style">raised</property>
+                <child type="top">
+                  <object class="AdwHeaderBar"/>
+                </child>
+                <property name="content">
+                  <object class="GtkScrolledWindow" id="scrolled">
+                    <property name="child">
+                      <object class="AdwClamp">
+                        <property name="child">
+                          <object class="AdwBin" id="panel">
+                            <property name="margin-start">12</property>
+                            <property name="margin-end">12</property>
+                            <property name="margin-top">12</property>
+                            <property name="margin-bottom">12</property>
+                          </object>
+                        </property>
+                      </object>
+                    </property>
+                  </object>
+                </property>
+                <child type="bottom">
+                  <object class="GtkBox" id="bottom_bar">
+                    <property name="spacing">12</property>
+                    <property name="margin-start">12</property>
+                    <property name="margin-end">12</property>
+                    <property name="margin-top">12</property>
+                    <property name="margin-bottom">12</property>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="spacing">6</property>
+                        <property name="hexpand">True</property>
+                        <child>
+                          <object class="GtkLabel" id="target_label">
+                            <property name="label" translatable="yes">Apply to: </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="DocumentList" id="dl">
+                            <property name="hexpand">True</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="spacing">6</property>
+                        <property name="halign">end</property>
+                        <child>
+                          <object class="GtkButton" id="apply_button">
+                            <property name="label" translatable="yes" context="Stock label">_Apply</property>
+                            <property name="use-underline">True</property>
+                            <signal name="clicked" handler="apply_click" swapped="yes"/>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="apply_close_button">
+                            <property name="label" translatable="yes">Apply and _Close</property>
+                            <property name="use-underline">True</property>
+                            <signal name="clicked" handler="apply_close_click" swapped="yes"/>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </property>
+      </object>
+    </property>
+  </template>
+</interface>

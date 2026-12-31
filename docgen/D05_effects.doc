@@ -57,5 +57,9 @@ mhWaveEdit has a few simple effects, which are available from the 'Effects' menu
 
 mhWaveEdit supports LADSPA effects and can also make use of most of the SoX utility's effects. To find the LADSPA plugins the environment variable LADSPA_PATH must be properly set up. 
 
-All supported effects can be found by choosing the 'Effects...' menu item. The effects are listed with names beginning with [B] for builtin effects, [L] for LADSPA effects, and [S] for SoX effects.
+All supported effects can be found by choosing the 'Effects...' menu item. Below the name of each effect, the list shows where it comes from: built-in, LADSPA or SoX.
+
+The list can be searched with the field above it or with Ctrl+F. The buttons below it move the selected effect up or down. The menus of the list, one in the corner and one that appears when you right-click on an effect, can also sort it.
+
+'Apply' keeps the window open, so you can apply more effects. 'Apply and Close' closes it. In a narrow window, only the list or the settings are visible.
 

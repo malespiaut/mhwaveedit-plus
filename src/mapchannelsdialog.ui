@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="MapChannelsDialog" parent="EffectDialog">
+    <property name="spacing">24</property>
+    <child>
+      <object class="AdwPreferencesGroup" id="main_group">
+        <property name="description" translatable="yes">This effect applies to the whole file, not just the selection</property>
+        <child>
+          <object class="AdwActionRow" id="outchannels_row">
+            <property name="title" translatable="yes">Output channels</property>
+            <property name="activatable-widget">outchannels</property>
+            <property name="focusable">False</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="outchannels">
+                <property name="valign">center</property>
+                <property name="width-chars">5</property>
+                <property name="max-width-chars">10</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup" id="map_group">
+        <property name="title" translatable="yes">Map</property>
+        <child>
+          <object class="GtkScrolledWindow">
+            <property name="vscrollbar-policy">never</property>
+            <property name="child">
+              <object class="GtkGrid" id="grid">
+                <property name="row-spacing">6</property>
+                <property name="column-spacing">12</property>
+                <property name="margin-start">12</property>
+                <property name="margin-end">12</property>
+                <property name="margin-top">12</property>
+                <property name="margin-bottom">12</property>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label" translatable="yes">Source</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="dimmed"/>
+                    </style>
+                    <layout>
+                      <property name="column">0</property>
+                      <property name="row">1</property>
+                    </layout>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label" translatable="yes">Destination</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="dimmed"/>
+                    </style>
+                    <layout>
+                      <property name="column">1</property>
+                      <property name="row">0</property>
+                      <property name="column-span">8</property>
+                    </layout>
+                  </object>
+                </child>
+              </object>
+            </property>
+            <style>
+              <class name="card"/>
+            </style>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>

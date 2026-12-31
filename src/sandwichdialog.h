@@ -22,7 +22,7 @@
 #ifndef SANDWICHDIALOG_H_INCLUDED
 #define SANDWICHDIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "effectdialog.h"
 #include "documentlist.h"
 
@@ -30,11 +30,15 @@
 #define SANDWICH_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,sandwich_dialog_get_type(),SandwichDialogClass)
 #define IS_SANDWICH_DIALOG(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,sandwich_dialog_get_type())
 
+/* The items of the list in sandwichdialog.ui */
+enum { SANDWICH_ALIGN_BEGIN, SANDWICH_ALIGN_END, SANDWICH_ALIGN_MARKER };
+
 typedef struct {
      EffectDialog ed;
      DocumentList *docsel;
-     GtkCheckButton *align_begin,*align_end,*align_marker;
-     GtkEntry *marker_entry;
+     AdwActionRow *docsel_row;
+     AdwComboRow *align;
+     GtkWidget *marker_entry;
 } SandwichDialog;
 
 typedef struct {

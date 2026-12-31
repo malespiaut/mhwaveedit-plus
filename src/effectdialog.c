@@ -95,17 +95,11 @@ void effect_dialog_run(EffectDialog *ed, document_apply_proc proc,
 
 static void effect_dialog_init(EffectDialog *v)
 {
-     GtkWidget *b;
-
      gtk_orientable_set_orientation(GTK_ORIENTABLE(v),
 				    GTK_ORIENTATION_VERTICAL);
      gtk_box_set_spacing(GTK_BOX(v),3);
 
-     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     v->input_area = GTK_BOX(b);
-     gtk_box_append(GTK_BOX(v),b);
-
-     set_margins(GTK_WIDGET(v),5,5);
+     v->input_area = GTK_BOX(v);
 }
 
 static void effect_dialog_eb_target_changed(DocumentList *dl, 

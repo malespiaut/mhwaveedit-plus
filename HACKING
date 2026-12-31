@@ -220,6 +220,8 @@ add a dialog:
 - Use AdwDialog as the parent class. It always blocks its parent window, so use 
   AdwWindow for a dialog that must stay open while the user works in the main 
   window, like the go-to dialog.
+- The panels of the Effects window are templates too, with EffectDialog as the 
+  parent class and AdwPreferencesGroups as the children. See volumedialog.c.
 
 A command never waits for a dialog. It shows it with ask_user(), ask_number() or 
 tell_user() in um.h or with the file dialogs in gtkfiles.h, and continues in a 

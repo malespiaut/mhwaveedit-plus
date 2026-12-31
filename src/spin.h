@@ -35,6 +35,11 @@ void int_spin_set(GtkSpinButton *spin, gdouble value);
 /* For any float value. Use gtk_spin_button_set_range to limit it. */
 GtkWidget *float_spin_new(gfloat value, gdouble step);
 
+/* The same for a spin button from a template. Call these once. */
+void int_spin_setup(GtkSpinButton *spin, gdouble value, gdouble min, 
+		    gdouble max);
+void float_spin_setup(GtkSpinButton *spin, gfloat value, gdouble step);
+
 /* The value of a float_spin_new. It can be infinite. */
 gfloat spin_get_float(GtkSpinButton *spin);
 
