@@ -1849,22 +1849,13 @@ static void edit_play(GSimpleAction *action, GVariant *parameter,
 static void edit_selstartcursor(GSimpleAction *action, GVariant *parameter,
 				gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     if (w->doc->selstart == w->doc->selend) 
-	  document_set_selection(w->doc,w->doc->cursorpos,
-				 w->doc->chunk->length);
-     else 
-	  document_set_selection(w->doc,w->doc->cursorpos,w->doc->selend);
+     document_set_selection_start_at_cursor(MAINWINDOW(user_data)->doc);
 }
 
 static void edit_selendcursor(GSimpleAction *action, GVariant *parameter,
 			      gpointer user_data)
 {
-     Mainwindow *w = MAINWINDOW(user_data);
-     if (w->doc->selstart == w->doc->selend)
-	  document_set_selection(w->doc,0,w->doc->cursorpos+1);
-     else
-	  document_set_selection(w->doc,w->doc->selstart,w->doc->cursorpos);
+     document_set_selection_end_at_cursor(MAINWINDOW(user_data)->doc);
 }
 
 static void recorded(Chunk *c, int noverruns, off_t *overrun_locs, 
