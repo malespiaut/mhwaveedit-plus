@@ -91,7 +91,6 @@ void console_perror(const char *msg);
  * they return at once and the message is shown later, so user_message may only be
  * used with UM_OK there. user_message returns one of the MR_ values. */
 int user_message(char *msg, int type);
-void user_info(char *msg);
 void user_error(char *msg);
 void user_perror(const char *msg);
 void user_warning(char *msg);

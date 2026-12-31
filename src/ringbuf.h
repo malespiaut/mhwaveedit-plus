@@ -55,9 +55,6 @@ guint32 ringbuf_freespace(Ringbuf *buf);
 /* Tells whether the ringbuffer is empty or not. */
 gboolean ringbuf_isempty(Ringbuf *buf);
 
-/* Tells whether the ringbuffer is full or not. */
-gboolean ringbuf_isfull(Ringbuf *buf);
-
 /* Adds data to the end of the buffer. Returns the number of bytes added. */
 guint32 ringbuf_enqueue(Ringbuf *buf, gpointer data, guint32 datasize);
 
@@ -67,9 +64,5 @@ guint32 ringbuf_enqueue_zeroes(Ringbuf *buf, guint32 count);
 /* Copies and removes data from the end of the buffer. Returns the number of
    bytes removed. */
 guint32 ringbuf_dequeue(Ringbuf *buf, gpointer data, guint32 datasize);
-
-/* Transfers data from one ringbuffer to another. Returns when source is empty
-   or dest is full. Returns number of bytes transferred. */
-guint32 ringbuf_transfer(Ringbuf *source, Ringbuf *dest);
 
 #endif

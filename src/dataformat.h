@@ -60,8 +60,6 @@ extern gint sample_convert_mode;
 
 extern gboolean ieee_le_compatible,ieee_be_compatible;
 
-#define FORMAT_IS_SAMPLET(fmtp) ((fmtp)->type == DATAFORMAT_FLOAT && (fmtp)->samplesize == sizeof(sample_t))
-
 void floating_point_check(void);
 
 /* Returns TRUE if the two formats are equal */
@@ -126,8 +124,6 @@ void convert_array(void *indata, Dataformat *indata_format,
 
 void apply_convert_factor(Dataformat *infmt, Dataformat *outfmt,
 			  sample_t *buffer, guint count);
-
-gint unnormalized_count(sample_t *buf, gint buflen, Dataformat *target);
 
 /* Returns TRUE if any test failed */
 gboolean conversion_selftest(void);

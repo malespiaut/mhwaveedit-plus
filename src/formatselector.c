@@ -108,11 +108,6 @@ static void format_selector_init(FormatSelector *fs)
      adw_preferences_group_add(ADW_PREFERENCES_GROUP(fs),row);
 }
 
-GtkWidget *format_selector_new(void)
-{
-     return g_object_new(format_selector_get_type(),NULL);
-}
-
 int format_type_index(Dataformat *fmt)
 {
      if (fmt->type != DATAFORMAT_PCM) 
@@ -158,13 +153,6 @@ void format_selector_get(FormatSelector *fs, Dataformat *result)
      spin_check(fs->rate_box,_("sample rate"));
      result->samplerate = gtk_spin_button_get_value(fs->rate_box);
      result->samplebytes = result->samplesize * result->channels;
-}
-
-void format_selector_set_from_inifile(FormatSelector *fs, gchar *ini_prefix)
-{
-     Dataformat fmt;
-     if (dataformat_get_from_inifile(ini_prefix,TRUE,&fmt))
-	  format_selector_set(fs,&fmt);
 }
 
 gboolean format_selector_check(FormatSelector *fs)

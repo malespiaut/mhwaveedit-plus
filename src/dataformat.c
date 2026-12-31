@@ -880,18 +880,6 @@ void convert_array(void *indata, Dataformat *indata_format,
      }
 }
 
-gint unnormalized_count(sample_t *buf, gint count, Dataformat *target)
-{
-     gint i,c=0;
-     sample_t maxval,minval;
-     maxval = maximum_float_value(target);
-     minval = minimum_float_value(target);
-     for (i=0; i<count; i++)
-	  if (buf[i] > maxval || buf[i] < minval)
-	       c++;
-     return c;
-}
-
 static void print_format(Dataformat *fmt)
 {
      if (fmt->type == DATAFORMAT_FLOAT) {

@@ -268,8 +268,6 @@ static void test_chunk_channels(void)
      three.channels = 3;
      three.samplebytes = 6;
 
-     assert_s16(chunk_remove_channel(c,0,NULL),-10,-20,-30);
-     assert_s16(chunk_remove_channel(c,1,NULL),1,2,3);
      assert_chunk(chunk_copy_channel(c,0,DITHER_NONE,NULL),&three,copied,
 		  sizeof(copied));
      assert_s16(chunk_convert_channels(c,1),1,2,3);
@@ -844,8 +842,6 @@ static void test_document_marks(void)
      g_assert_cmpint(document_get_mark(d,"t"),==,9);
      document_foreach_mark(d,sum_marks,&sum);
      g_assert_cmpint(sum,==,2*45 - 1 + (7-2));
-     document_clear_marks(d);
-     g_assert_cmpint(document_get_mark(d,"a"),==,DOCUMENT_BAD_MARK);
      free_document(d);
 }
 
@@ -2249,7 +2245,6 @@ static void test_efile_read_error(void)
      g_assert_nonnull(in);
      g_assert_cmpint(e_fread_upto(buf,sizeof(buf),in),==,-1);
      g_assert_true(e_fread(buf,sizeof(buf),in));
-     g_assert_true(e_fread_bswap(buf,sizeof(buf),in));
      g_assert_true(e_fread_u16_xe(&u16,in,FALSE));
      g_assert_true(e_fread_u32_xe(&u32,in,TRUE));
      g_assert_cmpint(e_readline(&line,&linesize,in),==,-1);
@@ -2259,7 +2254,7 @@ static void test_efile_read_error(void)
      g_assert_false(e_fclose_remove(out));
      g_assert_false(e_fclose(in));
      /* One message each */
-     g_assert_cmpint(stub_message_count,==,8);
+     g_assert_cmpint(stub_message_count,==,7);
      stub_message_count = 0;
 
      /* The audio must not be replaced with uninitialised memory */

@@ -261,19 +261,8 @@ void record_format_combo_set_format(RecordFormatCombo *rfc,
 
 void record_format_combo_store(RecordFormatCombo *rfc)
 {
-     if (rfc->stored_selection_name != NULL) 
-	  g_free(rfc->stored_selection_name);
-     rfc->stored_selection_type = rfc->current_selection_type;
-     rfc->stored_selection_name = g_strdup(rfc->current_selection_name);
      memcpy(&rfc->stored_selection_format,&rfc->current_selection_format,
 	    sizeof(Dataformat));
-}
-
-void record_format_combo_recall(RecordFormatCombo *rfc)
-{
-     record_format_set_main(rfc,rfc->stored_selection_type,
-			    rfc->stored_selection_name,
-			    &rfc->stored_selection_format);
 }
 
 Dataformat *record_format_combo_get_format(RecordFormatCombo *rfc)

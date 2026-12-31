@@ -219,7 +219,7 @@ static void ladspa_path_foreach(void (*function)(gchar *dirname,
 	  function(c,user_data);
 	  c = strtok_r(NULL,":",&pos);
      }
-     free(p);
+     g_free(p);
 
 }
 

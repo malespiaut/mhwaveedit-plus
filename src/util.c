@@ -68,13 +68,6 @@ int hexval(gchar chr)
      else return -1;
 }
 
-gboolean free2(gpointer key, gpointer value, gpointer user_data)
-{
-     g_free(key);
-     g_free(value);
-     return TRUE;
-}
-
 #define BYTESWAP_BSIZE 1*2*3*4*5*6
 
 void byteswap(void *buffer, int element_size, int buffer_size)
@@ -568,25 +561,6 @@ gdouble parse_time(gchar *timestr)
      for (i=0; i<(d-c); i++) f *= 0.1;
      t += f;
      return t;
-}
-
-struct lookup_keys_priv {
-     gconstpointer value;
-     GSList *keys;
-};
-
-static void lookup_keys_func(gpointer key, gpointer value,
-			     gpointer user_data)
-{
-     struct lookup_keys_priv *p = (struct lookup_keys_priv *)user_data;
-     if (!strcmp(value,p->value)) p->keys=g_slist_prepend(p->keys,key); 
-}
-
-GSList *hash_table_lookup_keys(GHashTable *hash_table, gconstpointer value)
-{
-     struct lookup_keys_priv p = { value, NULL };
-     g_hash_table_foreach(hash_table,lookup_keys_func,&p);
-     return p.keys;
 }
 
 void format_float(float f, char *r, int maxsz)

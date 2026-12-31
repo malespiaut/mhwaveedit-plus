@@ -48,6 +48,5 @@ GType ladspa_dialog_get_type(void);
 #endif /* HAVE_LADSPA */
 
 void ladspa_dialog_register(void);
-gchar *ladspa_dialog_first_effect(void);
 
 #endif /* LADSPADIALOG_H_INCLUDED */

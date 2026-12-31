@@ -43,13 +43,9 @@ typedef struct {
 } ComboClass;
 
 GType combo_get_type(void);
-GtkWidget *combo_new(void);
 void combo_set_items(Combo *combo, GList *item_strings, int default_index);
 void combo_set_selection(Combo *combo, int item_index);
 int combo_selected_index(Combo *combo);
-
-/* Result must be freed by caller */
-char *combo_selected_string(Combo *combo);
 
 /* Cuts off longer items. Must be called before the widget is shown. */
 void combo_set_max_width_chars(Combo *combo, int n);

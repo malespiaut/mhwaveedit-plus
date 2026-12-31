@@ -324,19 +324,6 @@ static Chunk *chunk_ds_remap(Chunk *chunk, int new_channels, int *map)
      return res;
 }
 
-Chunk *chunk_remove_channel(Chunk *chunk, gint channel, StatusBar *bar)
-{
-     int *map,i,new_chans;
-
-     new_chans = chunk->format.channels - 1;
-     map = g_malloc(new_chans * sizeof(int));
-     for (i=0; i<new_chans; i++) {
-	  if (i >= channel) map[i]=i+1;
-	  else map[i]=i;
-     }
-     return chunk_ds_remap(chunk, new_chans, map);
-}
-
 gboolean chunk_dump(Chunk *chunk, EFILE *file, gboolean bigendian, 
 		    int dither_mode, StatusBar *bar)
 {
@@ -1198,22 +1185,6 @@ void chunk_close(ChunkHandle *handle)
 	  datasource_close(dp->ds);
      }
      g_atomic_int_add(&handle->opencount,-1);
-}
-
-gboolean chunk_read(ChunkHandle *handle, off_t sampleno, void *buffer,
-		    int dither_mode)
-{
-     GList *l;     
-     DataPart *dp;
-     for (l=handle->parts;l!=NULL;l=l->next) {
-	  dp = (DataPart *)l->data;
-	  if (dp->length > sampleno) 
-	       return datasource_read(dp->ds,sampleno,buffer,dither_mode);
-	  else
-	       sampleno -= dp->length;
-     }
-     g_assert_not_reached();
-     return TRUE;
 }
 
 gboolean chunk_read_fp(ChunkHandle *handle, off_t sampleno, sample_t *buffer,

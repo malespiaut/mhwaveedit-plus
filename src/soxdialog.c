@@ -273,14 +273,6 @@ static gboolean sox_dialog_apply(EffectDialog *ed)
 	  _("window length")
      };
      gboolean reverb = !strcmp(ed->effect_name,"reverb");
-     /*
-     if (chunk->format.samplesize != 1 &&
-	 chunk->format.samplesize != 2 &&
-	 chunk->format.samplesize != 4) {
-	  user_info(_("SoX only supports 8, 16 and 32-bit sample sizes"));
-	  return TRUE;
-     }
-     */
      for (i=0; i<ARRAY_LENGTH(spins); i++)
 	  if (spins[i] != NULL && effect_dialog_check_spin(spins[i],names[i]))
 	       return TRUE;

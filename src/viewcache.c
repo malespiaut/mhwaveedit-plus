@@ -30,7 +30,6 @@
 /* How many columns to update (max) for each call to view_cache_update */
 #define PIXELS_PER_UPDATE 10
 #define GUINT32(x) ((guint32)x)
-#define FLOAT(x) ((float)x)
 #define DOUBLE(x) ((double)x)
 
 /* These constants define the different possible values in the calced array */

@@ -774,14 +774,6 @@ guint datasource_read_array(Datasource *source, off_t sampleno, guint size,
      return size;
 }
 
-gboolean datasource_read(Datasource *source, off_t sampleno, gpointer buffer, 
-			 int dither_mode)
-{
-     return (datasource_read_array(source,sampleno,source->format.samplebytes,
-				   buffer,dither_mode,NULL) 
-	     != source->format.samplebytes);
-}
-
 
 static guint datasource_read_array_fp_main(Datasource *source, off_t sampleno,
 					   guint samples, sample_t *buffer, 
@@ -1009,77 +1001,3 @@ Datasource *datasource_convert(Datasource *source, Dataformat *new_format)
      return ds;     
 }
 
-#define NS 4096
-static gint datasource_clip_check_fp(Datasource *ds, StatusBar *bar)
-{
-     sample_t *buf;     
-     off_t o;
-     guint i;
-     off_t clipcount = 0;
-     g_assert(ds->format.type == DATAFORMAT_FLOAT);
-     if (datasource_open(ds)) return -1;
-     buf = g_malloc(sizeof(sample_t) * ds->format.samplebytes);
-     for (o=0; o<ds->length; ) {
-	  i = datasource_read_array_fp(ds,o,NS,buf,DITHER_UNSPEC,&clipcount);
-	  o += i;
-	  if (i == 0) {
-	       g_free(buf);
-	       datasource_close(ds);
-	       return -1;
-	  }	  
-	  if (clipcount > 0) {
-	       g_free(buf);
-	       datasource_close(ds);
-	       return 1;
-	  }
-	  if (status_bar_progress(bar,NS)) {
-	       g_free(buf);
-	       datasource_close(ds);
-	       return -2;
-	  }	  
-     }
-     datasource_close(ds);
-     g_free(buf);
-     return 0;
-}
-#undef NS
-
-gint datasource_clip_check(Datasource *ds, StatusBar *bar)
-{
-     gint i;
-     switch (datasource_kind(ds)) {
-     case DATASOURCE_SNDFILE:
-     case DATASOURCE_SNDFILE_TEMPORARY:
-	  /* Libsndfile is always used with normalization turned on */
-	  return 0;
-     case DATASOURCE_SILENCE:
-	  /* Trivial */
-	  return 0;
-     case DATASOURCE_REAL:
-     case DATASOURCE_VIRTUAL:
-     case DATASOURCE_TEMPFILE:
-	  /* If we contain PCM data, clipping can't occur */
-	  if (ds->format.type == DATAFORMAT_PCM) return 0;
-	  return datasource_clip_check_fp(ds,bar);
-     case DATASOURCE_BYTESWAP:
-     case DATASOURCE_CLONE:
-	  /* This could cause clipping in special cases. 
-	   * That clipping can not be solved by normalizing the data. */
-	  i = datasource_clip_check(ds->data.clone,bar);
-	  if (i < 0) return i;
-	  if (i > 0) return 2;
-	  if (ds->format.type == DATAFORMAT_FLOAT) 
-	       return datasource_clip_check_fp(ds,bar);
-	  else
-	       return 0;
-     case DATASOURCE_REF:
-     case DATASOURCE_CONVERT:
-	  return datasource_clip_check(ds->data.clone,bar);
-     case DATASOURCE_CHANMAP:
-	  return datasource_clip_check(ds->data.chanmap.clone,bar);
-     default:
-	  break;
-     }
-     g_assert_not_reached();
-     return 0;
-}

@@ -262,10 +262,6 @@ off_t document_get_mark(Document *d, const gchar *label);
 void document_forget_filename(Document *d);
 
 
-/* Removes all marks. */
-void document_clear_marks(Document *d);
-
-
 void document_foreach_mark(Document *d, 
 			   void (*func)(gchar *label, off_t position, 
 					gpointer user_data), 

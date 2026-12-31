@@ -45,9 +45,6 @@
 
 #define MAX_REAL_SIZE inifile_get_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT)
 
-#define WAVE_FORMAT_PCM 1
-#define WAVE_FORMAT_IEEE_FLOAT 3
-
 struct file_type;
 struct file_type {
      gchar *name;
@@ -659,7 +656,7 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 			       "program can only work with uncompressed wav "
 			       "files."),name);
 	  user_error(c);
-	  free(c);
+	  g_free(c);
 	  return NULL;
 #endif
      }

@@ -44,21 +44,14 @@
 #define CONFDIR_PERMISSION 0755
 
 /* Various portability stuff */
-#ifndef HAVE_CEILL
-#define ceill(x) ((long)ceil(x))
-#endif
 #ifndef HAVE_FSEEKO
 #define fseeko(s,o,w) fseek(s,(long)(o),w)
-#endif
-#ifndef HAVE_FTELLO
-#define ftello(s) ((off_t)ftell(s))
 #endif
 
 
 /* Useful macros and functions */
 
 #define ARRAY_LENGTH(arr) (sizeof(arr)/sizeof((arr)[0]))
-#define ARRAY_END(arr) (arr + ARRAY_LENGTH(arr))
 
 #if G_BYTE_ORDER == G_LITTLE_ENDIAN
 #define IS_BIGENDIAN FALSE
@@ -82,8 +75,6 @@
 
 void byteswap(void *buffer, int element_size, int buffer_size);
 
-
-gboolean free2(gpointer key, gpointer value, gpointer user_data);
 
 gchar *get_home_directory(void);
 
@@ -165,9 +156,6 @@ gboolean parse_float(const gchar *text, gdouble *value);
 /* Converts a string in the form: [H'][MM:]SS[.mmmm] to a seconds value. The point can
  * be a comma. Returns negative value if the input is invalid. */
 gdouble parse_time(gchar *timestr);
-
-/* Lookup all keys corresponding to a certain value in a hash table. */
-GSList *hash_table_lookup_keys(GHashTable *hash_table, gconstpointer value);
 
 void format_float(float f, char *r, int maxsz);
 

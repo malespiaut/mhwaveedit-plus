@@ -29,13 +29,6 @@
 #include "um.h"
 #include "gettext.h"
 
-static gchar *first_effect = NULL;
-
-gchar *ladspa_dialog_first_effect(void)
-{
-     return first_effect;
-}
-
 #if defined(HAVE_LADSPA)
 
 G_DEFINE_TYPE(LadspaDialog,ladspa_dialog,effect_dialog_get_type())
@@ -386,7 +379,6 @@ static void register_func(LadspaEffect *eff)
 {
      effect_register_add_effect('L', eff->id, eff->name, eff->maker,
 				eff->filename);
-     if (first_effect == NULL) first_effect = eff->id;
 }
 
 static void ladspa_dialog_rebuild(gchar source_tag, gpointer user_data)

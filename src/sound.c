@@ -156,16 +156,6 @@ gchar *sound_driver_name(void)
      return _(drivers[current_driver].name);
 }
 
-gchar *sound_driver_id(void)
-{
-     return drivers[current_driver].id;
-}
-
-int sound_driver_index(void)
-{
-     return current_driver;
-}
-
 int sound_driver_index_from_id(gchar *id)
 {
     int i;
