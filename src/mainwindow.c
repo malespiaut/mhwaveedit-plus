@@ -1374,7 +1374,7 @@ static void edit_delete(GSimpleAction *action, GVariant *parameter,
 {
      Mainwindow *w = MAINWINDOW(user_data);
      Chunk *chunk;
-     gint32 slen;
+     off_t slen;
      slen = w->doc->selend - w->doc->selstart;
      chunk = chunk_remove_part(w->doc->chunk, w->doc->selstart, slen);
      document_update( w->doc, chunk, w->doc->selstart, -slen);
