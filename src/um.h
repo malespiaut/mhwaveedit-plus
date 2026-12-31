@@ -25,6 +25,9 @@
 #include <adwaita.h>
 #include "coreui.h"
 
+/* The window that the user works in, for a new dialog */
+GtkWindow *current_window(void);
+
 /* Attaches a new dialog to the window that the user works in, and centers it 
  * there. Call this before the dialog is shown. */
 void set_dialog_parent(GtkWindow *dialog);
@@ -36,7 +39,7 @@ void set_dialog_parent(GtkWindow *dialog);
 /* Gets one of the MR_ values */
 typedef void (*UserAnswer)(int answer, gpointer user_data);
 /* Gets NULL if the user cancelled */
-typedef void (*NumberAnswer)(const gfloat *value, gpointer user_data);
+typedef void (*NumberAnswer)(const gdouble *value, gpointer user_data);
 
 /* Shows a message with the buttons for one of the UM_ types. heading, extra (a
  * widget below the message) and cancellable can be NULL. Return chooses Yes, or
@@ -55,8 +58,9 @@ void tell_user(gpointer widget, const gchar *msg);
  * when the last window is gone. */
 void quit_after_messages(void);
 
+/* ok_label is the label of the button that accepts the number */
 void ask_number(GtkWindow *parent, const gchar *label, const gchar *title,
-		gfloat defvalue, GCancellable *cancellable, NumberAnswer cb,
-		gpointer user_data);
+		const gchar *ok_label, gfloat defvalue, 
+		GCancellable *cancellable, NumberAnswer cb, gpointer user_data);
 
 #endif

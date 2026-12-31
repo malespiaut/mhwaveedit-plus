@@ -63,6 +63,7 @@ src/volumedialog.ui
 src/vu_meter.c
 src/document.c
 src/session.c
+src/saveformat.ui
 src/sessiondialog.c
 src/mapchannelsdialog.c
 src/mapchannelsdialog.ui

@@ -345,7 +345,8 @@ struct question {
      Chunk *chunk; /* The audio when the dialog was opened. Can be NULL. */
      gchar *title,*filename;
      gboolean selection; /* Save only the selection */
-     GtkWidget *typesel,*usedef;
+     AdwComboRow *typesel;
+     AdwSwitchRow *usedef;
      gint type_id;
      gboolean use_defs;
      off_t cursorpos;
@@ -508,57 +509,48 @@ static void format_answered(int answer, gpointer user_data)
 	  question_free(q);
 	  return;
      }
-     q->type_id = combo_selected_index(COMBO(q->typesel)) - 1;
-     q->use_defs = gtk_check_button_get_active(GTK_CHECK_BUTTON(q->usedef));
+     q->type_id = (gint)adw_combo_row_get_selected(q->typesel) - 1;
+     q->use_defs = adw_switch_row_get_active(q->usedef);
      c = suggest_filename(q);
      ask_save_filename(q,c);
      g_free(c);
 }
 
-static void typesel_changed(Combo *obj, GtkWidget *user_data)
+static void typesel_changed(struct question *q)
 {
-     int i;
-     i = combo_selected_index(obj);
-     if (i == 0 || fileformat_has_options(i-1))
-	  gtk_widget_set_sensitive(user_data,TRUE);
-     else {
-	  gtk_check_button_set_active(GTK_CHECK_BUTTON(user_data),TRUE);
-	  gtk_widget_set_sensitive(user_data,FALSE);
-     }
+     guint i = adw_combo_row_get_selected(q->typesel);
+     gboolean b = i == 0 || fileformat_has_options(i-1);
+     if (!b) adw_switch_row_set_active(q->usedef,TRUE);
+     gtk_widget_set_sensitive(GTK_WIDGET(q->usedef),b);
 }
 
 /* The file dialog has no place for this. It comes first, so that the file dialog
  * suggests the right extension and asks about overwriting the right file. */
 static void ask_format(struct question *q)
 {
-     GtkWidget *b,*b1,*w;
-     GList *l;
+     GtkBuilder *b = gtk_builder_new_from_resource
+	  ("/io/github/malespiaut/mhwaveedit/saveformat.ui");
+     GtkStringList *l = gtk_string_list_new(NULL);
+     AdwAlertDialog *d;
      gint i;
      gchar *c;
 
-     q->usedef = gtk_check_button_new_with_label(_("Use default settings"));
-     g_object_ref_sink(q->usedef);
-     gtk_check_button_set_active(GTK_CHECK_BUTTON(q->usedef),TRUE);
-     q->typesel = g_object_ref_sink(combo_new());
-     l = g_list_append(NULL,g_strdup(_("Auto-detect from extension")));
+     gtk_string_list_append(l,_("Auto-detect from extension"));
      for (i=0; (c = fileformat_name(i)) != NULL; i++)
-	  l = g_list_append(l,g_strdup_printf("%s (%s)",c,
-					      fileformat_extension(i)));
-     combo_set_items(COMBO(q->typesel),l,0);
-     g_list_free_full(l,g_free);
-     g_signal_connect(q->typesel,"selection-changed",
-		      G_CALLBACK(typesel_changed),q->usedef);
-
-     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,8);
-     b1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     w = gtk_label_new(_("File type: "));
-     gtk_box_append(GTK_BOX(b1),w);
-     gtk_widget_set_hexpand(q->typesel,TRUE);
-     gtk_box_append(GTK_BOX(b1),q->typesel);
-     gtk_box_append(GTK_BOX(b),b1);
-     gtk_box_append(GTK_BOX(b),q->usedef);
-     ask_user(GTK_WINDOW(q->w),UM_OKCANCEL,q->title,NULL,b,q->cancellable,
-	      format_answered,q);
+	  gtk_string_list_take(l,g_strdup_printf("%s (%s)",c,
+						 fileformat_extension(i)));
+     q->usedef = g_object_ref(ADW_SWITCH_ROW(gtk_builder_get_object(b,"usedef")));
+     q->typesel = g_object_ref(ADW_COMBO_ROW(gtk_builder_get_object(b,"typesel")));
+     adw_combo_row_set_model(q->typesel,G_LIST_MODEL(l));
+     g_object_unref(l);
+     g_signal_connect_swapped(q->typesel,"notify::selected",
+			      G_CALLBACK(typesel_changed),q);
+     d = ask_user(GTK_WINDOW(q->w),UM_OKCANCEL,q->title,NULL,
+		  GTK_WIDGET(gtk_builder_get_object(b,"group")),q->cancellable,
+		  format_answered,q);
+     adw_alert_dialog_set_response_label(d,"ok",_("C_hoose Name"));
+     adw_dialog_set_focus(ADW_DIALOG(d),GTK_WIDGET(q->typesel));
+     g_object_unref(b);
 }
 
 static void unchanged_answered(int answer, gpointer user_data)
@@ -1962,7 +1954,7 @@ static void view_option(GSimpleAction *action, GVariant *value,
      update_view_options(MAINWINDOW(user_data));
 }
 
-static void insertsilence_answered(const gfloat *f, gpointer user_data)
+static void insertsilence_answered(const gdouble *f, gpointer user_data)
 {
      struct question *q = user_data;
      Document *d = q->doc;
@@ -1984,8 +1976,8 @@ static void edit_insertsilence(GSimpleAction *action, GVariant *parameter,
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      struct question *q = question_new(w);
-     ask_number(GTK_WINDOW(w),_("Seconds of silence: "),_("Insert Silence"),
-		0.0,w->cancellable,insertsilence_answered,q);
+     ask_number(GTK_WINDOW(w),_("Seconds of Silence"),_("Insert Silence"),
+		_("_Insert"),0.0,w->cancellable,insertsilence_answered,q);
 }
 
 static void edit_clearclipboard(GSimpleAction *action, GVariant *parameter,
@@ -2034,12 +2026,15 @@ static void normalizeto_done(gboolean failed, gpointer user_data)
      g_free(level);
 }
 
-static void normalizeto_answered(const gfloat *f, gpointer user_data)
+static void normalizeto_answered(const gdouble *f, gpointer user_data)
 {
      struct question *q = user_data;
-     if (f != NULL && question_valid(q))
+     gfloat level;
+     if (f != NULL && question_valid(q)) {
+	  level = *f;
 	  document_run(q->doc,effects_normalize_proc,TRUE,normalizeto_done,
-		       g_memdup2(f,sizeof(*f)));
+		       g_memdup2(&level,sizeof(level)));
+     }
      question_free(q);
 }
 
@@ -2048,9 +2043,9 @@ static void effects_normalizeto(GSimpleAction *action, GVariant *parameter,
 {
      Mainwindow *w = MAINWINDOW(user_data);
      struct question *q = question_new(w);
-     ask_number(GTK_WINDOW(w),_("Level: "),_("Normalize to..."),
-		inifile_get_gfloat("lastNormLevel",1.0),w->cancellable,
-		normalizeto_answered,q);
+     ask_number(GTK_WINDOW(w),_("Level"),_("Normalize To"),
+		_("_Normalize"),inifile_get_gfloat("lastNormLevel",1.0),
+		w->cancellable,normalizeto_answered,q);
 }
 
 static void effects_pipe(GSimpleAction *action, GVariant *parameter,

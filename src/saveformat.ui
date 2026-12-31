@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="AdwPreferencesGroup" id="group">
+    <child>
+      <object class="AdwComboRow" id="typesel">
+        <property name="title" translatable="yes">File Type</property>
+        <property name="use-subtitle">True</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwSwitchRow" id="usedef">
+        <property name="title" translatable="yes">Use Default Settings</property>
+        <property name="active">True</property>
+      </object>
+    </child>
+  </object>
+</interface>
