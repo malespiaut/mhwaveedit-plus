@@ -51,6 +51,10 @@ static gboolean samplesize_apply(EffectDialog *ed)
      Document *d = EFFECT_BROWSER(ed->eb)->dl->selected;
      Dataformat df = d->chunk->format;
      format_selector_get(SAMPLESIZE_DIALOG(ed)->fs,&df);
+     /* The selector has no channels or sample rate here and sets its defaults */
+     df.channels = d->chunk->format.channels;
+     df.samplerate = d->chunk->format.samplerate;
+     df.samplebytes = df.samplesize * df.channels;
      if (dataformat_samples_equal(&df,&(d->chunk->format))) {
 	  tell_user(ed,_("File already has the selected sample format"));
 	  return TRUE;
