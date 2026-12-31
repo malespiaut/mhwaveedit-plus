@@ -37,6 +37,8 @@ many of them have moved. All changes since 1.4.24:
    name when you use Save As
  * Slider labels are shown, and the cursor time moves during playback. Both can 
    be turned off in Preferences
+ * The translations were adapted to the new interface. New texts are in English 
+   until somebody translates them, see "Helping out" in the Help window
  * Only you can read the settings and the temporary files
 
  Removed:
