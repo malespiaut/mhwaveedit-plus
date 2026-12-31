@@ -25,7 +25,6 @@
 
 #include "gotodialog.h"
 #include "inifile.h"
-#include "main.h"
 #include "um.h"
 #include "gettext.h"
 
@@ -38,19 +37,18 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
      const gchar *c;
      gchar *e;
      Document *d = gd->mw->doc;
-     int i, j;
+     guint i, j;
      if (d == NULL) return FALSE;
      c = gtk_editable_get_text(GTK_EDITABLE(gd->offset));
      f = strtod(c,&e);
-     if (*e != 0) {
+     if (*e != 0 || !isfinite(f)) {
 	  e = g_strdup_printf(_("'%s' is not a number!"),c);
 	  tell_user(gd,e);
 	  g_free(e);
 	  return TRUE;
      }
-     for (i=0; i<5; i++)
-	  if (gtk_check_button_get_active(gd->relbuttons[i]))
-	       break;
+     i = adw_combo_row_get_selected(gd->from);
+     j = adw_combo_row_get_selected(gd->unit);
      switch (i) {
      case GOTO_DIALOG_POS_AFTER_BEG_FILE:
       p = 0;
@@ -71,9 +69,6 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
       g_assert_not_reached();
      }
 
-     for (j=0; j<2; j++)
-          if (gtk_check_button_get_active(gd->unitbuttons[j]))
-               break;
      inifile_set_gfloat("gotoOffset",f);
      if (j == GOTO_DIALOG_UNIT_SECONDS)
           f *= d->chunk->format.samplerate;
@@ -93,15 +88,21 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
      return FALSE;
 }
 
-static void goto_dialog_ok(GtkButton *button, GotoDialog *gd)
+static void goto_dialog_ok(GotoDialog *gd)
 {
      if (!goto_dialog_apply(gd))
 	  gtk_window_destroy(GTK_WINDOW(gd));
 }
 
+static void select_saved(AdwComboRow *row, gchar *setting)
+{
+     guint32 i = inifile_get_guint32(setting,0);
+     if (i < g_list_model_get_n_items(adw_combo_row_get_model(row)))
+	  adw_combo_row_set_selected(row,i);
+}
+
 static void goto_dialog_init(GotoDialog *gd)
 {
-     guint32 i;
      gchar buf[32];
 
      gtk_widget_init_template(GTK_WIDGET(gd));
@@ -109,17 +110,8 @@ static void goto_dialog_init(GotoDialog *gd)
      g_snprintf(buf,sizeof(buf),"%.15g",inifile_get_gfloat("gotoOffset",0.0));
      gtk_editable_set_text(GTK_EDITABLE(gd->offset),buf);
 
-     i = inifile_get_guint32("gotoRel",0);
-     if (i >= ARRAY_LENGTH(gd->relbuttons)) i=0;
-     gtk_check_button_set_active(gd->relbuttons[i],TRUE);
-
-     i = inifile_get_guint32("gotoUnits",0);
-     if (i >= ARRAY_LENGTH(gd->unitbuttons)) i=0;
-     gtk_check_button_set_active(gd->unitbuttons[i],TRUE);
-
-     add_button_key(gd->ok_button,GDK_KEY_KP_Enter);
-     add_button_key(gd->ok_button,GDK_KEY_Return);
-     add_button_key(gd->close_button,GDK_KEY_Escape);
+     select_saved(gd->from,"gotoRel");
+     select_saved(gd->unit,"gotoUnits");
 }
 
 static void goto_dialog_dispose(GObject *object)
@@ -128,11 +120,6 @@ static void goto_dialog_dispose(GObject *object)
      G_OBJECT_CLASS(goto_dialog_parent_class)->dispose(object);
 }
 
-/* Connects an id in gotodialog.ui to an element of an array */
-#define BIND(id,field) \
-     gtk_widget_class_bind_template_child_full \
-	  (wc,id,FALSE,G_STRUCT_OFFSET(GotoDialog,field))
-
 static void goto_dialog_class_init(GotoDialogClass *klass)
 {
      GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
@@ -140,18 +127,12 @@ static void goto_dialog_class_init(GotoDialogClass *klass)
      gtk_widget_class_set_template_from_resource
 	  (wc,"/io/github/malespiaut/mhwaveedit/gotodialog.ui");
      gtk_widget_class_bind_template_child(wc,GotoDialog,offset);
-     gtk_widget_class_bind_template_child(wc,GotoDialog,ok_button);
-     gtk_widget_class_bind_template_child(wc,GotoDialog,close_button);
-     BIND("seconds",unitbuttons[GOTO_DIALOG_UNIT_SECONDS]);
-     BIND("samples",unitbuttons[GOTO_DIALOG_UNIT_SAMPLES]);
-     BIND("beg_file",relbuttons[GOTO_DIALOG_POS_AFTER_BEG_FILE]);
-     BIND("end_file",relbuttons[GOTO_DIALOG_POS_AFTER_END_FILE]);
-     BIND("cursor",relbuttons[GOTO_DIALOG_POS_AFTER_CURSOR]);
-     BIND("beg_sel",relbuttons[GOTO_DIALOG_POS_AFTER_BEG_SEL]);
-     BIND("end_sel",relbuttons[GOTO_DIALOG_POS_AFTER_END_SEL]);
+     gtk_widget_class_bind_template_child(wc,GotoDialog,unit);
+     gtk_widget_class_bind_template_child(wc,GotoDialog,from);
      gtk_widget_class_bind_template_callback(wc,goto_dialog_ok);
      gtk_widget_class_bind_template_callback(wc,goto_dialog_apply);
-     gtk_widget_class_bind_template_callback(wc,gtk_window_destroy);
+     gtk_widget_class_add_binding_action(wc,GDK_KEY_Escape,0,"window.close",
+					 NULL);
 }
 
 GtkWidget *goto_dialog_new(Mainwindow *mw)
@@ -159,7 +140,7 @@ GtkWidget *goto_dialog_new(Mainwindow *mw)
      GtkWidget *w;
      w = g_object_new(goto_dialog_get_type(),NULL);
      GOTO_DIALOG(w)->mw = mw;
-     /* Not in init: g_object_new() resets the parent after it */
-     set_dialog_parent(GTK_WINDOW(w));
+     gtk_window_set_transient_for(GTK_WINDOW(w),GTK_WINDOW(mw));
+     gtk_window_set_destroy_with_parent(GTK_WINDOW(w),TRUE);
      return w;
 }

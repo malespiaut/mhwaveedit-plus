@@ -29,6 +29,7 @@
 #define GOTO_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,goto_dialog_get_type(),GotoDialogClass)
 #define IS_GOTO_DIALOG(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,goto_dialog_get_type())
 
+/* The order of the rows in gotodialog.ui, which is also saved */
 #define GOTO_DIALOG_POS_AFTER_BEG_FILE 0
 #define GOTO_DIALOG_POS_AFTER_END_FILE 1
 #define GOTO_DIALOG_POS_AFTER_CURSOR 2
@@ -41,10 +42,8 @@
 typedef struct _GotoDialog {
      AdwWindow parent;
      Mainwindow *mw;
-     GtkEntry *offset;
-     GtkCheckButton *relbuttons[5];
-     GtkCheckButton *unitbuttons[2];
-     GtkWidget *ok_button, *close_button;
+     AdwEntryRow *offset;
+     AdwComboRow *unit,*from;
 } GotoDialog;
 
 typedef struct _GotoDialogClass {

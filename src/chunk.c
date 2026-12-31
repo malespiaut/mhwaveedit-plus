@@ -108,12 +108,11 @@ static Chunk *chunk_new(void)
      return g_object_new(chunk_get_type(),NULL);
 }
 
-Chunk *chunk_new_silent(Dataformat *format, gfloat seconds)
+Chunk *chunk_new_silent(Dataformat *format, gdouble seconds)
 {
      /* Round, because 0.7 s * 44100 Hz can be slightly below 30870 */
      return chunk_new_from_datasource(
-	  datasource_new_silent(format, rint(float_to_decimal(seconds) * 
-					     format->samplerate)));
+	  datasource_new_silent(format, rint(seconds * format->samplerate)));
 }
 
 static void chunk_calc_length(Chunk *c)

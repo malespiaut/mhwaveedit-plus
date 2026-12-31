@@ -402,6 +402,11 @@ static void test_chunk_large(void)
      a = g_object_ref_sink(chunk_new_silent(&s16_mono,0.7));
      g_assert_cmpint(a->length,==,s16_mono.samplerate*7/10);
      g_object_unref(a);
+     /* More digits than a float has */
+     a = g_object_ref_sink(chunk_new_silent(&s16_mono,50000.0001));
+     g_assert_cmpint(a->length,==,(off_t)50000*s16_mono.samplerate+
+		     s16_mono.samplerate/10000);
+     g_object_unref(a);
      assert_clean();
 }
 

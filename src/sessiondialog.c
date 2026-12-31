@@ -21,18 +21,14 @@
 
 #include <config.h>
 
-#include <string.h>
-#include <time.h>
-#include <gtk/gtk.h>
+#include <adwaita.h>
 
 #include "sessiondialog.h"
 #include "session.h"
-#include "textlist.h"
 #include "inifile.h"
 #include "um.h"
 #include "gettext.h"
 #include "mainwindow.h"
-#include "main.h"
 #include "worker.h"
 
 static void session_file_loaded(Document *d, gpointer user_data);
@@ -94,169 +90,192 @@ static gboolean session_resume(struct session *s)
      return TRUE;
 }
 
-/* Belongs to the window */
-struct session_dialog_data {
-     TextList *listwid;
-     struct session *selected;
-     GtkWidget *resume_button,*delete_button;
-};
+typedef struct {
+     AdwWindow parent;
+     AdwPreferencesGroup *list;
+} SessionDialog;
 
-static struct session_dialog_data *get_data(GtkWidget *window)
+typedef AdwWindowClass SessionDialogClass;
+
+G_DEFINE_TYPE(SessionDialog,session_dialog,ADW_TYPE_WINDOW)
+
+static struct session *get_session(GtkWidget *row)
 {
-     return g_object_get_data(G_OBJECT(window),"session-dialog");
+     return g_object_get_data(G_OBJECT(row),"session");
 }
 
-static void session_dialog_select(TextList *list, gpointer user_data)
+static void session_dialog_finish(SessionDialog *sd)
 {
-     struct session_dialog_data *ddata = 
-	  (struct session_dialog_data *)user_data;
-     int i = text_list_selected_index(list);
-     ddata->selected = text_list_get_data(list,i);
-     gtk_widget_set_sensitive(ddata->resume_button,i>=0);
-     gtk_widget_set_sensitive(ddata->delete_button,i>=0);
-}
-
-static void session_dialog_finish(GtkWidget *window)
-{
-     gtk_window_destroy(GTK_WINDOW(window));
+     gtk_window_destroy(GTK_WINDOW(sd));
      g_application_release(g_application_get_default());
 }
 
-static void session_dialog_new_click(GtkWidget *window)
+static void session_dialog_new_click(SessionDialog *sd)
 {
      gtk_window_present(GTK_WINDOW(mainwindow_new()));
-     session_dialog_finish(window);
+     session_dialog_finish(sd);
 }
 
-static gboolean session_dialog_close_request(GtkWidget *window)
+static gboolean session_dialog_close_request(GtkWindow *window)
 {
-     session_dialog_new_click(window);
+     session_dialog_new_click((SessionDialog *)window);
      return TRUE;
 }
 
-static void session_dialog_resume_click(GtkWidget *window)
+static void session_dialog_recover_click(GtkWidget *row)
 {
-     struct session *s = get_data(window)->selected;
-     gtk_window_destroy(GTK_WINDOW(window));
+     GtkWindow *window = GTK_WINDOW(gtk_widget_get_root(row));
+     struct session *s = get_session(row);
+     gtk_window_destroy(window);
      if (!session_resume(s))
 	  gtk_window_present(GTK_WINDOW(mainwindow_new()));
      g_application_release(g_application_get_default());
 }
 
-static void session_dialog_delete_answered(int answer, gpointer user_data)
+static void session_dialog_delete(AdwAlertDialog *dialog, const gchar *response,
+				  gpointer user_data)
 {
-     struct session_dialog_data *ddata = get_data(user_data);
-     if (answer == MR_OK && gtk_widget_get_mapped(user_data) &&
-	 !session_delete(ddata->selected))
-	  text_list_remove(ddata->listwid,
-			   text_list_selected_index(ddata->listwid));
-     g_object_unref(user_data);
+     GtkWidget *row = user_data;
+     SessionDialog *sd = (SessionDialog *)gtk_widget_get_root(row);
+     if (session_delete(get_session(row))) return;
+     adw_preferences_group_remove(sd->list,row);
+     if (adw_preferences_group_get_row(sd->list,0) == NULL)
+	  session_dialog_new_click(sd);
 }
 
-static void session_dialog_delete_click(GtkWidget *window)
+/* What is in the session, on one line or as a list */
+static gchar *describe_contents(struct session *s, const gchar *separator)
 {
-     ask_user(GTK_WINDOW(window),UM_OKCANCEL,NULL,"Delete session?",NULL,NULL,
-	      session_dialog_delete_answered,g_object_ref(window));
+     g_auto(GStrv) names = session_get_names(s);
+     g_autofree gchar *size = g_format_size(s->size), *c = NULL;
+     gchar *d;
+     guint n = g_list_length(s->datafiles);
+     if (names[0] == NULL) {
+	  c = g_strdup_printf(ngettext("%u temporary file, %s",
+				       "%u temporary files, %s",n),n,size);
+	  return s->damaged ? 
+	       g_strdup_printf(_("Damaged session file, %s"),c) :
+	       g_steal_pointer(&c);
+     }
+     for (n=0; names[n]!=NULL; n++)
+	  for (d=names[n]; *d!=0; d++) if (g_ascii_iscntrl(*d)) *d = ' ';
+     return g_strjoinv(separator,names);
+}
+
+static void session_dialog_delete_click(GtkWidget *row)
+{
+     struct session *s = get_session(row);
+     g_autofree gchar *c = describe_contents(s,"\n");
+     AdwDialog *d = adw_alert_dialog_new(_("Delete Session?"),NULL);
+     AdwAlertDialog *ad = ADW_ALERT_DIALOG(d);
+     if (s->documents > 0)
+	  adw_alert_dialog_format_body
+	       (ad,_("The unsaved changes in these files will be lost "
+		     "permanently:\n\n%s"),c);
+     else
+	  adw_alert_dialog_format_body
+	       (ad,_("The audio in these files will be lost permanently:\n\n%s"),
+		c);
+     adw_alert_dialog_add_responses(ad,"cancel",C_("Stock label","_Cancel"),
+				    "delete",_("_Delete"),NULL);
+     adw_alert_dialog_set_response_appearance(ad,"delete",
+					      ADW_RESPONSE_DESTRUCTIVE);
+     adw_alert_dialog_set_default_response(ad,"cancel");
+     adw_alert_dialog_set_close_response(ad,"cancel");
+     g_signal_connect_object(d,"response::delete",
+			     G_CALLBACK(session_dialog_delete),row,
+			     G_CONNECT_DEFAULT);
+     adw_dialog_present(d,row);
+}
+
+static void add_row_button(GtkWidget *row, GtkWidget *w, gchar *title, 
+			   gpointer clicked)
+{
+     gtk_widget_set_valign(w,GTK_ALIGN_CENTER);
+     gtk_accessible_update_property(GTK_ACCESSIBLE(w),
+				    GTK_ACCESSIBLE_PROPERTY_DESCRIPTION,title,
+				    -1);
+     g_signal_connect_swapped(w,"clicked",clicked,row);
+     adw_action_row_add_suffix(ADW_ACTION_ROW(row),w);
+}
+
+static void session_dialog_add(SessionDialog *sd, struct session *s)
+{
+     /* Running and unknown are never shown. Old is also called crash */
+     gchar *state_names[] = { NULL, _("Suspended on %s"), _("Crashed on %s"),
+			      _("Files left on %s"), _("Crashed on %s"), NULL };
+     GtkWidget *row = adw_action_row_new(), *w;
+     AdwActionRow *ar = ADW_ACTION_ROW(row);
+     g_autoptr(GDateTime) date = g_date_time_new_from_unix_local(s->date);
+     g_autofree gchar *when = date ? g_date_time_format(date,"%c") : NULL;
+     g_autofree gchar *title = g_strdup_printf(state_names[s->state],
+					       when ? when : "?");
+     g_autofree gchar *contents = describe_contents(s,", ");
+
+     /* The names come from the session file */
+     adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(row),FALSE);
+     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),title);
+     adw_action_row_set_subtitle(ar,contents);
+     adw_action_row_set_subtitle_lines(ar,4);
+     gtk_widget_set_tooltip_text(row,contents);
+     g_object_set_data(G_OBJECT(row),"session",s);
+
+     gtk_widget_set_focusable(row,FALSE);
+
+     add_row_button(row,gtk_button_new_with_mnemonic(_("_Recover")),title,
+		    session_dialog_recover_click);
+     w = gtk_button_new_from_icon_name("user-trash-symbolic");
+     gtk_widget_set_tooltip_text(w,_("Delete…"));
+     gtk_accessible_update_property(GTK_ACCESSIBLE(w),
+				    GTK_ACCESSIBLE_PROPERTY_LABEL,_("Delete…"),
+				    -1);
+     gtk_widget_add_css_class(w,"flat");
+     add_row_button(row,w,title,session_dialog_delete_click);
+     adw_preferences_group_add(sd->list,row);
+}
+
+static void session_dialog_dispose(GObject *object)
+{
+     gtk_widget_dispose_template(GTK_WIDGET(object),session_dialog_get_type());
+     G_OBJECT_CLASS(session_dialog_parent_class)->dispose(object);
+}
+
+static void session_dialog_class_init(SessionDialogClass *klass)
+{
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
+     G_OBJECT_CLASS(klass)->dispose = session_dialog_dispose;
+     GTK_WINDOW_CLASS(klass)->close_request = session_dialog_close_request;
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/sessiondialog.ui");
+     gtk_widget_class_bind_template_child(wc,SessionDialog,list);
+     gtk_widget_class_bind_template_callback(wc,session_dialog_new_click);
+     gtk_widget_class_bind_template_callback(wc,session_dialog_finish);
+}
+
+static void session_dialog_init(SessionDialog *sd)
+{
+     gtk_widget_init_template(GTK_WIDGET(sd));
 }
 
 void session_dialog(void)
 {
-     struct session_dialog_data *ddata;
-     GtkWidget *a,*b,*c,*d;
-     GList *m;
+     SessionDialog *sd = NULL;
+     GList *l;
      struct session *s;
-     gchar *ch,*p;
-     /* Running and unknown are never shown. Old is also called crash */
-     gchar *state_names[] = { NULL, _("Suspended"), _("Crash"),
-			      _("Left files"), _("Crash"), NULL };
 
-     ddata = g_new0(struct session_dialog_data,1);
-     ddata->listwid = TEXT_LIST(text_list_new());
-     for (m=session_list; m!=NULL; m=m->next) {
-	  s = (struct session *) m->data;
+     /* The newest is last */
+     for (l=g_list_last(session_list); l!=NULL; l=l->prev) {
+	  s = l->data;
 	  if (s->state == SESSION_RUNNING || s->state == SESSION_UNKNOWN)
 	       continue;
-	  if (s->documents > 0)
-	       ch = g_strdup_printf(_("%s on %s(documents: %u)"),
-				    state_names[s->state],ctime(&(s->date)),
-				    s->documents);
-	  else
-	       ch = g_strdup_printf(_("%s on %s(%d files, %ld bytes)"),
-				    state_names[s->state],ctime(&(s->date)),
-				    g_list_length(s->datafiles),(long)s->size);
-	  /* Replace the newline returned by ctime */
-	  p = strchr(ch,'\n');
-	  if (p) *p=' ';
-	  text_list_append(ddata->listwid,ch,s);
-	  g_free(ch);
+	  if (sd == NULL) sd = g_object_new(session_dialog_get_type(),NULL);
+	  session_dialog_add(sd,s);
      }
-
-     if (text_list_get_data(ddata->listwid,0) == NULL) {
-	  g_object_ref_sink(ddata->listwid);
-	  g_object_unref(ddata->listwid);
-	  g_free(ddata);
+     if (sd == NULL) {
 	  gtk_window_present(GTK_WINDOW(mainwindow_new()));
 	  return;
      }
-
-     a = gtk_window_new();
-     gtk_window_set_title(GTK_WINDOW(a),_("Sessions"));
-     gtk_window_set_modal(GTK_WINDOW(a),TRUE);
-     gtk_window_set_default_size(GTK_WINDOW(a),400,200);
-     g_object_set_data_full(G_OBJECT(a),"session-dialog",ddata,g_free);
-     g_signal_connect(a,"close-request",
-		      G_CALLBACK(session_dialog_close_request),NULL);
-     
-     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     set_margins(b,5,5);
-     gtk_window_set_child(GTK_WINDOW(a),b);
-     
-     c = gtk_label_new(_("Earlier sessions were found. Choose one to resume or"
-			 " start a new session."));
-     gtk_label_set_wrap(GTK_LABEL(c),TRUE);
-     gtk_box_append(GTK_BOX(b),c);     
-   
-     c = gtk_scrolled_window_new();
-     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(c),GTK_POLICY_NEVER,
-				    GTK_POLICY_ALWAYS);
-     gtk_widget_set_vexpand(c,TRUE);
-     gtk_box_append(GTK_BOX(b),c);
-
-     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(c),TRUE);
-     d = GTK_WIDGET(ddata->listwid);
-     g_signal_connect(d,"selection_changed",
-		      G_CALLBACK(session_dialog_select),ddata);
-     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(c),d);
-
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_append(GTK_BOX(b),c);
-     c = button_row_new();
-     gtk_box_append(GTK_BOX(b),c);
-
-     d = gtk_button_new_with_label(_("Resume selected"));
-     ddata->resume_button = d;
-     gtk_widget_set_sensitive(d,FALSE);
-     g_signal_connect_swapped(d,"clicked",
-			      G_CALLBACK(session_dialog_resume_click),a);
-     gtk_box_append(GTK_BOX(c),d);
-
-     d = gtk_button_new_with_label(_("Delete selected"));
-     ddata->delete_button = d;
-     gtk_widget_set_sensitive(d,FALSE);
-     g_signal_connect_swapped(d,"clicked",
-			      G_CALLBACK(session_dialog_delete_click),a);
-     gtk_box_append(GTK_BOX(c),d);
-
-     d = gtk_button_new_with_label(_("Start new session"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(session_dialog_new_click),
-			      a);
-     gtk_box_append(GTK_BOX(c),d);
-
-     d = gtk_button_new_with_label(_("Exit"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(session_dialog_finish),a);
-     gtk_box_append(GTK_BOX(c),d);
-
      /* The application would end now, because it doesn't know this window */
      g_application_hold(g_application_get_default());
-     gtk_window_present(GTK_WINDOW(a));
+     gtk_window_present(GTK_WINDOW(sd));
 }

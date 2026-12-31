@@ -195,7 +195,7 @@ Chunk *chunk_clone_df(Chunk *chunk, Dataformat *format);
  * of samples.
  */
 
-Chunk *chunk_new_silent(Dataformat *format, gfloat seconds);
+Chunk *chunk_new_silent(Dataformat *format, gdouble seconds);
 
 
 

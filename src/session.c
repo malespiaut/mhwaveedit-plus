@@ -824,6 +824,33 @@ static void free_part(gpointer p)
      g_free(p);
 }
 
+/* Reads the format and the name of a document. The name is NULL if it's damaged. */
+static gchar *get_document(gchar *line, Dataformat *f)
+{
+     g_autofree gchar *c = NULL;
+     line++;
+     if (get_format(&line,f)) return NULL;
+     c = g_strcompress(line);
+     return g_utf8_make_valid(c,-1);
+}
+
+gchar **session_get_names(struct session *s)
+{
+     g_auto(GStrv) lines = g_strsplit(s->description ? s->description : "","\n",
+				      -1);
+     GPtrArray *names = g_ptr_array_new();
+     Dataformat f;
+     gchar *c;
+     guint i;
+     for (i=0; lines[i]!=NULL; i++) {
+	  if (lines[i][0] != 'd') continue;
+	  c = get_document(lines[i],&f);
+	  g_ptr_array_add(names,c != NULL ? c : g_strdup("?"));
+     }
+     g_ptr_array_add(names,NULL);
+     return (gchar **)g_ptr_array_free(names,FALSE);
+}
+
 /* Returns the document that starts on the first line, or NULL. Then error is set 
  * to the reason. The name is always set. */
 static Document *restore_document(struct recovery *r, gchar **lines, gchar **name,
@@ -837,12 +864,8 @@ static Document *restore_document(struct recovery *r, gchar **lines, gchar **nam
      gint64 i,start,length,total=0;
      gchar *pos,*c;
 
-     *name = NULL;
-     pos = lines[0]+1;
-     if (get_format(&pos,&fmt)) goto damaged;
-     c = g_strcompress(pos);
-     *name = g_utf8_make_valid(c,-1);
-     g_free(c);
+     *name = get_document(lines[0],&fmt);
+     if (*name == NULL) goto damaged;
 
      for (lines++; *lines!=NULL && (*lines)[0]=='p'; lines++) {
 	  pos = *lines+1;

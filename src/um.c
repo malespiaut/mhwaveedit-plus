@@ -22,12 +22,11 @@
 #include <config.h>
 
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include <stdlib.h>
 #include <errno.h>
-#include <gtk/gtk.h>
 #include "um.h"
-#include "textlist.h"
 #include "main.h"
 #include "worker.h"
 #include "gettext.h"
@@ -63,7 +62,7 @@ void user_perror(const char *msg){
      g_free(d);
 }
 
-static GtkWindow *current_window(void)
+GtkWindow *current_window(void)
 {
      GtkWindow *w,*r = NULL,*modal = NULL;
      GListModel *list = gtk_window_get_toplevels(); /* The newest is last */
@@ -245,30 +244,42 @@ void popup_error(char *msg)
      tell_user(NULL,msg);
 }
 
+/* A list for the rows of a question */
+static GtkWidget *question_group(GtkWidget *row, const gchar *title)
+{
+     GtkWidget *w = adw_preferences_group_new();
+     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),title);
+     adw_preferences_group_add(ADW_PREFERENCES_GROUP(w),row);
+     return w;
+}
+
 struct number {
      GtkWidget *entry;
      NumberAnswer cb;
      gpointer user_data;
 };
 
-static gboolean parse_number(GtkWidget *entry, gfloat *result)
+static gboolean parse_number(GtkWidget *entry, gdouble *result)
 {
      gchar *d;
      errno = 0;
-     *result = (gfloat)strtod(gtk_editable_get_text(GTK_EDITABLE(entry)),&d);
-     return errno == 0 && *d == 0;
+     *result = strtod(gtk_editable_get_text(GTK_EDITABLE(entry)),&d);
+     return errno == 0 && *d == 0 && isfinite(*result);
 }
 
 static void number_changed(GtkWidget *entry, AdwAlertDialog *dialog)
 {
-     gfloat f;
-     adw_alert_dialog_set_response_enabled(dialog,"ok",parse_number(entry,&f));
+     gdouble f;
+     gboolean b = parse_number(entry,&f);
+     adw_alert_dialog_set_response_enabled(dialog,"ok",b);
+     if (b) gtk_widget_remove_css_class(entry,"error");
+     else gtk_widget_add_css_class(entry,"error");
 }
 
 static void number_answered(int answer, gpointer user_data)
 {
      struct number *n = user_data;
-     gfloat f;
+     gdouble f;
      n->cb(answer == MR_OK && parse_number(n->entry,&f) ? &f : NULL,
 	   n->user_data);
      g_object_unref(n->entry);
@@ -276,20 +287,21 @@ static void number_answered(int answer, gpointer user_data)
 }
 
 void ask_number(GtkWindow *parent, const gchar *label, const gchar *title,
-		gfloat defvalue, GCancellable *cancellable, NumberAnswer cb,
-		gpointer user_data)
+		const gchar *ok_label, gfloat defvalue, 
+		GCancellable *cancellable, NumberAnswer cb, gpointer user_data)
 {
      AdwAlertDialog *d;
      struct number *n = g_malloc(sizeof(*n));
      gchar c[128];
-     n->entry = g_object_ref_sink(gtk_entry_new());
+     n->entry = g_object_ref_sink(adw_entry_row_new());
      n->cb = cb;
      n->user_data = user_data;
      format_float(defvalue,c,sizeof(c));
      gtk_editable_set_text(GTK_EDITABLE(n->entry),c);
-     gtk_entry_set_activates_default(GTK_ENTRY(n->entry),TRUE);
-     d = ask_user(parent,UM_OKCANCEL,title,label,n->entry,cancellable,
-		  number_answered,n);
+     adw_entry_row_set_activates_default(ADW_ENTRY_ROW(n->entry),TRUE);
+     d = ask_user(parent,UM_OKCANCEL,title,NULL,question_group(n->entry,label),
+		  cancellable,number_answered,n);
+     adw_alert_dialog_set_response_label(d,"ok",ok_label);
      adw_dialog_set_focus(ADW_DIALOG(d),n->entry);
      g_signal_connect_object(n->entry,"changed",G_CALLBACK(number_changed),d,
 			     0);
@@ -299,7 +311,7 @@ struct choice {
      gchar **choices,*title,*text;
      guint def;
      gpointer question;
-     GtkWidget *list;
+     GtkWidget *row;
      int result;
 };
 
@@ -307,8 +319,8 @@ static void choice_answered(int answer, gpointer user_data)
 {
      struct choice *c = user_data;
      c->result = answer == MR_OK ? 
-	  text_list_selected_index(TEXT_LIST(c->list)) : -1;
-     g_object_unref(c->list);
+	  (int)adw_combo_row_get_selected(ADW_COMBO_ROW(c->row)) : -1;
+     g_object_unref(c->row);
      worker_answer(answer,c->question);
 }
 
@@ -316,23 +328,19 @@ static void show_choice(gpointer question, GCancellable *cancellable,
 			gpointer user_data)
 {
      struct choice *c = user_data;
-     GtkWidget *a;
-     int i;
+     GtkStringList *l = gtk_string_list_new((const char **)c->choices);
+     AdwAlertDialog *d;
      c->question = question;
-     a = gtk_scrolled_window_new();
-     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(a),
-				    GTK_POLICY_NEVER,
-				    GTK_POLICY_AUTOMATIC);
-     gtk_widget_set_size_request(a,-1,300);
-     gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(a),TRUE);
-     c->list = g_object_ref_sink(text_list_new());
-     for (i=0; c->choices[i]!=NULL; i++)
-	  text_list_append(TEXT_LIST(c->list),c->choices[i],NULL);
-     text_list_set_selection(TEXT_LIST(c->list),c->def);
-     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(a),c->list);
-     ask_user(current_window(),UM_OKCANCEL,c->title,c->text,a,cancellable,
-	      choice_answered,c);
-     gtk_widget_child_focus(c->list,GTK_DIR_TAB_FORWARD);
+     c->row = g_object_ref_sink(adw_combo_row_new());
+     adw_combo_row_set_use_subtitle(ADW_COMBO_ROW(c->row),TRUE);
+     adw_combo_row_set_model(ADW_COMBO_ROW(c->row),G_LIST_MODEL(l));
+     g_object_unref(l);
+     adw_combo_row_set_selected(ADW_COMBO_ROW(c->row),c->def);
+     d = ask_user(current_window(),UM_OKCANCEL,c->title,c->text,
+		  question_group(c->row,_("File Type")),cancellable,
+		  choice_answered,c);
+     adw_alert_dialog_set_response_label(d,"ok",_("_Save"));
+     adw_dialog_set_focus(ADW_DIALOG(d),c->row);
 }
 
 gint user_choice(gchar **choices, guint def, gchar *windowtitle, 

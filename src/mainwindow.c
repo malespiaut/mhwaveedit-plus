@@ -45,25 +45,13 @@
 #include "sound.h"
 #include "effectbrowser.h"
 #include "soxdialog.h"
-#include "help.h"
+#include "helpwindow.h"
 #include "ladspadialog.h"
 #include "gettext.h"
 #include "commands.h"
 #include "worker.h"
 
 /* #define SHOW_DEBUG_MENU */
-
-#ifdef FIXED_DATE
-#define BUILD_DATE FIXED_DATE
-#else
-#define BUILD_DATE __DATE__
-#endif
-
-#ifdef FIXED_TIME
-#define BUILD_TIME FIXED_TIME
-#else
-#define BUILD_TIME __TIME__
-#endif
 
 ListObject *mainwindow_objects = NULL;
 /* The open Preferences dialog or NULL */
@@ -345,7 +333,8 @@ struct question {
      Chunk *chunk; /* The audio when the dialog was opened. Can be NULL. */
      gchar *title,*filename;
      gboolean selection; /* Save only the selection */
-     GtkWidget *typesel,*usedef;
+     AdwComboRow *typesel;
+     AdwSwitchRow *usedef;
      gint type_id;
      gboolean use_defs;
      off_t cursorpos;
@@ -508,57 +497,48 @@ static void format_answered(int answer, gpointer user_data)
 	  question_free(q);
 	  return;
      }
-     q->type_id = combo_selected_index(COMBO(q->typesel)) - 1;
-     q->use_defs = gtk_check_button_get_active(GTK_CHECK_BUTTON(q->usedef));
+     q->type_id = (gint)adw_combo_row_get_selected(q->typesel) - 1;
+     q->use_defs = adw_switch_row_get_active(q->usedef);
      c = suggest_filename(q);
      ask_save_filename(q,c);
      g_free(c);
 }
 
-static void typesel_changed(Combo *obj, GtkWidget *user_data)
+static void typesel_changed(struct question *q)
 {
-     int i;
-     i = combo_selected_index(obj);
-     if (i == 0 || fileformat_has_options(i-1))
-	  gtk_widget_set_sensitive(user_data,TRUE);
-     else {
-	  gtk_check_button_set_active(GTK_CHECK_BUTTON(user_data),TRUE);
-	  gtk_widget_set_sensitive(user_data,FALSE);
-     }
+     guint i = adw_combo_row_get_selected(q->typesel);
+     gboolean b = i == 0 || fileformat_has_options(i-1);
+     if (!b) adw_switch_row_set_active(q->usedef,TRUE);
+     gtk_widget_set_sensitive(GTK_WIDGET(q->usedef),b);
 }
 
 /* The file dialog has no place for this. It comes first, so that the file dialog
  * suggests the right extension and asks about overwriting the right file. */
 static void ask_format(struct question *q)
 {
-     GtkWidget *b,*b1,*w;
-     GList *l;
+     GtkBuilder *b = gtk_builder_new_from_resource
+	  ("/io/github/malespiaut/mhwaveedit/saveformat.ui");
+     GtkStringList *l = gtk_string_list_new(NULL);
+     AdwAlertDialog *d;
      gint i;
      gchar *c;
 
-     q->usedef = gtk_check_button_new_with_label(_("Use default settings"));
-     g_object_ref_sink(q->usedef);
-     gtk_check_button_set_active(GTK_CHECK_BUTTON(q->usedef),TRUE);
-     q->typesel = g_object_ref_sink(combo_new());
-     l = g_list_append(NULL,g_strdup(_("Auto-detect from extension")));
+     gtk_string_list_append(l,_("Auto-detect from extension"));
      for (i=0; (c = fileformat_name(i)) != NULL; i++)
-	  l = g_list_append(l,g_strdup_printf("%s (%s)",c,
-					      fileformat_extension(i)));
-     combo_set_items(COMBO(q->typesel),l,0);
-     g_list_free_full(l,g_free);
-     g_signal_connect(q->typesel,"selection-changed",
-		      G_CALLBACK(typesel_changed),q->usedef);
-
-     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,8);
-     b1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     w = gtk_label_new(_("File type: "));
-     gtk_box_append(GTK_BOX(b1),w);
-     gtk_widget_set_hexpand(q->typesel,TRUE);
-     gtk_box_append(GTK_BOX(b1),q->typesel);
-     gtk_box_append(GTK_BOX(b),b1);
-     gtk_box_append(GTK_BOX(b),q->usedef);
-     ask_user(GTK_WINDOW(q->w),UM_OKCANCEL,q->title,NULL,b,q->cancellable,
-	      format_answered,q);
+	  gtk_string_list_take(l,g_strdup_printf("%s (%s)",c,
+						 fileformat_extension(i)));
+     q->usedef = g_object_ref(ADW_SWITCH_ROW(gtk_builder_get_object(b,"usedef")));
+     q->typesel = g_object_ref(ADW_COMBO_ROW(gtk_builder_get_object(b,"typesel")));
+     adw_combo_row_set_model(q->typesel,G_LIST_MODEL(l));
+     g_object_unref(l);
+     g_signal_connect_swapped(q->typesel,"notify::selected",
+			      G_CALLBACK(typesel_changed),q);
+     d = ask_user(GTK_WINDOW(q->w),UM_OKCANCEL,q->title,NULL,
+		  GTK_WIDGET(gtk_builder_get_object(b,"group")),q->cancellable,
+		  format_answered,q);
+     adw_alert_dialog_set_response_label(d,"ok",_("C_hoose Name"));
+     adw_dialog_set_focus(ADW_DIALOG(d),GTK_WIDGET(q->typesel));
+     g_object_unref(b);
 }
 
 static void unchanged_answered(int answer, gpointer user_data)
@@ -756,13 +736,203 @@ static void edit_playselection(GSimpleAction *action, GVariant *parameter,
 static void edit_stop(GSimpleAction *action, GVariant *parameter,
 		      gpointer user_data);
 
+static void toggle_mark_key(Mainwindow *w, guint key)
+{
+     gchar label[] = { '0'+key-GDK_KEY_0, 0 };
+     mainwindow_toggle_mark(w,label);
+}
+
+static void goto_mark_key(Mainwindow *w, guint key)
+{
+     gchar label[] = { '0'+key-GDK_KEY_0, 0 };
+     mainwindow_goto_mark(w,label);
+}
+
+static gboolean is_left(guint key)
+{
+     return key == GDK_KEY_Left || key == GDK_KEY_KP_Left;
+}
+
+static void half_second_key(Mainwindow *w, guint key)
+{
+     off_t o;
+     if (playing_document == w->doc)
+	  player_nudge(is_left(key) ? -0.5 : 0.5);
+     else {
+	  o = w->doc->chunk->format.samplerate/2;
+	  o = w->doc->cursorpos + (is_left(key) ? -o : o);
+	  document_set_cursor(w->doc,CLAMP(o,0,w->doc->chunk->length));
+     }
+}
+
+static void center_cursor_key(Mainwindow *w, guint key)
+{
+     document_set_cursor(w->doc,(w->doc->viewstart + w->doc->viewend) / 2);
+}
+
+static void zoom_in_key(Mainwindow *w, guint key)
+{
+     view_zoomin(NULL,NULL,w);
+}
+
+static void zoom_out_key(Mainwindow *w, guint key)
+{
+     view_zoomout(NULL,NULL,w);
+}
+
+static void zoom_in_center_key(Mainwindow *w, guint key)
+{
+     document_zoom(w->doc,2.0,FALSE);
+}
+
+static void zoom_out_center_key(Mainwindow *w, guint key)
+{
+     document_zoom(w->doc,0.5,FALSE);
+}
+
+static void zoom_selection_key(Mainwindow *w, guint key)
+{
+     view_zoomtoselection(NULL,NULL,w);
+}
+
+static void zoom_all_key(Mainwindow *w, guint key)
+{
+     view_zoomall(NULL,NULL,w);
+}
+
+static void play_key(Mainwindow *w, guint key)
+{
+     edit_play(NULL,NULL,w);
+}
+
+static void stop_key(Mainwindow *w, guint key)
+{
+     edit_stop(NULL,NULL,w);
+}
+
+static void play_selection_key(Mainwindow *w, guint key)
+{
+     edit_playselection(NULL,NULL,w);
+}
+
+static void play_all_key(Mainwindow *w, guint key)
+{
+     do_play(w,0,w->doc->chunk->length,w->loopmode);
+}
+
+static void play_stop_key(Mainwindow *w, guint key)
+{
+     if (playing_document == w->doc) 
+	  document_stop(w->doc,w->bouncemode);
+     else
+	  do_play(w,w->doc->cursorpos,w->doc->chunk->length,w->loopmode);
+}
+
+static void scroll_key(Mainwindow *w, guint key)
+{
+     off_t o;
+     if (playing_document==w->doc && w->doc->followmode)
+	  player_nudge(is_left(key) ? -0.5 : 0.5);
+     else {
+	  o = (w->doc->viewend - w->doc->viewstart)/MAINWINDOW_SCROLL_DELTA_RATIO;
+	  document_scroll(w->doc,is_left(key) ? -o : o);
+     }
+}
+
+/* Plays the first or last 3 seconds of the selection or of the file */
+static void play_part_key(Mainwindow *w, guint key)
+{
+     off_t o = 3*w->doc->chunk->format.samplerate;
+     off_t start = w->doc->selstart, end = w->doc->selend;
+     if (start == end) {
+	  start = 0;
+	  end = w->doc->chunk->length;
+     }
+     if (key == GDK_KEY_parenleft) end = MIN(end,start+o);
+     else start = MAX(start,end-o);
+     do_play(w,start,end,FALSE);
+}
+
+static void home_key(Mainwindow *w, guint key)
+{
+     document_set_view(w->doc,0,w->doc->viewend-w->doc->viewstart);
+     if (playing_document != w->doc || w->doc->followmode)
+	  document_set_cursor(w->doc,0);
+}
+
+static void end_key(Mainwindow *w, guint key)
+{
+     /* Stop playback to prevent cursor jumping back to start point */
+     document_stop(w->doc,FALSE);
+     document_scroll(w->doc,w->doc->chunk->length);
+     if (playing_document != w->doc || w->doc->followmode)
+	  document_set_cursor(w->doc,w->doc->chunk->length);
+}
+
+static void center_view_key(Mainwindow *w, guint key)
+{
+     document_scroll(w->doc,w->doc->cursorpos-
+		     (w->doc->viewend+w->doc->viewstart)/2);
+}
+
+/* The handler doesn't end here, GTK also handles the key */
+#define PASS_ON 1
+
+/* The keys that aren't in the table "commands", because they need a file or work in a
+ * different way. They must also be in shortcutsdialog.ui. */
+static const struct key {
+     guint first,last; /* All keys in between do the same */
+     GdkModifierType mods; /* Shift is ignored unless it's here */
+     void (*func)(Mainwindow *w, guint key);
+     guint flags; /* PASS_ON and WHILE_BUSY */
+} keys[] = {
+#define KEY(name) GDK_KEY_##name, GDK_KEY_##name
+     { GDK_KEY_0, GDK_KEY_9, GDK_CONTROL_MASK, toggle_mark_key },
+     { KEY(Left), GDK_CONTROL_MASK, half_second_key },
+     { KEY(KP_Left), GDK_CONTROL_MASK, half_second_key },
+     { KEY(Right), GDK_CONTROL_MASK, half_second_key },
+     { KEY(KP_Right), GDK_CONTROL_MASK, half_second_key },
+     /* It also moves the focus, because Tab alone can't */
+     { KEY(Tab), GDK_CONTROL_MASK, center_cursor_key, PASS_ON },
+     { GDK_KEY_0, GDK_KEY_9, 0, goto_mark_key },
+     { KEY(plus), 0, zoom_in_key },
+     { KEY(KP_Add), 0, zoom_in_key },
+     { KEY(equal), 0, zoom_in_key },
+     { KEY(Down), 0, zoom_in_center_key },
+     { KEY(KP_Down), 0, zoom_in_center_key },
+     { KEY(minus), 0, zoom_out_key },
+     { KEY(KP_Subtract), 0, zoom_out_key },
+     { KEY(Up), 0, zoom_out_center_key },
+     { KEY(KP_Up), 0, zoom_out_center_key },
+     { KEY(greater), 0, zoom_selection_key },
+     { KEY(less), 0, zoom_all_key },
+     { KEY(comma), 0, play_key, WHILE_BUSY },
+     { KEY(period), 0, stop_key, WHILE_BUSY },
+     { KEY(slash), 0, play_selection_key, WHILE_BUSY },
+     { KEY(space), GDK_SHIFT_MASK, play_all_key, WHILE_BUSY },
+     { KEY(space), 0, play_stop_key, WHILE_BUSY },
+     { KEY(Left), 0, scroll_key },
+     { KEY(KP_Left), 0, scroll_key },
+     { KEY(Right), 0, scroll_key },
+     { KEY(KP_Right), 0, scroll_key },
+     { KEY(parenleft), 0, play_part_key, WHILE_BUSY },
+     { KEY(parenright), 0, play_part_key, WHILE_BUSY },
+     { KEY(Home), 0, home_key },
+     { KEY(End), 0, end_key },
+     { KEY(Tab), 0, center_view_key },
+     /* Only during an operation, see mainwindow_keypress */
+     { KEY(Escape), 0, NULL }
+#undef KEY
+};
+
 static gboolean mainwindow_keypress(GtkEventControllerKey *controller, 
 				    guint keyval, guint keycode,
 				    GdkModifierType state, gpointer user_data)
 {     
      Mainwindow *w = MAINWINDOW(user_data);
      GtkWidget *menu;
-     off_t o;
+     const struct key *k;
+     guint i;
      /* printf("%d\n",keyval); */
      /* GTK sends the keys of blocked windows to this one, but not to the dialog */
      if (preferences != NULL) return FALSE;
@@ -778,153 +948,21 @@ static gboolean mainwindow_keypress(GtkEventControllerKey *controller,
 	  gtk_event_controller_key_forward(controller,menu);
 	  return TRUE;
      }
-     if (!w->sensitive) {
-	  if (keyval == GDK_KEY_Escape) {
-	       status_bar_break_progress(w->statusbar);
-	       return TRUE;
-	  }
-	  /* Only the playback keys work during an operation */
-	  if ((state & GDK_CONTROL_MASK) != 0 || 
-	      (keyval != GDK_KEY_space && keyval != GDK_KEY_comma &&
-	       keyval != GDK_KEY_period && keyval != GDK_KEY_slash &&
-	       keyval != GDK_KEY_parenleft && keyval != GDK_KEY_parenright)) 
-	       return FALSE;
+     if (!w->sensitive && keyval == GDK_KEY_Escape) {
+	  status_bar_break_progress(w->statusbar);
+	  return TRUE;
      }
      if (w->doc == NULL) return FALSE;
-     if ((state & GDK_CONTROL_MASK))
-	  switch (keyval) {
-	  case GDK_KEY_0: mainwindow_toggle_mark(w,"0"); return TRUE;
-	  case GDK_KEY_1: mainwindow_toggle_mark(w,"1"); return TRUE;
-	  case GDK_KEY_2: mainwindow_toggle_mark(w,"2"); return TRUE;
-	  case GDK_KEY_3: mainwindow_toggle_mark(w,"3"); return TRUE;
-	  case GDK_KEY_4: mainwindow_toggle_mark(w,"4"); return TRUE;
-	  case GDK_KEY_5: mainwindow_toggle_mark(w,"5"); return TRUE;
-	  case GDK_KEY_6: mainwindow_toggle_mark(w,"6"); return TRUE;
-	  case GDK_KEY_7: mainwindow_toggle_mark(w,"7"); return TRUE;
-	  case GDK_KEY_8: mainwindow_toggle_mark(w,"8"); return TRUE;
-	  case GDK_KEY_9: mainwindow_toggle_mark(w,"9"); return TRUE;
-	  case GDK_KEY_Left:
-	  case GDK_KEY_KP_Left: 
-	       if (playing_document == w->doc) 
-		    player_nudge(-0.5); 
-	       else {
-		    o = w->doc->cursorpos - w->doc->chunk->format.samplerate/2;
-		    if (o < 0) o = 0;
-		    document_set_cursor(w->doc,o);
-	       }
-	       return TRUE;
-	  case GDK_KEY_Right:
-	  case GDK_KEY_KP_Right:
-	       if (playing_document == w->doc) 
-		    player_nudge(0.5); 
-	       else {
-		    o = w->doc->cursorpos + w->doc->chunk->format.samplerate/2;
-		    if (o > w->doc->chunk->length) o = w->doc->chunk->length;
-		    document_set_cursor(w->doc,o);
-	       }
-	       return TRUE;
-	  case GDK_KEY_Tab:
-	       o = (w->doc->viewstart + w->doc->viewend) / 2;
-	       document_set_cursor(w->doc,o);
-	  }
-     else 
-	  switch (keyval) {	       
-	  case GDK_KEY_0: mainwindow_goto_mark(w,"0"); return TRUE;
-	  case GDK_KEY_1: mainwindow_goto_mark(w,"1"); return TRUE;
-	  case GDK_KEY_2: mainwindow_goto_mark(w,"2"); return TRUE;
-	  case GDK_KEY_3: mainwindow_goto_mark(w,"3"); return TRUE;
-	  case GDK_KEY_4: mainwindow_goto_mark(w,"4"); return TRUE;
-	  case GDK_KEY_5: mainwindow_goto_mark(w,"5"); return TRUE;
-	  case GDK_KEY_6: mainwindow_goto_mark(w,"6"); return TRUE;
-	  case GDK_KEY_7: mainwindow_goto_mark(w,"7"); return TRUE;
-	  case GDK_KEY_8: mainwindow_goto_mark(w,"8"); return TRUE;
-	  case GDK_KEY_9: mainwindow_goto_mark(w,"9"); return TRUE;
-	  case GDK_KEY_plus:
-	  case GDK_KEY_KP_Add:
-	  case GDK_KEY_equal:
-	       view_zoomin(NULL,NULL,w); return TRUE;
-	  case GDK_KEY_Down:
-	  case GDK_KEY_KP_Down:
-	       document_zoom(w->doc,2.0,FALSE); return TRUE;
-	  case GDK_KEY_minus:
-	  case GDK_KEY_KP_Subtract: 
-	       view_zoomout(NULL,NULL,w); return TRUE;
-	  case GDK_KEY_Up:
-	  case GDK_KEY_KP_Up:
-	       document_zoom(w->doc,0.5,FALSE); return TRUE;
-	  case GDK_KEY_greater: view_zoomtoselection(NULL,NULL,w); return TRUE;
-	  case GDK_KEY_less: view_zoomall(NULL,NULL,w); return TRUE;
-	  case GDK_KEY_comma: edit_play(NULL,NULL,w); return TRUE;
-	  case GDK_KEY_period: edit_stop(NULL,NULL,w); return TRUE;
-	  case GDK_KEY_slash: edit_playselection(NULL,NULL,w); return TRUE;
-	  case GDK_KEY_space:
-	       if ((state & GDK_SHIFT_MASK) != 0)
-		    do_play(w,0,w->doc->chunk->length,w->loopmode);
-	       else if (playing_document == w->doc) 
-		    document_stop(w->doc,w->bouncemode);
-	       else if (w->doc != NULL)
-		    do_play(w,w->doc->cursorpos,w->doc->chunk->length,
-			    w->loopmode);
-	       return TRUE;	       
-	  case GDK_KEY_Left:
-	  case GDK_KEY_KP_Left:
-	       if (playing_document==w->doc && w->doc->followmode)
-		    player_nudge(-0.5);
-	       else
-		    document_scroll(w->doc,
-				    -(w->doc->viewend - w->doc->viewstart)/MAINWINDOW_SCROLL_DELTA_RATIO);
-	       return TRUE;
-	  case GDK_KEY_Right:
-	  case GDK_KEY_KP_Right:
-	       if (playing_document==w->doc && w->doc->followmode)
-		    player_nudge(+0.5);
-	       else
-		    document_scroll(w->doc,
-				    (w->doc->viewend - w->doc->viewstart)/MAINWINDOW_SCROLL_DELTA_RATIO);
-	       return TRUE;
-	  case GDK_KEY_parenleft:
-	       o = 3*w->doc->chunk->format.samplerate;
-	       if (w->doc->selstart == w->doc->selend) {
-		    if (w->doc->chunk->length < o)
-			 do_play(w,0,w->doc->chunk->length,FALSE);
-		    else
-			 do_play(w,0,o,FALSE);
-	       } else if (w->doc->selstart+o > w->doc->selend)
-		    do_play(w,w->doc->selstart,w->doc->selend,FALSE);
-	       else
-		    do_play(w,w->doc->selstart,w->doc->selstart+o,FALSE);
-	       return TRUE;		    
-	  case GDK_KEY_parenright:
-	       o = 3*w->doc->chunk->format.samplerate;
-	       if (w->doc->selstart == w->doc->selend) {
-		    if (w->doc->chunk->length < o)
-			 do_play(w,0,w->doc->chunk->length,FALSE);
-		    else
-			 do_play(w,w->doc->chunk->length-o,
-				 w->doc->chunk->length,FALSE);
-	       } else if (w->doc->selstart+o > w->doc->selend)
-		    do_play(w,w->doc->selstart,w->doc->selend,FALSE);
-	       else
-		    do_play(w,w->doc->selend-o,w->doc->selend,FALSE);
-	       return TRUE;		    
-	  case GDK_KEY_Home:
-	       document_set_view(w->doc,0,w->doc->viewend-w->doc->viewstart);
-	       if (playing_document != w->doc || w->doc->followmode)
-		    document_set_cursor(w->doc,0);
-	       return TRUE;
-	  case GDK_KEY_End:
-	       /* Stop playback to prevent cursor jumping back to start point */
-	       document_stop(w->doc,FALSE);
-	       document_scroll(w->doc,w->doc->chunk->length);
-	       if (playing_document != w->doc || w->doc->followmode)
-		    document_set_cursor(w->doc,w->doc->chunk->length);
-	       return TRUE;
-	  case GDK_KEY_Tab:
-	       document_scroll(w->doc,
-			       w->doc->cursorpos-
-			       (w->doc->viewend+w->doc->viewstart)/2);
-	       return TRUE;
-	  }
+     for (i=0; i<ARRAY_LENGTH(keys); i++) {
+	  k = keys+i;
+	  if (keyval < k->first || keyval > k->last || k->func == NULL ||
+	      ((state ^ k->mods) & GDK_CONTROL_MASK) != 0 || 
+	      (k->mods & ~state & GDK_SHIFT_MASK) != 0) continue;
+	  /* Only the playback keys work during an operation */
+	  if (!w->sensitive && !(k->flags & WHILE_BUSY)) return FALSE;
+	  k->func(w,keyval);
+	  return !(k->flags & PASS_ON);
+     }
      return FALSE;
 }
 
@@ -1681,168 +1719,26 @@ static void edit_playall(GSimpleAction *action, GVariant *parameter,
      do_play(w,0,w->doc->chunk->length,w->loopmode);
 }
 
-static gchar *get_help_page_contents(int page)
-{
-     const char **c;
-     char *ts[128];
-     int i,j,k,l,x;
-     gchar *r;
-     c = help_page_contents[page];
-     l = 0;
-     for (i=0; c[i]!=NULL && i<128; i++) {
-	  ts[i] = gettext(c[i]);
-	  l += strlen(ts[i]);
-     }
-     r = g_malloc(l+1);
-     k = 0;
-     for (j=0; j<i; j++) {
-	  x = strlen(ts[j]);
-	  memcpy(r+k, ts[j], x);
-	  k += x;
-     }
-     r[k] = 0;
-     g_assert(k==l);
-     return r;
-}
-
-static void show_help(int page)
-{
-     GtkWidget *window,*notebook,*frame,*label,*button,*box1,*box2;
-     int i;
-     GtkWidget *scrolledwindow1, *viewport1, *label2;
-     gchar *c;
-     PangoAttrList *attrs;
-     window = gtk_window_new ();
-
-     gtk_window_set_default_size (GTK_WINDOW (window), 700, 400);	// Make readable
-     gtk_window_set_title (GTK_WINDOW (window), _("mhWaveEdit Help"));
-
-     box1 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-     set_margins (box1, 10, 10);
-     gtk_window_set_child(GTK_WINDOW(window),box1);
-
-     box2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
-     set_margins (box2, 1, 1);
-     gtk_box_append(GTK_BOX (box1),box2);
-
-     notebook = gtk_notebook_new ();
-     gtk_widget_set_vexpand (notebook, TRUE);
-     gtk_box_append(GTK_BOX (box2),notebook);
-
-     for (i=0; i<help_page_count; i++)
-     {
-	frame = gtk_frame_new (NULL);
-	set_margins (frame, 10, 10);
-
-	scrolledwindow1 = gtk_scrolled_window_new ();
-	gtk_frame_set_child(GTK_FRAME(frame),scrolledwindow1);
-	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolledwindow1), 
-					GTK_POLICY_NEVER, GTK_POLICY_ALWAYS);
-
-	viewport1 = gtk_viewport_new (NULL, NULL);
-	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolledwindow1),viewport1);
-
-	c = get_help_page_contents(i);
-	label2 = gtk_label_new (c);
-	g_free(c);
-if (i==HELP_PAGE_SHORTCUTS)	// Keyboard tab only
-{
-     attrs = pango_attr_list_new();
-     pango_attr_list_insert(attrs, pango_attr_family_new("Monospace"));
-     gtk_label_set_attributes(GTK_LABEL(label2), attrs);
-     pango_attr_list_unref(attrs);
-}
-	gtk_viewport_set_child (GTK_VIEWPORT (viewport1), label2);
-	gtk_widget_set_focusable(label2,TRUE);
-	gtk_label_set_justify (GTK_LABEL (label2), GTK_JUSTIFY_LEFT);
-	gtk_label_set_wrap (GTK_LABEL (label2), TRUE);
-	gtk_label_set_xalign (GTK_LABEL (label2), 0);
-	gtk_label_set_yalign (GTK_LABEL (label2), 0);
-	set_margins (label2, 5, 5);
-
-
-	label = gtk_label_new (_(help_page_titles[i]));
-	gtk_notebook_append_page (GTK_NOTEBOOK (notebook), frame, label);
-     }
-
-     gtk_notebook_set_current_page (GTK_NOTEBOOK(notebook),page);
-     gtk_notebook_set_tab_pos (GTK_NOTEBOOK (notebook), GTK_POS_LEFT);
-
-     box2 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
-     set_margins (box2, 1, 1);
-     gtk_box_append (GTK_BOX (box1), box2);
-
-     button = gtk_button_new_with_label (_("Close"));
-     add_button_key(button,GDK_KEY_KP_Enter);
-     add_button_key(button,GDK_KEY_Return);
-     add_button_key(button,GDK_KEY_Escape);
-     g_signal_connect_swapped(button,"clicked",G_CALLBACK(gtk_window_destroy),
-			      window);
-     gtk_box_append (GTK_BOX (box2), button);
-
-     gtk_window_present (GTK_WINDOW (window));
-}
-
 static void help_readme(GSimpleAction *action, GVariant *parameter,
 			gpointer user_data)
 {
-     show_help(HELP_PAGE_DEFAULT);
+     help_window_show();
 }
 
 static void help_shortcuts(GSimpleAction *action, GVariant *parameter,
 			   gpointer user_data)
 {
-     show_help(HELP_PAGE_SHORTCUTS);
+     GtkBuilder *b = gtk_builder_new_from_resource
+	  ("/io/github/malespiaut/mhwaveedit/shortcutsdialog.ui");
+     adw_dialog_present(ADW_DIALOG(gtk_builder_get_object(b,"dialog")),
+			user_data);
+     g_object_unref(b);
 }
 
 static void help_about(GSimpleAction *action, GVariant *parameter,
 		       gpointer user_data)
 {
-     gchar *p;
-     GtkWidget *a,*b,*c;
-     a = gtk_window_new();
-     gtk_window_set_modal(GTK_WINDOW(a),TRUE);
-     gtk_window_set_title(GTK_WINDOW(a),_("About mhWaveEdit"));
-     set_dialog_parent(GTK_WINDOW(a));
-     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,10);
-     set_margins(b,5,5);
-     gtk_window_set_child(GTK_WINDOW(a),b);
-     c = gtk_label_new(PROGRAM_VERSION_STRING);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_label_new(_("Created by Magnus Hjorth (magnus.hjorth@home.se)\n"
-	  "Copyright 2002-2018, Magnus Hjorth"));
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_append(GTK_BOX(b),c);
-     p = g_strdup_printf(_("Current sound driver: %s"),sound_driver_name());
-     c = gtk_label_new(p);
-     g_free(p);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_append(GTK_BOX(b),c);
-     p = g_strdup_printf(_("Compiled %s %s"), BUILD_DATE, BUILD_TIME);
-     c = gtk_label_new(p);
-     g_free(p);
-     gtk_box_append(GTK_BOX(b),c);
-#ifdef USE_DOUBLE_SAMPLES
-     c = gtk_label_new(_("Uses double-precision math"));
-     gtk_box_append(GTK_BOX(b),c);
-#endif
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_label_new(_("Distributed under GNU General Public License.\n"
-		       "For information, see the file COPYING"));
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_button_new_with_label(_("OK"));
-     add_button_key(c,GDK_KEY_KP_Enter);
-     add_button_key(c,GDK_KEY_Return);
-     add_button_key(c,GDK_KEY_Escape);
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
-     gtk_box_append(GTK_BOX(b),c);
-     
-     gtk_window_present(GTK_WINDOW(a));
+     about_dialog_show(user_data);
 }
 
 static void edit_play(GSimpleAction *action, GVariant *parameter,
@@ -1973,7 +1869,7 @@ static void view_option(GSimpleAction *action, GVariant *value,
      update_view_options(MAINWINDOW(user_data));
 }
 
-static void insertsilence_answered(const gfloat *f, gpointer user_data)
+static void insertsilence_answered(const gdouble *f, gpointer user_data)
 {
      struct question *q = user_data;
      Document *d = q->doc;
@@ -1995,8 +1891,8 @@ static void edit_insertsilence(GSimpleAction *action, GVariant *parameter,
 {
      Mainwindow *w = MAINWINDOW ( user_data );
      struct question *q = question_new(w);
-     ask_number(GTK_WINDOW(w),_("Seconds of silence: "),_("Insert Silence"),
-		0.0,w->cancellable,insertsilence_answered,q);
+     ask_number(GTK_WINDOW(w),_("Seconds of Silence"),_("Insert Silence"),
+		_("_Insert"),0.0,w->cancellable,insertsilence_answered,q);
 }
 
 static void edit_clearclipboard(GSimpleAction *action, GVariant *parameter,
@@ -2045,12 +1941,15 @@ static void normalizeto_done(gboolean failed, gpointer user_data)
      g_free(level);
 }
 
-static void normalizeto_answered(const gfloat *f, gpointer user_data)
+static void normalizeto_answered(const gdouble *f, gpointer user_data)
 {
      struct question *q = user_data;
-     if (f != NULL && question_valid(q))
+     gfloat level;
+     if (f != NULL && question_valid(q)) {
+	  level = *f;
 	  document_run(q->doc,effects_normalize_proc,TRUE,normalizeto_done,
-		       g_memdup2(f,sizeof(*f)));
+		       g_memdup2(&level,sizeof(level)));
+     }
      question_free(q);
 }
 
@@ -2059,9 +1958,9 @@ static void effects_normalizeto(GSimpleAction *action, GVariant *parameter,
 {
      Mainwindow *w = MAINWINDOW(user_data);
      struct question *q = question_new(w);
-     ask_number(GTK_WINDOW(w),_("Level: "),_("Normalize to..."),
-		inifile_get_gfloat("lastNormLevel",1.0),w->cancellable,
-		normalizeto_answered,q);
+     ask_number(GTK_WINDOW(w),_("Level"),_("Normalize To"),
+		_("_Normalize"),inifile_get_gfloat("lastNormLevel",1.0),
+		w->cancellable,normalizeto_answered,q);
 }
 
 static void effects_pipe(GSimpleAction *action, GVariant *parameter,
@@ -2392,7 +2291,7 @@ static const Command commands[] = {
      { NULL, NULL, 0, { "debug-chunk-info", debug_chunkinfo } },
 #endif
      { NULL, "F1", 0, { "documentation", help_readme } },
-     { NULL, NULL, 0, { "shortcuts", help_shortcuts } },
+     { NULL, "<control>question", 0, { "shortcuts", help_shortcuts } },
      { NULL, NULL, 0, { "about", help_about } },
      /* The menus with recent files are created by update_recent_menu */
      { NULL, NULL, 0, { "open-recent", file_recent, "i" } },
@@ -2491,6 +2390,72 @@ void mainwindow_register_shortcuts(GtkApplication *app)
      }
 }
 
+/* Marks the keys from first to last. Returns TRUE if one has no function. */
+static gboolean mark_keys(guint first, guint last, GdkModifierType mods, 
+			  gboolean *found)
+{
+     guint i;
+     for (i=0; i<ARRAY_LENGTH(keys); i++)
+	  if (keys[i].mods == mods && keys[i].first <= first && 
+	      keys[i].last >= last)
+	       return !(found[i] = (keys[i].first == first && 
+				    keys[i].last == last));
+     return TRUE;
+}
+
+/* Does the shortcuts dialog have all keys, and no others? */
+static gboolean shortcuts_selftest(void)
+{
+     GBytes *b = g_resources_lookup_data
+	  ("/io/github/malespiaut/mhwaveedit/shortcutsdialog.ui",0,NULL);
+     GString *ui = g_string_new(g_bytes_get_data(b,NULL));
+     gboolean result = FALSE, found[ARRAY_LENGTH(keys)] = { FALSE };
+     GdkModifierType mods,m;
+     guint i,j,first,last;
+     gchar **v,**w,*c;
+     const gchar *name;
+     g_bytes_unref(b);
+     for (i=0; i<ARRAY_LENGTH(commands); i++) {
+	  c = g_strdup_printf("\"action-name\">win.%s<",commands[i].entry.name);
+	  if ((strstr(ui->str,c) != NULL) != (commands[i].accels != NULL)) {
+	       printf("Wrong in the shortcuts dialog: %s\n",
+		      commands[i].entry.name);
+	       result = TRUE;
+	  }
+	  g_free(c);
+     }
+     g_string_replace(ui,"&lt;","{",0);
+     g_string_replace(ui,"&gt;","}",0);
+     v = g_strsplit(ui->str,"\"accelerator\">",-1);
+     for (i=1; v[i]!=NULL; i++) {
+	  *strchr(v[i],'<') = 0;
+	  g_strdelimit(g_strdelimit(v[i],"{",'<'),"}",'>');
+	  w = g_strsplit(v[i]," ",-1);
+	  for (j=0; w[j]!=NULL; j++) {
+	       c = strstr(w[j],"...");
+	       if (c != NULL) *c = 0;
+	       if (!gtk_accelerator_parse(w[j],&first,&mods) ||
+		   (c != NULL && !gtk_accelerator_parse(c+3,&last,&m)) ||
+		   mark_keys(first,c != NULL ? last : first,mods,found)) {
+		    printf("No function for the shortcut %s\n",w[j]);
+		    result = TRUE;
+	       }
+	  }
+	  g_strfreev(w);
+     }
+     g_strfreev(v);
+     g_string_free(ui,TRUE);
+     for (i=0; i<ARRAY_LENGTH(keys); i++) {
+	  name = gdk_keyval_name(keys[i].first);
+	  /* Those of the keypad do the same as the others */
+	  if (!found[i] && !g_str_has_prefix(name,"KP_")) {
+	       printf("Not in the shortcuts dialog: %s\n",name);
+	       result = TRUE;
+	  }
+     }
+     return result;
+}
+
 gboolean mainwindow_selftest(void)
 {
      GBytes *b = g_resources_lookup_data
@@ -2522,7 +2487,7 @@ gboolean mainwindow_selftest(void)
 	  }
      }
      g_bytes_unref(b);
-     return result;
+     return shortcuts_selftest() || result;
 }
 
 static void create_menus(Mainwindow *w)

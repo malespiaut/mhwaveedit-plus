@@ -18,6 +18,8 @@ src/gotodialog.c
 src/gotodialog.ui
 src/gtkfiles.c
 src/help.c
+src/helpwindow.c
+src/helpwindow.ui
 src/historybox.c
 src/inifile.c
 src/ladspacore.c
@@ -27,6 +29,7 @@ src/main.c
 src/mainwindow.c
 src/mainwindow.ui
 src/mp3dialog.c
+src/mp3dialog.ui
 src/documentlist.c
 src/pipe.c
 src/pipedialog.c
@@ -35,6 +38,7 @@ src/processoutput.ui
 src/rateconv.c
 src/rateest.c
 src/rawdialog.c
+src/rawdialog.ui
 src/recorddialog.c
 src/recorddialog.ui
 src/ringbuf.c
@@ -65,7 +69,10 @@ src/volumedialog.ui
 src/vu_meter.c
 src/document.c
 src/session.c
+src/saveformat.ui
 src/sessiondialog.c
+src/sessiondialog.ui
+src/shortcutsdialog.ui
 src/mapchannelsdialog.c
 src/mapchannelsdialog.ui
 src/sandwichdialog.c
