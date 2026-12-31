@@ -168,6 +168,9 @@ gboolean sox_detect(void)
 	  if (*s != NULL) *map = TRUE;
      }
      g_free(text);
+     /* SoX 14.0.1 has other arguments for reverb than older versions, and its 
+      * version is 1400 too */
+     if (sox_version <= 1400) sox_support_map[2] = FALSE;
      return FALSE;
 }
 

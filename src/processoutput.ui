@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="AdwWindow" id="window">
+    <property name="title" translatable="yes">Process output</property>
+    <property name="width-request">360</property>
+    <property name="height-request">200</property>
+    <property name="default-width">600</property>
+    <property name="default-height">350</property>
+    <child>
+      <object class="GtkShortcutController">
+        <property name="propagation-phase">capture</property>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">Escape|Return|KP_Enter</property>
+            <property name="action">action(window.close)</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <property name="content">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar"/>
+        </child>
+        <child type="top">
+          <object class="AdwBanner" id="cut">
+            <property name="title" translatable="yes">Only the last part of the output is shown</property>
+          </object>
+        </child>
+        <property name="content">
+          <object class="GtkScrolledWindow">
+            <property name="child">
+              <object class="GtkTextView" id="view">
+                <property name="editable">False</property>
+                <property name="monospace">True</property>
+                <property name="wrap-mode">word-char</property>
+                <property name="top-margin">12</property>
+                <property name="bottom-margin">12</property>
+                <property name="left-margin">12</property>
+                <property name="right-margin">12</property>
+                <accessibility>
+                  <property name="label" translatable="yes">Process output</property>
+                </accessibility>
+              </object>
+            </property>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+</interface>

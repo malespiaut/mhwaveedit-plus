@@ -22,23 +22,22 @@
 #ifndef HISTORYBOX_H_INCLUDED
 #define HISTORYBOX_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 
 #define HISTORY_BOX(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,history_box_get_type(),HistoryBox)
 #define HISTORY_BOX_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,history_box_get_type(),HistoryBoxClass)
 #define IS_HISTORY_BOX(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,history_box_get_type())
 
+/* A text field that remembers what was used before */
 typedef struct {
-     GtkBox box;
-     GtkEntry *entry;
-     GtkWidget *button;
-     GtkPopover *popover;
+     AdwEntryRow row;
+     GtkMenuButton *button;
      GtkListBox *list;
      gpointer history;
 } HistoryBox;
 
 typedef struct {
-     GtkBoxClass boxclass;
+     AdwEntryRowClass rowclass;
 } HistoryBoxClass;
 
 GType history_box_get_type(void);

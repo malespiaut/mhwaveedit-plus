@@ -24,7 +24,6 @@
 
 #include "effectdialog.h"
 #include "spin.h"
-#include "combo.h"
 
 #define SOX_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,sox_dialog_get_type(),SoxDialog)
 #define SOX_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,sox_dialog_get_type(),SoxDialogClass)
@@ -36,9 +35,9 @@ typedef struct {
      gint i1;
      GtkSpinButton *fb1,*fb2,*fb3,*fb4,*fb5;
      GtkSpinButton **fba[4];
-     Combo **ca,*c1,*c2;
+     AdwComboRow **ca,*c1,*c2;
      GtkSpinButton *ib1,*ib2,*ib3;
-     GtkCheckButton *tb1;
+     AdwSwitchRow *tb1;
 } SoxDialog;
 
 typedef struct {

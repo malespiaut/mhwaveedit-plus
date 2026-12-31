@@ -93,9 +93,9 @@ static void scan_file(gchar *filename, gchar *basename, gboolean do_check)
 	  eff->id = c;
 	  eff->filename = g_strdup(filename);
 	  eff->effect_number = i++;
-	  eff->name = g_strdup(desc->Name);
-	  eff->maker = g_strdup(desc->Maker);
-	  eff->copyright = g_strdup(desc->Copyright);
+	  eff->name = g_utf8_make_valid(desc->Name,-1);
+	  eff->maker = g_utf8_make_valid(desc->Maker,-1);
+	  eff->copyright = g_utf8_make_valid(desc->Copyright,-1);
 	  for (l=0; l<desc->PortCount; l++) {
 	       j = descriptor_to_index(desc->PortDescriptors[l]);
 	       if (j < 0) {
@@ -123,7 +123,8 @@ static void scan_file(gchar *filename, gchar *basename, gboolean do_check)
 	       j = descriptor_to_index(desc->PortDescriptors[l]);
 	       if (j < 0) continue;
 	       eff->ports[j][k[j]].number = l;
-	       eff->ports[j][k[j]].name = g_strdup(desc->PortNames[l]);
+	       eff->ports[j][k[j]].name = 
+		    g_utf8_make_valid(desc->PortNames[l],-1);
 	       memcpy(&(eff->ports[j][k[j]].prh),
 		      &(desc->PortRangeHints[l]),
 		      sizeof(LADSPA_PortRangeHint));

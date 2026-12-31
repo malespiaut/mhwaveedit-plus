@@ -271,8 +271,7 @@ static EffectDialog *get_effect_missing_dialog(gchar *name, gchar source_tag)
 {
      EffectDialog *ed;
      ed = g_object_new(effect_dialog_get_type(),NULL);
-     gtk_box_append(ed->input_area,
-		    gtk_label_new(_("This effect could not be loaded.")));
+     effect_dialog_add_group(ed,NULL,_("This effect could not be loaded."));
      return ed;
 }
 

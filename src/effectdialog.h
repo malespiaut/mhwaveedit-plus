@@ -36,8 +36,9 @@
 #ifndef EFFECT_DIALOG_H_INCLUDED
 #define EFFECT_DIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "mainwindow.h"
+#include "spin.h"
 
 #define EFFECT_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,effect_dialog_get_type(),EffectDialog)
 #define EFFECT_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,effect_dialog_get_type(),EffectDialogClass)
@@ -46,9 +47,6 @@
 typedef struct _EffectDialog {
 
      GtkBox box;
-
-     /* The dialog itself, for subclasses without a template */
-     GtkBox *input_area;
 
      /* Associated effect browser. Read-only, set this once with the
       * effect_dialog_setup function. */
@@ -100,5 +98,25 @@ gboolean effect_dialog_apply(EffectDialog *ed);
 void effect_dialog_run(EffectDialog *ed, document_apply_proc proc, 
 		       gboolean selection_only, gpointer params);
 
+/* For panels that can't use a template, because they depend on the effect or on the
+ * document. All texts are shown as they are, without markup. */
+
+/* Adds an AdwPreferencesGroup. title and description can be NULL. */
+GtkWidget *effect_dialog_add_group(EffectDialog *ed, const gchar *title,
+				   const gchar *description);
+
+/* Sets the title of an AdwPreferencesRow and adds it to a group or to an
+ * AdwExpanderRow */
+void effect_dialog_add_row(GtkWidget *parent, GtkWidget *row, 
+			   const gchar *title);
+
+/* Adds a row with a number field and a slider from spin.h. scale and unit can be 
+ * NULL. */
+GtkSpinButton *effect_dialog_add_spin(GtkWidget *parent, const gchar *title,
+				      GtkWidget *spin, GtkWidget *scale, 
+				      const gchar *unit);
+
+/* spin_check() that also goes to the field if it is invalid */
+gboolean effect_dialog_check_spin(GtkSpinButton *spin, const gchar *valuename);
 
 #endif

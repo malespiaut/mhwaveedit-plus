@@ -43,8 +43,10 @@ void float_spin_setup(GtkSpinButton *spin, gfloat value, gdouble step);
 /* The value of a float_spin_new. It can be infinite. */
 gfloat spin_get_float(GtkSpinButton *spin);
 
-/* Creates a slider for a spin button that has a range */
-GtkWidget *spin_scale_new(GtkSpinButton *spin);
+/* Creates a slider for a spin button that has a range. If logarithmic is TRUE, both
+ * limits must be above 0. When they change later, emit "notify::value" on the
+ * adjustment of the spin button. */
+GtkWidget *spin_scale_new(GtkSpinButton *spin, gboolean logarithmic);
 
 /* TRUE = The text is not a number or out of range */
 gboolean spin_is_invalid(GtkSpinButton *spin);

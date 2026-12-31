@@ -88,31 +88,17 @@ static void combine_channels_dialog_target_changed(EffectDialog *ed)
 static void combine_channels_setup(EffectDialog *ed)
 {
     int i,j;
-    AdwPreferencesGroup *group;
-    GtkWidget *row,*spin;
+    GtkWidget *group;
     guint channels = EFFECT_BROWSER(ed->eb)->dl->format.channels;
     CombineChannelsDialog *ccd = COMBINE_CHANNELS_DIALOG(ed);
     ccd->channels = channels;
     ccd->combination_matrix = g_new(GtkSpinButton *,channels*channels);
     for (i=0; i<channels; i++) {
-        group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
-        adw_preferences_group_set_title(group,channel_name(i,channels));
-        gtk_box_append(GTK_BOX(ed),GTK_WIDGET(group));
-        for (j=0; j<channels; j++) {
-            spin = float_spin_new(i==j ? 100.0 : 0.0,1.0);
-            gtk_widget_set_valign(spin,GTK_ALIGN_CENTER);
-            gtk_editable_set_width_chars(GTK_EDITABLE(spin),5);
-            gtk_editable_set_max_width_chars(GTK_EDITABLE(spin),10);
-            ccd->combination_matrix[i*channels+j] = GTK_SPIN_BUTTON(spin);
-            row = adw_action_row_new();
-            gtk_widget_set_focusable(row,FALSE);
-            adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),
-                                          channel_name(j,channels));
-            adw_action_row_add_suffix(ADW_ACTION_ROW(row),spin);
-            adw_action_row_add_suffix(ADW_ACTION_ROW(row),gtk_label_new("%"));
-            adw_action_row_set_activatable_widget(ADW_ACTION_ROW(row),spin);
-            adw_preferences_group_add(group,row);
-        }
+        group = effect_dialog_add_group(ed,channel_name(i,channels),NULL);
+        for (j=0; j<channels; j++)
+            ccd->combination_matrix[i*channels+j] = effect_dialog_add_spin
+                (group,channel_name(j,channels),
+                 float_spin_new(i==j ? 100.0 : 0.0,1.0),NULL,"%");
     }
 }
 
@@ -135,5 +121,4 @@ static void combine_channels_dialog_class_init(CombineChannelsDialogClass *klass
 
 static void combine_channels_dialog_init(CombineChannelsDialog *obj)
 {
-    gtk_box_set_spacing(GTK_BOX(obj),24);
 }

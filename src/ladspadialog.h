@@ -36,7 +36,7 @@ typedef struct {
      LadspaEffect *effect;
      guint channels;
      GtkWidget **settings[4];
-     GtkCheckButton *keep;
+     AdwSwitchRow *keep;
 } LadspaDialog;
 
 typedef struct {

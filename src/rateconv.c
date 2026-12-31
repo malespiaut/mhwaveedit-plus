@@ -746,6 +746,13 @@ const gchar *rateconv_driver_name(gboolean realtime, int index)
      register_drivers();
      l = realtime ? realtime_drivers : drivers;
      d = (struct driver_data *)g_list_nth_data(l,index);
+     /* SoX 14.4 replaced both methods with the rate effect, which has high quality
+      * unless something else is asked for. They are both still in the list, because
+      * the settings contain the index. */
+     if (sox_version >= 1404 && !strcmp(d->id,"sox_resample"))
+	  return _("(SoX) High quality");
+     if (sox_version >= 1404 && !strcmp(d->id,"sox_polyphase"))
+	  return _("(SoX) High quality, the same as above");
      return d->name;
 }
 
