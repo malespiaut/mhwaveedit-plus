@@ -278,7 +278,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
      g_assert_not_reached();
 }
 
-Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
+Dataformat *rawdialog_execute(gchar *filename, off_t filesize, guint *offset)
 {
      g_assert_not_reached();
 }

@@ -56,7 +56,7 @@ static void rawdialog_destroy(GtkWidget *widget, gpointer user_data)
 
 struct file {
      gchar *filename;
-     gint filesize;
+     off_t filesize;
 };
 
 static void show_rawdialog(gpointer question, GCancellable *cancellable,
@@ -108,7 +108,7 @@ static void show_rawdialog(gpointer question, GCancellable *cancellable,
      c = gtk_label_new(_("Header bytes: "));
      gtk_box_append(GTK_BOX(b),c);
      c = int_spin_new(inifile_get_guint32("rawDialog_offset",0),0,
-		      file->filesize);
+		      MIN(file->filesize,G_MAXUINT32));
      offset_box = GTK_SPIN_BUTTON(c);
      gtk_box_append(GTK_BOX(b),c);
      b = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
@@ -127,7 +127,7 @@ static void show_rawdialog(gpointer question, GCancellable *cancellable,
      gtk_window_present(GTK_WINDOW(w));
 }
 
-Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset)
+Dataformat *rawdialog_execute(gchar *filename, off_t filesize, guint *offset)
 {
      struct file file = { filename, filesize };
      if (worker_ask(show_rawdialog,&file) != MR_OK) return NULL;
