@@ -1,12 +1,18 @@
 Known bugs in mhWaveEdit:
 
-* When stopping, the cursor doesn't stop exactly where the playback stopped.
- 
-* Not highly tested on big-endian systems. Feedback on this is welcome. 
+* When stopping, the cursor can be a few hundredths of a second away from
+  the last sound that you heard. With the dummy driver, which makes no
+  sound, it can be up to two seconds ahead.
 
-* The ALSA driver sometimes underrun shortly after playback started or 
-  cursor jump, causing a click in the playback. 
+* Not highly tested on big-endian systems. Feedback on this is welcome. 
 
 * Doesn't work properly with Lame version 3.92 and older.
 
-Report bugs to magnus.hjorth@home.se.
+* When you type the path of a file in the Load File dialog, GTK 4.24.2 can
+  leave extra characters at the end, and the file is not found. Choosing the
+  file with the mouse works.
+
+* Some joined mp3 files open without all their audio. If mhWaveEdit warns
+  about it, don't save over the original file.
+
+Report bugs at https://github.com/malespiaut/mhwaveedit-plus/issues
