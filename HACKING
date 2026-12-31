@@ -135,7 +135,10 @@ The Chunkview object is a graphical GTK component displaying a Document.
 The Mainwindow is an AdwApplicationWindow subclass containing a Chunkview and a 
 Document. The layout and the menus are in mainwindow.ui, and the table "commands"
 in mainwindow.c has the shortcuts and functions. Every command must be in a menu 
-or on a button, which mhwaveedit --test checks.
+or on a button, which mhwaveedit --test checks. The keys that aren't commands, such 
+as those of the marks, are in the table "keys" in the same file. The Keyboard 
+Shortcuts dialog is shortcutsdialog.ui. When you add or change a key, change it too, 
+or the same test fails.
 
 -- Recovery after a crash --
 
@@ -220,6 +223,8 @@ add a dialog:
 - Use AdwDialog as the parent class. It always blocks its parent window, so use 
   AdwWindow for a dialog that must stay open while the user works in the main 
   window, like the go-to dialog.
+- Names of files come from outside. Turn off "use-markup" of a row that shows one, or
+  escape it.
 - The panels of the Effects window are templates too, with EffectDialog as the 
   parent class and AdwPreferencesGroups as the children. See volumedialog.c.
   Panels that depend on the effect or on the document are built with the 
@@ -229,6 +234,13 @@ A command never waits for a dialog. It shows it with ask_user(), ask_number() or
 tell_user() in um.h or with the file dialogs in gtkfiles.h, and continues in a 
 callback. The file may be closed by then, so the commands of the main window 
 keep their data in a struct question, see mainwindow.c.
+
+A dialog for a question of the worker thread (see worker_ask() in worker.h) must 
+answer exactly once, also when it is closed without a choice and when the operation 
+is cancelled because the program ends. See rawdialog.c.
+
+The texts of the Help window (helpwindow.c) come from the files in docgen/, and the 
+names in the About dialog from AUTHORS.
 
 -- Preferences --
 
