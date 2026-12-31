@@ -412,6 +412,22 @@ static void test_cancel_load(gconstpointer name)
      assert_clean();
 }
 
+/* A decoder that makes no file. After MPlayer, the raw dialog comes instead. */
+static void test_load_failed(gconstpointer name)
+{
+     gchar *filename = home_file((gchar *)name);
+     g_assert_true(g_file_set_contents(filename,"This is not audio",-1,
+				       NULL));
+     set_script("exit 1");
+     g_assert_null(chunk_load(filename,DITHER_NONE,NULL));
+     g_assert_nonnull(strstr(stub_message,name));
+     g_assert_cmpint(stub_message_count,==,1);
+     stub_message_count = 0;
+     g_assert_no_errno(g_unlink(filename));
+     g_free(filename);
+     assert_clean();
+}
+
 /* ---- SoX ---- */
 
 static void test_cancel_sox(gconstpointer script)
@@ -510,6 +526,8 @@ int main(int argc, char **argv)
      g_test_add_data_func("/load/cancel/lame","test.mp3",test_cancel_load);
      g_test_add_data_func("/load/cancel/oggdec","test.ogg",test_cancel_load);
      g_test_add_data_func("/load/cancel/mplayer","test.xyz",test_cancel_load);
+     g_test_add_data_func("/load/failed/lame","test.mp3",test_load_failed);
+     g_test_add_data_func("/load/failed/oggdec","test.ogg",test_load_failed);
      g_test_add_data_func("/sox/cancel/no-input","sleep 30",test_cancel_sox);
      g_test_add_data_func("/sox/cancel/no-output","cat >/dev/null; sleep 30",
 			  test_cancel_sox);

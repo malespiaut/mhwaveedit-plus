@@ -64,6 +64,8 @@ many of them have moved. All changes since 1.4.24:
    more than 8 channels
  * Some mp3 and WAV files were opened without all their sound. If that can't be 
    avoided, there is a warning now
+ * Nothing happened when lame or oggdec could not decode a file. Now there is 
+   an error message
  * A setting could be lost if it was empty, had a # in it, or if the disk was 
    full
 

@@ -1691,12 +1691,23 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
      return r;
 }
 
+/* If the decoder made a file, wav_load has already shown the error */
+static void check_decoded(gchar *filename, gchar *tempname, StatusBar *bar)
+{
+     g_autofree gchar *name = NULL,*c = NULL;
+     if (file_exists(tempname) || status_bar_progress(bar,0)) return;
+     name = display_filename(filename);
+     c = g_strdup_printf(_("Failed to open '%s'!"),name);
+     user_error(c);
+}
+
 static Chunk *ogg_load(gchar *filename, int dither_mode, StatusBar *bar)
 {
      gchar *tempname = get_temp_filename(0);
      gchar *argv[] = { "oggdec", "--quiet", "-o", tempname, filename, NULL };
      Chunk *c;
      c = run_decoder(filename,tempname,argv,NULL,dither_mode,bar);
+     if (c == NULL) check_decoded(filename,tempname,bar);
      g_free(tempname);
      return c;
 }
@@ -1756,6 +1767,7 @@ static Chunk *mp3_load(gchar *filename, int dither_mode, StatusBar *bar)
      Chunk *c;
      c = run_decoder(filename,tempname,argv,NULL,dither_mode,bar);
      if (c != NULL) mpeg_check_rest(filename,0,c->length+MPEG_REMOVED);
+     else check_decoded(filename,tempname,bar);
      g_free(tempname);
      return c;
 }
