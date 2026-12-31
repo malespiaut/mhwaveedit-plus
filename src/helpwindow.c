@@ -93,6 +93,22 @@ static gchar *get_page_markup(int page)
      return c;
 }
 
+/* For all labels in w that have links. Without this, GTK 4.24.2 registers such a 
+ * label twice when a screen reader finds it, because it creates the links in the 
+ * middle of that. One of the two stays after the label is gone, and the program ends
+ * when the next screen reader asks for all objects (issue #267). GTK commit 5c7a8705
+ * removes the dead ones, so this can go when we need a version that has it. */
+static void create_links(GtkWidget *w)
+{
+     GtkAccessible *link = NULL;
+     if (GTK_IS_LABEL(w))
+	  link = gtk_accessible_get_first_accessible_child(GTK_ACCESSIBLE(w));
+     g_clear_object(&link);
+     for (w=gtk_widget_get_first_child(w); w!=NULL;
+	  w=gtk_widget_get_next_sibling(w))
+	  create_links(w);
+}
+
 static void page_selected(HelpWindow *hw)
 {
      AdwSidebarItem *item = adw_sidebar_get_selected_item(hw->list);
@@ -101,6 +117,7 @@ static void page_selected(HelpWindow *hw)
      c = get_page_markup(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(item),
 							   "page")));
      gtk_label_set_markup(hw->text,c);
+     create_links(GTK_WIDGET(hw->text));
      g_free(c);
      adw_navigation_page_set_title(hw->page,adw_sidebar_item_get_title(item));
      gtk_adjustment_set_value(gtk_scrolled_window_get_vadjustment
@@ -286,4 +303,5 @@ void about_dialog_show(GtkWidget *parent)
      adw_about_dialog_set_copyright(ad,"© 2002–2018 Magnus Hjorth");
      adw_about_dialog_set_license_type(ad,GTK_LICENSE_GPL_2_0);
      adw_dialog_present(d,parent);
+     create_links(GTK_WIDGET(d)); /* The license has one */
 }

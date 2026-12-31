@@ -78,6 +78,16 @@ static void update_inhibit(ListObject *list, gpointer item, gpointer user_data)
 	  gtk_application_uninhibit(app,cookie);
 }
 
+/* Return does the same as Space, and only uses the default button if the focused
+ * widget has no action. GTK only does this for the buttons, not for the rows and 
+ * switches. Text fields handle Return before this. */
+static void return_pressed(GtkWindow *window)
+{
+     GtkWidget *f = gtk_window_get_focus(window);
+     if (f == NULL || !gtk_widget_is_sensitive(f) || !gtk_widget_activate(f))
+	  g_signal_chain_from_overridden_handler(window);
+}
+
 static void startup(GtkApplication *app, gpointer user_data)
 {
      GDBusConnection *bus;
@@ -136,6 +146,10 @@ static void startup(GtkApplication *app, gpointer user_data)
 
      um_use_gtk = TRUE;
 
+     /* The main window has no default button, so it doesn't need this */
+     g_type_class_ref(ADW_TYPE_WINDOW); /* The class has the signal */
+     g_signal_override_class_handler("activate-default",ADW_TYPE_WINDOW,
+				     G_CALLBACK(return_pressed));
      mainwindow_register_shortcuts(app);
 }
 
