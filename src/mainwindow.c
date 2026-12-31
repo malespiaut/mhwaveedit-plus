@@ -1022,6 +1022,14 @@ static void drop_got_stream(GObject *source, GAsyncResult *res,
  * the drop would never arrive (GTK 4.24, GNOME/gtk#8201). */
 static const char *drop_types[] = { "text/uri-list", NULL };
 
+/* The target sees a drag that ends above a dialog begin but not end, and then it
+ * doesn't take the next one (GTK 4.24) */
+static void visible_dialog_changed(Mainwindow *w, GParamSpec *pspec,
+				   GtkEventController *target)
+{
+     gtk_event_controller_reset(target);
+}
+
 static gboolean mainwindow_drop(GtkDropTargetAsync *target, GdkDrop *gdkdrop,
 				gdouble x, gdouble y, gpointer user_data)
 {
@@ -2798,6 +2806,8 @@ static void mainwindow_init(Mainwindow *obj)
      /* Setup drag'n'drop target */
      target = gtk_drop_target_async_new(gdk_content_formats_new(drop_types,1),
 					GDK_ACTION_COPY);
+     g_signal_connect(obj,"notify::visible-dialog",
+		      G_CALLBACK(visible_dialog_changed),target);
      g_signal_connect(target,"drop",G_CALLBACK(mainwindow_drop),obj);
      gtk_widget_add_controller(GTK_WIDGET(obj),GTK_EVENT_CONTROLLER(target));
 #ifdef HAVE_GTK_X11
