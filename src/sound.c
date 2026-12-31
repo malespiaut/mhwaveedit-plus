@@ -23,7 +23,7 @@
 
 #include "sound.h"
 #include "inifile.h"
-#include "um.h"
+#include "coreui.h"
 #include "gettext.h"
 #include "mainloop.h"
 
@@ -63,7 +63,8 @@ static GList *input_supported_true(gboolean *complete)
 struct sound_driver {
      gchar *name, *id;
      
-     void (*preferences)(void);
+     const SoundSetting *settings; /* NULL if there are none */
+     void (*settings_changed)(void); /* NULL if they are read when needed */
 
      gboolean (*init)(gboolean silent);
      void (*quit)(void);
@@ -90,7 +91,7 @@ struct sound_driver {
 static struct sound_driver drivers[] = {
 
 #ifdef HAVE_ALSALIB
-     { "ALSA", "alsa", alsa_show_preferences, alsa_init, alsa_quit, 
+     { "ALSA", "alsa", alsa_settings, NULL, alsa_init, alsa_quit, 
        alsa_output_select_format,
        alsa_output_want_data, alsa_output_play, alsa_output_stop, 
        alsa_output_clear_buffers,alsa_output_delay,NULL,alsa_needs_polling,
@@ -102,7 +103,7 @@ static struct sound_driver drivers[] = {
 #endif
 
 #ifdef HAVE_JACK
-     { "JACK", "jack", mhjack_preferences, mhjack_init, mhjack_quit, 
+     { "JACK", "jack", mhjack_settings, mhjack_settings_changed, mhjack_init, mhjack_quit, 
        mhjack_output_select_format,
        mhjack_output_want_data, mhjack_output_play, mhjack_output_stop, 
        mhjack_clear_buffers, mhjack_output_delay,
@@ -114,7 +115,8 @@ static struct sound_driver drivers[] = {
 
 #ifdef HAVE_PULSEAUDIO
 
-     { "PulseAudio", "pulse", pulse_preferences, pulse_init, pulse_quit,
+     { "PulseAudio", "pulse", pulse_settings, NULL,
+       pulse_init, pulse_quit,
        pulse_output_select_format, pulse_output_want_data, pulse_output_play,
        pulse_output_stop, pulse_output_clear_buffers,
        pulse_output_delay, NULL,
@@ -126,7 +128,7 @@ static struct sound_driver drivers[] = {
        
 #endif
 
-     { N_("Dummy (no sound)"), "dummy", NULL, dummy_init, dummy_quit,
+     { N_("Dummy (no sound)"), "dummy", NULL, NULL, dummy_init, dummy_quit,
        dummy_output_select_format, 
        dummy_output_want_data, dummy_output_play, dummy_output_stop,
        dummy_output_clear_buffers, dummy_output_delay, NULL, NULL,
@@ -174,22 +176,13 @@ int sound_driver_index_from_id(gchar *id)
     return -1;
 }
 
-GList *sound_driver_valid_names(void)
+gchar **sound_driver_names(void)
 {
-    GList *l = NULL;
-    int i;
-    for (i=0; i<ARRAY_LENGTH(drivers); i++)
-        l = g_list_append(l, _(drivers[i].name));
-    return l;
-}
-
-gchar *sound_driver_id_from_name(gchar *name)
-{
-    int i;
-    for (i=0; i<ARRAY_LENGTH(drivers); i++)
-        if (!strcmp(_(drivers[i].name),name))
-            return drivers[i].id;
-    return NULL;
+     gchar **c = g_new0(gchar *,ARRAY_LENGTH(drivers)+1);
+     int i;
+     for (i=0; i<ARRAY_LENGTH(drivers); i++)
+	  c[i] = _(drivers[i].name);
+     return c;
 }
 
 gchar *sound_driver_id_from_index(int index)
@@ -197,38 +190,17 @@ gchar *sound_driver_id_from_index(int index)
      return drivers[index].id;
 }
 
-gchar *sound_driver_name_from_id(gchar *id)
+const SoundSetting *sound_driver_settings(int index)
 {
-    int i;
-    for (i=0; i<ARRAY_LENGTH(drivers); i++)
-        if (!strcmp(drivers[i].id,id))
-            return _(drivers[i].name);
-    return NULL;
+     return drivers[index].settings;
 }
 
-gboolean sound_driver_has_preferences(gchar *id)
+void sound_driver_settings_changed(int index)
 {
-     int i;
-
-     if (!id) return (drivers[current_driver].preferences != NULL);
-
-     for (i=0; i<ARRAY_LENGTH(drivers); i++)
-	  if (!strcmp(drivers[i].id,id))
-	       return (drivers[i].preferences != NULL);
-     g_assert_not_reached();
-     return FALSE;
-}
-
-void sound_driver_show_preferences(gchar *id)
-{
-     int i;
-
-     if ((!id) && sound_driver_has_preferences(id)) 
-	  drivers[current_driver].preferences();
-
-     for (i=0; i<ARRAY_LENGTH(drivers); i++)
-	  if (!strcmp(drivers[i].id,id))
-	       drivers[i].preferences();
+     if (index != current_driver) return;
+     sound_unlock_device();
+     if (drivers[index].settings_changed != NULL)
+	  drivers[index].settings_changed();
 }
 
 static void show_driver_error(gpointer msg)
@@ -237,23 +209,30 @@ static void show_driver_error(gpointer msg)
      g_free(msg);
 }
 
+/* Returns the index of the first driver that works, after initializing it */
+static int autodetect_driver(void)
+{
+     gchar **p;
+     int i;
+     for (p=autodetect_order; ; p++) {
+	  for (i=0; i<ARRAY_LENGTH(drivers) && 
+		    strcmp(drivers[i].id,*p); i++) { }
+	  if (i == ARRAY_LENGTH(drivers)) continue;
+	  if (drivers[i].init(TRUE)) return i;
+     }
+     g_assert_not_reached();
+     return 0;
+}
+
 static void sound_init_driver(char *name)
 {
-     gchar *d,**p;
+     gchar *d;
      int i;
 
      /* Handle auto-detection */
      if (!strcmp(name,"auto")) {
-	  for (p=autodetect_order; ; p++) {
-	       for (i=0; i<ARRAY_LENGTH(drivers) && 
-			 strcmp(drivers[i].id,*p); i++) { }
-	       if (i == ARRAY_LENGTH(drivers)) continue;
-	       if (drivers[i].init(TRUE)) {
-		    current_driver = i;
-		    return;
-	       }
-	  }
-	  g_assert_not_reached();
+	  current_driver = autodetect_driver();
+	  return;
      }
 
      /* Set current_driver */
@@ -308,9 +287,27 @@ static void delayed_output_stop(void)
      sound_delayed_quit=FALSE;
 }
 
-void sound_quit(void)
+void sound_unlock_device(void)
 {
      if (sound_delayed_quit) delayed_output_stop();
+}
+
+gboolean sound_driver_change(gchar *id)
+{
+     int i = sound_driver_index_from_id(id);
+     if (i < 0)
+	  i = autodetect_driver();
+     else if (i != current_driver && !drivers[i].init(FALSE))
+	  return TRUE;
+     if (i == current_driver) return FALSE;
+     sound_quit();
+     current_driver = i;
+     return FALSE;
+}
+
+void sound_quit(void)
+{
+     sound_unlock_device();
      drivers[current_driver].quit();
 }
 

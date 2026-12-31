@@ -66,6 +66,8 @@
 #endif
 
 ListObject *mainwindow_objects = NULL;
+/* The open Preferences dialog or NULL */
+static AdwDialog *preferences = NULL;
 
 static gboolean window_geometry_stack_inited = FALSE;
 static GSList *window_geometry_stack = NULL;
@@ -163,22 +165,26 @@ static void recent_file(gchar *filename)
 
 static void update_actions(Mainwindow *w);
 
+/* Until the window is no longer modal. GtkWindowControls must not see it, because it
+ * hides most buttons of a modal window and the rest would jump. */
+static void block_other_windows(Mainwindow *w)
+{
+     guint notify = g_signal_lookup("notify",G_TYPE_OBJECT);
+     g_signal_handlers_block_matched(w,G_SIGNAL_MATCH_ID,notify,0,NULL,NULL,NULL);
+     gtk_window_set_modal(GTK_WINDOW(w),TRUE);
+     g_signal_handlers_unblock_matched(w,G_SIGNAL_MATCH_ID,notify,0,NULL,NULL,
+				       NULL);
+}
+
 /* The operation may be short. The buttons become insensitive when the progress row 
  * appears (see update_actions), but the commands don't work from now on. */
 static void procstart(StatusBar *bar, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
-     guint notify = g_signal_lookup("notify",G_TYPE_OBJECT);
      w->sensitive = FALSE;
      gtk_widget_set_sensitive(GTK_WIDGET(w->view),FALSE);
      gtk_window_present(GTK_WINDOW(w));
-     /* The other windows can't be used during the operation. GtkWindowControls must
-      * not see it, because it hides most buttons of a modal window and the rest
-      * would jump. */
-     g_signal_handlers_block_matched(w,G_SIGNAL_MATCH_ID,notify,0,NULL,NULL,NULL);
-     gtk_window_set_modal(GTK_WINDOW(w),TRUE);
-     g_signal_handlers_unblock_matched(w,G_SIGNAL_MATCH_ID,notify,0,NULL,NULL,
-				       NULL);
+     block_other_windows(w);
 }
 
 static void queue_view_update(Mainwindow *w)
@@ -758,6 +764,8 @@ static gboolean mainwindow_keypress(GtkEventControllerKey *controller,
      GtkWidget *menu;
      off_t o;
      /* printf("%d\n",keyval); */
+     /* GTK sends the keys of blocked windows to this one, but not to the dialog */
+     if (preferences != NULL) return FALSE;
      menu = focused_popover(GTK_WIDGET(w));
      if (menu != NULL) {
 	  if ((state & GDK_ALT_MASK) != 0 || keyval == GDK_KEY_F10 ||
@@ -1022,12 +1030,20 @@ static void drop_got_stream(GObject *source, GAsyncResult *res,
  * the drop would never arrive (GTK 4.24, GNOME/gtk#8201). */
 static const char *drop_types[] = { "text/uri-list", NULL };
 
+/* The target sees a drag that ends above a dialog begin but not end, and then it
+ * doesn't take the next one (GTK 4.24) */
+static void visible_dialog_changed(Mainwindow *w, GParamSpec *pspec,
+				   GtkEventController *target)
+{
+     gtk_event_controller_reset(target);
+}
+
 static gboolean mainwindow_drop(GtkDropTargetAsync *target, GdkDrop *gdkdrop,
 				gdouble x, gdouble y, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      struct drop *drop;
-     if (worker_busy()) return FALSE;
+     if (worker_busy() || preferences != NULL) return FALSE;
      drop = g_new0(struct drop,1);
      drop->w = g_object_ref(w);
      drop->drop = g_object_ref(gdkdrop);
@@ -1109,16 +1125,6 @@ static Mainwindow *mainwindow_set_chunk(Mainwindow *w, Chunk *c, gchar *filename
      Document *d;
      d = document_new_with_chunk(c,filename,w->statusbar);
      return mainwindow_set_document(w,d,filename);
-}
-
-void mainwindow_set_speed_sensitive(gboolean sensitive)
-{
-     GList *l;
-     Mainwindow *w;
-     for (l=mainwindow_objects->list;l!=NULL;l=l->next) {
-	  w = MAINWINDOW(l->data);
-	  gtk_widget_set_sensitive(w->speed_slider,sensitive);
-     }
 }
 
 static void open_answered(gchar *filename, gpointer user_data)
@@ -1892,10 +1898,26 @@ static void edit_record(GSimpleAction *action, GVariant *parameter,
      record_dialog_open(recorded,g_object_ref(user_data));
 }
 
+static void preferences_closed(Mainwindow *w)
+{
+     g_clear_weak_pointer(&preferences);
+     gtk_window_set_modal(GTK_WINDOW(w),FALSE);
+     list_object_foreach(mainwindow_objects,(GFunc)update_actions,NULL);
+     inifile_save_changes();
+}
+
 static void edit_preferences(GSimpleAction *action, GVariant *parameter,
 			     gpointer user_data)
 {
-    gtk_window_present(GTK_WINDOW(config_dialog_new()));
+     if (preferences != NULL) return;
+     g_set_weak_pointer(&preferences,config_dialog_new());
+     g_signal_connect_object(preferences,"closed",
+			     G_CALLBACK(preferences_closed),user_data,
+			     G_CONNECT_SWAPPED);
+     /* An operation in another window must not start now */
+     block_other_windows(MAINWINDOW(user_data));
+     list_object_foreach(mainwindow_objects,(GFunc)update_actions,NULL);
+     adw_dialog_present(preferences,user_data);
 }
 
 static void effects_combinechannels(GSimpleAction *action, GVariant *parameter,
@@ -2398,7 +2420,7 @@ static void update_actions(Mainwindow *w)
      /* A short operation doesn't show its progress and must not make the buttons
       * flicker */
      commands_set_enabled(G_ACTION_MAP(w),commands,ARRAY_LENGTH(commands),
-			  available,
+			  available,preferences != NULL ||
 			  gtk_widget_get_visible(GTK_WIDGET(w->statusbar)));
 
      gtk_widget_set_sensitive(w->hzoom_slider,d != NULL);
@@ -2744,11 +2766,20 @@ static void mainwindow_class_init(MainwindowClass *klass)
      gtk_widget_class_bind_template_callback(wc,reset_slider);
 }
 
+static void set_vzoom_limit(Mainwindow *w)
+{
+     gdouble value = gtk_adjustment_get_value(w->vertical_zoom_adj);
+     guint32 vzoom_max = inifile_get_guint32("vzoomMax",100);
+     if (vzoom_max < 1 || vzoom_max > MAINWINDOW_VZOOM_MAX) vzoom_max = 100;
+     gtk_adjustment_set_upper(w->vertical_zoom_adj,
+			      0.2 + log(vzoom_max) / log(100.0));
+     gtk_adjustment_set_value(w->vertical_zoom_adj,value); /* May be too high */
+}
+
 static void mainwindow_init(Mainwindow *obj)
 {
      GtkEventController *keys;
      GtkDropTargetAsync *target;
-     guint32 vzoom_max;
 
      if (!window_geometry_stack_inited) {
 	  if (inifile_get_gboolean("useGeometry",FALSE))
@@ -2767,10 +2798,7 @@ static void mainwindow_init(Mainwindow *obj)
      g_signal_connect(keys,"key-pressed",G_CALLBACK(mainwindow_keypress),obj);
      gtk_widget_add_controller(GTK_WIDGET(obj),keys);
 
-     vzoom_max = inifile_get_guint32("vzoomMax",100);
-     if (vzoom_max < 1 || vzoom_max > MAINWINDOW_VZOOM_MAX) vzoom_max = 100;
-     gtk_adjustment_set_upper(obj->vertical_zoom_adj,
-			      0.2 + log(vzoom_max) / log(100.0));
+     set_vzoom_limit(obj);
 
      g_signal_connect(obj->statusbar,"progress_begin",G_CALLBACK(procstart),
 		      obj);
@@ -2798,6 +2826,8 @@ static void mainwindow_init(Mainwindow *obj)
      /* Setup drag'n'drop target */
      target = gtk_drop_target_async_new(gdk_content_formats_new(drop_types,1),
 					GDK_ACTION_COPY);
+     g_signal_connect(obj,"notify::visible-dialog",
+		      G_CALLBACK(visible_dialog_changed),target);
      g_signal_connect(target,"drop",G_CALLBACK(mainwindow_drop),obj);
      gtk_widget_add_controller(GTK_WIDGET(obj),GTK_EVENT_CONTROLLER(target));
 #ifdef HAVE_GTK_X11
@@ -2827,16 +2857,40 @@ GtkWidget *mainwindow_new_with_document(Document *d)
 					       NULL));
 }
 
-static void update_texts(Mainwindow *w)
+static void settings_changed(Mainwindow *w)
 {
      w->shown_max = -1; /* The format of the times may have changed */
      update_desc(w);
      fix_title(w); /* The tooltip has the length */
+     set_vzoom_limit(w);
+     update_actions(w); /* Sets the sensitivity of the speed slider */
+     chunk_view_force_repaint(w->view);
 }
 
-void mainwindow_update_texts(void)
+void mainwindow_settings_changed(void)
 {     
-     list_object_foreach(mainwindow_objects,(GFunc)update_texts,NULL);
+     update_recent_menu();
+     list_object_foreach(mainwindow_objects,(GFunc)settings_changed,NULL);
+}
+
+static void reload_view(Mainwindow *w)
+{
+     chunk_view_reload(w->view);
+}
+
+void mainwindow_reload_views(void)
+{
+     list_object_foreach(mainwindow_objects,(GFunc)reload_view,NULL);
+}
+
+void mainwindow_input_changed(void)
+{
+     gboolean b = input_supported();
+     GList *l;
+     for (l=mainwindow_objects->list; l!=NULL; l=l->next) {
+	  MAINWINDOW(l->data)->can_record = b;
+	  update_actions(l->data);
+     }
 }
 
 void mainwindow_repaint_views(void)

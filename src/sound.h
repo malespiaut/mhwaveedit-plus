@@ -86,39 +86,41 @@ int sound_driver_index(void);
 int sound_driver_index_from_id(gchar *id);
 
 
-/* Returns a list of valid soundDriver names */
-
-GList *sound_driver_valid_names(void);
-
-
-/* Translates a soundDriver name into an id. Returns NULL if name is not a 
- * valid name. 
- */
-
-gchar *sound_driver_id_from_name(gchar *name);
-
-
 gchar *sound_driver_id_from_index(int index);
 
-/* Translates a soundDriver id into a name. Returns NULL if id is not a valid 
- * driver ID.
+
+/* Returns the names of all drivers for the user, ending with NULL. The strings
+ * should not be freed.
  */
 
-gchar *sound_driver_name_from_id(gchar *id);
+gchar **sound_driver_names(void);
 
 
-/* Returns whether a sound driver has a preferences dialog. If id==NULL the 
- * current driver is used.
+/* A setting of a sound driver, for the Preferences window */
+
+typedef struct {
+     enum { SOUND_SETTING_SWITCH, SOUND_SETTING_NUMBER, SOUND_SETTING_TEXT } type;
+     /* If there are several, %d in the key is the number, starting with 1 */
+     gchar *key;
+     guint count;
+     gchar *title,*subtitle;
+     guint32 value,max;		/* Default, largest number or length of a text */
+     gchar *text;		/* Default, %c is the result of channel_char() */
+} SoundSetting;
+
+
+/* Returns the settings of a sound driver, ending with one without a key, or NULL
+ * if it has none.
  */
 
-gboolean sound_driver_has_preferences(gchar *id);
+const SoundSetting *sound_driver_settings(int index);
 
 
-/* Show the preferences dialog for a sound driver (if it exists). If id==NULL
- * the current driver is used.
+/* Call this after a setting of the driver has been changed in the settings
+ * file. It may be playing.
  */
 
-void sound_driver_show_preferences(gchar *id);
+void sound_driver_settings_changed(int index);
 
 
 
@@ -149,6 +151,18 @@ void sound_init(void);
  * +1 if work was done.  */
 
 gint sound_poll(void);
+
+/* Switches to another driver. The id can be "auto". If it doesn't work, it shows
+ * a message, continues with the old driver and returns TRUE.
+ */
+
+gboolean sound_driver_change(gchar *id);
+
+
+/* Closes the device if sound_lock_driver keeps it open */
+
+void sound_unlock_device(void);
+
 
 /* Sound module cleanup.
  * Changes state to state 5 (Quitted)

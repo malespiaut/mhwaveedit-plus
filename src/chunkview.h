@@ -103,6 +103,9 @@ void chunk_view_queue_update(ChunkView *cv);
 
 void chunk_view_force_repaint(ChunkView *cv);
 
+/* Reads the file again, after a change of the quality settings */
+void chunk_view_reload(ChunkView *cv);
+
 void chunk_view_set_scale(ChunkView *cv, gfloat scale);
 
 #endif

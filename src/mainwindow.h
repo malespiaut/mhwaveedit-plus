@@ -101,10 +101,13 @@ void mainwindow_new_with_file(char *filename, gboolean log, DocumentLoaded done,
 			      gpointer user_data);
 GtkWidget *mainwindow_new_with_document(Document *d);
 
-/* Call this when the format of times has changed */
-void mainwindow_update_texts(void);
+/* Call this after a change of settings that the open windows show */
+void mainwindow_settings_changed(void);
+/* The same for how the waveform is read */
+void mainwindow_reload_views(void);
+/* The same for how the sound driver can record */
+void mainwindow_input_changed(void);
 void mainwindow_repaint_views(void);
-void mainwindow_set_speed_sensitive(gboolean s);
 
 /* Checks that every command is in a menu or on a button. Returns TRUE if not. */
 gboolean mainwindow_selftest(void);

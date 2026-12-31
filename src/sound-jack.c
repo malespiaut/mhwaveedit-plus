@@ -21,11 +21,10 @@
 
 /* JACK sound driver */
 
+#include <unistd.h>
 #include <jack/jack.h>
 #include <jack/ringbuffer.h>
 
-#include <gtk/gtk.h>
-#include "spin.h"
 #include "gettext.h"
 
 /* All variables/functions prefixed with mhjack_ since the jack library
@@ -58,28 +57,35 @@ static struct {
      guint refillframes, refillpos;
 } mhjack = { 0 };
 
-struct mhjack_prefdlg {
-     GtkWindow *wnd;
-     GtkEntry *client_name;
-     struct { 
-	  GtkSpinButton *maxports; 
-	  GtkEntry *portnames[8]; 
-	  GtkCheckButton *autoconnect;
-     } ports[2];
+static const SoundSetting mhjack_settings[] = {
+     { SOUND_SETTING_TEXT, "jackClientName", 1,
+       N_("Client Name (Used After a Restart)"), .max = 63, .text = "mhwe" },
+     { SOUND_SETTING_NUMBER, "jackMaxportsIn", 1, N_("Input Ports"),
+       N_("Number of channels for recording"), 2, 8 },
+     { SOUND_SETTING_TEXT, "jackInport%d", 8, N_("Input Port Names"),
+       .max = 255, .text = "in%c" },
+     { SOUND_SETTING_SWITCH, "jackAutoconnectInput", 1, 
+       N_("Connect Input Ports to the Sound Card"),
+       N_("Takes effect after a restart"), TRUE },
+     { SOUND_SETTING_NUMBER, "jackMaxportsOut", 1, N_("Output Ports"),
+       N_("Number of channels for playback"), 2, 8 },
+     { SOUND_SETTING_TEXT, "jackOutport%d", 8, N_("Output Port Names"),
+       .max = 255, .text = "out%c" },
+     { SOUND_SETTING_SWITCH, "jackAutoconnectOutput", 1, 
+       N_("Connect Output Ports to the Sound Card"),
+       N_("Takes effect after a restart"), TRUE },
+     { 0 }
 };
 
 /* static int dumpfile; */
-
-static void mhjack_register_ports(void);
 
 static void mhjack_read_config(void)
 {
      guint i;
      gchar *c,*d;
 
-     if (mhjack.client_name != NULL) return;
-
      /* Read config from inifile */
+     g_free(mhjack.client_name);
      mhjack.client_name = g_strdup(inifile_get("jackClientName","mhwe"));
      mhjack.maxoutports = (guint)inifile_get_guint32("jackMaxportsOut",2);
      if (mhjack.maxoutports < 0 || mhjack.maxoutports > 8) 
@@ -92,12 +98,14 @@ static void mhjack_read_config(void)
 	  d = inifile_get(c,NULL);
 	  if (d != NULL) d = g_strdup(d);
 	  else d = g_strdup_printf("out%c",channel_char(i));
+	  g_free(mhjack.outportnames[i]);
 	  mhjack.outportnames[i] = d;
 	  g_free(c);
 	  c = g_strdup_printf("jackInport%d",i+1);
 	  d = inifile_get(c,NULL);
 	  if (d != NULL) d = g_strdup(d);
 	  else d = g_strdup_printf("in%c",channel_char(i));
+	  g_free(mhjack.inportnames[i]);
 	  mhjack.inportnames[i] = d;
 	  g_free(c);
      }
@@ -105,173 +113,6 @@ static void mhjack_read_config(void)
 						     TRUE);
      mhjack.autoconnect_output = inifile_get_gboolean("jackAutoconnectOutput",
 						      TRUE);
-}
-
-static void mhjack_preferences_ok(GtkButton *button, gpointer user_data)
-{
-     struct mhjack_prefdlg *dlg = (struct mhjack_prefdlg *)user_data;
-     const gchar *c;
-     guint i;
-     gchar buf[32];
-     /* Validate input */
-     if (spin_is_invalid(dlg->ports[0].maxports)) {
-	  tell_user(dlg->wnd,_("Invalid number of input ports."));
-	  return;
-     }
-     if (spin_is_invalid(dlg->ports[1].maxports)) {
-	  tell_user(dlg->wnd,_("Invalid number of output ports."));
-	  return;
-     }
-     gtk_spin_button_update(dlg->ports[0].maxports);
-     gtk_spin_button_update(dlg->ports[1].maxports);
-     /* Apply settings */
-     c = gtk_editable_get_text(GTK_EDITABLE(dlg->client_name));
-     if (strcmp(c, mhjack.client_name)) {
-	  g_free(mhjack.client_name);
-	  mhjack.client_name = g_strdup(c);
-	  inifile_set("jackClientName",(gchar *)c);
-	  if (mhjack.myself != NULL)
-	       tell_user(NULL,_("The client name change won't take effect "
-				"until you restart the program."));
-     }
-     mhjack.maxinports = gtk_spin_button_get_value(dlg->ports[0].maxports);
-     inifile_set_guint32("jackMaxportsIn",mhjack.maxinports);
-     mhjack.maxoutports = gtk_spin_button_get_value(dlg->ports[1].maxports);
-     inifile_set_guint32("jackMaxportsOut",mhjack.maxoutports);
-     for (i=0; i<8; i++) {
-	  g_free(mhjack.inportnames[i]);
-	  mhjack.inportnames[i] = 
-	       g_strdup(gtk_editable_get_text(GTK_EDITABLE(dlg->ports[0].portnames[i])));
-	  g_snprintf(buf,sizeof(buf),"jackInport%d",i+1);
-	  inifile_set(buf,mhjack.inportnames[i]);
-	  if (mhjack.myself != NULL && mhjack.inports[i] != NULL) {
-	       if (i<mhjack.maxinports) {
-		    /* printf("jack_port_set_name #%d %s\n",i, 
-		       mhjack.inportnames[i]); */
-		    jack_port_set_name(mhjack.inports[i],
-				       mhjack.inportnames[i]);
-	       } else {
-		    /* printf("unregister inport #%d\n",i); */
-		    jack_port_unregister(mhjack.myself,mhjack.inports[i]);
-		    mhjack.inports[i] = NULL;
-	       }		    
-	  }
-	  g_free(mhjack.outportnames[i]);
-	  mhjack.outportnames[i] = 
-	       g_strdup(gtk_editable_get_text(GTK_EDITABLE(dlg->ports[1].portnames[i])));
-	  g_snprintf(buf,sizeof(buf),"jackOutport%d",i+1);
-	  inifile_set(buf,mhjack.outportnames[i]);
-	  if (mhjack.myself != NULL && mhjack.outports[i] != NULL) {
-	       if (i<mhjack.maxoutports)
-		    jack_port_set_name(mhjack.outports[i],
-				       mhjack.outportnames[i]);
-	       else {
-		    jack_port_unregister(mhjack.myself,mhjack.outports[i]);
-		    mhjack.outports[i] = NULL;
-	       }
-	  }
-     }
-     mhjack.autoconnect_input = 
-	  gtk_check_button_get_active(dlg->ports[0].autoconnect);
-     mhjack.autoconnect_output = 
-	  gtk_check_button_get_active(dlg->ports[1].autoconnect);
-     inifile_set_gboolean("jackAutoconnectInput",mhjack.autoconnect_input);
-     inifile_set_gboolean("jackAutoconnectOutput",mhjack.autoconnect_output);
-
-     if (mhjack.myself != NULL) mhjack_register_ports();
-
-     gtk_window_destroy(GTK_WINDOW(dlg->wnd));
-}
-
-static void mhjack_preferences(void)
-{
-     GtkWidget *a,*b,*c,*d,*e,*f,*g;
-     struct mhjack_prefdlg *dlg;
-     gchar *titles[2] = {
-	 N_(" Input ports "),
-	 N_(" Output ports "),
-     };    
-     guint i,j;
-     gchar buf[16];
-     mhjack_read_config();
-     dlg = g_malloc(sizeof(*dlg));     
-     a = gtk_window_new();
-     dlg->wnd = GTK_WINDOW(a);
-     gtk_window_set_modal(GTK_WINDOW(a),TRUE);
-     gtk_window_set_title(GTK_WINDOW(a),_("Jack Preferences"));
-     set_dialog_parent(GTK_WINDOW(a));
-     g_signal_connect_swapped(a,"destroy",G_CALLBACK(g_free),dlg);
-     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     set_margins(b,8,8);
-     gtk_window_set_child(GTK_WINDOW(a),b);
-     c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_append(GTK_BOX(b),c);
-     d = gtk_label_new(_("Client name: "));
-     gtk_box_append(GTK_BOX(c),d);
-     d = gtk_entry_new();
-     gtk_box_append(GTK_BOX(c),d);
-     dlg->client_name = GTK_ENTRY(d);
-     gtk_entry_set_max_length(dlg->client_name, jack_client_name_size());
-     gtk_editable_set_text(GTK_EDITABLE(dlg->client_name), mhjack.client_name);
-     c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
-     gtk_box_set_homogeneous(GTK_BOX(c),TRUE);
-     gtk_widget_set_vexpand(c,TRUE);
-     gtk_box_append(GTK_BOX(b),c);
-     for (i=0; i<2; i++) {
-	  d = gtk_frame_new(_(titles[i]));
-	  gtk_widget_set_hexpand(d,TRUE);
-	  gtk_box_append(GTK_BOX(c),d);
-	  e = gtk_box_new(GTK_ORIENTATION_VERTICAL,4);
-	  gtk_frame_set_child(GTK_FRAME(d),e);
-	  set_margins(e,6,6);
-	  f = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-	  gtk_widget_set_vexpand(f,TRUE);
-	  gtk_box_append(GTK_BOX(e),f);
-	  g = gtk_label_new(_("Number of ports (0-8): "));
-	  gtk_box_append(GTK_BOX(f),g);
-	  g = int_spin_new(i>0 ? mhjack.maxoutports : mhjack.maxinports,
-			   0,8);
-	  gtk_box_append(GTK_BOX(f),g);
-	  dlg->ports[i].maxports = GTK_SPIN_BUTTON(g);
-	  f = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(e),f);
-	  for (j=0; j<8; j++) {
-	       g_snprintf(buf,sizeof(buf),_("Port #%d"),j+1);
-	       attach_label(buf,f,j,0);
-	       g = gtk_entry_new();
-	       gtk_widget_set_hexpand(g,TRUE);
-	       gtk_grid_attach(GTK_GRID(f),g,1,j,1,1);
-	       dlg->ports[i].portnames[j] = GTK_ENTRY(g);
-	       gtk_entry_set_max_length(GTK_ENTRY(g),jack_port_name_size());
-	       gtk_editable_set_text(GTK_EDITABLE(g),i>0 ? mhjack.outportnames[j] :
-				  mhjack.inportnames[j]);
-	  }
-	  gtk_grid_set_row_spacing(GTK_GRID(f),2);
-	  gtk_grid_set_column_spacing(GTK_GRID(f),2);
-     }
-     c = gtk_check_button_new_with_label(_("Automatically connect input "
-					   "ports on startup"));
-     dlg->ports[0].autoconnect = GTK_CHECK_BUTTON(c);
-     gtk_check_button_set_active(dlg->ports[0].autoconnect,
-				  mhjack.autoconnect_input);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_check_button_new_with_label(_("Automatically connect output "
-					   "ports on startup"));
-     dlg->ports[1].autoconnect = GTK_CHECK_BUTTON(c);
-     gtk_check_button_set_active(dlg->ports[1].autoconnect,
-				  mhjack.autoconnect_output);
-     gtk_box_append(GTK_BOX(b),c);
-				  
-     
-     c = button_row_new();
-     gtk_box_append(GTK_BOX(b),c);
-     d = gtk_button_new_with_label(_("OK"));
-     g_signal_connect(d,"clicked",G_CALLBACK(mhjack_preferences_ok),dlg);
-     gtk_box_append(GTK_BOX(c),d);
-     d = gtk_button_new_with_label(_("Close"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
-     gtk_box_append(GTK_BOX(c),d);     
-     gtk_window_present(GTK_WINDOW(a));
 }
 
 static void mhjack_register_ports(void)
@@ -295,6 +136,60 @@ static void mhjack_register_ports(void)
      
 }
 
+static gboolean mhjack_same_names(void)
+{
+     gchar *names[16];
+     guint i,j,n=0;
+     for (i=0; i<mhjack.maxinports; i++) names[n++] = mhjack.inportnames[i];
+     for (i=0; i<mhjack.maxoutports; i++) names[n++] = mhjack.outportnames[i];
+     for (i=0; i<n; i++)
+	  for (j=0; j<i; j++)
+	       if (!strcmp(names[i],names[j])) return TRUE;
+     return FALSE;
+}
+
+/* Returns TRUE if JACK refuses a name */
+static gboolean mhjack_update_ports(jack_port_t **ports, gchar **names, 
+				    guint count)
+{
+     guint i;
+     gboolean b = FALSE;
+     jack_port_t *p;
+     for (i=0; i<8; i++) {
+	  p = ports[i];
+	  if (p == NULL) continue;
+	  if (i >= count) {
+	       ports[i] = NULL; /* Before the callback runs again */
+	       jack_port_unregister(mhjack.myself,p);
+	  } else if (strcmp(jack_port_short_name(p),names[i]))
+	       b = jack_port_rename(mhjack.myself,p,names[i]) != 0 || b;
+     }
+     return b;
+}
+
+static void mhjack_settings_changed(void)
+{
+     gboolean b;
+     guint i;
+     mhjack_read_config();
+     if (mhjack.myself == NULL) return;
+     /* JACK 1.9.22 renames a port to a name that is in use, but doesn't create 
+      * ports with such a name */
+     if (mhjack_same_names()) {
+	  user_error(_("Every JACK port needs a name of its own. The ports stay "
+		       "unchanged until the names are different."));
+	  return;
+     }
+     b = mhjack_update_ports(mhjack.inports,mhjack.inportnames,
+			     mhjack.maxinports);
+     b = mhjack_update_ports(mhjack.outports,mhjack.outportnames,
+			     mhjack.maxoutports) || b;
+     mhjack_register_ports();
+     for (i=0; i<8; i++)
+	  b = b || (i < mhjack.maxinports && mhjack.inports[i] == NULL) ||
+	       (i < mhjack.maxoutports && mhjack.outports[i] == NULL);
+     if (b) user_error(_("JACK did not accept all port names."));
+}
 
 /* Makes sure the ring buffers are allocated and at least 4x the JACK buffer
  * size and at least one second long. Every channel has one, also if its port
@@ -549,7 +444,7 @@ static void mhjack_connect(gboolean silent)
 
 static gboolean mhjack_init(gboolean silent)
 {
-     mhjack_read_config();
+     if (mhjack.myself == NULL) mhjack_read_config();
      mhjack_connect(silent);
      /* dumpfile = open("jackdump.dat",O_WRONLY|O_CREAT); */
      return (mhjack.myself != NULL);
@@ -559,6 +454,10 @@ static void mhjack_quit(void)
 {
      if (mhjack.myself != NULL)
 	  jack_client_close(mhjack.myself);
+     mhjack.myself = NULL;
+     mhjack.is_activated = FALSE;
+     memset(mhjack.inports,0,sizeof(mhjack.inports));
+     memset(mhjack.outports,0,sizeof(mhjack.outports));
 }
 
 /* Output */

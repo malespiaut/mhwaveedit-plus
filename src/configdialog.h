@@ -21,50 +21,10 @@
 #ifndef CONFIGDIALOG_H_INCLUDED
 #define CONFIGDIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
-#include "spin.h"
-#include "combo.h"
-#include "formatselector.h"
-#include "textlist.h"
+#include <adwaita.h>
 
-#define CONFIG_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,config_dialog_get_type(),ConfigDialog)
-#define CONFIG_DIALOG_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,config_dialog_get_type(),ConfigDialogClass)
-#define IS_CONFIG_DIALOG(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj,config_dialog_get_type())
-
-typedef struct {
-     GtkWindow window;
-     GtkSpinButton *disk_threshold;
-     Combo *sound_driver;
-     GtkButton *sound_driver_prefs;
-     GtkEntry *mixer_utility;
-     GtkCheckButton *time_scale_default,*sound_lock,*roll_cursor,*improve;
-     GtkCheckButton *vzoom_default, *hzoom_default,*speed_default,*labels_default;
-     GtkCheckButton *bufpos_default;
-     GtkCheckButton *output_bswap,*center_cursor,*mark_autoplay;
-     GtkCheckButton *mainwin_front,*varispeed_enable,*varispeed_autoreset;
-     GtkCheckButton *varispeed_fast,*dither_editing,*dither_playback;
-     GtkCheckButton *driver_autodetect,*output_stereo;
-     GtkSpinButton *recent_files;
-     GtkSpinButton *vzoom_max;
-     GtkSpinButton *view_quality;
-     Combo *time_display,*time_display_timescale,*varispeed_method,
-	  *speed_method;
-     GtkCheckButton *remember_geometry;
-     TextList *tempdirs;
-     GtkButton *tempdir_remove,*tempdir_up,*tempdir_down,*tempdir_add;
-     GtkButton *tempdir_browse;
-     GtkEntry *tempdir_add_entry;
-     FormatSelector *fallback_format;
-     GtkCheckButton *floating_tempfiles;
-     Combo *oggmode;
-     Combo *convmode;
-} ConfigDialog;
-
-typedef struct {
-     GtkWindowClass wc;
-} ConfigDialogClass;
-
-GType config_dialog_get_type(void);
-GtkWidget *config_dialog_new(void);
+/* The Preferences dialog. Every change is applied at once. No operation may run while
+ * it is open. */
+AdwDialog *config_dialog_new(void);
 
 #endif

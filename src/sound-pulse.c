@@ -22,9 +22,6 @@
 #include <poll.h>
 #include <pulse/pulseaudio.h>
 
-#include <gtk/gtk.h>
-#include "spin.h"
-
 #ifndef PA_CHECK_VERSION
 #define PA_CHECK_VERSION(a,b,c) (0)
 #endif
@@ -1099,68 +1096,12 @@ static int pulse_input_overrun_count(void)
      return -1;
 }
 
-
-
-/* --------------------------------
- *  Preferences UI
- */
-
-struct pulse_prefs_ui {
-     GtkWidget *wnd;
-     GtkCheckButton *reconn;
-     GtkSpinButton *pblat;
+static const SoundSetting pulse_settings[] = {
+     { SOUND_SETTING_NUMBER, "pulseLatency", 1, N_("Playback Delay"),
+       N_("In milliseconds, 0 for the maximum. A longer delay prevents gaps. "
+	  "Used from the next playback"), 0, 10000 },
+     { SOUND_SETTING_SWITCH, "pulseReconnect", 1,
+       N_("Reconnect When the Position Changes"),
+       N_("The new position is heard sooner"), TRUE },
+     { 0 }
 };
-
-static void pulse_prefs_ok(GtkButton *button, gpointer user_data)
-{
-     struct pulse_prefs_ui *up = (struct pulse_prefs_ui *)user_data;
-     if (spin_check(up->pblat,_("playback latency")))
-	  return;
-     inifile_set_guint32("pulseLatency",gtk_spin_button_get_value(up->pblat));
-     inifile_set_gboolean("pulseReconnect",
-			  gtk_check_button_get_active(up->reconn));
-     gtk_window_destroy(GTK_WINDOW(up->wnd));
-}
-
-static void pulse_preferences(void)
-{
-     GtkWidget *a,*b,*c,*d;
-     struct pulse_prefs_ui *up;
-     up = g_malloc(sizeof(*up));
-     a = gtk_window_new();
-     up->wnd = a;
-     gtk_window_set_title(GTK_WINDOW(a),_("PulseAudio Preferences"));
-     gtk_window_set_modal(GTK_WINDOW(a),TRUE);
-     set_dialog_parent(GTK_WINDOW(a));
-     g_signal_connect_swapped(a,"destroy",G_CALLBACK(g_free),up);
-     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,5);
-     set_margins(b,5,5);
-     gtk_window_set_child(GTK_WINDOW(a),b);
-     c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_append(GTK_BOX(b),c);
-     d = gtk_label_new(_("Playback latency: "));
-     gtk_box_append(GTK_BOX(c),d);
-     d = int_spin_new(inifile_get_guint32("pulseLatency",0),0,10000);
-     up->pblat = GTK_SPIN_BUTTON(d);
-     gtk_widget_set_hexpand(d,TRUE);
-     gtk_box_append(GTK_BOX(c),d);
-     d = gtk_label_new(_("ms (0 for maximum)"));
-     gtk_box_append(GTK_BOX(c),d);
-     c = gtk_check_button_new_with_label(_("Reconnect when moving playback"));
-     up->reconn = GTK_CHECK_BUTTON(c);
-     gtk_check_button_set_active(up->reconn,inifile_get_gboolean("pulseReconnect",TRUE));
-     gtk_box_append(GTK_BOX(b),c);
-     c = button_row_new();
-     gtk_widget_set_vexpand(c,TRUE);
-     gtk_widget_set_valign(c,GTK_ALIGN_END);
-     gtk_box_append(GTK_BOX(b),c);
-     d = gtk_button_new_with_label(_("OK"));
-     g_signal_connect(d,"clicked",G_CALLBACK(pulse_prefs_ok),up);
-     gtk_box_append(GTK_BOX(c),d);
-     d = gtk_button_new_with_label(_("Cancel"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
-     gtk_box_append(GTK_BOX(c),d);
-     c = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
-     gtk_box_append(GTK_BOX(b),c);
-     gtk_window_present(GTK_WINDOW(a));
-}

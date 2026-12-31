@@ -1,0 +1,451 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <!-- The rows of simple settings have the name in the settings file as id -->
+  <template class="ConfigDialog" parent="AdwPreferencesDialog">
+    <property name="title" translatable="yes">Preferences</property>
+    <property name="search-enabled">True</property>
+    <property name="content-height">640</property>
+    <child>
+      <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">Interface</property>
+        <property name="icon-name">preferences-desktop-appearance-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Windows</property>
+            <child>
+              <object class="AdwSwitchRow" id="useGeometry">
+                <property name="title" translatable="yes">Remember Window Sizes</property>
+                <property name="subtitle" translatable="yes">Takes effect after a restart</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="mainwinFront">
+                <property name="title" translatable="yes">Show the Main Window After an Effect</property>
+                <property name="subtitle" translatable="yes">Otherwise the Effects window stays in front</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSpinRow" id="recentFiles">
+                <property name="title" translatable="yes">Recent Files</property>
+                <property name="subtitle" translatable="yes">Number of files in the menu of the Open button</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="lower">0</property>
+                    <property name="upper">20</property>
+                    <property name="step-increment">1</property>
+                    <property name="page-increment">5</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">New Windows</property>
+            <property name="description" translatable="yes">What a new window shows. The View menu changes it for one window.</property>
+            <child>
+              <object class="AdwSwitchRow" id="showTimeScale">
+                <property name="title" translatable="yes">Time Scale</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="showHorizontalZoom">
+                <property name="title" translatable="yes">Horizontal Zoom Slider</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="showVerticalZoom">
+                <property name="title" translatable="yes">Vertical Zoom Slider</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="showSpeed">
+                <property name="title" translatable="yes">Speed Slider</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="showSliderLabels">
+                <property name="title" translatable="yes">Slider Labels</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="showBufpos">
+                <property name="title" translatable="yes">Buffer Position</property>
+                <property name="subtitle" translatable="yes">A line at the sound that is sent to the sound card, a little ahead of what you hear</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Times</property>
+            <child>
+              <object class="AdwComboRow" id="timeDisplay">
+                <property name="title" translatable="yes">Time Format</property>
+                <property name="use-subtitle">True</property>
+                <property name="model">
+                  <object class="GtkStringList" id="time_formats">
+                    <items>
+                      <item translatable="yes">(H')MM:SS.t</item>
+                      <item translatable="yes">(H')MM:SS.mmmm</item>
+                      <item translatable="yes">Samples</item>
+                      <item translatable="yes">Time Code 24fps</item>
+                      <item translatable="yes">Time Code 25fps (PAL)</item>
+                      <item translatable="yes">Time Code 29.97fps (NTSC)</item>
+                      <item translatable="yes">Time Code 30fps</item>
+                    </items>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwComboRow" id="timeDisplayScale">
+                <property name="title" translatable="yes">Time Scale Format</property>
+                <property name="use-subtitle">True</property>
+                <property name="model">time_formats</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Waveform</property>
+            <child>
+              <object class="AdwSwitchRow" id="drawImprove">
+                <property name="title" translatable="yes">Draw a Second Time With Better Quality</property>
+                <property name="subtitle" translatable="yes">Finds short peaks that were missed the first time</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSpinRow" id="viewQuality">
+                <property name="title" translatable="yes">Samples per Pixel</property>
+                <property name="subtitle" translatable="yes">Read for each column, 0 for all. Fewer is faster but can miss peaks</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="lower">0</property>
+                    <property name="upper">4294967295</property>
+                    <property name="step-increment">1</property>
+                    <property name="page-increment">128</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSpinRow" id="vzoomMax">
+                <property name="title" translatable="yes">Vertical Zoom Limit</property>
+                <property name="subtitle" translatable="yes">How many times the waveform can be enlarged</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="lower">1</property>
+                    <property name="upper">9999</property>
+                    <property name="step-increment">1</property>
+                    <property name="page-increment">10</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup" id="colors">
+            <property name="title" translatable="yes">Colors</property>
+            <property name="description" translatable="yes">Colors you have not chosen follow the light or dark mode.</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">Playback</property>
+        <property name="icon-name">media-playback-start-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Position</property>
+            <child>
+              <object class="AdwSwitchRow" id="autoPlayMark">
+                <property name="title" translatable="yes">Play When Jumping to a Mark</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="rollCursor">
+                <property name="title" translatable="yes">Update the Cursor Position During Playback</property>
+                <property name="subtitle" translatable="yes">In the numbers below the waveform</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="centerCursor">
+                <property name="title" translatable="yes">Keep the Cursor in the Center</property>
+                <property name="subtitle" translatable="yes">When the view follows playback. Otherwise it moves one page at a time</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Speed</property>
+            <child>
+              <object class="AdwSwitchRow" id="varispeed">
+                <property name="title" translatable="yes">Allow Other Speeds</property>
+                <property name="subtitle" translatable="yes">Used from the next playback. When off, files that need another sample rate play at the wrong speed</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="speedReset">
+                <property name="title" translatable="yes">Start at Normal Speed</property>
+                <property name="subtitle" translatable="yes">Resets the speed at the start of each playback</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="speedSmooth">
+                <property name="title" translatable="yes">Change the Speed Smoothly</property>
+                <property name="subtitle" translatable="yes">When off, a new speed is heard sooner but with noise</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwComboRow" id="varispeedConv">
+                <property name="title" translatable="yes">Conversion Method (Used From the Next Playback)</property>
+                <property name="use-subtitle">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Sound</property>
+            <child>
+              <object class="AdwSwitchRow" id="outputStereo">
+                <property name="title" translatable="yes">Play Mono Files in Stereo</property>
+                <property name="subtitle" translatable="yes">Used from the next playback</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="ditherPlayback">
+                <property name="title" translatable="yes">Dither</property>
+                <property name="subtitle" translatable="yes">Adds a very quiet noise that hides rounding errors. With some conversion methods, a change is used from the next playback</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwExpanderRow" id="fallback">
+                <property name="title" translatable="yes">Fallback Format</property>
+                <child>
+                  <object class="AdwComboRow" id="fallback_channels">
+                    <property name="title" translatable="yes">Channels</property>
+                    <property name="use-subtitle">True</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="fallback_type">
+                    <property name="title" translatable="yes">Sample Type</property>
+                    <property name="use-subtitle">True</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item translatable="yes">8 bit PCM</item>
+                          <item translatable="yes">16 bit PCM</item>
+                          <item translatable="yes">24 bit PCM</item>
+                          <item translatable="yes">32 bit PCM</item>
+                          <item translatable="yes">Floating-point, single</item>
+                          <item translatable="yes">Floating-point, double</item>
+                        </items>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="fallback_sign">
+                    <property name="title" translatable="yes">Signedness</property>
+                    <property name="use-subtitle">True</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item translatable="yes">Unsigned</item>
+                          <item translatable="yes">Signed</item>
+                        </items>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="fallback_endian">
+                    <property name="title" translatable="yes">Endianness</property>
+                    <property name="use-subtitle">True</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item translatable="yes">Little endian</item>
+                          <item translatable="yes">Big endian</item>
+                        </items>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="fallback_packing">
+                    <property name="title" translatable="yes">Alignment</property>
+                    <property name="use-subtitle">True</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item translatable="yes">Packed</item>
+                          <item translatable="yes">Top bytes</item>
+                          <item translatable="yes">Bottom bytes</item>
+                        </items>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwSpinRow" id="fallback_rate">
+                    <property name="title" translatable="yes">Sample Rate</property>
+                    <property name="adjustment">
+                      <object class="GtkAdjustment">
+                        <property name="lower">1000</property>
+                        <property name="upper">500000</property>
+                        <property name="step-increment">1</property>
+                        <property name="page-increment">1000</property>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesPage" id="sound_page">
+        <property name="title" translatable="yes">Sound</property>
+        <property name="icon-name">audio-card-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup" id="driver_group">
+            <child>
+              <object class="AdwComboRow" id="driver">
+                <property name="title" translatable="yes">Sound Driver (Changing It Stops Playback)</property>
+                <property name="use-subtitle">True</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="soundLock">
+                <property name="title" translatable="yes">Keep the Sound Device Open</property>
+                <property name="subtitle" translatable="yes">Avoids clicks when playback starts and stops, but other programs may not be able to use it</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="outputByteswap">
+                <property name="title" translatable="yes">Swap Bytes</property>
+                <property name="subtitle" translatable="yes">Try this if playback is only loud noise. It takes effect at once</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwEntryRow" id="mixerUtility">
+                <property name="title" translatable="yes">Mixer Program</property>
+                <property name="show-apply-button">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">Files</property>
+        <property name="icon-name">drive-harddisk-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup" id="tempdirs">
+            <property name="title" translatable="yes">Temporary Folders</property>
+            <property name="description" translatable="yes">New temporary files go to the first folder, then to the next if it is full. Saving is faster if one of them is on the same disk as your files.</property>
+            <property name="header-suffix">
+              <object class="GtkButton">
+                <property name="icon-name">list-add-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Add Folder</property>
+                <property name="valign">center</property>
+                <signal name="clicked" handler="tempdir_add"/>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Temporary Files</property>
+            <child>
+              <object class="AdwSwitchRow" id="tempfilesFP">
+                <property name="title" translatable="yes">Store as Floating-Point Numbers</property>
+                <property name="subtitle" translatable="yes">Avoids rounding errors after several effects, but needs more disk space and processor time</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSpinRow" id="diskEditingThreshold">
+                <property name="title" translatable="yes">Memory Limit per File</property>
+                <property name="subtitle" translatable="yes">In kilobytes. Larger ones are kept on the disk</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="lower">0</property>
+                    <property name="upper">4194303</property>
+                    <property name="step-increment">1</property>
+                    <property name="page-increment">128</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Quality</property>
+            <child>
+              <object class="AdwSwitchRow" id="ditherEditing">
+                <property name="title" translatable="yes">Dither</property>
+                <property name="subtitle" translatable="yes">Adds a very quiet noise that hides rounding errors after effects and when saving</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwComboRow" id="speedConv">
+                <property name="title" translatable="yes">Conversion Method of the Speed Effect</property>
+                <property name="use-subtitle">True</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwComboRow" id="sampleMode">
+                <property name="title" translatable="yes">Sample Scaling</property>
+                <property name="use-subtitle">True</property>
+                <property name="model">
+                  <object class="GtkStringList">
+                    <items>
+                      <item translatable="yes">Biased (uses the full range)</item>
+                      <item translatable="yes">Pure-scaled (silence is exactly zero)</item>
+                    </items>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Ogg Files</property>
+            <child>
+              <object class="AdwComboRow" id="sndfileOggMode">
+                <property name="title" translatable="yes">Method for Opening Ogg Files</property>
+                <property name="use-subtitle">True</property>
+                <property name="model">
+                  <object class="GtkStringList">
+                    <items>
+                      <item translatable="yes">Direct access with libsndfile</item>
+                      <item translatable="yes">Decompress with libsndfile</item>
+                      <item translatable="yes">Decompress with oggdec</item>
+                    </items>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>
