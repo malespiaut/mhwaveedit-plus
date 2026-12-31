@@ -866,7 +866,7 @@ struct save {
      gchar *filename;
      gint type_id;
      gboolean use_defs;
-     gboolean failed;
+     gboolean failed,cancelled;
      DocumentDone done;
      gpointer user_data;
 };
@@ -881,6 +881,7 @@ static Chunk *save_proc(StatusBar *bar, gpointer user_data)
 			"file."), UM_OKCANCEL) == MR_CANCEL) return NULL;
      s->failed = chunk_save(s->chunk,s->filename,s->type_id,s->use_defs,
 			    dither_editing,bar);
+     s->cancelled = s->failed && worker_cancelled();
      return NULL;
 }
 
@@ -896,6 +897,7 @@ static void save_done(Chunk *result, gpointer user_data)
 	  g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
      }
      g_object_unref(s->chunk);
+     if (s->cancelled) status_bar_announce(d->bar,_("Canceled"));
      if (s->done != NULL) s->done(s->failed,s->user_data);
      g_object_unref(d);
      g_free(s->filename);
@@ -922,6 +924,7 @@ void document_save(Document *d, gboolean selection_only, gchar *filename,
      s->type_id = type_id;
      s->use_defs = use_defs;
      s->failed = TRUE;
+     s->cancelled = FALSE;
      s->done = done;
      s->user_data = user_data;
      worker_run(d->bar,save_proc,save_done,s);

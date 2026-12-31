@@ -560,6 +560,13 @@ static void draw_all(ChunkView *cv, GtkSnapshot *snapshot, gint width,
      guint i;
      gint h;
      struct draw_mark_data dd;
+     PangoLayout *pl;
+
+     /* The text size can change while the program runs */
+     pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );
+     pango_layout_get_pixel_size(pl, (gint *)&font_width, 
+				 (gint *)&font_height);
+     g_object_unref(pl);
 
      /* The lines end above the time scale */
      h = height;
@@ -952,13 +959,6 @@ static void chunk_view_init(ChunkView *cv)
      g_signal_connect(c,"enter",G_CALLBACK(chunk_view_motion),cv);
      g_signal_connect(c,"motion",G_CALLBACK(chunk_view_motion),cv);
      gtk_widget_add_controller(w,c);
-     if (!font_height) {
-	  PangoLayout *pl;
-	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );
-	  pango_layout_get_pixel_size(pl, (gint *)&font_width, 
-				      (gint *)&font_height);
-	  g_object_unref(pl);
-     }
 }
 
 void chunk_view_set_document(ChunkView *cv, Document *doc)

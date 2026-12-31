@@ -69,8 +69,8 @@ static void finished(GObject *source, GAsyncResult *res, gpointer user_data)
      }
      current = NULL;
      status_bar_end_progress(op->bar);
-     /* If it failed, there is a message. It can also have changed nothing. Saving
-      * has its own message. */
+     /* If it failed, there is a message. It can also have changed nothing.
+      * document_save announces the result itself. */
      if (op->bar != NULL && !op->keep && (cancelled || r != NULL))
 	  status_bar_announce(op->bar,cancelled ? _("Canceled") : _("Finished"));
      op->done(r,op->user_data);
