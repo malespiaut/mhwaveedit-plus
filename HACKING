@@ -82,8 +82,10 @@ document_load() and document_save(). Things to keep in mind:
 - The main thread never waits for an answer. user_error() shows its message there
   after the caller has returned, and ask_user() in um.h calls a function with the
   answer.
-- During an operation the window is modal and insensitive, and its commands are 
-  blocked (see commands.c).
+- During an operation the window is modal, the waveform is insensitive and the 
+  commands are blocked, except those for playback (WHILE_BUSY in commands.h). The
+  progress row and the insensitive buttons only appear after half a second, so 
+  that a short operation doesn't make the window flicker.
 - worker_quit() cancels the operation when the program ends. An operation that
   must be finished first calls worker_keep(), as saving does.
 
@@ -130,8 +132,10 @@ edited, along with information on selection, view info, history etc.
 
 The Chunkview object is a graphical GTK component displaying a Document. 
 
-The Mainwindow is a GtkApplicationWindow subclass containing a Chunkview and a 
-Document.
+The Mainwindow is an AdwApplicationWindow subclass containing a Chunkview and a 
+Document. The layout and the menus are in mainwindow.ui, and the table "commands"
+in mainwindow.c has the shortcuts and functions. Every command must be in a menu 
+or on a button, which mhwaveedit --test checks.
 
 -- Recovery after a crash --
 
