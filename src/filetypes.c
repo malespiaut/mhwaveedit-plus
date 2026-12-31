@@ -1011,8 +1011,7 @@ static gboolean sndfile_check(gchar *filename)
      SNDFILE *s;
      s = sf_open(filename, SFM_READ, &info);
      if (s) sf_close(s);
-     return (s!=NULL && ((info.format&SF_FORMAT_SUBMASK) != SF_FORMAT_RAW)
-	     && ((info.format&SF_FORMAT_SUBMASK) != SF_FORMAT_VORBIS ||
+     return (s!=NULL && ((info.format&SF_FORMAT_SUBMASK) != SF_FORMAT_VORBIS ||
 		 inifile_get_guint32("sndfileOggMode",1)!=2));
 }
 
@@ -1105,7 +1104,6 @@ static SNDFILE *mpeg_open_whole(gchar *filename, sf_count_t *frames,
      guint8 b[3];
      off_t end;
      ssize_t n;
-     gchar *c;
 
      feed->file = xopen(filename,O_RDONLY,0);
      if (feed->file == -1) return NULL;
