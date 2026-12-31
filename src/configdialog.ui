@@ -119,6 +119,7 @@
             </child>
             <child>
               <object class="AdwSpinRow" id="viewQuality">
+                <property name="width-chars">5</property>
                 <property name="title" translatable="yes">Samples per Pixel</property>
                 <property name="subtitle" translatable="yes">Read for each column, 0 for all. Fewer is faster but can miss peaks</property>
                 <property name="adjustment">

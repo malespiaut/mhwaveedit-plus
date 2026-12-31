@@ -23,6 +23,16 @@
   font-size: 0.8em;
 }
 
+/* Leaves room for large text in a narrow window */
+#status-progress trough {
+  min-width: 50px;
+}
+
+waveform:focus:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+}
+
 .record-time {
   font-size: 2.6em;
   font-weight: 300;

@@ -44,5 +44,7 @@ GType vu_meter_get_type(void);
 GtkWidget *vu_meter_new(void);
 /* max is marked with a line, unless it is 0 */
 void vu_meter_set_value(VuMeter *v, gfloat value, gfloat max);
+/* Gives screen readers the last value and this text */
+void vu_meter_describe(VuMeter *v, const gchar *text);
 
 #endif

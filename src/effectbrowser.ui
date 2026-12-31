@@ -171,9 +171,11 @@
                       </object>
                     </child>
                     <child>
-                      <object class="GtkBox">
-                        <property name="spacing">6</property>
-                        <property name="halign">end</property>
+                      <!-- Two lines when there is too little room for large text -->
+                      <object class="AdwWrapBox">
+                        <property name="child-spacing">6</property>
+                        <property name="line-spacing">6</property>
+                        <property name="align">1</property>
                         <child>
                           <object class="GtkButton" id="apply_button">
                             <property name="label" translatable="yes" context="Stock label">_Apply</property>
