@@ -203,7 +203,11 @@ at the same time when applying varispeed.
 
 Recording is done through the recorddialog.h module, which is above the 
 sound.h layer. The recording window is modal, so nothing can be played while 
-recording. It gives the recording to a callback when it is closed, no matter how.
+recording. It gives the recording to a callback when it is closed, no matter how,
+unless the user chose to discard it. It is a window and not an AdwDialog, because 
+it must block all main windows and keep the recording if its parent goes away.
+The time is only in the title for the window manager, because screen readers say
+the name of a window each time that it changes.
 
 -- Dialogs --
 

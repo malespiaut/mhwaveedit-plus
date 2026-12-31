@@ -22,13 +22,12 @@
 #ifndef RECORDDIALOG_H_INCLUDED
 #define RECORDDIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "chunk.h"
 #include "datasource.h"
 #include "vu_meter.h"
 #include "ringbuf.h"
 #include "tempfile.h"
-#include "combo.h"
 #include "recordformatcombo.h"
 
 #define RECORD_DIALOG(obj) G_TYPE_CHECK_INSTANCE_CAST(obj, record_dialog_get_type(), RecordDialog)
@@ -36,35 +35,43 @@
 #define IS_RECORD_DIALOG(obj) G_TYPE_CHECK_INSTANCE_TYPE(obj, record_dialog_get_type())
 
 
-/* Gets the recording, or NULL if there is none. overrun_locs has the byte 
+/* Gets the recording, or NULL if there is none or the user discarded it. overrun_locs has the byte 
  * positions of the first 10 overruns. */
 typedef void (*RecordingDone)(Chunk *chunk, int noverruns, off_t *overrun_locs,
 			      gpointer user_data);
 
+struct record_channel {
+     VuMeter *meter;
+     GtkLabel *peak_label,*maxpeak_label,*rms_label,*clip_label;
+     float maxpeak;
+     int clipping; /* The worst until now. 0 none, 1 mild, 2 heavy */
+};
+
 typedef struct {
 
-     GtkWindow window;
+     AdwWindow window;
 
      RecordFormatCombo *format_combo;
-     GtkFrame *vu_frame;
-     GtkLabel *status_label,*time_label,*overruns_label,*overruns_title;
-     GtkLabel *bytes_label,*bytes_text_label,*limit_label,*limit_text_label;
-     GtkWidget *record_button,*reset_button,*close_button;     
+     GtkLabel *status_label,*time_label,*info_label,*overruns_label;
+     GtkWidget *record_button,*finish_button;
+     AdwButtonContent *record_content;
+     AdwPreferencesPage *page;
+     GtkWidget *levels;
+     AdwBin *meters;
+     AdwExpanderRow *limit_row;
+     AdwEntryRow *limit_entry;
 
      Dataformat *current_format;
      ListObject *driver_presets;
      gboolean limit_record;
-     GtkEntry *limit_entry;
-     GtkLabel *limit_set_label;
-     GtkButton *disable_limit_button;
      gdouble limit_seconds;
-     float *maxpeak_values;
-     GtkLabel **peak_labels,**maxpeak_labels,**clip_labels,**rms_labels;
-     VuMeter **meters;
+     struct record_channel *channels;
 
      TempFile *tf;
      gboolean paused;
+     gboolean discard; /* The user doesn't want the recording */
      off_t written_bytes;
+     off_t shown_seconds; /* In the title */
      off_t limit_bytes;
      Ringbuf *databuf;
      guint32 analysis_bytes;
@@ -79,7 +86,7 @@ typedef struct {
 } RecordDialog;
 
 typedef struct {
-     GtkWindowClass wc;
+     AdwWindowClass wc;
 } RecordDialogClass;
 
 GType record_dialog_get_type(void);

@@ -61,7 +61,6 @@ typedef struct _Mainwindow {
      gboolean shown_rolling;
 
      gboolean sensitive; /* FALSE during an operation */
-     gboolean can_record;
 
      Document *doc;
      GCancellable *cancellable; /* Closes the open question */
@@ -105,8 +104,6 @@ GtkWidget *mainwindow_new_with_document(Document *d);
 void mainwindow_settings_changed(void);
 /* The same for how the waveform is read */
 void mainwindow_reload_views(void);
-/* The same for how the sound driver can record */
-void mainwindow_input_changed(void);
 void mainwindow_repaint_views(void);
 
 /* Checks that every command is in a menu or on a button. Returns TRUE if not. */

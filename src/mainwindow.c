@@ -1894,6 +1894,17 @@ static void recorded(Chunk *c, int noverruns, off_t *overrun_locs,
 static void edit_record(GSimpleAction *action, GVariant *parameter,
 			gpointer user_data)
 {
+     gchar *c;
+     if (!input_supported()) {
+	  c = g_strdup_printf(_("There is no sound input to record from.\n\nThe "
+				"sound driver is %s. Check that the sound server "
+				"is running and that a microphone or another "
+				"input is connected, or choose another driver in "
+				"Preferences."),sound_driver_name());
+	  tell_user(user_data,c);
+	  g_free(c);
+	  return;
+     }
      player_stop();
      record_dialog_open(recorded,g_object_ref(user_data));
 }
@@ -2282,7 +2293,7 @@ static void bouncemode_toggle(GSimpleAction *action, GVariant *value,
  * imply that a file is loaded. */
 enum {
      NEED_FILE = 1, NEED_SELECTION = 2, NEED_CLIPBOARD = 4, NEED_UNDO = 8,
-     NEED_REDO = 16, NEED_ZOOM = 32, NEED_PLAYBACK = 64, NEED_INPUT = 128
+     NEED_REDO = 16, NEED_ZOOM = 32, NEED_PLAYBACK = 64
 };
 
 /* The menus are in mainwindow.ui */
@@ -2357,7 +2368,7 @@ static const Command commands[] = {
      { NULL, NULL, NEED_SELECTION | WHILE_BUSY,
        { "play-selection", edit_playselection } },
      { NULL, NULL, NEED_FILE | WHILE_BUSY, { "stop", edit_stop } },
-     { NULL, "F12", NEED_INPUT, { "record", edit_record } },
+     { NULL, "F12", 0, { "record", edit_record } },
      { NULL, NULL, NEED_FILE, { "fade-in", effects_fadein } },
      { NULL, NULL, NEED_FILE, { "fade-out", effects_fadeout } },
      { NULL, "<control>N", NEED_FILE, { "normalize", effects_normalize } },
@@ -2406,7 +2417,6 @@ static void update_actions(Mainwindow *w)
      guint available = 0;
 
      if (clipboard != NULL) available |= NEED_CLIPBOARD;
-     if (w->can_record) available |= NEED_INPUT;
      if (d != NULL) {
 	  if (playing_document == d) available |= NEED_PLAYBACK;
 	  available |= NEED_FILE;
@@ -2464,7 +2474,6 @@ static void create_actions(Mainwindow *w)
      set_action_state(w,"follow",w->followmode);
      w->bouncemode = inifile_get_gboolean("bounceMode",FALSE);
      set_action_state(w,"auto-return",w->bouncemode);
-     w->can_record = input_supported();
 }
 
 void mainwindow_register_shortcuts(GtkApplication *app)
@@ -2881,16 +2890,6 @@ static void reload_view(Mainwindow *w)
 void mainwindow_reload_views(void)
 {
      list_object_foreach(mainwindow_objects,(GFunc)reload_view,NULL);
-}
-
-void mainwindow_input_changed(void)
-{
-     gboolean b = input_supported();
-     GList *l;
-     for (l=mainwindow_objects->list; l!=NULL; l=l->next) {
-	  MAINWINDOW(l->data)->can_record = b;
-	  update_actions(l->data);
-     }
 }
 
 void mainwindow_repaint_views(void)

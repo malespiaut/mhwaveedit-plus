@@ -1,7 +1,9 @@
 Recording
 
-Recording is done with 'Record...' on the Play menu, or the Record button (the red circle). A dialog box will pop up where you can select what format you want to record in. After selecting the format, meters and numbers will appear showing info about the volume level of the sound input. 
+Recording is done with 'Record...' on the menu next to the Play button, or the Record button (the red circle). A window opens where you can choose the sample format. If the sound driver has no input, a message says so instead. After you have chosen a format, the window shows the level of the sound input for each channel. The line in a meter marks the highest level. It stays, like the warning about clipping, until you press Reset.
 
-When you want to start recording, press the "Start recording" button. When you've recorded everything you wanted to, press the Finish button and the record dialog will disappear and newly recorded sound will show up in a new window.
+Press the Record button to start. Pause stops for a while, and Resume goes on in the same recording. When you have recorded everything you wanted to, press Finish. The new sound then shows up in the main window, where you can save it. If you close the window during a recording, you are asked if you want to keep the sound.
+
+With a time limit, the recording finishes by itself. You can also change the limit while you record.
 
 Currently it is impossible to play and record at the same time, so the playback will stop when you record.

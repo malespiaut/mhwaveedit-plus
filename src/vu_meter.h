@@ -22,7 +22,7 @@
 #ifndef VU_METER_H_INCLUDED
 #define VU_METER_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 
 #define VU_METER(obj) G_TYPE_CHECK_INSTANCE_CAST(obj,vu_meter_get_type(),VuMeter)
 #define VU_METER_CLASS(klass) G_TYPE_CHECK_CLASS_CAST(klass,vu_meter_get_type(),VuMeterClass)
@@ -32,6 +32,7 @@ typedef struct {
      GtkWidget widget;
      gfloat value; /* Between 0 and 1 */
      gfloat goal;
+     gfloat max;
      gint64 valuetime;
 } VuMeter;
 
@@ -40,8 +41,8 @@ typedef struct {
 } VuMeterClass;
 
 GType vu_meter_get_type(void);
-GtkWidget *vu_meter_new(gfloat value);
-void vu_meter_set_value(VuMeter *v, gfloat value);
-void vu_meter_update(VuMeter *v);
+GtkWidget *vu_meter_new(void);
+/* max is marked with a line, unless it is 0 */
+void vu_meter_set_value(VuMeter *v, gfloat value, gfloat max);
 
 #endif

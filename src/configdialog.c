@@ -144,10 +144,7 @@ static void setting_load(GtkWidget *row, struct setting *s)
 static void setting_apply(GtkWidget *row, struct setting *s)
 {
      if (s->changed != NULL) s->changed();
-     if (s->driver > 0) {
-	  sound_driver_settings_changed(s->driver-1);
-	  mainwindow_input_changed();
-     }
+     if (s->driver > 0) sound_driver_settings_changed(s->driver-1);
 }
 
 static void setting_changed(GObject *row, GParamSpec *pspec, gpointer user_data)
@@ -264,10 +261,7 @@ static void driver_changed(GObject *row, GParamSpec *pspec, ConfigDialog *cd)
      gchar *id = (i == 0) ? "auto" : sound_driver_id_from_index(i-1);
      if (i == driver_saved()) return;
      player_stop();
-     if (!sound_driver_change(id)) {
-	  inifile_set(INI_SETTING_SOUNDDRIVER,id);
-	  mainwindow_input_changed();
-     }
+     if (!sound_driver_change(id)) inifile_set(INI_SETTING_SOUNDDRIVER,id);
      driver_load(cd);
 }
 

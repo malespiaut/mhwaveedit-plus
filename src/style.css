@@ -22,3 +22,20 @@
 .slider-label {
   font-size: 0.8em;
 }
+
+.record-time {
+  font-size: 2.6em;
+  font-weight: 300;
+}
+
+vumeter {
+  min-height: 12px;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+@media (prefers-contrast: more) {
+  vumeter {
+    border: 1px solid;
+  }
+}

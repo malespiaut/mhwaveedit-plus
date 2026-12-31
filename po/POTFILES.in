@@ -4,6 +4,7 @@ src/combinechannelsdialog.c
 src/combo.c
 src/configdialog.c
 src/configdialog.ui
+src/customformatdialog.ui
 src/convert_inc.c
 src/dataformat.c
 src/datasource.c
@@ -35,6 +36,7 @@ src/rateconv.c
 src/rateest.c
 src/rawdialog.c
 src/recorddialog.c
+src/recorddialog.ui
 src/ringbuf.c
 src/sampleratedialog.c
 src/sampleratedialog.ui
