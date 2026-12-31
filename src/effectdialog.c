@@ -97,9 +97,7 @@ static void effect_dialog_init(EffectDialog *v)
 {
      gtk_orientable_set_orientation(GTK_ORIENTABLE(v),
 				    GTK_ORIENTATION_VERTICAL);
-     gtk_box_set_spacing(GTK_BOX(v),3);
-
-     v->input_area = GTK_BOX(v);
+     gtk_box_set_spacing(GTK_BOX(v),24);
 }
 
 static void effect_dialog_eb_target_changed(DocumentList *dl, 
@@ -120,3 +118,65 @@ void effect_dialog_setup(EffectDialog *ed, gchar *effect_name, gpointer eb)
      g_signal_emit(ed,effect_dialog_signals[SETUP_SIGNAL],0);     
 }
 
+GtkWidget *effect_dialog_add_group(EffectDialog *ed, const gchar *title, 
+				   const gchar *description)
+{
+     GtkWidget *w = adw_preferences_group_new();
+     AdwPreferencesGroup *group = ADW_PREFERENCES_GROUP(w);
+     g_autofree gchar *t = g_markup_escape_text(title != NULL ? title : "",-1);
+     g_autofree gchar *d = 
+	  g_markup_escape_text(description != NULL ? description : "",-1);
+     adw_preferences_group_set_title(group,t);
+     adw_preferences_group_set_description(group,d);
+     gtk_box_append(GTK_BOX(ed),w);
+     return w;
+}
+
+void effect_dialog_add_row(GtkWidget *parent, GtkWidget *row, 
+			   const gchar *title)
+{
+     adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(row),FALSE);
+     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),title);
+     if (ADW_IS_EXPANDER_ROW(parent))
+	  adw_expander_row_add_row(ADW_EXPANDER_ROW(parent),row);
+     else
+	  adw_preferences_group_add(ADW_PREFERENCES_GROUP(parent),row);
+}
+
+GtkSpinButton *effect_dialog_add_spin(GtkWidget *parent, const gchar *title, 
+				      GtkWidget *spin, GtkWidget *scale, 
+				      const gchar *unit)
+{
+     GtkWidget *row = adw_action_row_new(), *w = spin;
+     gtk_widget_set_focusable(row,FALSE);
+     gtk_widget_set_valign(spin,GTK_ALIGN_CENTER);
+     gtk_editable_set_width_chars(GTK_EDITABLE(spin),5);
+     gtk_editable_set_max_width_chars(GTK_EDITABLE(spin),10);
+     if (scale != NULL) {
+	  gtk_accessible_update_property(GTK_ACCESSIBLE(scale),
+					 GTK_ACCESSIBLE_PROPERTY_LABEL,title,-1);
+	  /* Two lines when there is too little room */
+	  w = adw_wrap_box_new();
+	  adw_wrap_box_set_align(ADW_WRAP_BOX(w),1.0);
+	  adw_wrap_box_set_child_spacing(ADW_WRAP_BOX(w),6);
+	  adw_wrap_box_append(ADW_WRAP_BOX(w),scale);
+	  adw_wrap_box_append(ADW_WRAP_BOX(w),spin);
+	  gtk_widget_set_valign(w,GTK_ALIGN_CENTER);
+     }
+     adw_action_row_add_suffix(ADW_ACTION_ROW(row),w);
+     if (unit != NULL)
+	  adw_action_row_add_suffix(ADW_ACTION_ROW(row),gtk_label_new(unit));
+     adw_action_row_set_activatable_widget(ADW_ACTION_ROW(row),spin);
+     effect_dialog_add_row(parent,row,title);
+     return GTK_SPIN_BUTTON(spin);
+}
+
+gboolean effect_dialog_check_spin(GtkSpinButton *spin, const gchar *valuename)
+{
+     GtkWidget *w;
+     if (!spin_check(spin,valuename)) return FALSE;
+     w = gtk_widget_get_ancestor(GTK_WIDGET(spin),ADW_TYPE_EXPANDER_ROW);
+     if (w != NULL) adw_expander_row_set_expanded(ADW_EXPANDER_ROW(w),TRUE);
+     gtk_widget_grab_focus(GTK_WIDGET(spin));
+     return TRUE;
+}

@@ -24,7 +24,6 @@
 #include <string.h>
 #include <gtk/gtk.h>
 
-#include "main.h"
 #include "pipedialog.h"
 #include "coreui.h"
 #include "pipe.h"
@@ -62,7 +61,7 @@ static gboolean pipe_dialog_apply(EffectDialog *ed)
      gchar *cmd = history_box_get_value(pd->cmd);
      struct params *p = g_malloc(sizeof(*p)+strlen(cmd)+1);
      strcpy(p->cmd,cmd);
-     p->sendwav = gtk_check_button_get_active(pd->sendwav);
+     p->sendwav = adw_switch_row_get_active(pd->sendwav);
      inifile_set_gboolean("PipeDialog_sendWav",p->sendwav);
      history_box_rotate_history(pd->cmd);
      effect_dialog_run(ed,pipe_dialog_apply_proc,TRUE,p);
@@ -71,24 +70,15 @@ static gboolean pipe_dialog_apply(EffectDialog *ed)
 
 static void pipe_dialog_init(PipeDialog *pd)
 {
-     GtkWidget *a,*b,*c;
-     c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-     gtk_box_append(EFFECT_DIALOG(pd)->input_area,c);
-     a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_box_append(GTK_BOX(c),a);
-     b = gtk_label_new(_("Command line: "));
-     gtk_box_append(GTK_BOX(a),b);
-     b = history_box_new("PipeDialog","");
-     gtk_widget_set_hexpand(b,TRUE);
-     gtk_box_append(GTK_BOX(a),b);
-     pd->cmd = HISTORY_BOX(b);     
-     a = gtk_check_button_new_with_label(_("Send wav header"));
-     gtk_check_button_set_active(GTK_CHECK_BUTTON(a),
-				  inifile_get_gboolean("PipeDialog_sendWav",
-						       FALSE));
-     gtk_box_append(GTK_BOX(c),a);
-     pd->sendwav = GTK_CHECK_BUTTON(a);
-
+     GtkWidget *w,*group = effect_dialog_add_group(EFFECT_DIALOG(pd),NULL,NULL);
+     w = history_box_new("PipeDialog","");
+     effect_dialog_add_row(group,w,_("Command line"));
+     pd->cmd = HISTORY_BOX(w);
+     w = adw_switch_row_new();
+     effect_dialog_add_row(group,w,_("Send WAV header"));
+     pd->sendwav = ADW_SWITCH_ROW(w);
+     adw_switch_row_set_active(pd->sendwav,
+			       inifile_get_gboolean("PipeDialog_sendWav",FALSE));
 }
 
 static void pipe_dialog_class_init(PipeDialogClass *edc)
@@ -96,14 +86,50 @@ static void pipe_dialog_class_init(PipeDialogClass *edc)
      EFFECT_DIALOG_CLASS(edc)->apply = pipe_dialog_apply;
 }
 
-static void add_text(gpointer window, const gchar *text)
+/* A program can write any amount of output. This many characters are kept. */
+#define OUTPUT_MAX 50000
+
+/* The newest window with process output. Only one program runs at a time. */
+static struct {
+     GtkTextView *view; /* NULL when the user has closed the window */
+     AdwBanner *cut;
+     int header; /* Length of the first lines, which are always kept */
+     GString *text; /* Not in the view yet */
+     guint source;
+} output;
+
+/* The number of bytes without an incomplete character at the end */
+static gsize whole_characters(GString *s)
+{
+     gchar *end = s->str + s->len;
+     gchar *c = g_utf8_find_prev_char(s->str,end);
+     if (c != NULL && g_utf8_get_char_validated(c,end-c) == (gunichar)-2)
+	  return c - s->str;
+     return s->len;
+}
+
+static gboolean show_output(gpointer unused)
 {
      GtkTextBuffer *tb;
-     GtkTextIter iter;
-     g_autofree gchar *valid = g_utf8_make_valid(text,-1);
-     tb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(window));
-     gtk_text_buffer_get_end_iter(tb,&iter);
-     gtk_text_buffer_insert(tb, &iter, valid, -1);
+     GtkTextIter start,end;
+     g_autofree gchar *valid = NULL;
+     gsize len = whole_characters(output.text);
+     int extra;
+     output.source = 0;
+     if (output.view == NULL) return FALSE;
+     valid = g_utf8_make_valid(output.text->str,len);
+     g_string_erase(output.text,0,len);
+     tb = gtk_text_view_get_buffer(output.view);
+     gtk_text_buffer_get_end_iter(tb,&end);
+     gtk_text_buffer_insert(tb,&end,valid,-1);
+     extra = gtk_text_buffer_get_char_count(tb) - output.header - OUTPUT_MAX;
+     if (extra > 0) {
+	  gtk_text_buffer_get_iter_at_offset(tb,&start,output.header);
+	  gtk_text_buffer_get_iter_at_offset(tb,&end,output.header+extra);
+	  gtk_text_buffer_delete(tb,&start,&end);
+	  adw_banner_set_revealed(output.cut,TRUE);
+     }
+     return FALSE;
 }
 
 struct error_text {
@@ -115,7 +141,16 @@ static void show_error_text(gpointer question, GCancellable *cancellable,
 			    gpointer user_data)
 {
      struct error_text *e = user_data;
-     add_text(e->window,e->text);
+     if (output.view != NULL && e->window == output.view) {
+	  g_string_append(output.text,e->text);
+	  if (output.text->len > OUTPUT_MAX) {
+	       g_string_erase(output.text,0,output.text->len-OUTPUT_MAX);
+	       adw_banner_set_revealed(output.cut,TRUE);
+	  }
+	  /* Showing every small piece at once would take too long */
+	  if (output.source == 0) 
+	       output.source = g_timeout_add(100,show_output,NULL);
+     }
      worker_answer(MR_OK,question);
 }
 
@@ -129,35 +164,28 @@ static void show_error_window(gpointer question, GCancellable *cancellable,
 			      gpointer user_data)
 {
      struct error_text *e = user_data;
-     GtkWidget *a,*b,*c;
-     GtkWidget *t;
-     gchar *q;
+     g_autoptr(GtkBuilder) b = gtk_builder_new_from_resource
+	  ("/io/github/malespiaut/mhwaveedit/processoutput.ui");
+     g_autofree gchar *command = display_filename(e->text);
+     g_autofree gchar *q = g_strdup_printf(_("Output from command '%s':\n\n"),
+					   command);
+     GtkTextBuffer *tb;
 
-     a = gtk_window_new();
-     gtk_window_set_title(GTK_WINDOW(a),_("Process output"));
-     gtk_window_set_default_size(GTK_WINDOW(a),470,200);
-     b = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
-     gtk_window_set_child(GTK_WINDOW(a),b);
-     c = gtk_text_view_new();
-     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(c),GTK_WRAP_WORD_CHAR);
-     t = c;
-     gtk_widget_set_vexpand(c,TRUE);
-     gtk_box_append(GTK_BOX(b),c);
-     c = gtk_button_new_with_label(_("Close"));
-     add_button_key(c,GDK_KEY_KP_Enter);
-     add_button_key(c,GDK_KEY_Return);
-     add_button_key(c,GDK_KEY_Escape);
+     if (output.source != 0) {
+	  g_source_remove(output.source);
+	  show_output(NULL);
+     }
+     if (output.text == NULL) output.text = g_string_new(NULL);
+     g_string_truncate(output.text,0);
+     g_set_weak_pointer(&output.view,
+			GTK_TEXT_VIEW(gtk_builder_get_object(b,"view")));
+     output.cut = ADW_BANNER(gtk_builder_get_object(b,"cut"));
+     tb = gtk_text_view_get_buffer(output.view);
+     gtk_text_buffer_set_text(tb,q,-1);
+     output.header = gtk_text_buffer_get_char_count(tb);
+     gtk_window_present(GTK_WINDOW(gtk_builder_get_object(b,"window")));
 
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(gtk_window_destroy),a);
-     gtk_box_append(GTK_BOX(b),c);
-
-     q = g_strdup_printf(_("Output from command '%s':\n\n"),e->text);
-     add_text(t,q);
-     g_free(q);
-     
-     gtk_window_present(GTK_WINDOW(a));
-     
-     e->window = t;
+     e->window = output.view;
      worker_answer(MR_OK,question);
 }
 

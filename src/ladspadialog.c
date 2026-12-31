@@ -27,7 +27,6 @@
 #include "effectbrowser.h"
 #include "spin.h"
 #include "um.h"
-#include "combo.h"
 #include "gettext.h"
 
 static gchar *first_effect = NULL;
@@ -70,6 +69,13 @@ static void set_spin_limits(GtkSpinButton *spin, float lower, float upper)
 	  gtk_spin_button_set_climb_rate(spin,r/100.0);
 	  gtk_spin_button_set_range(spin,l,u);
      }
+     /* For the slider */
+     g_object_notify(G_OBJECT(gtk_spin_button_get_adjustment(spin)),"value");
+}
+
+static gchar *control_key(LadspaEffect *eff, guint i)
+{
+     return g_strdup_printf("ladspa_%s_defaultControl%d",eff->id,i);
 }
 
 static Chunk *ladspa_dialog_proc(Chunk *chunk, StatusBar *bar, 
@@ -96,12 +102,11 @@ static void ladspa_dialog_done(gboolean failed, gpointer user_data)
      g_object_unref(ld);
 }
 
-gboolean ladspa_dialog_apply(EffectDialog *ed)
+static gboolean ladspa_dialog_apply(EffectDialog *ed)
 {
      LadspaDialog *ld = LADSPA_DIALOG(ed);
      guint i,j,k;
      GtkSpinButton *sb;
-     GtkCheckButton *tb;
      gchar *c,*d;
      g_autofree gboolean *output_mapped = g_new0(gboolean,ld->channels);
      gboolean is_tb;
@@ -114,15 +119,12 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 	  is_tb = FALSE;
 	  if (GTK_IS_SPIN_BUTTON(ld->settings[0][i])) {
 	       sb = GTK_SPIN_BUTTON(ld->settings[0][i]);
-	       if (spin_check(sb,ld->effect->ports[0][i].name)) return TRUE;
+	       if (effect_dialog_check_spin(sb,ld->effect->ports[0][i].name))
+		    return TRUE;
 	       f = gtk_spin_button_get_value(sb);
 	  } else {
-	       /* Must be a togglebutton */
-	       tb = GTK_CHECK_BUTTON(ld->settings[0][i]);
-	       if (gtk_check_button_get_active(GTK_CHECK_BUTTON(tb)))
-		    f = 1.0;
-	       else
-		    f = 0.0;
+	       f = adw_switch_row_get_active
+		    (ADW_SWITCH_ROW(ld->settings[0][i])) ? 1.0 : 0.0;
 	       is_tb = TRUE;
 	  }
 	  prhd = ld->effect->ports[0][i].prh.HintDescriptor;
@@ -143,7 +145,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 	       g_free(c);
 	       return TRUE;
 	  }
-	  c = g_strdup_printf("ladspa_%s_defaultControl%d",ld->effect->id,i);
+	  c = control_key(ld->effect,i);
 	  if (is_tb) inifile_set_gboolean(c, f != 0.0);
 	  else inifile_set_gfloat(c, f);
 	  ld->effect->ports[0][i].value = f;
@@ -152,7 +154,8 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
      for (j=2; j<4; j++)
 	  for (i=0; i<ld->effect->numports[j]; i++) {
 
-	       k = combo_selected_index(COMBO(ld->settings[j][i]));
+	       k = adw_combo_row_get_selected
+		    (ADW_COMBO_ROW(ld->settings[j][i]));
 
 	       d = g_strdup_printf("ladspa_%s_default%s%d",ld->effect->id,
 				   (j==2)?"Input":"Output",i);
@@ -183,7 +186,7 @@ gboolean ladspa_dialog_apply(EffectDialog *ed)
 	       g_free(d);
 	  }
 
-     ld->effect->keep = gtk_check_button_get_active(ld->keep);
+     ld->effect->keep = adw_switch_row_get_active(ld->keep);
      c = g_strdup_printf("ladspa_%s_defaultKeep",ld->effect->id);
      inifile_set_gboolean(c,ld->effect->keep);
      g_free(c);
@@ -213,169 +216,122 @@ static void ladspa_dialog_target_changed(EffectDialog *ed)
 	       set_spin_limits(GTK_SPIN_BUTTON(ld->settings[0][i]),l,u);
 }
 
-void ladspa_dialog_setup(EffectDialog *ed)
+static float default_value(LADSPA_PortRangeHint *prh, float l, float u)
+{
+     LADSPA_PortRangeHintDescriptor prhd = prh->HintDescriptor;
+     double w = 0.0;
+     if (LADSPA_IS_HINT_DEFAULT_MINIMUM(prhd)) return l;
+     if (LADSPA_IS_HINT_DEFAULT_LOW(prhd)) w = 0.25;
+     if (LADSPA_IS_HINT_DEFAULT_MIDDLE(prhd)) w = 0.5;
+     if (LADSPA_IS_HINT_DEFAULT_HIGH(prhd)) w = 0.75;
+     if (w > 0.0) {
+	  if (LADSPA_IS_HINT_LOGARITHMIC(prhd))
+	       return exp(log(l)*(1.0-w) + log(u)*w);
+	  else
+	       return l*(1.0-w) + u*w;
+     }
+     if (LADSPA_IS_HINT_DEFAULT_MAXIMUM(prhd)) return u;
+     if (LADSPA_IS_HINT_DEFAULT_0(prhd)) return 0.0;
+     if (LADSPA_IS_HINT_DEFAULT_1(prhd)) return 1.0;
+     if (LADSPA_IS_HINT_DEFAULT_100(prhd)) return 100.0;
+     if (LADSPA_IS_HINT_DEFAULT_440(prhd)) return 440.0;
+     if (LADSPA_IS_HINT_BOUNDED_BELOW(prhd)) return l;
+     if (LADSPA_IS_HINT_BOUNDED_ABOVE(prhd)) return u;
+     return 0.0;
+}
+
+/* The hints of the port decide what the control looks like */
+static GtkWidget *add_control(GtkWidget *group, LadspaEffect *eff, guint i,
+			      guint32 samplerate)
+{
+     LadspaPort *port = &(eff->ports[0][i]);
+     LADSPA_PortRangeHintDescriptor prhd = port->prh.HintDescriptor;
+     g_autofree gchar *key = control_key(eff,i);
+     GtkWidget *w,*scale = NULL;
+     gboolean has_limits;
+     float f,l,u;
+
+     if (LADSPA_IS_HINT_TOGGLED(prhd)) {
+	  w = adw_switch_row_new();
+	  adw_switch_row_set_active
+	       (ADW_SWITCH_ROW(w),
+		inifile_get_gboolean(key,LADSPA_IS_HINT_DEFAULT_1(prhd)));
+	  effect_dialog_add_row(group,w,port->name);
+	  return w;
+     }
+
+     has_limits = get_limits(&(port->prh),samplerate,&l,&u);
+     f = inifile_get_gfloat(key,default_value(&(port->prh),l,u));
+     if (LADSPA_IS_HINT_INTEGER(prhd))
+	  w = int_spin_new(trunc(f),-INTEGER_MAX,INTEGER_MAX);
+     else
+	  w = float_spin_new(f,1.0);
+     if (has_limits) {
+	  set_spin_limits(GTK_SPIN_BUTTON(w),l,u);
+	  scale = spin_scale_new(GTK_SPIN_BUTTON(w),
+				 LADSPA_IS_HINT_LOGARITHMIC(prhd) && l > 0.0);
+     }
+     effect_dialog_add_spin(group,port->name,w,scale,NULL);
+     return w;
+}
+
+static void ladspa_dialog_setup(EffectDialog *ed)
 {
      LadspaDialog *ld = LADSPA_DIALOG(ed);
      LadspaEffect *eff;
-     GtkWidget *a,*b,*c,*d,*e,*x;
+     GtkWidget *group,*w;
+     GtkStringList *channels;
      guint i,k,n,q;
      gint j;
-     float f,u,l;
-     GList *li;
      gchar *ch;
-     gboolean bo,want_scale;
      Dataformat *format = &(EFFECT_BROWSER(ed->eb)->dl->format);
-     LADSPA_PortRangeHintDescriptor prhd;
 
-     /* puts("ladspa_dialog_setup"); */
      ld->effect = eff = ladspa_find_effect(ed->effect_name);
      g_assert(eff != NULL);
-     a = gtk_grid_new();
-     gtk_box_append(ed->input_area,a);
-     b = gtk_label_new(eff->name);
-     gtk_grid_attach(GTK_GRID(a),b,0,0,2,1);
-     gtk_label_set_xalign(GTK_LABEL(b),0);
-     ch = g_strdup_printf(_("Author: %s"),eff->maker);
-     b = gtk_label_new(ch);
+     for (n=0; n<4; n++)
+	  if (eff->numports[n] > 0)
+	       ld->settings[n] = g_new(GtkWidget *,eff->numports[n]);
+
+     /* The title of the page can be too short for the name */
+     ch = g_strdup_printf(_("%s\nAuthor: %s\nCopyright: %s"),eff->name,
+			  eff->maker,eff->copyright);
+     effect_dialog_add_group(ed,NULL,ch);
      g_free(ch);
-     gtk_grid_attach(GTK_GRID(a),b,0,1,2,1);
-     gtk_label_set_xalign(GTK_LABEL(b),0);
-     ch = g_strdup_printf(_("Copyright: %s"),eff->copyright);
-     b = gtk_label_new(ch);
-     g_free(ch);
-     gtk_grid_attach(GTK_GRID(a),b,0,2,2,1);
-     gtk_label_set_xalign(GTK_LABEL(b),0);
+
      if (eff->numports[0] > 0) {
-	  ld->settings[0] = g_malloc(eff->numports[0] * sizeof(GtkWidget *));
-	  b = gtk_frame_new(_(" Input controls "));
-	  set_margins(b,0,8);
-	  gtk_grid_attach(GTK_GRID(a),b,0,3,1,1);
-	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-	  gtk_frame_set_child(GTK_FRAME(b),c);
-	  set_margins(c,4,4);
-	  for (i=0; i<eff->numports[0]; i++) {
-	       prhd = eff->ports[0][i].prh.HintDescriptor;	       
-	       ch = g_strdup_printf("ladspa_%s_defaultControl%d",eff->id,i);
-	       if (LADSPA_IS_HINT_TOGGLED(prhd)) {
-		    d=gtk_check_button_new_with_label(eff->ports[0][i].name);
-		    bo = LADSPA_IS_HINT_DEFAULT_1(prhd);
-		    bo = inifile_get_gboolean(ch,bo);
-		    gtk_check_button_set_active
-			 (GTK_CHECK_BUTTON(d),
-			  LADSPA_IS_HINT_DEFAULT_1(prhd));
-		    gtk_box_append(GTK_BOX(c),d);
-		    ld->settings[0][i] = d;
-	       } else {
-		    d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-		    gtk_box_append(GTK_BOX(c),d);
-		    /* Otherwise the label makes the frame expand */
-		    gtk_widget_set_hexpand(d,FALSE);
-		    e = gtk_label_new(eff->ports[0][i].name);
-		    gtk_label_set_xalign(GTK_LABEL(e),0);
-		    gtk_widget_set_hexpand(e,TRUE);
-		    gtk_box_append(GTK_BOX(d),e);
-
-		    want_scale = get_limits(&(eff->ports[0][i].prh),
-					    format->samplerate,&l,&u);
-
-		    if (LADSPA_IS_HINT_DEFAULT_MINIMUM(prhd)) f=l;
-		    else if (LADSPA_IS_HINT_DEFAULT_LOW(prhd)) {
-			 if (LADSPA_IS_HINT_LOGARITHMIC(prhd))
-			      f = exp(log(l)*0.75+log(u)*0.25);
-			 else
-			      f = l*0.75 + u*0.25;
-		    } else if (LADSPA_IS_HINT_DEFAULT_MIDDLE(prhd)) {
-			 if (LADSPA_IS_HINT_LOGARITHMIC(prhd))
-			      f = exp(log(l)*0.5 + log(u)*0.5);
-			 else
-			      f = l*0.5 + u*0.5;
-		    } else if (LADSPA_IS_HINT_DEFAULT_HIGH(prhd)) {
-			 if (LADSPA_IS_HINT_LOGARITHMIC(prhd))
-			      f = exp(log(l)*0.25+log(u)*0.75);
-			 else
-			      f = l*0.25 + u*0.75;
-		    } else if (LADSPA_IS_HINT_DEFAULT_MAXIMUM(prhd)) f=u;
-		    else if (LADSPA_IS_HINT_DEFAULT_0(prhd)) f=0.0;
-		    else if (LADSPA_IS_HINT_DEFAULT_1(prhd)) f=1.0;
-		    else if (LADSPA_IS_HINT_DEFAULT_100(prhd)) f=100.0;
-		    else if (LADSPA_IS_HINT_DEFAULT_440(prhd)) f=440.0;
-		    else if (LADSPA_IS_HINT_BOUNDED_BELOW(prhd)) f=l;
-		    else if (LADSPA_IS_HINT_BOUNDED_ABOVE(prhd)) f=u;
-		    else f=0.0;
-		    f = inifile_get_gfloat(ch,f);
-
-		    if (LADSPA_IS_HINT_INTEGER(prhd))
-			 e = int_spin_new(trunc(f),-INTEGER_MAX,INTEGER_MAX);
-		    else
-			 e = float_spin_new(f,1.0);
-		    if (want_scale) {
-			 set_spin_limits(GTK_SPIN_BUTTON(e),l,u);
-			 x = spin_scale_new(GTK_SPIN_BUTTON(e));
-			 gtk_widget_set_can_focus(x,FALSE);
-		    }
-
-		    ld->settings[0][i] = e;
-		    		    
-		    gtk_box_append(GTK_BOX(d),e);
-		    if (want_scale) gtk_box_append(GTK_BOX(d),x);
-	       }
-	       g_free(ch);
-	  }
-     } else ld->settings[0] = NULL;
-
-     k = format->channels;
-     ld->channels = k;
+	  group = effect_dialog_add_group(ed,_("Input controls"),NULL);
+	  for (i=0; i<eff->numports[0]; i++)
+	       ld->settings[0][i] = add_control(group,eff,i,
+						format->samplerate);
+     }
 
      if (eff->numports[1] > 0) {
-	  ld->settings[1] = g_malloc(eff->numports[1] * sizeof(GtkWidget *));
-	  b = gtk_frame_new(_(" Output controls "));
-	  set_margins(b,0,8);
-	  gtk_grid_attach(GTK_GRID(a),b,0,4,1,1);
-	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-	  gtk_frame_set_child(GTK_FRAME(b),c);
-	  set_margins(c,4,4);
+	  group = effect_dialog_add_group(ed,_("Output controls"),NULL);
 	  for (i=0; i<eff->numports[1]; i++) {
-	       d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-	       gtk_box_append(GTK_BOX(c),d);
-	       gtk_widget_set_hexpand(d,FALSE);
-	       e = gtk_label_new(eff->ports[1][i].name);
-	       gtk_label_set_xalign(GTK_LABEL(e),0);
-	       gtk_widget_set_hexpand(e,TRUE);
-	       gtk_box_append(GTK_BOX(d),e);
-	       e = gtk_label_new("--");
-	       ld->settings[1][i] = e;
-	       gtk_box_append(GTK_BOX(d),e);
+	       w = adw_action_row_new();
+	       ld->settings[1][i] = gtk_label_new("--");
+	       adw_action_row_add_suffix(ADW_ACTION_ROW(w),
+					 ld->settings[1][i]);
+	       effect_dialog_add_row(group,w,eff->ports[1][i].name);
 	  }
-     } else ld->settings[1] = NULL;
+     }
 
-     li = NULL;
-     for (j=0; j<k; j++)
-	  li = g_list_append(li,g_strdup(channel_name(j,k)));
-     li = g_list_append(li,g_strdup(_("None")));
+     ld->channels = k = format->channels;
+     channels = gtk_string_list_new(NULL);
+     for (i=0; i<k; i++)
+	  gtk_string_list_append(channels,channel_name(i,k));
+     gtk_string_list_append(channels,_("None"));
 
      for (n=0; n<2; n++) {
-	  if (eff->numports[n+2] == 0) {
-	       ld->settings[n+2] = NULL;
-	       continue;
-	  }
-	  ld->settings[n+2] = g_malloc(eff->numports[n+2]*sizeof(GtkWidget *));
-	  b = gtk_frame_new(n==0 ? _(" Input audio ") : _(" Output audio "));
-	  set_margins(b,0,8);
-	  gtk_grid_attach(GTK_GRID(a),b,0,5+n,1,1);
-	  c = gtk_box_new(GTK_ORIENTATION_VERTICAL,3);
-	  gtk_frame_set_child(GTK_FRAME(b),c);
-	  set_margins(c,4,4);
+	  if (eff->numports[n+2] == 0) continue;
+	  group = effect_dialog_add_group(ed,n==0 ? _("Input audio") : 
+					  _("Output audio"),NULL);
 	  for (i=0; i<eff->numports[n+2]; i++) {
-	       d = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-	       gtk_box_append(GTK_BOX(c),d);
-	       gtk_widget_set_hexpand(d,FALSE);
-	       e = gtk_label_new(eff->ports[n+2][i].name);
-	       gtk_label_set_xalign(GTK_LABEL(e),0);
-	       gtk_widget_set_hexpand(e,TRUE);
-	       gtk_box_append(GTK_BOX(d),e);
-	       e = combo_new();
-	       ld->settings[n+2][i] = e;
-	       gtk_box_append(GTK_BOX(d),e);
+	       ld->settings[n+2][i] = w = adw_combo_row_new();
+	       adw_combo_row_set_model(ADW_COMBO_ROW(w),
+				       G_LIST_MODEL(channels));
+	       effect_dialog_add_row(group,w,eff->ports[n+2][i].name);
+
 	       ch = g_strdup_printf("ladspa_%s_default%s%d",eff->id,
 				    (n==0)?"Input":"Output",i);	       
 
@@ -387,22 +343,18 @@ void ladspa_dialog_setup(EffectDialog *ed)
 	       else if (j >= k) {
 		    j = q;
 	       }
-	       combo_set_items(COMBO(e),li,j);
+	       adw_combo_row_set_selected(ADW_COMBO_ROW(w),j);
 	  }
      }
+     g_object_unref(channels);
 
-     g_list_foreach(li,(GFunc)g_free,NULL);
-     g_list_free(li);
-
-     b = gtk_check_button_new_with_label(_("Keep data in unmapped output "
-					 "channels"));
-     gtk_grid_attach(GTK_GRID(a),b,0,7,2,1);
-     ch = g_strdup_printf("ladspa_%s_defaultKeep",ld->effect->id);
-     gtk_check_button_set_active(GTK_CHECK_BUTTON(b),
-				  inifile_get_gboolean(ch,TRUE));
+     group = effect_dialog_add_group(ed,NULL,NULL);
+     w = adw_switch_row_new();
+     effect_dialog_add_row(group,w,_("Keep data in unmapped output channels"));
+     ch = g_strdup_printf("ladspa_%s_defaultKeep",eff->id);
+     ld->keep = ADW_SWITCH_ROW(w);
+     adw_switch_row_set_active(ld->keep,inifile_get_gboolean(ch,TRUE));
      g_free(ch);
-     ld->keep = GTK_CHECK_BUTTON(b);
-
 }
 
 static void ladspa_dialog_dispose(GObject *obj)

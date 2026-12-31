@@ -35,7 +35,7 @@ typedef struct {
      
      EffectDialog ed;
      HistoryBox *cmd;
-     GtkCheckButton *sendwav;
+     AdwSwitchRow *sendwav;
 
 } PipeDialog;
 

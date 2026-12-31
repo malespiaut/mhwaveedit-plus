@@ -107,12 +107,22 @@ static gboolean spin_output(GtkSpinButton *spin, gpointer user_data)
      return TRUE;
 }
 
+/* The mouse wheel should scroll the panel and not change the value */
+static void ignore_scroll(GtkWidget *w)
+{
+     guint i;
+     g_autoptr(GListModel) l = gtk_widget_observe_controllers(w);
+     for (i=0; i<g_list_model_get_n_items(l); i++) {
+	  g_autoptr(GtkEventController) c = g_list_model_get_item(l,i);
+	  if (GTK_IS_EVENT_CONTROLLER_SCROLL(c))
+	       gtk_event_controller_set_propagation_phase(c,GTK_PHASE_NONE);
+     }
+}
+
 static void spin_setup(GtkSpinButton *spin, gdouble value, gdouble min, 
 		       gdouble max, gdouble step, guint digits)
 {
-     guint i;
      GtkWidget *w = GTK_WIDGET(spin);
-     g_autoptr(GListModel) l = NULL;
      gtk_spin_button_configure(spin,gtk_adjustment_new(value,min,max,step,
 						       step*10.0,0),
 			       step,digits);
@@ -121,13 +131,7 @@ static void spin_setup(GtkSpinButton *spin, gdouble value, gdouble min,
      g_signal_connect(gtk_spin_button_get_adjustment(spin),
 		      "value-changed",G_CALLBACK(spin_round_zero),NULL);
      gtk_spin_button_set_value(spin,value); /* Sets the text */
-     /* The mouse wheel should scroll the panel and not change the value */
-     l = gtk_widget_observe_controllers(w);
-     for (i=0; i<g_list_model_get_n_items(l); i++) {
-	  g_autoptr(GtkEventController) c = g_list_model_get_item(l,i);
-	  if (GTK_IS_EVENT_CONTROLLER_SCROLL(c))
-	       gtk_event_controller_set_propagation_phase(c,GTK_PHASE_NONE);
-     }
+     ignore_scroll(w);
 }
 
 void int_spin_setup(GtkSpinButton *spin, gdouble value, gdouble min, 
@@ -176,16 +180,47 @@ gfloat spin_get_float(GtkSpinButton *spin)
      return gtk_spin_button_get_value(spin);
 }
 
-GtkWidget *spin_scale_new(GtkSpinButton *spin)
+static gboolean value_to_place(GBinding *binding, const GValue *from,
+			       GValue *to, gpointer spin)
 {
-     GtkRequisition req;
-     GtkWidget *w = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL,
-				  gtk_spin_button_get_adjustment(spin));
-     gtk_scale_set_draw_value(GTK_SCALE(w),TRUE);
-     if (gtk_spin_button_get_digits(spin) == 0)
-	  gtk_scale_set_digits(GTK_SCALE(w),0);
-     gtk_widget_get_preferred_size(w,&req,NULL);
-     gtk_widget_set_size_request(w,req.width*5,req.height);
+     gdouble min,max;
+     gtk_spin_button_get_range(GTK_SPIN_BUTTON(spin),&min,&max);
+     if (max <= min) return FALSE;
+     g_value_set_double(to,log(g_value_get_double(from)/min)/log(max/min));
+     return TRUE;
+}
+
+static gboolean place_to_value(GBinding *binding, const GValue *from,
+			       GValue *to, gpointer spin)
+{
+     gdouble min,max,f;
+     gtk_spin_button_get_range(GTK_SPIN_BUTTON(spin),&min,&max);
+     f = min*pow(max/min,g_value_get_double(from));
+     if (gtk_spin_button_get_digits(GTK_SPIN_BUTTON(spin)) == 0) f = round(f);
+     g_value_set_double(to,f);
+     return TRUE;
+}
+
+GtkWidget *spin_scale_new(GtkSpinButton *spin, gboolean logarithmic)
+{
+     GtkAdjustment *adj = gtk_spin_button_get_adjustment(spin), *place;
+     GtkWidget *w;
+     if (logarithmic) {
+	  place = gtk_adjustment_new(0.0,0.0,1.0,0.01,0.1,0.0);
+	  g_object_bind_property_full
+	       (adj,"value",place,"value",
+		G_BINDING_BIDIRECTIONAL|G_BINDING_SYNC_CREATE,
+		value_to_place,place_to_value,spin,NULL);
+	  adj = place;
+     }
+     w = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL,adj);
+     if (!logarithmic && gtk_spin_button_get_digits(spin) == 0)
+	  gtk_range_set_round_digits(GTK_RANGE(w),0);
+     gtk_widget_set_size_request(w,140,-1);
+     /* The keyboard works in the number field */
+     gtk_widget_set_focusable(w,FALSE);
+     gtk_widget_set_can_focus(w,FALSE);
+     ignore_scroll(w);
      return w;
 }
 

@@ -64,89 +64,76 @@ static gchar *supported_effect_names[] = {
 
 #define COMPAND_LINES 6
 
+static void add_float(GString *cmd, GtkSpinButton *spin)
+{
+     g_string_append_printf(cmd," %f",spin_get_float(spin));
+}
+
+static void save_float(const gchar *effect, const gchar *name, 
+		       GtkSpinButton *spin)
+{
+     g_autofree gchar *key = g_strdup_printf("sox_%s_%s",effect,name);
+     inifile_set_gfloat(key,spin_get_float(spin));
+}
+
 /* Returns the effect with its arguments and saves the settings */
 static gchar *sox_dialog_get_effect(EffectDialog *ed)
 {
+     static const gchar *interpolations[] = { "cubic","linear" };
+     static const gchar *fades[] = { "cos","hamming","linear","trapezoid" };
      SoxDialog *sd = SOX_DIALOG(ed);
-     gchar fmt_buf[45];
-     gchar cmd_buf[512],*c=cmd_buf;
-     gchar *t1,*t2;
+     const gchar *name = ed->effect_name;
+     GString *cmd = g_string_new(name);
      gfloat f;
      guint i,j;
-     gint idx,low,high,length;
+     gint low,high,length;
      gboolean b;
 
-     if (!strcmp(ed->effect_name,"flanger") && sox_version >= 1300) {
+     if (!strcmp(name,"flanger") && sox_version >= 1300) {
 	  /* SoX 13 replaced the gain-in, gain-out, delay and decay arguments.
 	   * The new effect divides its output by gain-in+decay, the vol effect
 	   * restores the level. */
-	  inifile_set_gfloat("sox_flanger_gain",spin_get_float(sd->fb1));
+	  save_float(name,"gain",sd->fb1);
 	  f = spin_get_float(sd->fba[1][0]);
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),
-		     "flanger 0 %f 0 %f %f %s 0 vol %f",
-		     spin_get_float(sd->fba[0][0]),
-		     100.0*f/spin_get_float(sd->fb1),spin_get_float(sd->fba[2][0]),
-		     combo_selected_index(sd->ca[0])==0?"sine":"triangle",
-		     spin_get_float(sd->fb1)+f);
-     } else if (!strcmp(ed->effect_name,"echo") || 
-	 !strcmp(ed->effect_name,"echos") ||
-	 !strcmp(ed->effect_name,"reverb") || 
-	 !strcmp(ed->effect_name,"chorus") || 
-	 !strcmp(ed->effect_name,"flanger") || 
-	 !strcmp(ed->effect_name,"phaser")) {
-	  g_snprintf(fmt_buf,sizeof(fmt_buf),"sox_%s_gain",ed->effect_name);
-	  inifile_set_gfloat(fmt_buf,spin_get_float(sd->fb1));
-	  if (!strcmp(ed->effect_name,"reverb")) {
-	       f = spin_get_float(sd->fb2);
-	       inifile_set_gfloat("sox_reverb_rtime",f);
+	  g_string_append_printf
+	       (cmd," 0 %f 0 %f %f %s 0 vol %f",
+		spin_get_float(sd->fba[0][0]),
+		100.0*f/spin_get_float(sd->fb1),spin_get_float(sd->fba[2][0]),
+		adw_combo_row_get_selected(sd->ca[0])==0?"sine":"triangle",
+		spin_get_float(sd->fb1)+f);
+     } else if (!strcmp(name,"echo") || !strcmp(name,"echos") ||
+		!strcmp(name,"chorus") || !strcmp(name,"flanger") || 
+		!strcmp(name,"phaser") || !strcmp(name,"reverb")) {
+	  save_float(name,"gain",sd->fb1);
+	  add_float(cmd,sd->fb1);
+	  if (sd->fb2 != NULL) {
+	       save_float(name,"rtime",sd->fb2);
+	       add_float(cmd,sd->fb2);
 	  } else
-	       f = 1.0;
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"%s %f %f",ed->effect_name,
-		     spin_get_float(sd->fb1),f);
+	       g_string_append(cmd," 1.000000");
 	  for (i=0; i<sd->i1; i++) {
 	       if (spin_get_float(sd->fba[0][i]) > 0.0) {
 		    for (j=0; j<4; j++) 
-			 if (sd->fba[j] != NULL) {
-			      c = strchr(c,0);
-			      g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf)," %f",
-					 spin_get_float(sd->fba[j][i]));
-			 }
-		    if (sd->ca != NULL) {
-			 c = strchr(c,0);
-			 idx = combo_selected_index(sd->ca[i]);
-			 if (idx == 0) strcpy(c," -s");
-			 else strcpy(c," -t");
-		    }
+			 if (sd->fba[j] != NULL) add_float(cmd,sd->fba[j][i]);
+		    if (sd->ca != NULL)
+			 g_string_append(cmd,adw_combo_row_get_selected
+					 (sd->ca[i]) == 0 ? " -s" : " -t");
 	       }
 	  }
-     } else if (!strcmp(ed->effect_name,"lowp") || 
-	      !strcmp(ed->effect_name,"highp") ||
-	      !strcmp(ed->effect_name,"highp") || 
-	      !strcmp(ed->effect_name,"band") ||
-	      !strcmp(ed->effect_name,"lowpass") || 
-	      !strcmp(ed->effect_name,"highpass") || 
-	      !strcmp(ed->effect_name,"bandpass") ||
-	      !strcmp(ed->effect_name,"bandreject")) {
-	  g_snprintf(fmt_buf,sizeof(fmt_buf),"sox_%s_freq",ed->effect_name);
-	  inifile_set_gfloat(fmt_buf,spin_get_float(sd->fb1));
-	  if (sd->fb2 != NULL) {
-	       g_snprintf(fmt_buf,sizeof(fmt_buf),"sox_%s_width",
-			  ed->effect_name);
-	       inifile_set_gfloat(fmt_buf,spin_get_float(sd->fb2));
+     } else if (!strcmp(name,"lowp") || !strcmp(name,"highp") ||
+		!strcmp(name,"band") || !strcmp(name,"lowpass") || 
+		!strcmp(name,"highpass") || !strcmp(name,"bandpass") ||
+		!strcmp(name,"bandreject")) {
+	  save_float(name,"freq",sd->fb1);
+	  if (sd->fb2 != NULL) save_float(name,"width",sd->fb2);
+	  if (sd->tb1 != NULL) {
+	       b = adw_switch_row_get_active(sd->tb1);
+	       inifile_set_gboolean("sox_band_noisemode",b);
+	       if (b) g_string_append(cmd," -n");
 	  }
-	  if (sd->tb1 != NULL)
-	       inifile_set_gboolean("sox_band_noisemode",
-				    gtk_check_button_get_active(sd->tb1));
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"%s %s %f",
-		     ed->effect_name,
-		     (sd->tb1!=NULL && gtk_check_button_get_active(sd->tb1))?
-		     "-n":"",spin_get_float(sd->fb1));
-	  if (sd->fb2 != NULL) {
-	       c = strchr(c,0);
-	       g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf)," %f",
-			  spin_get_float(sd->fb2));
-	  }
-     } else if (!strcmp(ed->effect_name,"filter")) {
+	  add_float(cmd,sd->fb1);
+	  if (sd->fb2 != NULL) add_float(cmd,sd->fb2);
+     } else if (!strcmp(name,"filter")) {
 	  inifile_set_guint32("sox_filter_type",sd->i1);
 	  low = gtk_spin_button_get_value(sd->ib1);
 	  high = gtk_spin_button_get_value(sd->ib2);
@@ -154,80 +141,63 @@ static gchar *sox_dialog_get_effect(EffectDialog *ed)
 	  inifile_set_guint32("sox_filter_low",low);
 	  inifile_set_guint32("sox_filter_high",high);
 	  inifile_set_guint32("sox_filter_length",length);
-	  inifile_set_gfloat("sox_filter_beta",spin_get_float(sd->fb1));
-	  if (sd->i1 == 0) 
-	       g_snprintf(fmt_buf,sizeof(fmt_buf),"-%d",high);
-	  else if (sd->i1 == 1)
-	       g_snprintf(fmt_buf,sizeof(fmt_buf),"%d-",low);
-	  else
-	       g_snprintf(fmt_buf,sizeof(fmt_buf),"%d-%d",low,high);
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"filter %s %d %f",fmt_buf,
-		     length,spin_get_float(sd->fb1));
-     } else if (!strcmp(ed->effect_name,"compand")) {
-	  inifile_set_gfloat("sox_compand_attack",spin_get_float(sd->fb1));
-	  inifile_set_gfloat("sox_compand_decay",spin_get_float(sd->fb2));
-	  inifile_set_gfloat("sox_compand_gain",spin_get_float(sd->fb3));
-	  inifile_set_gfloat("sox_compand_startvol",spin_get_float(sd->fb4));
-	  inifile_set_gfloat("sox_compand_delay",spin_get_float(sd->fb5));
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"compand %f,%f ",
-		     spin_get_float(sd->fb1),spin_get_float(sd->fb2));
+	  save_float(name,"beta",sd->fb1);
+	  if (sd->i1 == 0) g_string_append_printf(cmd," -%d",high);
+	  else if (sd->i1 == 1) g_string_append_printf(cmd," %d-",low);
+	  else g_string_append_printf(cmd," %d-%d",low,high);
+	  g_string_append_printf(cmd," %d",length);
+	  add_float(cmd,sd->fb1);
+     } else if (!strcmp(name,"compand")) {
+	  save_float(name,"attack",sd->fb1);
+	  save_float(name,"decay",sd->fb2);
+	  save_float(name,"gain",sd->fb3);
+	  save_float(name,"startvol",sd->fb4);
+	  save_float(name,"delay",sd->fb5);
+	  g_string_append_printf(cmd," %f,%f",spin_get_float(sd->fb1),
+				 spin_get_float(sd->fb2));
 	  for (i=0; i<COMPAND_LINES; i++) {
-	       c = strchr(c,0);
-	       g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),(i>0)?",%f,%f":"%f,%f",
-			  spin_get_float(sd->fba[0][i]),
-			  spin_get_float(sd->fba[1][i]));
+	       g_string_append_printf(cmd,"%c%f,%f",(i>0)?',':' ',
+				      spin_get_float(sd->fba[0][i]),
+				      spin_get_float(sd->fba[1][i]));
 	       if (spin_get_float(sd->fba[0][i]) >= 0.0) break;
 	  }
-	  c = strchr(c,0);
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf)," %f %f %f",
-		     spin_get_float(sd->fb3),spin_get_float(sd->fb4),
-		     spin_get_float(sd->fb5));
-     } else if (!strcmp(ed->effect_name,"dcshift")) {
-	  b = gtk_check_button_get_active(sd->tb1);
-	  inifile_set_gfloat("sox_dcshift_amount",spin_get_float(sd->fb1));
+	  add_float(cmd,sd->fb3);
+	  add_float(cmd,sd->fb4);
+	  add_float(cmd,sd->fb5);
+     } else if (!strcmp(name,"dcshift")) {
+	  b = adw_switch_row_get_active(sd->tb1);
+	  save_float(name,"amount",sd->fb1);
 	  inifile_set_gboolean("sox_dcshift_limiter",b);
-	  if (b) inifile_set_gfloat("sox_dcshift_gain",spin_get_float(sd->fb2));
-	  if (b) 
-	       g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"dcshift %f %f",
-			  spin_get_float(sd->fb1),spin_get_float(sd->fb2));
-	  else 
-	       g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"dcshift %f",
-			  spin_get_float(sd->fb1));
-     } else if (!strcmp(ed->effect_name,"pitch")) {
-	  inifile_set_gfloat("sox_pitch_amount",spin_get_float(sd->fb1));
-	  inifile_set_gfloat("sox_pitch_width",spin_get_float(sd->fb2));
-	  if (sox_version >= 1402) {
-	       /* This effect was rewritten in SoX 14.2 and has no interpolation
-		* and fade arguments. */
-	       g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"pitch %f %f",
-			  spin_get_float(sd->fb1),spin_get_float(sd->fb2));
-	  } else {
-	       t1 = combo_selected_string(sd->c1);
-	       t2 = combo_selected_string(sd->c2);
-	       g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"pitch %f %f %s %s",
-			  spin_get_float(sd->fb1),spin_get_float(sd->fb2),t1,t2);
-	       g_free(t1);
-	       g_free(t2);
-	       while (*c) { *c = g_ascii_tolower(*c); c++; }
+	  add_float(cmd,sd->fb1);
+	  if (b) {
+	       save_float(name,"gain",sd->fb2);
+	       add_float(cmd,sd->fb2);
 	  }
-     } else if (!strcmp(ed->effect_name,"stretch")) {
-	  inifile_set_gfloat("sox_stretch_factor",spin_get_float(sd->fb1));
-	  inifile_set_gfloat("sox_stretch_window",spin_get_float(sd->fb2));
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"stretch %f %f",
-		     spin_get_float(sd->fb1),spin_get_float(sd->fb2));	  
-     } else if (!strcmp(ed->effect_name,"vibro")) {
-	  inifile_set_gfloat("sox_vibro_speed",spin_get_float(sd->fb1));
-	  inifile_set_gfloat("sox_vibro_depth",spin_get_float(sd->fb2));
-	  g_snprintf(c,sizeof(cmd_buf)-(c-cmd_buf),"vibro %f %f",
-		     spin_get_float(sd->fb1),spin_get_float(sd->fb2));
-     } else if (!strcmp(ed->effect_name,"mask") ||
-		!strcmp(ed->effect_name,"earwax") ||
-		!strcmp(ed->effect_name,"reverse")) {
-	  strcpy(c,ed->effect_name);
-     } else {
-	  g_assert_not_reached();
+     } else if (!strcmp(name,"pitch")) {
+	  save_float(name,"amount",sd->fb1);
+	  save_float(name,"width",sd->fb2);
+	  add_float(cmd,sd->fb1);
+	  add_float(cmd,sd->fb2);
+	  /* The effect was rewritten in SoX 14.2 and has no interpolation
+	   * and fade arguments. */
+	  if (sox_version < 1402)
+	       g_string_append_printf
+		    (cmd," %s %s",
+		     interpolations[adw_combo_row_get_selected(sd->c1)],
+		     fades[adw_combo_row_get_selected(sd->c2)]);
+     } else if (!strcmp(name,"stretch")) {
+	  save_float(name,"factor",sd->fb1);
+	  save_float(name,"window",sd->fb2);
+	  add_float(cmd,sd->fb1);
+	  add_float(cmd,sd->fb2);
+     } else if (!strcmp(name,"vibro")) {
+	  save_float(name,"speed",sd->fb1);
+	  save_float(name,"depth",sd->fb2);
+	  add_float(cmd,sd->fb1);
+	  add_float(cmd,sd->fb2);
      }
-     return g_strdup(cmd_buf);
+     /* The other effects have no arguments */
+     return g_string_free_and_steal(cmd);
 }
 
 static Chunk *sox_dialog_apply_proc_main(Chunk *chunk, StatusBar *bar, 
@@ -277,6 +247,13 @@ static gboolean sox_dialog_apply(EffectDialog *ed)
 {
      SoxDialog *sd = SOX_DIALOG(ed);
      guint i,j;
+     GtkSpinButton *spins[] = { 
+	  sd->fb1,sd->fb2,sd->fb3,sd->fb4,sd->fb5,sd->ib1,sd->ib2,sd->ib3
+     };
+     gchar *names[] = {
+	  NULL,NULL,NULL,NULL,NULL,_("frequency"),_("frequency"),
+	  _("window length")
+     };
      /*
      if (chunk->format.samplesize != 1 &&
 	 chunk->format.samplesize != 2 &&
@@ -285,378 +262,258 @@ static gboolean sox_dialog_apply(EffectDialog *ed)
 	  return TRUE;
      }
      */
-     if ((sd->fb1!=NULL && spin_check(sd->fb1,NULL)) ||
-	 (sd->fb2!=NULL && spin_check(sd->fb2,NULL)) || 
-	 (sd->fb3!=NULL && spin_check(sd->fb3,NULL)) || 
-	 (sd->fb4!=NULL && spin_check(sd->fb4,NULL)) || 
-	 (sd->fb5!=NULL && spin_check(sd->fb5,NULL)) || 
-	 (sd->ib1!=NULL && spin_check(sd->ib1,_("frequency"))) ||
-	 (sd->ib2!=NULL && spin_check(sd->ib2,_("frequency"))) ||
-	 (sd->ib3!=NULL && spin_check(sd->ib3,_("window length"))))
-	  return TRUE;
+     for (i=0; i<ARRAY_LENGTH(spins); i++)
+	  if (spins[i] != NULL && effect_dialog_check_spin(spins[i],names[i]))
+	       return TRUE;
      for (i=0; i<ARRAY_LENGTH(sd->fba); i++)
 	  if (sd->fba[i] != NULL)	       
 	       for (j=0; j<sd->i1; j++)
-		    if (spin_check(sd->fba[i][j],NULL)) return TRUE;
+		    if (effect_dialog_check_spin(sd->fba[i][j],NULL))
+			 return TRUE;
      effect_dialog_run(ed,sox_dialog_apply_proc,TRUE,sox_dialog_get_effect(ed));
      return FALSE;
+}
+
+/* Adds a number that is saved, unless key is NULL */
+static GtkSpinButton *add_saved(GtkWidget *group, const gchar *title, 
+				const gchar *key, gfloat value, gdouble step,
+				const gchar *unit)
+{
+     if (key != NULL) value = inifile_get_gfloat((gchar *)key,value);
+     return effect_dialog_add_spin(group,title,float_spin_new(value,step),NULL,
+				   unit);
+}
+
+static GtkSpinButton *add_whole(GtkWidget *group, const gchar *title, 
+				guint32 value, const gchar *unit)
+{
+     return effect_dialog_add_spin(group,title,int_spin_new(value,0,G_MAXINT),
+				   NULL,unit);
+}
+
+static AdwSwitchRow *add_switch(GtkWidget *group, const gchar *title, 
+				gchar *key)
+{
+     GtkWidget *w = adw_switch_row_new();
+     adw_switch_row_set_active(ADW_SWITCH_ROW(w),
+			       inifile_get_gboolean(key,FALSE));
+     effect_dialog_add_row(group,w,title);
+     return ADW_SWITCH_ROW(w);
+}
+
+static AdwComboRow *add_choice(GtkWidget *group, const gchar *title, 
+			       const gchar * const *choices)
+{
+     GtkWidget *w = adw_combo_row_new();
+     GtkStringList *l = gtk_string_list_new(choices);
+     adw_combo_row_set_model(ADW_COMBO_ROW(w),G_LIST_MODEL(l));
+     g_object_unref(l);
+     effect_dialog_add_row(group,w,title);
+     return ADW_COMBO_ROW(w);
 }
 
 static void setup_filter(EffectDialog *ed, gchar *bw_name, gboolean nm)
 {
      SoxDialog *sd = SOX_DIALOG(ed);
-     GtkWidget *a,*b;
+     GtkWidget *group = effect_dialog_add_group(ed,NULL,NULL);
      gchar c[64];
-     a = gtk_grid_new();
-     gtk_box_append(GTK_BOX(ed->input_area),a);
-     attach_label(_("Frequency: "),a,0,0);
      g_snprintf(c,sizeof(c),"sox_%s_freq",ed->effect_name);
-     b = float_spin_new(inifile_get_gfloat(c,440.0),1.0);
-     gtk_grid_attach(GTK_GRID(a),b,1,0,1,1);
-     sd->fb1 = GTK_SPIN_BUTTON(b);
-     attach_label(_("Hz"),a,0,2);
+     sd->fb1 = add_saved(group,_("Frequency"),c,440.0,1.0,_("Hz"));
      if (bw_name != NULL) {
-	  attach_label(bw_name,a,1,0);
 	  g_snprintf(c,sizeof(c),"sox_%s_width",ed->effect_name);
-	  b = float_spin_new(inifile_get_gfloat(c,50.0),1.0);
-	  gtk_grid_attach(GTK_GRID(a),b,1,1,1,1);
-	  sd->fb2 = GTK_SPIN_BUTTON(b);
-	  attach_label(_("Hz"),a,1,2);
+	  sd->fb2 = add_saved(group,bw_name,c,50.0,1.0,_("Hz"));
      }
-     if (nm) {
-	  b = gtk_check_button_new_with_label(_("Noise mode"));
-	  gtk_check_button_set_active
-	       (GTK_CHECK_BUTTON(b),
-		inifile_get_gboolean("sox_band_noisemode",FALSE));
-	  gtk_widget_set_halign(b,GTK_ALIGN_CENTER);
-	  gtk_grid_attach(GTK_GRID(a),b,0,2,3,1);
-	  sd->tb1 = GTK_CHECK_BUTTON(b);
-     }
+     if (nm)
+	  sd->tb1 = add_switch(group,_("Noise mode"),"sox_band_noisemode");
 }
 
-static void sox_filter_type_changed(Combo *combo, gpointer user_data)
+static void sox_filter_type_changed(AdwComboRow *row, GParamSpec *pspec,
+				    gpointer user_data)
 {
      SoxDialog *sd = SOX_DIALOG(user_data);
      guint i;
-     i = combo_selected_index(combo);
+     i = adw_combo_row_get_selected(row);
      sd->i1 = i;
      gtk_widget_set_sensitive(GTK_WIDGET(sd->ib1),(i==1 || i==2));
      gtk_widget_set_sensitive(GTK_WIDGET(sd->ib2),(i==0 || i==2));
 }
 
+/* A row that opens to show more rows. Only the first one is open. */
+static GtkWidget *add_expander(GtkWidget *group, const gchar *format, guint i)
+{
+     GtkWidget *w = adw_expander_row_new();
+     g_autofree gchar *title = g_strdup_printf(format,i+1);
+     effect_dialog_add_row(group,w,title);
+     adw_expander_row_set_expanded(ADW_EXPANDER_ROW(w),i==0);
+     return w;
+}
+
 #define ECHOS_MAX 7
 
-static void setup_echo_column(SoxDialog *sd, GtkGrid *g, guint col, 
-			      gint lines, gdouble step)
+/* The values are the defaults, for the first line only. A negative value means that
+ * the effect doesn't have it. */
+static void setup_echos(EffectDialog *ed, gint lines, gfloat gain, gfloat delay,
+			gfloat decay, gfloat speed, gfloat depth, 
+			gboolean show_mtype)
 {
-     guint i;
-     GtkWidget *w;
-     sd->fba[col] = g_malloc(lines*sizeof(EffectDialog *));
-     for (i=0; i<lines; i++) {
-	  w = float_spin_new(0.0,step);
-	  sd->fba[col][i] = GTK_SPIN_BUTTON(w);
-	  gtk_grid_attach(g,w,col,i+1,1,1);
-     }
-}
-
-static void setup_echos(EffectDialog *ed, gchar *gain_name, gint lines,
-			gboolean show_decay, gboolean show_speed, 
-			gboolean show_depth, gboolean show_mtype)
-{
+     const gchar *mtypes[] = {
+	  translate_strip(N_("Modulation|Sinusoidal")),
+	  translate_strip(N_("Modulation|Triangular")),NULL 
+     };
+     const struct { gchar *title,*unit; gfloat value; gdouble step; } cols[] = {
+	  { _("Delay"), _("ms"), delay, 1.0 },
+	  { _("Decay"), NULL, decay, 0.1 },
+	  { _("Speed"), _("Hz"), speed, 0.1 },
+	  { _("Depth"), _("ms"), depth, 0.1 }
+     };
      SoxDialog *sd = SOX_DIALOG(ed);
-     GtkWidget *a,*b,*c;
+     GtkWidget *group,*parent;
      gchar buf[64];
-     guint i;
-     GList *l;
+     guint i,j;
 
      sd->i1 = lines;
-     a = gtk_box_new(GTK_ORIENTATION_VERTICAL,8);
-     gtk_widget_set_hexpand(a,TRUE);
-     gtk_box_append(GTK_BOX(ed->input_area),a);
-     b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,2);
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_label_new(gain_name);
-     gtk_box_append(GTK_BOX(b),c);
-     g_snprintf(buf,sizeof(buf),"sox_%s_gain",ed->effect_name);
-     c = float_spin_new(inifile_get_gfloat(buf,1.0),0.1);
-     gtk_box_append(GTK_BOX(b),c);
-     sd->fb1 = GTK_SPIN_BUTTON(c);
-     if (!strcmp(ed->effect_name,"reverb")) {
-	  b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,2);
-	  gtk_box_append(GTK_BOX(a),b);
-	  c = gtk_label_new(_("Reverb time: "));
-	  gtk_box_append(GTK_BOX(b),c);	  
-	  c = float_spin_new(inifile_get_gfloat("sox_reverb_rtime",500.0),
-			     1.0);
-	  gtk_box_append(GTK_BOX(b),c);
-	  sd->fb2 = GTK_SPIN_BUTTON(c);
-	  c = gtk_label_new(_("ms"));
-	  gtk_box_append(GTK_BOX(b),c);	  
-     }
-     b = gtk_grid_new();
-     gtk_box_append(GTK_BOX(a),b);
-     attach_label(_("Delay (ms)  "),b,0,0);
-     setup_echo_column(sd,GTK_GRID(b),0,lines,1.0);
-     if (show_decay) {
-	  attach_label(_("Decay  "),b,0,1);
-	  setup_echo_column(sd,GTK_GRID(b),1,lines,0.1);
-     }
-     if (show_speed) {
-	  attach_label(_("Speed (Hz)  "),b,0,2);
-	  setup_echo_column(sd,GTK_GRID(b),2,lines,0.1);
-     }
-     if (show_depth) {
-	  attach_label(_("Depth (ms)  "),b,0,3);
-	  setup_echo_column(sd,GTK_GRID(b),3,lines,0.1);
-     }
-     if (show_mtype) {
-	  attach_label(_("Modulation  "),b,0,4);
-	  sd->ca = g_malloc(lines*sizeof(Combo *));
-	  l = NULL;
-	  l = g_list_append(l,translate_strip(N_("Modulation|Sinusoidal")));
-	  l = g_list_append(l,translate_strip(N_("Modulation|Triangular")));
-	  for (i=0; i<lines; i++) {
-	       c = combo_new();
-	       sd->ca[i] = COMBO(c);
-	       combo_set_items(COMBO(c),l,0);
-	       gtk_grid_attach(GTK_GRID(b),c,4,i+1,1,1);
-	  }
-	  g_list_free(l);
-     }
-     b = gtk_label_new(_("(Lines with delay=0 will be ignored.)"));
-     gtk_box_append(GTK_BOX(a),b);
-}
+     for (j=0; j<ARRAY_LENGTH(cols); j++)
+	  if (cols[j].value >= 0.0)
+	       sd->fba[j] = g_new(GtkSpinButton *,lines);
+     if (show_mtype) sd->ca = g_new(AdwComboRow *,lines);
 
-static void toggle_sensitive(GtkCheckButton *togglebutton, gpointer user_data)
-{
-     gtk_widget_set_sensitive(GTK_WIDGET(user_data),
-			      gtk_check_button_get_active(togglebutton));
+     g_snprintf(buf,sizeof(buf),"sox_%s_gain",ed->effect_name);
+     group = parent = effect_dialog_add_group(ed,NULL,NULL);
+     if (!strcmp(ed->effect_name,"reverb")) {
+	  sd->fb1 = add_saved(group,_("Output gain"),buf,gain,0.1,NULL);
+	  sd->fb2 = add_saved(group,_("Reverb time"),"sox_reverb_rtime",500.0,
+			      1.0,_("ms"));
+     } else
+	  sd->fb1 = add_saved(group,_("Input gain"),buf,gain,0.1,NULL);
+     if (lines > 1)
+	  group = effect_dialog_add_group
+	       (ed,_("Delays"),_("A delay of 0 ms is not used."));
+     for (i=0; i<lines; i++) {
+	  if (lines > 1) parent = add_expander(group,_("Delay %d"),i);
+	  for (j=0; j<ARRAY_LENGTH(cols); j++)
+	       if (sd->fba[j] != NULL)
+		    sd->fba[j][i] = add_saved(parent,cols[j].title,NULL,
+					      i==0 ? cols[j].value : 0.0,
+					      cols[j].step,cols[j].unit);
+	  if (show_mtype) sd->ca[i] = add_choice(parent,_("Modulation"),mtypes);
+     }
 }
 
 static void sox_dialog_browser_setup(EffectDialog *ed)
 {
      SoxDialog *sd = SOX_DIALOG(ed);
-     GtkWidget *a,*b,*c,*w1;
-     GList *l=NULL;
+     GtkWidget *group,*point;
      guint i;
      
-     if (!strcmp(ed->effect_name,"echo")) {
-	  setup_echos(ed,_("Input gain: "),ECHOS_MAX,TRUE,FALSE,FALSE,FALSE);
-     } else if (!strcmp(ed->effect_name,"echos")) {
-	  setup_echos(ed,_("Input gain: "),ECHOS_MAX,TRUE,FALSE,FALSE,FALSE);
+     if (!strcmp(ed->effect_name,"echo") || !strcmp(ed->effect_name,"echos")) {
+	  setup_echos(ed,ECHOS_MAX,1.0,0.0,0.0,-1.0,-1.0,FALSE);
      } else if (!strcmp(ed->effect_name,"reverb")) {
-	  setup_echos(ed,_("Output gain: "),ECHOS_MAX,FALSE,FALSE,FALSE,FALSE);
+	  setup_echos(ed,ECHOS_MAX,1.0,0.0,-1.0,-1.0,-1.0,FALSE);
      } else if (!strcmp(ed->effect_name,"chorus")) {
-	  setup_echos(ed,_("Input gain: "),ECHOS_MAX,TRUE,TRUE,TRUE,TRUE);
+	  setup_echos(ed,ECHOS_MAX,1.0,0.0,0.0,0.0,0.0,TRUE);
      } else if (!strcmp(ed->effect_name,"flanger")) {
-	  setup_echos(ed,_("Input gain: "),1,TRUE,TRUE,FALSE,TRUE);
+	  setup_echos(ed,1,1.0,0.0,0.0,0.0,-1.0,TRUE);
      } else if (!strcmp(ed->effect_name,"phaser")) {
-	  setup_echos(ed,_("Input gain: "),1,TRUE,TRUE,FALSE,TRUE);
-     } else if (!strcmp(ed->effect_name,"lowp")) {
-	  setup_filter(ed,NULL,FALSE);
-     } else if (!strcmp(ed->effect_name,"highp")) {
+	  setup_echos(ed,1,1.0,0.0,0.0,0.0,-1.0,TRUE);
+     } else if (!strcmp(ed->effect_name,"lowp") ||
+		!strcmp(ed->effect_name,"highp") ||
+		!strcmp(ed->effect_name,"lowpass") ||
+		!strcmp(ed->effect_name,"highpass")) {
 	  setup_filter(ed,NULL,FALSE);
      } else if (!strcmp(ed->effect_name,"band")) {
-	  setup_filter(ed,_("Width: "),TRUE);
-     } else if (!strcmp(ed->effect_name,"lowpass")) {
-	  setup_filter(ed,NULL,FALSE);
-     } else if (!strcmp(ed->effect_name,"highpass")) {
-	  setup_filter(ed,NULL,FALSE);
-     } else if (!strcmp(ed->effect_name,"bandpass")) {
-	  setup_filter(ed,_("Bandwidth: "),FALSE);
-     } else if (!strcmp(ed->effect_name,"bandreject")) {
-	  setup_filter(ed,_("Bandwidth: "),FALSE);
+	  setup_filter(ed,_("Width"),TRUE);
+     } else if (!strcmp(ed->effect_name,"bandpass") ||
+		!strcmp(ed->effect_name,"bandreject")) {
+	  setup_filter(ed,_("Bandwidth"),FALSE);
      } else if (!strcmp(ed->effect_name,"filter")) {
+	  const gchar *types[] = { _("Lowpass"),_("Highpass"),_("Bandpass"),NULL };
+	  AdwComboRow *type;
 
 	  sd->i1 = inifile_get_guint32("sox_filter_type",0);
 	  if  (sd->i1 < 0 || sd->i1 > 2) sd->i1=0;	  
 	  
-	  a = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(ed->input_area),a);
-
-	  attach_label(_("Filter type: "),a,0,0);
-	  attach_label(_("Low 6dB corner: "),a,1,0);
-	  attach_label(_("Hz"),a,1,2);
-	  attach_label(_("High 6db corner: "),a,2,0);
-	  attach_label(_("Hz"),a,2,2);
-	  attach_label(_("Window length: "),a,4,0);
-	  attach_label(_("samples"),a,4,2);
-	  attach_label(_("Beta"),a,5,0);
-
-	  w1 = b = combo_new();
-	  l = g_list_append(l,_("Lowpass"));
-	  l = g_list_append(l,_("Highpass"));
-	  l = g_list_append(l,_("Bandpass"));
-	  combo_set_items(COMBO(b),l,2);
-	  g_list_free(l);	  
-	  gtk_widget_set_halign(b,GTK_ALIGN_CENTER);
-	  set_margins(b,0,7);
-	  gtk_grid_attach(GTK_GRID(a),b,1,0,2,1);
-	  	  
-	  b = int_spin_new(inifile_get_guint32("sox_filter_low",100),
-			   0,G_MAXINT);
-	  sd->ib1 = GTK_SPIN_BUTTON(b);
-	  gtk_grid_attach(GTK_GRID(a),b,1,1,1,1);
-	  
-	  b = int_spin_new(inifile_get_gfloat("sox_filter_high",400),
-			   0,G_MAXINT);
-	  sd->ib2 = GTK_SPIN_BUTTON(b);
-	  gtk_grid_attach(GTK_GRID(a),b,1,2,1,1);
-	  
-	  b = gtk_fixed_new();
-	  set_margins(b,0,4);
-	  gtk_grid_attach(GTK_GRID(a),b,0,3,3,1);
-
-	  b = int_spin_new(inifile_get_guint32("sox_filter_length",128),
-			   0,G_MAXINT);
-	  sd->ib3 = GTK_SPIN_BUTTON(b);
-	  gtk_grid_attach(GTK_GRID(a),b,1,4,1,1);
-
-	  b = float_spin_new(inifile_get_gfloat("sox_filter_beta",16.0),1.0);
-	  sd->fb1 = GTK_SPIN_BUTTON(b);
-	  gtk_grid_attach(GTK_GRID(a),b,1,5,1,1);
-
-	  g_signal_connect(w1,"selection_changed",
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  type = add_choice(group,_("Filter type"),types);
+	  sd->ib1 = add_whole(group,_("Low 6dB corner"),
+			      inifile_get_guint32("sox_filter_low",100),_("Hz"));
+	  sd->ib2 = add_whole(group,_("High 6dB corner"),
+			      inifile_get_gfloat("sox_filter_high",400),
+			      _("Hz"));
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  sd->ib3 = add_whole(group,_("Window length"),
+			      inifile_get_guint32("sox_filter_length",128),
+			      _("samples"));
+	  sd->fb1 = add_saved(group,_("Beta"),"sox_filter_beta",16.0,1.0,NULL);
+	  adw_combo_row_set_selected(type,sd->i1);
+	  g_signal_connect(type,"notify::selected",
 			   G_CALLBACK(sox_filter_type_changed),sd);
-	  combo_set_selection(COMBO(w1),sd->i1);
+	  sox_filter_type_changed(type,NULL,sd);
      } else if (!strcmp(ed->effect_name,"compand")) {
-	  a = gtk_box_new(GTK_ORIENTATION_VERTICAL,8);
-	  gtk_box_append(GTK_BOX(ed->input_area),a);
-	  b = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(a),b);
-	  attach_label(_("Attack integration time: "),b,0,0);
-	  c = float_spin_new(inifile_get_gfloat("sox_compand_attack",0.3),
-			     0.1);
-	  gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
-	  sd->fb1 = GTK_SPIN_BUTTON(c);
-	  attach_label(_(" seconds"),b,0,2);
-	  attach_label(_("Decay integration time: "),b,1,0);
-	  c = float_spin_new(inifile_get_gfloat("sox_compand_decay",1.0),0.1);
-	  gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
-	  sd->fb2 = GTK_SPIN_BUTTON(c);
-	  attach_label(_(" seconds"),b,1,2);
-	  b = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(a),b);
-	  attach_label(_("Input level (dB)"),b,0,0);
-	  attach_label(_("Output level (dB)"),b,1,0);
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  sd->fb1 = add_saved(group,_("Attack integration time"),
+			      "sox_compand_attack",0.3,0.1,_("seconds"));
+	  sd->fb2 = add_saved(group,_("Decay integration time"),
+			      "sox_compand_decay",1.0,0.1,_("seconds"));
+	  group = effect_dialog_add_group
+	       (ed,_("Levels"),_("The points after an input level of 0 dB are "
+				 "not used."));
 	  sd->i1 = COMPAND_LINES;
-	  sd->fba[0] = g_malloc(COMPAND_LINES*sizeof(GtkSpinButton *));
-	  sd->fba[1] = g_malloc(COMPAND_LINES*sizeof(GtkSpinButton *));
+	  sd->fba[0] = g_new(GtkSpinButton *,COMPAND_LINES);
+	  sd->fba[1] = g_new(GtkSpinButton *,COMPAND_LINES);
 	  for (i=0; i<COMPAND_LINES; i++) {
-	       c = float_spin_new(0.0,1.0);
-	       sd->fba[0][i] = GTK_SPIN_BUTTON(c);
-	       gtk_grid_attach(GTK_GRID(b),c,i+1,0,1,1);
-	       c = float_spin_new(0.0,1.0);
-	       sd->fba[1][i] = GTK_SPIN_BUTTON(c);
-	       gtk_grid_attach(GTK_GRID(b),c,i+1,1,1,1);
+	       point = add_expander(group,_("Point %d"),i);
+	       sd->fba[0][i] = add_saved(point,_("Input level"),NULL,0.0,1.0,
+					 _("dB"));
+	       sd->fba[1][i] = add_saved(point,_("Output level"),NULL,0.0,1.0,
+					 _("dB"));
 	  }
-	  b = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(a),b);
-	  attach_label(_("Post-processing gain: "),b,0,0);
-	  c = float_spin_new(inifile_get_gfloat("sox_compand_gain",0.0),1.0);
-	  gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
-	  sd->fb3 = GTK_SPIN_BUTTON(c);
-	  attach_label(_(" dB"),b,0,2);
-	  attach_label(_("Initial volume: "),b,1,0);
-	  c = float_spin_new(inifile_get_gfloat("sox_compand_startvol",0.0),
-			     1.0);
-	  gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
-	  sd->fb4 = GTK_SPIN_BUTTON(c);
-	  attach_label(_("Delay time: "),b,2,0);
-	  c = float_spin_new(inifile_get_gfloat("sox_compand_delay",0.0),0.1);
-	  gtk_grid_attach(GTK_GRID(b),c,1,2,1,1);
-	  sd->fb5 = GTK_SPIN_BUTTON(c);
-	  attach_label(_(" seconds"),b,2,2);
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  sd->fb3 = add_saved(group,_("Post-processing gain"),
+			      "sox_compand_gain",0.0,1.0,_("dB"));
+	  sd->fb4 = add_saved(group,_("Initial volume"),"sox_compand_startvol",
+			      0.0,1.0,_("dB"));
+	  sd->fb5 = add_saved(group,_("Delay time"),"sox_compand_delay",0.0,0.1,
+			      _("seconds"));
      } else if (!strcmp(ed->effect_name,"dcshift")) {
-	  a = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(ed->input_area),a);
-	  attach_label(_("Shift amount: "),a,0,0);
-	  b = float_spin_new(inifile_get_gfloat("sox_dcshift_amount",0.0),
-			     0.01);
-	  gtk_grid_attach(GTK_GRID(a),b,1,0,1,1);
-	  sd->fb1 = GTK_SPIN_BUTTON(b);
-	  b = w1 = gtk_check_button_new_with_label(_("Peak limiter"));
-	  gtk_grid_attach(GTK_GRID(a),b,0,1,2,1);
-	  gtk_check_button_set_active(GTK_CHECK_BUTTON(b),TRUE);
-	  sd->tb1 = GTK_CHECK_BUTTON(b);
-	  attach_label(_("Limiter gain: "),a,2,0);
-	  b = float_spin_new(inifile_get_gfloat("sox_dcshift_gain",0.05),0.01);
-	  gtk_grid_attach(GTK_GRID(a),b,1,2,1,1);
-	  sd->fb2 = GTK_SPIN_BUTTON(b);
-	  g_signal_connect(w1,"toggled",G_CALLBACK(toggle_sensitive),sd->fb2);
-	  gtk_check_button_set_active
-	       (GTK_CHECK_BUTTON(w1),
-		inifile_get_gboolean("sox_dcshift_limiter",FALSE));
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  sd->fb1 = add_saved(group,_("Shift amount"),"sox_dcshift_amount",0.0,
+			      0.01,NULL);
+	  sd->tb1 = add_switch(group,_("Peak limiter"),"sox_dcshift_limiter");
+	  sd->fb2 = add_saved(group,_("Limiter gain"),"sox_dcshift_gain",0.05,
+			      0.01,NULL);
+	  g_object_bind_property(sd->tb1,"active",sd->fb2,"sensitive",
+				 G_BINDING_SYNC_CREATE);
      } else if (!strcmp(ed->effect_name,"pitch")) {
-	  a = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(ed->input_area),a);
-	  attach_label(_("Amount: "),a,0,0);
-	  attach_label(_(" cents"),a,0,2);
-	  attach_label(_("Window width: "),a,1,0);
-	  attach_label(_(" ms"),a,1,2);
-	  attach_label(_("Interpolation: "),a,2,0);
-	  attach_label(_("Fade: "),a,3,0);
-	  b = float_spin_new(inifile_get_gfloat("sox_pitch_amount",0.0),1.0);
-	  gtk_grid_attach(GTK_GRID(a),b,1,0,1,1);
-	  sd->fb1 = GTK_SPIN_BUTTON(b);
-	  b = float_spin_new(inifile_get_gfloat("sox_pitch_width",20.0),1.0);
-	  gtk_grid_attach(GTK_GRID(a),b,1,1,1,1);
-	  sd->fb2 = GTK_SPIN_BUTTON(b);
-	  b = combo_new();
-	  gtk_widget_set_halign(b,GTK_ALIGN_CENTER);
-	  gtk_grid_attach(GTK_GRID(a),b,1,2,2,1);
-	  l = g_list_append(NULL,translate_strip(N_("Interpolation|Cubic")));
-	  l = g_list_append(l,translate_strip(N_("Interpolation|Linear")));
-	  combo_set_items(COMBO(b),l,0);
-	  g_list_free(l);
-	  sd->c1 = COMBO(b);
-	  b = combo_new();
-	  gtk_widget_set_halign(b,GTK_ALIGN_CENTER);
-	  gtk_grid_attach(GTK_GRID(a),b,1,3,2,1);
-	  l = g_list_append(NULL,translate_strip(N_("Fade|Cos")));
-	  l = g_list_append(l,translate_strip(N_("Fade|Hamming")));
-	  l = g_list_append(l,translate_strip(N_("Fade|Linear")));
-	  l = g_list_append(l,translate_strip(N_("Fade|Trapezoid")));
-	  combo_set_items(COMBO(b),l,0);
-	  g_list_free(l);
-	  sd->c2 = COMBO(b);
+	  const gchar *interpolations[] = {
+	       translate_strip(N_("Interpolation|Cubic")),
+	       translate_strip(N_("Interpolation|Linear")),NULL 
+	  };
+	  const gchar *fades[] = {
+	       translate_strip(N_("Fade|Cos")),
+	       translate_strip(N_("Fade|Hamming")),
+	       translate_strip(N_("Fade|Linear")),
+	       translate_strip(N_("Fade|Trapezoid")),NULL 
+	  };
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  sd->fb1 = add_saved(group,_("Amount"),"sox_pitch_amount",0.0,1.0,
+			      _("cents"));
+	  sd->fb2 = add_saved(group,_("Window width"),"sox_pitch_width",20.0,
+			      1.0,_("ms"));
+	  sd->c1 = add_choice(group,_("Interpolation"),interpolations);
+	  sd->c2 = add_choice(group,_("Fade"),fades);
      } else if (!strcmp(ed->effect_name,"stretch")) {
-	  a = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(ed->input_area),a);
-	  attach_label(_("Factor: "),a,0,0);
-	  attach_label(_("Window size: "),a,1,0);
-	  attach_label(_(" ms"),a,1,2);
-	  b = float_spin_new(inifile_get_gfloat("sox_stretch_factor",1.0),
-			     0.1);
-	  gtk_grid_attach(GTK_GRID(a),b,1,0,1,1);
-	  sd->fb1 = GTK_SPIN_BUTTON(b);
-	  b = float_spin_new(inifile_get_gfloat("sox_stretch_window",20.0),
-			     1.0);
-	  gtk_grid_attach(GTK_GRID(a),b,1,1,1,1);
-	  sd->fb2 = GTK_SPIN_BUTTON(b);
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  sd->fb1 = add_saved(group,_("Factor"),"sox_stretch_factor",1.0,0.1,
+			      NULL);
+	  sd->fb2 = add_saved(group,_("Window size"),"sox_stretch_window",20.0,
+			      1.0,_("ms"));
      } else if (!strcmp(ed->effect_name,"vibro")) {
-	  a = gtk_grid_new();
-	  gtk_box_append(GTK_BOX(ed->input_area),a);
-	  attach_label(_("Speed: "),a,0,0);
-	  attach_label(_(" Hz"),a,0,2);
-	  attach_label(_("Depth: "),a,1,0);
-	  b = float_spin_new(inifile_get_gfloat("sox_vibro_speed",5.0),0.1);
-	  gtk_grid_attach(GTK_GRID(a),b,1,0,1,1);
-	  sd->fb1 = GTK_SPIN_BUTTON(b);
-	  b = float_spin_new(inifile_get_gfloat("sox_vibro_depth",0.5),0.1);
-	  gtk_grid_attach(GTK_GRID(a),b,1,1,1,1);
-	  sd->fb2 = GTK_SPIN_BUTTON(b);
-     } else if (!strcmp(ed->effect_name,"mask") ||
-		!strcmp(ed->effect_name,"earwax") ||
-		!strcmp(ed->effect_name,"reverse")) {
-	  a = gtk_label_new(_("This effect has no options."));
-	  gtk_widget_set_hexpand(a,TRUE);
-	  gtk_box_append(GTK_BOX(ed->input_area),a);
-     } else {
-	  /* The effect name doesn't match any of the known ones. This
-	     shouldn't happen. */
-	  g_assert_not_reached();
-     }
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  sd->fb1 = add_saved(group,_("Speed"),"sox_vibro_speed",5.0,0.1,
+			      _("Hz"));
+	  sd->fb2 = add_saved(group,_("Depth"),"sox_vibro_depth",0.5,0.1,NULL);
+     } else
+	  effect_dialog_add_group(ed,NULL,_("This effect has no options."));
 }
 
 static void sox_dialog_dispose(GObject *obj)
@@ -681,43 +538,51 @@ static void sox_dialog_class_init(SoxDialogClass *klass)
 
 static void sox_dialog_init(SoxDialog *sd)
 {
-     sd->fb1 = sd->fb2 = sd->fb3 = sd->fb4 = sd->fb5 = NULL;
-     sd->tb1 = NULL;
-     sd->ib1 = sd->ib2 = sd->ib3 = NULL;    
-     memset(sd->fba,0,sizeof(sd->fba));
-     sd->ca = NULL;
      /* We wait with proper initialization until we know
       * which effect we represent (in sox_dialog_mainwindow_set). */
 }
 
-gboolean sox_dialog_register_main(gchar source_tag)
+/* In the list when there are no SoX effects, to tell why */
+#define NO_SOX "missing"
+
+static void sox_dialog_rebuild_func(gchar source_tag, gpointer user_data)
 {
      gchar **s,**sn;
      gboolean *map;
 
-     if (!program_exists("sox")) return FALSE;
-
-     if (sox_detect()) return TRUE;
+     if (!program_exists("sox")) {
+	  effect_register_add_effect(source_tag,NO_SOX,
+				     _("SoX is not installed"),"","");
+	  return;
+     }
+     if (sox_detect()) {
+	  console_message(_("Sox support couldn't be initialized"));
+	  effect_register_add_effect(source_tag,NO_SOX,
+				     _("SoX does not work"),"","");
+	  return;
+     }
      /* Register the effects we found */
      for (s=supported_effects,sn=supported_effect_names,map=sox_support_map; 
 	  *s!=NULL; s++,sn++,map++)
 	  if (*map) 
 	       effect_register_add_effect(source_tag,*s,_(*sn),
 					  "Chris Bagwell","");
-     return FALSE;
 }
 
-void sox_dialog_rebuild_func(gchar source_tag, gpointer user_data)
-{
-     if (sox_dialog_register_main(source_tag)) 
-	  console_message(_("Sox support couldn't be initialized"));
-}
-
-EffectDialog *sox_dialog_get_func(gchar *name, gchar source_tag, 
-				  gpointer user_data)
+static EffectDialog *sox_dialog_get_func(gchar *name, gchar source_tag, 
+					 gpointer user_data)
 {
      char **c;
      gboolean *b;
+     EffectDialog *ed;
+     if (!strcmp(name,NO_SOX)) {
+	  ed = g_object_new(effect_dialog_get_type(),NULL);
+	  effect_dialog_add_group
+	       (ed,NULL,_("The SoX effects need the program \"sox\". When it is "
+			  "installed and works, choose Rebuild Effect List in "
+			  "the menu above the list."));
+	  return ed;
+     }
      for (c=supported_effects,b=sox_support_map; *c!=NULL; c++,b++) {
 	  if (*b && !strcmp(*c,name)) 
 	       return g_object_new(sox_dialog_get_type(),NULL);

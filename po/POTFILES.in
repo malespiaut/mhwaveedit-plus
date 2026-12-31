@@ -29,6 +29,7 @@ src/documentlist.c
 src/pipe.c
 src/pipedialog.c
 src/player.c
+src/processoutput.ui
 src/rateconv.c
 src/rateest.c
 src/rawdialog.c

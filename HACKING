@@ -222,6 +222,8 @@ add a dialog:
   window, like the go-to dialog.
 - The panels of the Effects window are templates too, with EffectDialog as the 
   parent class and AdwPreferencesGroups as the children. See volumedialog.c.
+  Panels that depend on the effect or on the document are built with the 
+  effect_dialog_add_* functions instead. See soxdialog.c.
 
 A command never waits for a dialog. It shows it with ask_user(), ask_number() or 
 tell_user() in um.h or with the file dialogs in gtkfiles.h, and continues in a 
