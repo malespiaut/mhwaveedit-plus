@@ -23,6 +23,8 @@
 
 #include <config.h>
 
+#include <time.h>
+
 #include "main.h"
 #include "um.h"
 #include "inifile.h"
@@ -47,6 +49,15 @@ void *jack_port_get_buffer(jack_port_t *port, jack_nframes_t nframes)
 
 jack_nframes_t jack_last_frame_time(const jack_client_t *client) { return 0; }
 
+/* The driver only sleeps to wait for the callback */
+static gboolean callback_runs = FALSE;
+void g_usleep(gulong us)
+{
+     struct timespec ts = { 0, us*1000 };
+     if (callback_runs) mhjack_process_callback(BLOCK,NULL);
+     else nanosleep(&ts,NULL);
+}
+
 /* ---- Only used by the preferences dialog ---- */
 
 GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x)
@@ -70,6 +81,7 @@ static void setup(guint32 procctrl)
 {
      guint i;
      mhjack.current_format = dataformat_single;
+     mhjack.current_format.samplerate = 44100;
      mhjack.current_format.channels = 2;
      mhjack.current_format.samplebytes = 2*sizeof(float);
      mhjack.maxinports = mhjack.maxoutports = 2;
@@ -256,6 +268,33 @@ static void test_play_missing_port(void)
 	  }
 }
 
+static void fill(void)
+{
+     float f[2*BLOCK] = {};
+     mhjack.refill = TRUE;
+     while (mhjack_output_play((char *)f,sizeof(f)) > 0) { }
+     g_assert_cmpint(mhjack_ringbuffer_space(TRUE),>,2*BLOCK);
+}
+
+static void test_stop(gconstpointer server_gone)
+{
+     int flush;
+     gint64 t;
+     for (flush=0; flush<2; flush++) {
+	  setup(0);
+	  fill();
+	  callback_runs = (server_gone == NULL);
+	  t = g_get_monotonic_time();
+	  g_assert_cmpint(mhjack_output_stop(flush),==,flush);
+	  g_assert_cmpint(g_get_monotonic_time()-t,<,1000000);
+	  if (callback_runs)
+	       g_assert_cmpint(mhjack_ringbuffer_space(TRUE),==,0);
+	  g_assert_cmpint(mhjack.procctrl & MHJACK_PLAY,==,0);
+	  callback_runs = FALSE;
+	  teardown();
+     }
+}
+
 int main(int argc, char **argv)
 {
      g_test_init(&argc,&argv,NULL);
@@ -265,5 +304,7 @@ int main(int argc, char **argv)
      g_test_add_func("/jack/play-during-write",test_play_during_write);
      g_test_add_func("/jack/record-missing-port",test_record_missing_port);
      g_test_add_func("/jack/play-missing-port",test_play_missing_port);
+     g_test_add_data_func("/jack/stop",NULL,test_stop);
+     g_test_add_data_func("/jack/stop-server-gone","",test_stop);
      return g_test_run();
 }
