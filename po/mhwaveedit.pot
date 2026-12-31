@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mhwaveedit\n"
 "Report-Msgid-Bugs-To: https://github.com/malespiaut/mhwaveedit-plus/issues\n"
-"POT-Creation-Date: 2026-12-31 12:09+0100\n"
+"POT-Creation-Date: 2026-12-31 13:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -39,43 +39,43 @@ msgstr ""
 msgid "Adjusting speed"
 msgstr ""
 
-#: src/chunk.c:746
+#: src/chunk.c:733
 msgid "Mixing"
 msgstr ""
 
-#: src/chunk.c:801
+#: src/chunk.c:788
 #, c-format
 msgid "The mixed result was clipped %d time."
 msgid_plural "The mixed result was clipped %d times."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/chunk.c:865
+#: src/chunk.c:852
 msgid "Combining channels"
 msgstr ""
 
-#: src/chunk.c:1126
+#: src/chunk.c:1113
 msgid "Mixing channels"
 msgstr ""
 
-#: src/chunk.c:1527
+#: src/chunk.c:1498
 msgid "Calculating peak level"
 msgstr ""
 
-#: src/chunk.c:1577
+#: src/chunk.c:1548
 msgid "Finding zero-crossing"
 msgstr ""
 
-#: src/chunk.c:1689
+#: src/chunk.c:1660
 #, c-format
 msgid "Amplifying (by %3.1f%% / %+.1fdB)"
 msgstr ""
 
-#: src/chunk.c:1730
+#: src/chunk.c:1701
 msgid "Amplifying"
 msgstr ""
 
-#: src/chunk.c:1923
+#: src/chunk.c:1894
 #, c-format
 msgid "The input was clipped %d time during processing."
 msgid_plural "The input was clipped %d times during processing."
@@ -100,70 +100,70 @@ msgstr ""
 msgid "No Selection"
 msgstr ""
 
-#: src/configdialog.c:253
+#: src/configdialog.c:265
 #, c-format
 msgid "Now using %s."
 msgstr ""
 
-#: src/configdialog.c:297
+#: src/configdialog.c:309
 #, c-format
 msgid "Port %d"
 msgstr ""
 
-#: src/configdialog.c:315
+#: src/configdialog.c:327
 msgid "Automatic"
 msgstr ""
 
-#: src/configdialog.c:328
+#: src/configdialog.c:340
 #, c-format
 msgid "Only for the %s driver"
 msgstr ""
 
-#: src/configdialog.c:362
+#: src/configdialog.c:374
 #, c-format
 msgid ""
 "Tried if the sound driver does not accept the format of a file. Now %s, %s, "
 "%d Hz"
 msgstr ""
 
-#: src/configdialog.c:467
+#: src/configdialog.c:480
 msgid "Colors reset"
 msgstr ""
 
-#: src/configdialog.c:470
+#: src/configdialog.c:483
 msgid "_Undo"
 msgstr ""
 
-#: src/configdialog.c:492
+#: src/configdialog.c:505
 msgid "Choose Color"
 msgstr ""
 
-#: src/configdialog.c:499
+#: src/configdialog.c:512
 msgid "Reset Colors"
 msgstr ""
 
-#: src/configdialog.c:604 src/effectbrowser.ui:98
+#: src/configdialog.c:617 src/effectbrowser.ui:98
 msgid "Move Up"
 msgstr ""
 
-#: src/configdialog.c:605 src/effectbrowser.ui:105
+#: src/configdialog.c:618 src/effectbrowser.ui:105
 msgid "Move Down"
 msgstr ""
 
-#: src/configdialog.c:606
+#: src/configdialog.c:619
 msgid "Remove"
 msgstr ""
 
-#: src/configdialog.c:617
+#: src/configdialog.c:630
 msgid "Not used, no files can be created in it"
 msgstr ""
 
-#: src/configdialog.c:647
+#: src/configdialog.c:660
 #, c-format
 msgid "No files can be created in the folder %s. Choose another one."
 msgstr ""
 
-#: src/configdialog.c:662
+#: src/configdialog.c:675
 msgid "Add Temporary Folder"
 msgstr ""
 
@@ -195,7 +195,7 @@ msgstr ""
 msgid "Otherwise the Effects window stays in front"
 msgstr ""
 
-#: src/configdialog.ui:31 src/mainwindow.c:2640 src/mainwindow.ui:431
+#: src/configdialog.ui:31 src/mainwindow.c:2686 src/mainwindow.ui:431
 msgid "Recent Files"
 msgstr ""
 
@@ -231,7 +231,7 @@ msgstr ""
 msgid "Slider Labels"
 msgstr ""
 
-#: src/configdialog.ui:76 src/main.c:396
+#: src/configdialog.ui:76 src/main.c:395
 msgid "Buffer Position"
 msgstr ""
 
@@ -345,8 +345,8 @@ msgstr ""
 msgid "When the view follows playback. Otherwise it moves one page at a time"
 msgstr ""
 
-#: src/configdialog.ui:189 src/effectbrowser.c:114 src/soxdialog.c:404
-#: src/soxdialog.c:561 src/speeddialog.ui:9
+#: src/configdialog.ui:189 src/effectbrowser.c:114 src/soxdialog.c:396
+#: src/soxdialog.c:553 src/speeddialog.ui:9
 msgid "Speed"
 msgstr ""
 
@@ -442,12 +442,12 @@ msgstr ""
 msgid "Signedness"
 msgstr ""
 
-#: src/configdialog.ui:265 src/dataformat.c:904 src/formatselector.c:75
+#: src/configdialog.ui:265 src/dataformat.c:892 src/formatselector.c:75
 #: src/samplesizedialog.ui:32
 msgid "Unsigned"
 msgstr ""
 
-#: src/configdialog.ui:266 src/dataformat.c:904 src/formatselector.c:75
+#: src/configdialog.ui:266 src/dataformat.c:892 src/formatselector.c:75
 #: src/samplesizedialog.ui:33
 msgid "Signed"
 msgstr ""
@@ -633,66 +633,66 @@ msgstr ""
 msgid "Add Preset"
 msgstr ""
 
-#: src/dataformat.c:899
+#: src/dataformat.c:887
 #, c-format
 msgid "Floating-point (single %s)\n"
 msgstr ""
 
-#: src/dataformat.c:899 src/dataformat.c:901 src/dataformat.c:905
+#: src/dataformat.c:887 src/dataformat.c:889 src/dataformat.c:893
 msgid "Big-endian"
 msgstr ""
 
-#: src/dataformat.c:899 src/dataformat.c:901 src/dataformat.c:905
+#: src/dataformat.c:887 src/dataformat.c:889 src/dataformat.c:893
 msgid "Little-endian"
 msgstr ""
 
-#: src/dataformat.c:901
+#: src/dataformat.c:889
 #, c-format
 msgid "Floating-point (double %s)\n"
 msgstr ""
 
-#: src/dataformat.c:903
+#: src/dataformat.c:891
 #, c-format
 msgid "PCM, %d(%d) bit, %s %s\n"
 msgstr ""
 
-#: src/dataformat.c:965
+#: src/dataformat.c:953
 msgid "  Testing ranges..."
 msgstr ""
 
-#: src/dataformat.c:989
+#: src/dataformat.c:977
 msgid "Range test failed for format: "
 msgstr ""
 
-#: src/dataformat.c:1003
+#: src/dataformat.c:991
 msgid "  Testing all conversions.."
 msgstr ""
 
-#: src/dataformat.c:1045
+#: src/dataformat.c:1033
 msgid "(expected) "
 msgstr ""
 
-#: src/dataformat.c:1046
+#: src/dataformat.c:1034
 msgid "Conversion test failed, between: "
 msgstr ""
 
-#: src/dataformat.c:1048
+#: src/dataformat.c:1036
 msgid "  and: "
 msgstr ""
 
-#: src/dataformat.c:1125
+#: src/dataformat.c:1113
 msgid "No errors detected!"
 msgstr ""
 
-#: src/dataformat.c:1160
+#: src/dataformat.c:1148
 msgid "Preparing tests.."
 msgstr ""
 
-#: src/dataformat.c:1168
+#: src/dataformat.c:1156
 msgid "Running tests.."
 msgstr ""
 
-#: src/dataformat.c:1204
+#: src/dataformat.c:1192
 #, c-format
 msgid ""
 "\n"
@@ -841,7 +841,7 @@ msgstr ""
 msgid "Apply and _Close"
 msgstr ""
 
-#: src/efile.c:79 src/filetypes.c:474 src/inifile.c:297
+#: src/efile.c:79 src/filetypes.c:473 src/inifile.c:297
 #, c-format
 msgid "Could not open %s: %s"
 msgstr ""
@@ -861,7 +861,7 @@ msgstr ""
 msgid "Could not seek in %s: %s"
 msgstr ""
 
-#: src/efile.c:175 src/filetypes.c:1076
+#: src/efile.c:175 src/filetypes.c:1077
 #, c-format
 msgid "Could not read from %s: %s"
 msgstr ""
@@ -881,95 +881,95 @@ msgstr ""
 msgid "Could not write to %s: %s"
 msgstr ""
 
-#: src/efile.c:279
+#: src/efile.c:254
 #, c-format
 msgid "Could not get file position in %s: %s"
 msgstr ""
 
-#: src/efile.c:420
+#: src/efile.c:395
 #, c-format
 msgid "Error reading from %s: %s"
 msgstr ""
 
-#: src/efile.c:454
+#: src/efile.c:429
 #, c-format
 msgid "Could not remove '%s': %s"
 msgstr ""
 
-#: src/efile.c:475
+#: src/efile.c:450
 #, c-format
 msgid "Error creating link to '%s': %s"
 msgstr ""
 
-#: src/filetypes.c:140
+#: src/filetypes.c:137
 msgid "Microsoft WAV format"
 msgstr ""
 
-#: src/filetypes.c:167
+#: src/filetypes.c:164
 msgid "Ogg Vorbis"
 msgstr ""
 
-#: src/filetypes.c:174
+#: src/filetypes.c:171
 msgid "Raw PCM data"
 msgstr ""
 
-#: src/filetypes.c:176
+#: src/filetypes.c:173
 msgid "Open with MPlayer"
 msgstr ""
 
-#: src/filetypes.c:266
+#: src/filetypes.c:265
 #, c-format
 msgid "The file %s does not exist!"
 msgstr ""
 
-#: src/filetypes.c:274
+#: src/filetypes.c:273
 #, c-format
 msgid "The file %s is not a regular file!"
 msgstr ""
 
-#: src/filetypes.c:288
+#: src/filetypes.c:287
 msgid "Loading"
 msgstr ""
 
-#: src/filetypes.c:328
+#: src/filetypes.c:327
 #, c-format
 msgid ""
 "The file name '%s' has an extension unknown to the program. Please specify "
 "in which format this file should be saved."
 msgstr ""
 
-#: src/filetypes.c:333
+#: src/filetypes.c:332
 msgid "Unknown file type"
 msgstr ""
 
-#: src/filetypes.c:396
+#: src/filetypes.c:395
 #, c-format
 msgid "Could not set the permissions of %s: %s"
 msgstr ""
 
-#: src/filetypes.c:433
+#: src/filetypes.c:432
 #, c-format
 msgid ""
 "The file was not saved, because %s is a symbolic link to a file that does "
 "not exist."
 msgstr ""
 
-#: src/filetypes.c:451
+#: src/filetypes.c:450
 msgid ""
 "There are no settings for this file format. Proceeding with standard "
 "settings."
 msgstr ""
 
-#: src/filetypes.c:490
+#: src/filetypes.c:489
 #, c-format
 msgid "Could not create %s: %s"
 msgstr ""
 
-#: src/filetypes.c:505
+#: src/filetypes.c:504
 msgid "Saving"
 msgstr ""
 
-#: src/filetypes.c:510
+#: src/filetypes.c:509
 #, c-format
 msgid ""
 "The file %s was not saved since the saving failed. If the file existed "
@@ -977,38 +977,38 @@ msgid ""
 "save again. Otherwise, try another file format."
 msgstr ""
 
-#: src/filetypes.c:604
+#: src/filetypes.c:603
 #, c-format
 msgid ""
 "The header of the file %s is damaged (0 bytes per frame). The file is opened "
 "anyway."
 msgstr ""
 
-#: src/filetypes.c:631
+#: src/filetypes.c:630
 #, c-format
 msgid "%s is not a valid wav file"
 msgstr ""
 
-#: src/filetypes.c:658
+#: src/filetypes.c:657
 #, c-format
 msgid ""
 "The file %s is a compressed wav file. This program can only work with "
 "uncompressed wav files."
 msgstr ""
 
-#: src/filetypes.c:706
+#: src/filetypes.c:705
 #, c-format
 msgid ""
 "The file %s can't be opened, because its header is damaged or the format is "
 "not supported (%u channels, %u Hz, %u bits per sample)."
 msgstr ""
 
-#: src/filetypes.c:795
+#: src/filetypes.c:797
 msgid ""
 "On this system, libsndfile is required to save floating-point wav files."
 msgstr ""
 
-#: src/filetypes.c:818
+#: src/filetypes.c:820
 msgid ""
 "You are saving a wav file larger than 2048MB. Such large files are non-"
 "standard and may not be readable by all programs.\n"
@@ -1016,14 +1016,14 @@ msgid ""
 " (this warning will not be displayed again)"
 msgstr ""
 
-#: src/filetypes.c:994
+#: src/filetypes.c:996
 #, c-format
 msgid ""
 "The file %s can't be read completely. It contains more audio after the part "
 "that was opened. If you save over the file, the rest will be lost."
 msgstr ""
 
-#: src/filetypes.c:1175 src/filetypes.c:1460
+#: src/filetypes.c:1175 src/filetypes.c:1460 src/filetypes.c:1700
 #, c-format
 msgid "Failed to open '%s'!"
 msgstr ""
@@ -1063,16 +1063,16 @@ msgid "Decoding"
 msgstr ""
 
 #: src/formatselector.c:104 src/formatselector.c:106 src/sampleratedialog.ui:22
-#: src/soxdialog.c:358 src/soxdialog.c:361 src/soxdialog.c:404
-#: src/soxdialog.c:483 src/soxdialog.c:486 src/soxdialog.c:562
+#: src/soxdialog.c:350 src/soxdialog.c:353 src/soxdialog.c:396
+#: src/soxdialog.c:475 src/soxdialog.c:478 src/soxdialog.c:554
 msgid "Hz"
 msgstr ""
 
-#: src/formatselector.c:158 src/formatselector.c:172 src/sampleratedialog.c:56
+#: src/formatselector.c:153 src/formatselector.c:160 src/sampleratedialog.c:56
 msgid "sample rate"
 msgstr ""
 
-#: src/gotodialog.c:45 src/spin.c:268
+#: src/gotodialog.c:44 src/spin.c:268
 #, c-format
 msgid "'%s' is not a number!"
 msgstr ""
@@ -1109,7 +1109,7 @@ msgstr ""
 msgid "End of File"
 msgstr ""
 
-#: src/gotodialog.ui:47 src/main.c:391 src/mainwindow.ui:988
+#: src/gotodialog.ui:47 src/main.c:390 src/mainwindow.ui:988
 #: src/shortcutsdialog.ui:266
 msgid "Cursor"
 msgstr ""
@@ -2205,29 +2205,29 @@ msgstr ""
 msgid "Ladspa: Error scanning %s"
 msgstr ""
 
-#: src/ladspacore.c:412
+#: src/ladspacore.c:411
 #, c-format
 msgid "Applying effect '%s'"
 msgstr ""
 
-#: src/ladspadialog.c:134
+#: src/ladspadialog.c:127
 #, c-format
 msgid "Value for '%s' must not be below %f"
 msgstr ""
 
-#: src/ladspadialog.c:141
+#: src/ladspadialog.c:134
 #, c-format
 msgid "Value for '%s' must not be above %f"
 msgstr ""
 
-#: src/ladspadialog.c:175
+#: src/ladspadialog.c:169
 #, c-format
 msgid ""
 "You have mapped more than one output port to channel '%s'. You can only map "
 "one output port to each channel."
 msgstr ""
 
-#: src/ladspadialog.c:296
+#: src/ladspadialog.c:290
 #, c-format
 msgid ""
 "%s\n"
@@ -2235,97 +2235,97 @@ msgid ""
 "Copyright: %s"
 msgstr ""
 
-#: src/ladspadialog.c:302
+#: src/ladspadialog.c:296
 msgid "Input controls"
 msgstr ""
 
-#: src/ladspadialog.c:309
+#: src/ladspadialog.c:303
 msgid "Output controls"
 msgstr ""
 
-#: src/ladspadialog.c:323 src/recorddialog.c:600
+#: src/ladspadialog.c:317 src/recorddialog.c:600
 msgid "None"
 msgstr ""
 
-#: src/ladspadialog.c:327
+#: src/ladspadialog.c:321
 msgid "Input audio"
 msgstr ""
 
-#: src/ladspadialog.c:328
+#: src/ladspadialog.c:322
 msgid "Output audio"
 msgstr ""
 
-#: src/ladspadialog.c:353
+#: src/ladspadialog.c:347
 msgid "Keep data in unmapped output channels"
 msgstr ""
 
-#: src/ladspadialog.c:407
+#: src/ladspadialog.c:400
 msgid "LADSPA Plugin"
 msgstr ""
 
-#: src/main.c:70
+#: src/main.c:69
 msgid "There are unsaved changes"
 msgstr ""
 
-#: src/main.c:285
+#: src/main.c:284
 #, c-format
 msgid "Syntax: %s [files]\n"
 msgstr ""
 
-#: src/main.c:288
+#: src/main.c:287
 msgid "Testing conversion functions:"
 msgstr ""
 
-#: src/main.c:290
+#: src/main.c:289
 msgid "Testing conversion functions finished."
 msgstr ""
 
-#: src/main.c:321
+#: src/main.c:320
 msgid "Expected driver name after --driver option"
 msgstr ""
 
-#: src/main.c:327
+#: src/main.c:326
 #, c-format
 msgid "Unknown option '%s'"
 msgstr ""
 
-#: src/main.c:386
+#: src/main.c:385
 msgid "Black"
 msgstr ""
 
-#: src/main.c:387
+#: src/main.c:386
 msgid "White"
 msgstr ""
 
-#: src/main.c:388
+#: src/main.c:387
 msgid "Background"
 msgstr ""
 
-#: src/main.c:389
+#: src/main.c:388
 msgid "Left Channel"
 msgstr ""
 
-#: src/main.c:390
+#: src/main.c:389
 msgid "Right Channel"
 msgstr ""
 
-#: src/main.c:392 src/shortcutsdialog.ui:178
+#: src/main.c:391 src/shortcutsdialog.ui:178
 msgid "Marks"
 msgstr ""
 
-#: src/main.c:393
+#: src/main.c:392
 msgid "Selection"
 msgstr ""
 
-#: src/main.c:394
+#: src/main.c:393
 msgid "Progress Bar"
 msgstr ""
 
-#: src/main.c:395
+#: src/main.c:394
 msgid "Zero Line"
 msgstr ""
 
-#: src/main.c:720
+#: src/main.c:719
 msgid "Ignoring extreme old window size/position values\n"
 msgstr ""
 
@@ -2338,7 +2338,7 @@ msgstr ""
 msgid "%d-bit float"
 msgstr ""
 
-#: src/mainwindow.c:215 src/recordformatcombo.c:54
+#: src/mainwindow.c:215 src/recordformatcombo.c:55
 #, c-format
 msgid "%d-bit"
 msgstr ""
@@ -2497,23 +2497,23 @@ msgstr ""
 msgid "_Normalize"
 msgstr ""
 
-#: src/mainwindow.c:2624
+#: src/mainwindow.c:2670
 msgid "Dummy effect"
 msgstr ""
 
-#: src/mainwindow.c:2625
+#: src/mainwindow.c:2671
 msgid "Dummy effect FP"
 msgstr ""
 
-#: src/mainwindow.c:2626
+#: src/mainwindow.c:2672
 msgid "Check opencount"
 msgstr ""
 
-#: src/mainwindow.c:2627
+#: src/mainwindow.c:2673
 msgid "Dump chunk info"
 msgstr ""
 
-#: src/mainwindow.c:2628
+#: src/mainwindow.c:2674
 msgid "Debug"
 msgstr ""
 
@@ -2957,7 +2957,7 @@ msgstr ""
 msgid "MP3 Settings"
 msgstr ""
 
-#: src/mp3dialog.ui:30 src/um.c:350
+#: src/mp3dialog.ui:30 src/um.c:343
 msgid "_Save"
 msgstr ""
 
@@ -3293,25 +3293,25 @@ msgstr ""
 msgid "_Finish"
 msgstr ""
 
-#: src/recordformatcombo.c:56
+#: src/recordformatcombo.c:57
 msgid "float"
 msgstr ""
 
-#: src/recordformatcombo.c:58
+#: src/recordformatcombo.c:59
 msgid "double"
 msgstr ""
 
-#: src/recordformatcombo.c:60
+#: src/recordformatcombo.c:61
 #, c-format
 msgid "%s (%s %s %d Hz)"
 msgstr ""
 
-#: src/recordformatcombo.c:64
+#: src/recordformatcombo.c:65
 #, c-format
 msgid "%s %s %d Hz"
 msgstr ""
 
-#: src/recordformatcombo.c:120
+#: src/recordformatcombo.c:121
 msgid "Other format..."
 msgstr ""
 
@@ -3402,7 +3402,7 @@ msgstr ""
 msgid "Dummy (no sound)"
 msgstr ""
 
-#: src/sound.c:247
+#: src/sound.c:237
 #, c-format
 msgid ""
 "Invalid driver name: %s\n"
@@ -3635,255 +3635,255 @@ msgstr ""
 msgid "window length"
 msgstr ""
 
-#: src/soxdialog.c:297
+#: src/soxdialog.c:289
 msgid "This version of SoX can't use a decay above the input gain."
 msgstr ""
 
-#: src/soxdialog.c:306
+#: src/soxdialog.c:298
 msgid "At least one delay must be above 0 ms."
 msgstr ""
 
-#: src/soxdialog.c:358
+#: src/soxdialog.c:350
 msgid "Frequency"
 msgstr ""
 
-#: src/soxdialog.c:364
+#: src/soxdialog.c:356
 msgid "Noise mode"
 msgstr ""
 
-#: src/soxdialog.c:398
+#: src/soxdialog.c:390
 msgctxt "Modulation"
 msgid "Sinusoidal"
 msgstr ""
 
-#: src/soxdialog.c:399
+#: src/soxdialog.c:391
 msgctxt "Modulation"
 msgid "Triangular"
 msgstr ""
 
-#: src/soxdialog.c:402
+#: src/soxdialog.c:394
 msgid "Delay"
 msgstr ""
 
-#: src/soxdialog.c:402 src/soxdialog.c:405 src/soxdialog.c:536
-#: src/soxdialog.c:558
+#: src/soxdialog.c:394 src/soxdialog.c:397 src/soxdialog.c:528
+#: src/soxdialog.c:550
 msgid "ms"
 msgstr ""
 
-#: src/soxdialog.c:403
+#: src/soxdialog.c:395
 msgid "Decay"
 msgstr ""
 
-#: src/soxdialog.c:405 src/soxdialog.c:563
+#: src/soxdialog.c:397 src/soxdialog.c:555
 msgid "Depth"
 msgstr ""
 
-#: src/soxdialog.c:420
+#: src/soxdialog.c:412
 msgid "Input gain"
 msgstr ""
 
-#: src/soxdialog.c:423
+#: src/soxdialog.c:415
 msgid "Delays"
 msgstr ""
 
-#: src/soxdialog.c:423
+#: src/soxdialog.c:415
 msgid "A delay of 0 ms is not used."
 msgstr ""
 
-#: src/soxdialog.c:425
+#: src/soxdialog.c:417
 #, c-format
 msgid "Delay %d"
 msgstr ""
 
-#: src/soxdialog.c:431
+#: src/soxdialog.c:423
 msgid "Modulation"
 msgstr ""
 
-#: src/soxdialog.c:455
+#: src/soxdialog.c:447
 msgid "Only the reverberation"
 msgstr ""
 
-#: src/soxdialog.c:469
+#: src/soxdialog.c:461
 msgid "Width"
 msgstr ""
 
-#: src/soxdialog.c:472
+#: src/soxdialog.c:464
 msgid "Bandwidth"
 msgstr ""
 
-#: src/soxdialog.c:474
+#: src/soxdialog.c:466
 msgid "Lowpass"
 msgstr ""
 
-#: src/soxdialog.c:474
+#: src/soxdialog.c:466
 msgid "Highpass"
 msgstr ""
 
-#: src/soxdialog.c:474
+#: src/soxdialog.c:466
 msgid "Bandpass"
 msgstr ""
 
-#: src/soxdialog.c:481
+#: src/soxdialog.c:473
 msgid "Filter type"
 msgstr ""
 
-#: src/soxdialog.c:482
+#: src/soxdialog.c:474
 msgid "Low 6dB corner"
 msgstr ""
 
-#: src/soxdialog.c:484
+#: src/soxdialog.c:476
 msgid "High 6dB corner"
 msgstr ""
 
-#: src/soxdialog.c:488
+#: src/soxdialog.c:480
 msgid "Window length"
 msgstr ""
 
-#: src/soxdialog.c:490
+#: src/soxdialog.c:482
 msgid "samples"
 msgstr ""
 
-#: src/soxdialog.c:491
+#: src/soxdialog.c:483
 msgid "Beta"
 msgstr ""
 
-#: src/soxdialog.c:498
+#: src/soxdialog.c:490
 msgid "Attack integration time"
 msgstr ""
 
-#: src/soxdialog.c:499 src/soxdialog.c:501 src/soxdialog.c:521
+#: src/soxdialog.c:491 src/soxdialog.c:493 src/soxdialog.c:513
 msgid "seconds"
 msgstr ""
 
-#: src/soxdialog.c:500
+#: src/soxdialog.c:492
 msgid "Decay integration time"
 msgstr ""
 
-#: src/soxdialog.c:503
+#: src/soxdialog.c:495
 msgid "Levels"
 msgstr ""
 
-#: src/soxdialog.c:503
+#: src/soxdialog.c:495
 msgid "The points after an input level of 0 dB are not used."
 msgstr ""
 
-#: src/soxdialog.c:509
+#: src/soxdialog.c:501
 #, c-format
 msgid "Point %d"
 msgstr ""
 
-#: src/soxdialog.c:510
+#: src/soxdialog.c:502
 msgid "Input level"
 msgstr ""
 
-#: src/soxdialog.c:511 src/soxdialog.c:513 src/soxdialog.c:517
-#: src/soxdialog.c:519
+#: src/soxdialog.c:503 src/soxdialog.c:505 src/soxdialog.c:509
+#: src/soxdialog.c:511
 msgid "dB"
 msgstr ""
 
-#: src/soxdialog.c:512
+#: src/soxdialog.c:504
 msgid "Output level"
 msgstr ""
 
-#: src/soxdialog.c:516
+#: src/soxdialog.c:508
 msgid "Post-processing gain"
 msgstr ""
 
-#: src/soxdialog.c:518
+#: src/soxdialog.c:510
 msgid "Initial volume"
 msgstr ""
 
-#: src/soxdialog.c:520
+#: src/soxdialog.c:512
 msgid "Delay time"
 msgstr ""
 
-#: src/soxdialog.c:524
+#: src/soxdialog.c:516
 msgid "Shift amount"
 msgstr ""
 
-#: src/soxdialog.c:526
+#: src/soxdialog.c:518
 msgid "Peak limiter"
 msgstr ""
 
-#: src/soxdialog.c:527
+#: src/soxdialog.c:519
 msgid "Limiter gain"
 msgstr ""
 
-#: src/soxdialog.c:533
+#: src/soxdialog.c:525
 msgid "Amount"
 msgstr ""
 
-#: src/soxdialog.c:534
+#: src/soxdialog.c:526
 msgid "cents"
 msgstr ""
 
-#: src/soxdialog.c:535
+#: src/soxdialog.c:527
 msgid "Window width"
 msgstr ""
 
-#: src/soxdialog.c:541
+#: src/soxdialog.c:533
 msgctxt "Interpolation"
 msgid "Cubic"
 msgstr ""
 
-#: src/soxdialog.c:542
+#: src/soxdialog.c:534
 msgctxt "Interpolation"
 msgid "Linear"
 msgstr ""
 
-#: src/soxdialog.c:545
+#: src/soxdialog.c:537
 msgctxt "Fade"
 msgid "Cos"
 msgstr ""
 
-#: src/soxdialog.c:546
+#: src/soxdialog.c:538
 msgctxt "Fade"
 msgid "Hamming"
 msgstr ""
 
-#: src/soxdialog.c:547
+#: src/soxdialog.c:539
 msgctxt "Fade"
 msgid "Linear"
 msgstr ""
 
-#: src/soxdialog.c:548
+#: src/soxdialog.c:540
 msgctxt "Fade"
 msgid "Trapezoid"
 msgstr ""
 
-#: src/soxdialog.c:550
+#: src/soxdialog.c:542
 msgid "Interpolation"
 msgstr ""
 
-#: src/soxdialog.c:551
+#: src/soxdialog.c:543
 msgid "Fade"
 msgstr ""
 
-#: src/soxdialog.c:555
+#: src/soxdialog.c:547
 msgid "Factor"
 msgstr ""
 
-#: src/soxdialog.c:557
+#: src/soxdialog.c:549
 msgid "Window size"
 msgstr ""
 
-#: src/soxdialog.c:565
+#: src/soxdialog.c:557
 msgid "This effect has no options."
 msgstr ""
 
-#: src/soxdialog.c:604
+#: src/soxdialog.c:596
 msgid "SoX is not installed"
 msgstr ""
 
-#: src/soxdialog.c:608
+#: src/soxdialog.c:600
 msgid "Sox support couldn't be initialized"
 msgstr ""
 
-#: src/soxdialog.c:610
+#: src/soxdialog.c:602
 msgid "SoX does not work"
 msgstr ""
 
-#: src/soxdialog.c:630
+#: src/soxdialog.c:622
 msgid ""
 "The SoX effects need the program \"sox\". When it is installed and works, "
 "choose Rebuild Effect List in the menu above the list."
@@ -3948,37 +3948,37 @@ msgstr ""
 msgid "Question"
 msgstr ""
 
-#: src/um.c:348 src/saveformat.ui:6
+#: src/um.c:341 src/saveformat.ui:6
 msgid "File Type"
 msgstr ""
 
-#: src/util.c:55
+#: src/util.c:56
 msgid ""
 "Could not find home directory. Using current directory as home directory."
 msgstr ""
 
-#: src/util.c:108 src/util.c:127
+#: src/util.c:102 src/util.c:121
 msgid "Mono"
 msgstr ""
 
-#: src/util.c:109
+#: src/util.c:103
 msgid "Left"
 msgstr ""
 
-#: src/util.c:110
+#: src/util.c:104
 msgid "Right"
 msgstr ""
 
-#: src/util.c:112
+#: src/util.c:106
 #, c-format
 msgid "Ch%d"
 msgstr ""
 
-#: src/util.c:128
+#: src/util.c:122
 msgid "Stereo"
 msgstr ""
 
-#: src/util.c:130
+#: src/util.c:124
 #, c-format
 msgid "%d channel"
 msgid_plural "%d channels"
@@ -4001,7 +4001,7 @@ msgstr ""
 msgid "Find top volume"
 msgstr ""
 
-#: src/worker.c:75 src/document.c:900
+#: src/worker.c:75 src/document.c:892
 msgid "Canceled"
 msgstr ""
 
@@ -4014,7 +4014,7 @@ msgstr ""
 msgid "untitled #%d"
 msgstr ""
 
-#: src/document.c:878
+#: src/document.c:870
 msgid ""
 "Loading and then saving files with 'lossy' formats (like mp3 and ogg) leads "
 "to a quality loss, also for the unmodified parts of the file."
