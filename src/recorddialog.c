@@ -207,17 +207,20 @@ static void reset_peaks(RecordDialog *rd)
      }
 }
 
-/* Reads the time limit from the widgets. Returns TRUE if it can't be used. */
+/* Reads the time limit from the widgets. Returns TRUE if it can't be used. A
+ * recording then keeps the limit it has. */
 static gboolean update_limit(RecordDialog *rd)
 {
      gdouble f,d;
      gchar buf[64];
      g_autofree gchar *c = NULL;
-     gboolean bad = FALSE;
+     gboolean bad = FALSE, enabled;
+     off_t bytes;
+     enabled = adw_expander_row_get_enable_expansion(rd->limit_row);
      f = parse_time((gchar *)gtk_editable_get_text
 		    (GTK_EDITABLE(rd->limit_entry)));
-     rd->limit_record = FALSE;
-     if (!adw_expander_row_get_enable_expansion(rd->limit_row))
+     if (f > 1e9) f = -1.0; /* About 31 years. get_time() could overflow */
+     if (!enabled)
 	  c = g_strdup(_("No limit"));
      else if (f <= 0.0) {
 	  c = g_strdup(_("Not used. Enter a time such as 5:00 or 1'30:00."));
@@ -226,14 +229,15 @@ static gboolean update_limit(RecordDialog *rd)
 	  if (rd->tf != NULL) {
 	       d = f * (gdouble)(rd->current_format->samplerate) *
 		    (gdouble)(rd->current_format->samplebytes);
-	       rd->limit_bytes = (off_t)MIN(d,(gdouble)(G_MAXINT64/2));
-	       bad = rd->limit_bytes <= rd->written_bytes;
+	       bytes = (off_t)MIN(d,(gdouble)(G_MAXINT64/2));
+	       bad = bytes <= rd->written_bytes;
+	       if (!bad) rd->limit_bytes = bytes;
 	  }
-	  rd->limit_record = !bad;
 	  get_time_l(1000,(off_t)(f*1000.0+0.5),0,buf);
 	  c = bad ? g_strdup(_("Not used. The recording is longer already.")) :
 	       g_strdup_printf(_("Stops after %s"),buf);
      }
+     if (!bad || rd->tf == NULL) rd->limit_record = enabled && !bad;
      if (f > 0.0) rd->limit_seconds = f;
      adw_expander_row_set_subtitle(rd->limit_row,c);
      if (bad) gtk_widget_add_css_class(GTK_WIDGET(rd->limit_entry),"error");
@@ -669,17 +673,18 @@ static void record_dialog_set_format(RecordDialog *rd)
      gtk_widget_set_visible(rd->levels,FALSE);
      adw_bin_set_child(rd->meters,NULL);
      g_clear_pointer(&rd->channels,g_free);
-     set_status(rd,_("Recording isn't possible now. Choose another format, or "
-		     "check the sound driver in Preferences."));
      update_buttons(rd);
 
      df = record_format_combo_get_format(rd->format_combo);
      i = input_select_format(df,FALSE,input_ready_func);
-     if (i < 0) {
-	  tell_user(rd,_("This format is not supported by the input driver!"));
+     if (i != 0) {
+	  set_status(rd,_("Recording isn't possible now. Choose another format, "
+			  "or check the sound driver in Preferences."));
+	  if (i < 0)
+	       tell_user(rd,_("This format is not supported by the input "
+			      "driver!"));
 	  return;
-     } else if (i > 0)
-	  return;
+     }
 
      record_format_combo_store(rd->format_combo);
      rd->current_format = &(rd->format_combo->stored_selection_format);
