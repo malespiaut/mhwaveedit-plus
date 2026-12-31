@@ -22,16 +22,15 @@
 #include <config.h>
 
 #include "recordformatcombo.h"
+#include "util.h"
 #include "gettext.h"
 
-G_DEFINE_TYPE(RecordFormatCombo,record_format_combo,combo_get_type())
+G_DEFINE_TYPE(RecordFormatCombo,record_format_combo,ADW_TYPE_COMBO_ROW)
 
 enum { FORMAT_CHANGED_SIGNAL, FORMAT_DIALOG_REQUEST_SIGNAL, LAST_SIGNAL };
 static guint record_format_combo_signals[LAST_SIGNAL] = { 0 };
 
 static char *choose_format_string = N_("Choose a sample format");
-
-static gboolean nosignal_flag = FALSE;
 
 static void record_format_combo_dispose(GObject *obj)
 {
@@ -69,21 +68,30 @@ static gchar *rf_string(Dataformat *fmt, gchar *name)
      return d;
 }
 
+static void add_string(RecordFormatCombo *rfc, gchar *string)
+{
+     gtk_string_list_append(rfc->strings,string);
+     g_free(string);
+}
+
 static void rebuild_strings(RecordFormatCombo *rfc)
 {
-     GList *l = NULL, *l2;
+     GList *l;
      RecordFormat *rf;
      Dataformat *df;
      int idx = -1, count=0;
+     rfc->updating = TRUE;
+     gtk_string_list_splice(rfc->strings,0,g_list_model_get_n_items(
+				 G_LIST_MODEL(rfc->strings)),NULL);
      if (rfc->current_selection_type == 0) {
-	  l = g_list_append(l,g_strdup(_(choose_format_string)));
+	  gtk_string_list_append(rfc->strings,_(choose_format_string));
 	  idx = count;
 	  count++;
      }
      rfc->named_preset_start = count;
-     for (l2 = rfc->named_presets->list; l2 != NULL; l2 = l2->next) {
-	  rf = (RecordFormat *)(l2->data);	       
-	  l = g_list_append(l,rf_string(&(rf->fmt),rf->name));
+     for (l = rfc->named_presets->list; l != NULL; l = l->next) {
+	  rf = (RecordFormat *)(l->data);	       
+	  add_string(rfc,rf_string(&(rf->fmt),rf->name));
 	  if (idx < 0 && rfc->current_selection_type == 1 &&
 	      !strcmp(rfc->current_selection_name,rf->name) &&
 	      dataformat_equal(&(rfc->current_selection_format),
@@ -92,9 +100,9 @@ static void rebuild_strings(RecordFormatCombo *rfc)
 	  count++;
      }
      rfc->nameless_preset_start = count;
-     for (l2 = rfc->nameless_presets->list; l2 != NULL; l2 = l2->next) {
-	  df = (Dataformat *)(l2->data);
-	  l = g_list_append(l,rf_string(df,NULL));
+     for (l = rfc->nameless_presets->list; l != NULL; l = l->next) {
+	  df = (Dataformat *)(l->data);
+	  add_string(rfc,rf_string(df,NULL));
 	  if (idx < 0 && rfc->current_selection_type == 2 &&
 	      dataformat_equal(&(rfc->current_selection_format),df))
 	       idx = count;
@@ -103,23 +111,19 @@ static void rebuild_strings(RecordFormatCombo *rfc)
      rfc->custom_start = count;
      if (idx < 0) { 
 	  rfc->current_selection_type = 3;
-	  l = g_list_append(l,rf_string(&(rfc->current_selection_format),NULL));
+	  add_string(rfc,rf_string(&(rfc->current_selection_format),NULL));
 	  idx = count;
 	  count++;
      }
      rfc->other_start = count;
      if (rfc->show_other)
-	  l = g_list_append(l,g_strdup(_("Other format...")));
-
-     combo_set_items(COMBO(rfc),l,idx);
-     
-     g_list_foreach(l,(GFunc)g_free,NULL);
-     g_list_free(l);	  
+	  gtk_string_list_append(rfc->strings,_("Other format..."));
+     adw_combo_row_set_selected(ADW_COMBO_ROW(rfc),idx);
+     rfc->updating = FALSE;
 }
 
 static void record_format_set_main(RecordFormatCombo *rfc, int type, 
-				   char *name, Dataformat *fmt,
-				   gboolean rebuild)
+				   char *name, Dataformat *fmt)
 {
      if (rfc->current_selection_type == type && 
 	 (type != 1 || !strcmp(name,rfc->current_selection_name)) &&
@@ -130,26 +134,21 @@ static void record_format_set_main(RecordFormatCombo *rfc, int type,
      rfc->current_selection_type = type;
      rfc->current_selection_name = name ? g_strdup(name) : NULL;
      memcpy(&rfc->current_selection_format, fmt, sizeof(*fmt));
-     if (rebuild) {
-	  nosignal_flag = TRUE;
-	  rebuild_strings(rfc);
-	  nosignal_flag = FALSE;
-     }
+     rebuild_strings(rfc);
      g_signal_emit(rfc,record_format_combo_signals[FORMAT_CHANGED_SIGNAL],0);
 }
 
-static void record_format_combo_selection_changed(Combo *obj)
+static void record_format_combo_selection_changed(RecordFormatCombo *rfc)
 {
-     RecordFormatCombo *rfc = RECORD_FORMAT_COMBO(obj);
      int i,j;
      Dataformat *df;
      RecordFormat *rf;
      
-     if (nosignal_flag) return;
+     if (rfc->updating) return;
 
-     i = combo_selected_index(obj);
+     i = adw_combo_row_get_selected(ADW_COMBO_ROW(rfc));
      if (i >= rfc->other_start) {
-	  g_signal_emit(obj,
+	  g_signal_emit(rfc,
 			record_format_combo_signals[FORMAT_DIALOG_REQUEST_SIGNAL],
 			0);
 	  rebuild_strings(rfc);
@@ -159,12 +158,12 @@ static void record_format_combo_selection_changed(Combo *obj)
      } else if (i >= rfc->nameless_preset_start) {
 	  j = i - rfc->nameless_preset_start;
 	  df = list_object_get(rfc->nameless_presets, j);
-	  record_format_set_main(rfc,2,NULL,df,TRUE);
+	  record_format_set_main(rfc,2,NULL,df);
      } else if (i >= rfc->named_preset_start) {
 	  j = i - rfc->named_preset_start;
 	  rf = list_object_get(rfc->named_presets, j);
 	  g_assert(rf != NULL);
-	  record_format_set_main(rfc,1,rf->name,&(rf->fmt),TRUE);
+	  record_format_set_main(rfc,1,rf->name,&(rf->fmt));
      } else {
 	  /* Do nothing - none already selected */	  
      }
@@ -173,8 +172,6 @@ static void record_format_combo_selection_changed(Combo *obj)
 static void record_format_combo_class_init(RecordFormatComboClass *klass)
 {
      G_OBJECT_CLASS(klass)->dispose = record_format_combo_dispose;
-     COMBO_CLASS(klass)->selection_changed = 
-	  record_format_combo_selection_changed;
      RECORD_FORMAT_COMBO_CLASS(klass)->format_changed = NULL;
      record_format_combo_signals[FORMAT_CHANGED_SIGNAL] = 
 	  g_signal_new("format_changed", G_OBJECT_CLASS_TYPE(klass),
@@ -188,10 +185,24 @@ static void record_format_combo_class_init(RecordFormatComboClass *klass)
 		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
+/* The default factory has made a box with a label for at most 20 characters */
+static void widen_label(GtkSignalListItemFactory *factory, GtkListItem *item)
+{
+     GtkWidget *w = gtk_list_item_get_child(item);
+     w = gtk_widget_get_first_child(w);
+     gtk_label_set_max_width_chars(GTK_LABEL(w),60);
+}
+
 static void record_format_combo_init(RecordFormatCombo *obj)
 {
-     /* The user can give the formats any name */
-     combo_set_max_width_chars(COMBO(obj),60);
+     AdwComboRow *row = ADW_COMBO_ROW(obj);
+     g_signal_connect(adw_combo_row_get_factory(row),"setup",
+		      G_CALLBACK(widen_label),NULL);
+     obj->strings = gtk_string_list_new(NULL);
+     adw_combo_row_set_model(row,G_LIST_MODEL(obj->strings));
+     g_object_unref(obj->strings); /* The row has it */
+     g_signal_connect(obj,"notify::selected",
+		      G_CALLBACK(record_format_combo_selection_changed),NULL);
 }
 
 static void presets_changed(ListObject *lo, gpointer item, gpointer user_data)
@@ -200,12 +211,11 @@ static void presets_changed(ListObject *lo, gpointer item, gpointer user_data)
      rebuild_strings(rfc);
 }
 
-GtkWidget *record_format_combo_new(ListObject *named_presets, 
-				   ListObject *nameless_presets, 
-				   gboolean show_other)
+void record_format_combo_setup(RecordFormatCombo *rfc,
+			       ListObject *named_presets, 
+			       ListObject *nameless_presets, 
+			       gboolean show_other)
 {
-     RecordFormatCombo *rfc = 
-	  (RecordFormatCombo *)g_object_new(record_format_combo_get_type(),NULL);
      rfc->named_presets = named_presets;
      g_object_ref_sink(named_presets);
      g_signal_connect_object(named_presets,"item_added",
@@ -226,7 +236,6 @@ GtkWidget *record_format_combo_new(ListObject *named_presets,
      rfc->show_other = show_other;
      rfc->current_selection_type = 0;
      rebuild_strings(rfc);
-     return GTK_WIDGET(rfc);
 }
 
 gboolean record_format_combo_set_named_preset(RecordFormatCombo *rfc, 
@@ -240,14 +249,14 @@ gboolean record_format_combo_set_named_preset(RecordFormatCombo *rfc,
      }     
      if (l == NULL) return FALSE;
 
-     record_format_set_main(rfc,1,rf->name,&rf->fmt,TRUE);
+     record_format_set_main(rfc,1,rf->name,&rf->fmt);
      return TRUE;
 }
 
 void record_format_combo_set_format(RecordFormatCombo *rfc,
 				    Dataformat *fmt)
 {
-     record_format_set_main(rfc,2,NULL,fmt,TRUE);
+     record_format_set_main(rfc,2,NULL,fmt);
 }
 
 void record_format_combo_store(RecordFormatCombo *rfc)
@@ -264,7 +273,7 @@ void record_format_combo_recall(RecordFormatCombo *rfc)
 {
      record_format_set_main(rfc,rfc->stored_selection_type,
 			    rfc->stored_selection_name,
-			    &rfc->stored_selection_format,TRUE);
+			    &rfc->stored_selection_format);
 }
 
 Dataformat *record_format_combo_get_format(RecordFormatCombo *rfc)

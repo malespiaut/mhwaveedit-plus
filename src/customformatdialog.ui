@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="CustomFormatDialog" parent="AdwDialog">
+    <property name="title" translatable="yes">Custom Format</property>
+    <property name="content-width">480</property>
+    <property name="default-widget">use_button</property>
+    <property name="child">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar">
+            <property name="show-start-title-buttons">False</property>
+            <property name="show-end-title-buttons">False</property>
+            <child type="start">
+              <object class="GtkButton">
+                <property name="label" translatable="yes" context="Stock label">_Cancel</property>
+                <property name="use-underline">True</property>
+                <signal name="clicked" handler="adw_dialog_close" swapped="yes"/>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkButton" id="use_button">
+                <property name="label" translatable="yes">_Use</property>
+                <property name="use-underline">True</property>
+                <signal name="clicked" handler="custom_format_use" swapped="yes"/>
+                <style>
+                  <class name="suggested-action"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <property name="content">
+          <object class="AdwToastOverlay" id="toasts">
+            <property name="child">
+              <object class="AdwPreferencesPage">
+                <child>
+                  <object class="AdwPreferencesGroup">
+                    <child>
+                      <object class="AdwComboRow" id="presets">
+                        <property name="title" translatable="yes">Start From Preset</property>
+                        <property name="use-markup">False</property>
+                        <property name="use-subtitle">True</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="FormatSelector" id="format">
+                    <property name="description" translatable="yes">Signedness and endianness can usually be left as they are. Change them if you can't record or get bad sound.</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwPreferencesGroup">
+                    <property name="title" translatable="yes">Save as Preset</property>
+                    <child>
+                      <object class="AdwEntryRow" id="name">
+                        <property name="title" translatable="yes">Name</property>
+                        <signal name="changed" handler="custom_format_name_changed" swapped="yes"/>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwButtonRow" id="save_row">
+                        <property name="sensitive">False</property>
+                        <property name="title" translatable="yes">Add Preset</property>
+                        <signal name="activated" handler="custom_format_save" swapped="yes"/>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </property>
+      </object>
+    </property>
+  </template>
+</interface>

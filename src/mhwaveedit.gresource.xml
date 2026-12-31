@@ -2,11 +2,13 @@
 <gresources>
   <gresource prefix="/io/github/malespiaut/mhwaveedit">
     <file>configdialog.ui</file>
+    <file>customformatdialog.ui</file>
     <file>effectbrowser.ui</file>
     <file>gotodialog.ui</file>
     <file>mainwindow.ui</file>
     <file>mapchannelsdialog.ui</file>
     <file>processoutput.ui</file>
+    <file>recorddialog.ui</file>
     <file>sampleratedialog.ui</file>
     <file>samplesizedialog.ui</file>
     <file>sandwichdialog.ui</file>

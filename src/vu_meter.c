@@ -23,100 +23,73 @@
 
 #include <math.h>
 
-#include "main.h"
+#include "util.h"
 #include "vu_meter.h"
 
 G_DEFINE_TYPE(VuMeter,vu_meter,GTK_TYPE_WIDGET)
 
+#define RANGE 60.0 /* dB */
+
+static gfloat level_x(gfloat level, gfloat width)
+{
+     return level <= 0.0 ? 0.0 : 
+	  width * CLAMP(1.0+20.0*log10(level)/RANGE,0.0,1.0);
+}
+
 static void vu_meter_snapshot(GtkWidget *widget, GtkSnapshot *snapshot)
 {
+     /* For light and dark mode. The background is in style.css. */
+     static const struct { gfloat start; GdkRGBA color[2]; } zones[] = {
+	  { 0.0,         { { .10, .45, .27, 1 }, { .20, .82, .48, 1 } } },
+	  { 1-12/RANGE,  { { .60, .34, .00, 1 }, { .97, .83, .36, 1 } } },
+	  { 1-3/RANGE,   { { .75, .11, .16, 1 }, { 1.0, .55, .52, 1 } } }
+     };
      VuMeter *v = VU_METER(widget);
-     int w = gtk_widget_get_width(widget), h = gtk_widget_get_height(widget);
-     int i;
-     gfloat len,ang,edge;
-     GskPathBuilder *pb;
-     GskPath *path;
-     GskStroke *stroke;
-
-     len = ((gfloat)h)*0.8;
-     ang = (0.75-0.5*v->value)*G_PI;
-     edge = len*G_SQRT2/2;
-
-     /* The scale */
-     pb = gsk_path_builder_new();
-     gsk_path_builder_move_to(pb,w/2,h);
-     gsk_path_builder_line_to(pb,w/2-edge,h-edge);
-     gsk_path_builder_svg_arc_to(pb,len,len,0,FALSE,TRUE,w/2+edge,h-edge);
-     gsk_path_builder_close(pb);
-     path = gsk_path_builder_free_to_path(pb);
-     gtk_snapshot_append_fill(snapshot,path,GSK_FILL_RULE_WINDING,
-			      get_color(WHITE));
-     gsk_path_unref(path);
-     /* The frame and the needle */
-     pb = gsk_path_builder_new();
-     for (i=0; i<3; i++)
-	  gsk_path_builder_add_rect
-	       (pb,&GRAPHENE_RECT_INIT(i+0.5,i+0.5,w-2*i,h-2*i));
-     gsk_path_builder_move_to(pb,w/2+0.5,h);
-     gsk_path_builder_line_to(pb,w/2+0.5+len*cos(ang),h-len*sin(ang));
-     path = gsk_path_builder_free_to_path(pb);
-     stroke = gsk_stroke_new(1.0);
-     gtk_snapshot_append_stroke(snapshot,path,stroke,get_color(BLACK));
-     gsk_stroke_free(stroke);
-     gsk_path_unref(path);
-     /* The base of the needle */
-     pb = gsk_path_builder_new();
-     gsk_path_builder_add_circle(pb,&GRAPHENE_POINT_INIT(w/2,h),15);
-     path = gsk_path_builder_free_to_path(pb);
-     gtk_snapshot_append_fill(snapshot,path,GSK_FILL_RULE_WINDING,
-			      get_color(BLACK));
-     gsk_path_unref(path);
+     gfloat w = gtk_widget_get_width(widget), h = gtk_widget_get_height(widget);
+     gfloat x = level_x(v->value,w), start, end;
+     GdkRGBA c;
+     gint i,dark = adw_style_manager_get_dark(adw_style_manager_get_default());
+     for (i=0; i<ARRAY_LENGTH(zones); i++) {
+	  start = zones[i].start * w;
+	  end = (i+1 < ARRAY_LENGTH(zones)) ? zones[i+1].start * w : w;
+	  if (x > start)
+	       gtk_snapshot_append_color(snapshot,&zones[i].color[dark],
+					 &GRAPHENE_RECT_INIT(start,0,
+							     MIN(x,end)-start,h));
+     }
+     if (v->max > 0.0) {
+	  gtk_widget_get_color(widget,&c);
+	  gtk_snapshot_append_color(snapshot,&c,
+				    &GRAPHENE_RECT_INIT(level_x(v->max,w-3),0,3,h));
+     }
 }
 
 static void vu_meter_class_init(VuMeterClass *klass)
 {
      GTK_WIDGET_CLASS(klass)->snapshot = vu_meter_snapshot;
+     gtk_widget_class_set_css_name(GTK_WIDGET_CLASS(klass),"vumeter");
 }
 
 static void vu_meter_init(VuMeter *v)
 {
-     GtkWidget *w = GTK_WIDGET(v);
-     gtk_widget_set_size_request(w,80,60);
-     /* The frame and the base of the needle reach outside the widget */
-     gtk_widget_set_overflow(w,GTK_OVERFLOW_HIDDEN);
-     v->value = 0.0;
-     v->goal = 0.0;
-}
-
-GtkWidget *vu_meter_new(gfloat value)
-{
-     VuMeter *v;
-     v = g_object_new(vu_meter_get_type(),NULL);
-     v->value = value;
-     v->goal = value;
+     /* Rounds the corners */
+     gtk_widget_set_overflow(GTK_WIDGET(v),GTK_OVERFLOW_HIDDEN);
      v->valuetime = g_get_monotonic_time();
-     return GTK_WIDGET(v);
 }
 
-static void vu_meter_update_value_real(VuMeter *v)
+GtkWidget *vu_meter_new(void)
+{
+     return g_object_new(vu_meter_get_type(),NULL);
+}
+
+void vu_meter_set_value(VuMeter *v, gfloat value, gfloat max)
 {
      gint64 t = g_get_monotonic_time();
      float f = (t - v->valuetime) / 1000000.0;
      v->value = v->value + (v->goal - v->value)*(1-exp(-f*10.0));
      v->valuetime = t;
-}
-
-void vu_meter_update(VuMeter *v)
-{
-     vu_meter_update_value_real(v);
-     gtk_widget_queue_draw(GTK_WIDGET(v));
-}
-
-void vu_meter_set_value(VuMeter *v, gfloat value)
-{
-     vu_meter_update_value_real(v);
      v->goal = value;
      if (value > v->value) v->value = value;
+     v->max = max;
      gtk_widget_queue_draw(GTK_WIDGET(v));
 }
-

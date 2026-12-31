@@ -22,8 +22,7 @@
 #ifndef RECORDFORMATCOMBO_H_INCLUDED
 #define RECORDFORMATCOMBO_H_INCLUDED
 
-#include <gtk/gtk.h>
-#include "combo.h"
+#include <adwaita.h>
 #include "dataformat.h"
 #include "listobject.h"
 
@@ -39,7 +38,7 @@ typedef struct {
 
 
 typedef struct {
-     Combo c;
+     AdwComboRow row;
 
      /* Private */
      int current_selection_type; /* 0 none, 1 user preset, 2 driver preset, 
@@ -56,19 +55,24 @@ typedef struct {
 
      gboolean show_other;
 
+     GtkStringList *strings;
+     gboolean updating;
+
 } RecordFormatCombo;
 
 typedef struct {
-     ComboClass klass;
+     AdwComboRowClass klass;
      void (*format_changed)(RecordFormatCombo *rfc, Dataformat *new_fmt);
      void (*format_dialog_request)(RecordFormatCombo *rfc);
 } RecordFormatComboClass;
 
 GType record_format_combo_get_type(void);
 
-GtkWidget *record_format_combo_new(ListObject *named_presets, 
-				   ListObject *driver_presets,
-				   gboolean show_dialog_item);
+/* Call this once before the other functions */
+void record_format_combo_setup(RecordFormatCombo *rfc,
+			       ListObject *named_presets, 
+			       ListObject *driver_presets,
+			       gboolean show_dialog_item);
 
 gboolean record_format_combo_set_named_preset(RecordFormatCombo *rfc, 
 					     gchar *preset_name);
