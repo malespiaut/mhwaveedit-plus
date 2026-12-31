@@ -227,6 +227,18 @@ static void color_apply(GtkButton *button, gpointer user_data)
      set_custom_colors(c);
 }
 
+static void colors_reset(GtkGrid *grid, gpointer user_data)
+{
+     GdkRGBA *c = g_object_get_data(G_OBJECT(gtk_widget_get_root
+					     (GTK_WIDGET(grid))),"colors");
+     gint i;
+     memset(c,0,CUSTOM_COLOR_COUNT*sizeof(*c));
+     set_custom_colors(c);
+     for (i=0; i<CUSTOM_COLOR_COUNT; i++)
+	  g_object_set(gtk_grid_get_child_at(grid,1,i),
+		       "rgba",get_color(i+FIRST_CUSTOM_COLOR),NULL);
+}
+
 static void colors_click(GtkButton *button, gpointer user_data)
 {
      GtkWidget *a,*b,*c,*d;
@@ -236,8 +248,7 @@ static void colors_click(GtkButton *button, gpointer user_data)
      GdkRGBA *ctable;
           
      ctable = g_malloc(CUSTOM_COLOR_COUNT*sizeof(GdkRGBA));
-     for (i=FIRST_CUSTOM_COLOR; i<LAST_COLOR; i++)
-	  memcpy(&ctable[i-FIRST_CUSTOM_COLOR],get_color(i),sizeof(GdkRGBA));
+     get_custom_colors(ctable);
 
      a = gtk_window_new();
      gtk_window_set_modal(GTK_WINDOW(a),TRUE);
@@ -253,7 +264,8 @@ static void colors_click(GtkButton *button, gpointer user_data)
      gtk_box_append(GTK_BOX(b),c);
      for (i=0; i<CUSTOM_COLOR_COUNT; i++) {
 	  l = attach_label(_(color_names[i+FIRST_CUSTOM_COLOR]),c,i,0);
-	  d = gtk_color_button_new_with_rgba(&ctable[i]);
+	  d = gtk_color_button_new_with_rgba
+	       (get_color(i+FIRST_CUSTOM_COLOR));
 	  gtk_color_button_set_title(GTK_COLOR_BUTTON(d),
 				     _(color_names[i+FIRST_CUSTOM_COLOR]));
 	  gtk_label_set_mnemonic_widget(l,d);
@@ -261,8 +273,13 @@ static void colors_click(GtkButton *button, gpointer user_data)
 	  g_signal_connect(d,"color-set",G_CALLBACK(color_set),&ctable[i]);
 	  gtk_grid_attach(GTK_GRID(c),d,1,i,1,1);
      }
+     d = gtk_button_new_with_mnemonic(_("_Reset"));
+     gtk_widget_set_tooltip_text
+	  (d,_("Use colors that follow the light or dark mode"));
+     g_signal_connect_swapped(d,"clicked",G_CALLBACK(colors_reset),c);
      c = button_row_new();
      gtk_box_append(GTK_BOX(b),c);
+     gtk_box_append(GTK_BOX(c),d);
      d = gtk_button_new_with_mnemonic(_("_Preview"));
      g_signal_connect(d,"clicked",G_CALLBACK(color_apply),ctable);     
      gtk_box_append(GTK_BOX(c),d);
