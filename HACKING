@@ -318,6 +318,11 @@ text for the translators, so change only the lines that need it.
 po/POTFILES.in lists the files with texts to translate. INSTALL says how to update the
 template.
 
+When the same English text needs different translations, use C_() with a context, or 
+context="..." in a .ui file. A text marked "fuzzy" in a .po file is a guess and isn't 
+shown until a translator has checked it and removed the mark. "meson test" runs 
+msgfmt --check on every .po file.
+
 -- Tests --
 
 "meson test -C build" runs mhwaveedit --test, which checks sample conversion, commands, 
