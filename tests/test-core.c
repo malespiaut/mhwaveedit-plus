@@ -25,6 +25,7 @@
 #include <config.h>
 
 #include <locale.h>
+#include <math.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/resource.h>
@@ -37,7 +38,6 @@
 #include <unistd.h>
 #include <glib/gstdio.h>
 #ifdef HAVE_LIBSNDFILE
-#include <math.h>
 #include <sndfile.h>
 #endif
 #include "chunk.h"
@@ -2297,7 +2297,11 @@ static void test_efile_read_error(void)
  * that. */
 static void test_efile_other_charset(void)
 {
-     static const gchar *names[] = { "no\xe9.wav","no\xe9.raw","no\xe9.aiff" };
+     static const gchar *names[] = { "no\xe9.wav","no\xe9.raw",
+#ifdef HAVE_LIBSNDFILE
+				      "no\xe9.aiff"
+#endif
+     };
      gchar *filename,*dirname;
      Chunk *c;
      Document *d;

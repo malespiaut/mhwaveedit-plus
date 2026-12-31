@@ -143,7 +143,8 @@ static GBytes *amplified(Chunk *c, sample_t factor)
 static GBytes *resampled(Chunk *c, guint rate)
 {
      Chunk *r = g_object_ref_sink(
-	  chunk_convert_samplerate(c,rate,rateconv_driver_id(FALSE,0),
+	  /* Not SoX, because its dithering is different each time */
+	  chunk_convert_samplerate(c,rate,rateconv_driver_id(TRUE,0),
 				   DITHER_NONE,NULL));
      GBytes *b = contents(r);
      g_object_unref(r);
