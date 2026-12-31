@@ -2840,6 +2840,7 @@ static void update_texts(Mainwindow *w)
 {
      w->shown_max = -1; /* The format of the times may have changed */
      update_desc(w);
+     fix_title(w); /* The tooltip has the length */
 }
 
 void mainwindow_update_texts(void)
