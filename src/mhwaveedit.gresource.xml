@@ -2,8 +2,19 @@
 <gresources>
   <gresource prefix="/io/github/malespiaut/mhwaveedit">
     <file>gotodialog.ui</file>
-    <file>vzoom-symbolic.svg</file>
-    <file>hzoom-symbolic.svg</file>
-    <file>speed-symbolic.svg</file>
+    <file>mainwindow.ui</file>
+    <file>statusbar.ui</file>
+    <file>style.css</file>
+  </gresource>
+  <!-- GtkApplication adds this folder to the icon theme -->
+  <gresource prefix="/io/github/malespiaut/mhwaveedit/icons/scalable/actions">
+    <file alias="mhw-follow-symbolic.svg">icons/mhw-follow-symbolic.svg</file>
+    <file alias="mhw-hzoom-symbolic.svg">icons/mhw-hzoom-symbolic.svg</file>
+    <file alias="mhw-play-selection-symbolic.svg">icons/mhw-play-selection-symbolic.svg</file>
+    <file alias="mhw-return-symbolic.svg">icons/mhw-return-symbolic.svg</file>
+    <file alias="mhw-sel-end-symbolic.svg">icons/mhw-sel-end-symbolic.svg</file>
+    <file alias="mhw-sel-start-symbolic.svg">icons/mhw-sel-start-symbolic.svg</file>
+    <file alias="mhw-speed-symbolic.svg">icons/mhw-speed-symbolic.svg</file>
+    <file alias="mhw-vzoom-symbolic.svg">icons/mhw-vzoom-symbolic.svg</file>
   </gresource>
 </gresources>

@@ -1,0 +1,1122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <menu id="main_menu">
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Save _As…</attribute>
+        <attribute name="action">win.save-as</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Save Se_lection As…</attribute>
+        <attribute name="action">win.save-selection</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">_Preferences</attribute>
+        <attribute name="action">win.preferences</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Keyboard Shortcuts</attribute>
+        <attribute name="action">win.shortcuts</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Help</attribute>
+        <attribute name="action">win.documentation</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">A_bout mhWaveEdit</attribute>
+        <attribute name="action">win.about</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">_Close Window</attribute>
+        <attribute name="action">win.close</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">E_xit</attribute>
+        <attribute name="action">win.exit</attribute>
+      </item>
+    </section>
+  </menu>
+  <menu id="paste_menu">
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Paste _Over</attribute>
+        <attribute name="action">win.paste-over</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Mix Paste</attribute>
+        <attribute name="action">win.mix-paste</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Paste to _New Window</attribute>
+        <attribute name="action">win.paste-to-new</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Insert _Silence…</attribute>
+        <attribute name="action">win.insert-silence</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Clear Clipboard</attribute>
+        <attribute name="action">win.clear-clipboard</attribute>
+      </item>
+    </section>
+  </menu>
+  <menu id="selection_menu">
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Select _All</attribute>
+        <attribute name="action">win.select-all</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Select _None</attribute>
+        <attribute name="action">win.select-none</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Set _Start at Cursor</attribute>
+        <attribute name="action">win.set-selection-start</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Set _End at Cursor</attribute>
+        <attribute name="action">win.set-selection-end</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">_Crop to Selection</attribute>
+        <attribute name="action">win.crop</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">S_ilence Selection</attribute>
+        <attribute name="action">win.silence-selection</attribute>
+      </item>
+    </section>
+  </menu>
+  <menu id="cursor_menu">
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">_Go to Position…</attribute>
+        <attribute name="action">win.position-cursor</attribute>
+      </item>
+    </section>
+    <section>
+      <attribute name="label" translatable="yes">Move To</attribute>
+      <item>
+        <attribute name="label" translatable="yes">_Beginning</attribute>
+        <attribute name="action">win.move-to-beginning</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_End</attribute>
+        <attribute name="action">win.move-to-end</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Selection _Start</attribute>
+        <attribute name="action">win.move-to-selection-start</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Selection E_nd</attribute>
+        <attribute name="action">win.move-to-selection-end</attribute>
+      </item>
+    </section>
+    <section>
+      <submenu>
+        <attribute name="label" translatable="yes">S_tep</attribute>
+        <item>
+          <attribute name="label" translatable="yes">_Left</attribute>
+          <attribute name="action">win.move-left</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">_Right</attribute>
+          <attribute name="action">win.move-right</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">One Sample L_eft</attribute>
+          <attribute name="action">win.move-left-sample</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">One Sample R_ight</attribute>
+          <attribute name="action">win.move-right-sample</attribute>
+        </item>
+      </submenu>
+      <submenu>
+        <attribute name="label" translatable="yes">Find _Zero Crossing</attribute>
+        <item>
+          <attribute name="label" translatable="yes">_Left, All Channels</attribute>
+          <attribute name="action">win.zero-crossing-left-all</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">_Right, All Channels</attribute>
+          <attribute name="action">win.zero-crossing-right-all</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">L_eft, Any Channel</attribute>
+          <attribute name="action">win.zero-crossing-left-any</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">R_ight, Any Channel</attribute>
+          <attribute name="action">win.zero-crossing-right-any</attribute>
+        </item>
+      </submenu>
+    </section>
+  </menu>
+  <menu id="view_menu">
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Zoom _In</attribute>
+        <attribute name="action">win.zoom-in</attribute>
+        <attribute name="accel">plus</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Zoom _Out</attribute>
+        <attribute name="action">win.zoom-out</attribute>
+        <attribute name="accel">minus</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Zoom to _Selection</attribute>
+        <attribute name="action">win.zoom-to-selection</attribute>
+        <attribute name="accel">greater</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Zoom to _Whole File</attribute>
+        <attribute name="action">win.zoom-all</attribute>
+        <attribute name="accel">less</attribute>
+      </item>
+    </section>
+    <section>
+      <attribute name="label" translatable="yes">Show</attribute>
+      <item>
+        <attribute name="label" translatable="yes">_Time Scale</attribute>
+        <attribute name="action">win.time-scale</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Horizontal Zoom Slider</attribute>
+        <attribute name="action">win.horizontal-zoom</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Vertical Zoom Slider</attribute>
+        <attribute name="action">win.vertical-zoom</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Sp_eed Slider</attribute>
+        <attribute name="action">win.speed-slider</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Slider _Labels</attribute>
+        <attribute name="action">win.slider-labels</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Buffer Position</attribute>
+        <attribute name="action">win.buffer-position</attribute>
+      </item>
+    </section>
+  </menu>
+  <menu id="effects_menu">
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Fade _In</attribute>
+        <attribute name="action">win.fade-in</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Fade _Out</attribute>
+        <attribute name="action">win.fade-out</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Normalize</attribute>
+        <attribute name="action">win.normalize</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Normali_ze To…</attribute>
+        <attribute name="action">win.normalize-to</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Volume and Fade…</attribute>
+        <attribute name="action">win.volume</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Speed…</attribute>
+        <attribute name="action">win.speed</attribute>
+      </item>
+    </section>
+    <section>
+      <submenu>
+        <attribute name="label" translatable="yes">_Convert</attribute>
+        <item>
+          <attribute name="label" translatable="yes">Sample _Rate…</attribute>
+          <attribute name="action">win.convert-samplerate</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">Sample _Format…</attribute>
+          <attribute name="action">win.convert-sample-format</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">_Byte Swap</attribute>
+          <attribute name="action">win.byte-swap</attribute>
+        </item>
+      </submenu>
+      <submenu>
+        <attribute name="label" translatable="yes">C_hannels</attribute>
+        <item>
+          <attribute name="label" translatable="yes">_Mix to Mono</attribute>
+          <attribute name="action">win.mix-to-mono</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">_Add Channel</attribute>
+          <attribute name="action">win.add-channel</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">Ma_p Channels…</attribute>
+          <attribute name="action">win.map-channels</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">_Combine Channels…</attribute>
+          <attribute name="action">win.combine-channels</attribute>
+        </item>
+        <item>
+          <attribute name="label" translatable="yes">Add _From Other File…</attribute>
+          <attribute name="action">win.add-channels-from-file</attribute>
+        </item>
+      </submenu>
+      <item>
+        <attribute name="label" translatable="yes">_Pipe Through Program…</attribute>
+        <attribute name="action">win.pipe</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">All _Effects…</attribute>
+        <attribute name="action">win.effects</attribute>
+      </item>
+    </section>
+  </menu>
+  <menu id="play_menu">
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">_Play From Cursor</attribute>
+        <attribute name="action">win.play</attribute>
+        <attribute name="accel">comma</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Play Se_lection</attribute>
+        <attribute name="action">win.play-selection</attribute>
+        <attribute name="accel">slash</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Play _All</attribute>
+        <attribute name="action">win.play-all</attribute>
+        <attribute name="accel">&lt;Shift&gt;space</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Stop</attribute>
+        <attribute name="action">win.stop</attribute>
+        <attribute name="accel">period</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">_Record…</attribute>
+        <attribute name="action">win.record</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Open Mi_xer</attribute>
+        <attribute name="action">win.mixer</attribute>
+      </item>
+    </section>
+  </menu>
+  <!-- Filled from the menus above -->
+  <menu id="more_menu"/>
+  <menu id="most_menu"/>
+  <object class="GtkAdjustment" id="zoom_adj">
+    <property name="upper">1.2</property>
+    <property name="step-increment">0.01</property>
+    <property name="page-increment">0.1</property>
+    <property name="page-size">0.2</property>
+    <signal name="value-changed" handler="mainwindow_zoom_changed"/>
+  </object>
+  <object class="GtkAdjustment" id="vertical_zoom_adj">
+    <property name="upper">1.2</property>
+    <property name="step-increment">0.01</property>
+    <property name="page-increment">0.1</property>
+    <property name="page-size">0.2</property>
+    <signal name="value-changed" handler="mainwindow_vertical_zoom_changed"/>
+  </object>
+  <object class="GtkAdjustment" id="speed_adj">
+    <property name="upper">2.2</property>
+    <property name="value">1</property>
+    <property name="step-increment">0.01</property>
+    <property name="page-increment">0.1</property>
+    <property name="page-size">0.2</property>
+    <signal name="value-changed" handler="mainwindow_speed_changed"/>
+  </object>
+  <object class="GtkAdjustment" id="view_adj">
+    <signal name="value-changed" handler="mainwindow_value_changed"/>
+  </object>
+  <template class="Mainwindow" parent="AdwApplicationWindow">
+    <property name="icon-name">mhwaveedit</property>
+    <property name="default-width">1100</property>
+    <property name="default-height">680</property>
+    <property name="width-request">360</property>
+    <property name="height-request">300</property>
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>max-width: 780sp</condition>
+        <setter object="undo_button" property="visible">False</setter>
+        <setter object="redo_button" property="visible">False</setter>
+        <setter object="narrow_undo_button" property="visible">True</setter>
+        <setter object="narrow_redo_button" property="visible">True</setter>
+        <setter object="narrow_separator" property="visible">True</setter>
+        <setter object="wide_separator_1" property="visible">False</setter>
+        <setter object="sel_start_button" property="visible">False</setter>
+        <setter object="sel_end_button" property="visible">False</setter>
+        <setter object="wide_separator_2" property="visible">False</setter>
+        <setter object="selection_button" property="visible">False</setter>
+        <setter object="cursor_button" property="visible">False</setter>
+        <setter object="view_button" property="visible">False</setter>
+        <setter object="narrow_space" property="visible">True</setter>
+        <setter object="more_button" property="visible">True</setter>
+        <setter object="sliders" property="visible">False</setter>
+        <setter object="cursor_caption" property="visible">False</setter>
+        <setter object="transport" property="layout-name">narrow</setter>
+      </object>
+    </child>
+    <child>
+      <!-- Only one of them is active, so this one has everything -->
+      <object class="AdwBreakpoint">
+        <condition>max-width: 400sp</condition>
+        <setter object="save_button" property="visible">False</setter>
+        <setter object="narrow_save_button" property="visible">True</setter>
+        <setter object="undo_button" property="visible">False</setter>
+        <setter object="redo_button" property="visible">False</setter>
+        <setter object="narrow_undo_button" property="visible">True</setter>
+        <setter object="narrow_redo_button" property="visible">True</setter>
+        <setter object="narrow_separator" property="visible">True</setter>
+        <setter object="wide_separator_1" property="visible">False</setter>
+        <setter object="sel_start_button" property="visible">False</setter>
+        <setter object="sel_end_button" property="visible">False</setter>
+        <setter object="wide_separator_2" property="visible">False</setter>
+        <setter object="selection_button" property="visible">False</setter>
+        <setter object="cursor_button" property="visible">False</setter>
+        <setter object="view_button" property="visible">False</setter>
+        <setter object="narrow_space" property="visible">True</setter>
+        <setter object="effects_button" property="visible">False</setter>
+        <setter object="most_button" property="visible">True</setter>
+        <setter object="sliders" property="visible">False</setter>
+        <setter object="cursor_caption" property="visible">False</setter>
+        <setter object="transport" property="layout-name">narrow</setter>
+      </object>
+    </child>
+    <property name="content">
+      <object class="AdwToolbarView">
+        <property name="top-bar-style">raised</property>
+        <property name="bottom-bar-style">raised</property>
+        <child type="top">
+          <object class="AdwHeaderBar">
+            <property name="title-widget">
+              <object class="AdwWindowTitle" id="title"/>
+            </property>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="AdwSplitButton" id="open_button">
+                    <property name="label" translatable="yes">_Open</property>
+                    <property name="use-underline">True</property>
+                    <property name="can-shrink">True</property>
+                    <property name="tooltip-text" translatable="yes">Open (Ctrl+O)</property>
+                    <property name="dropdown-tooltip" translatable="yes">Recent Files</property>
+                    <property name="action-name">win.open</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="save_button">
+                    <property name="icon-name">document-save-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Save (Ctrl+S)</property>
+                    <property name="action-name">win.save</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="undo_button">
+                    <property name="icon-name">edit-undo-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Undo (Ctrl+Z)</property>
+                    <property name="action-name">win.undo</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="redo_button">
+                    <property name="icon-name">edit-redo-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Redo (Shift+Ctrl+Z)</property>
+                    <property name="action-name">win.redo</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkMenuButton">
+                <property name="icon-name">open-menu-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Main Menu</property>
+                <property name="primary">True</property>
+                <property name="focus-on-click">False</property>
+                <property name="menu-model">main_menu</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child type="top">
+          <object class="GtkBox" id="edit_tools">
+            <property name="spacing">2</property>
+            <property name="sensitive" bind-source="statusbar" bind-property="visible" bind-flags="sync-create|invert-boolean"/>
+            <style>
+              <class name="edit-tools"/>
+            </style>
+            <child>
+              <object class="GtkButton" id="narrow_save_button">
+                <property name="icon-name">document-save-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Save (Ctrl+S)</property>
+                <property name="action-name">win.save</property>
+                <property name="focus-on-click">False</property>
+                <property name="visible">False</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="narrow_undo_button">
+                <property name="icon-name">edit-undo-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Undo (Ctrl+Z)</property>
+                <property name="action-name">win.undo</property>
+                <property name="focus-on-click">False</property>
+                <property name="visible">False</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="narrow_redo_button">
+                <property name="icon-name">edit-redo-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Redo (Shift+Ctrl+Z)</property>
+                <property name="action-name">win.redo</property>
+                <property name="focus-on-click">False</property>
+                <property name="visible">False</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator" id="narrow_separator">
+                <property name="margin-start">4</property>
+                <property name="margin-end">4</property>
+                <property name="visible">False</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton">
+                <property name="icon-name">edit-cut-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Cut (Ctrl+X)</property>
+                <property name="action-name">win.cut</property>
+                <property name="focus-on-click">False</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton">
+                <property name="icon-name">edit-copy-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Copy (Ctrl+C)</property>
+                <property name="action-name">win.copy</property>
+                <property name="focus-on-click">False</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSplitButton" id="paste_button">
+                <property name="icon-name">edit-paste-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Paste (Ctrl+V)</property>
+                <property name="action-name">win.paste</property>
+                <property name="focus-on-click">False</property>
+                <property name="dropdown-tooltip" translatable="yes">More Paste Commands</property>
+                <property name="menu-model">paste_menu</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton">
+                <property name="icon-name">edit-delete-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Delete (Ctrl+D)</property>
+                <property name="action-name">win.delete</property>
+                <property name="focus-on-click">False</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator" id="wide_separator_1">
+                <property name="margin-start">6</property>
+                <property name="margin-end">6</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="sel_start_button">
+                <property name="icon-name">mhw-sel-start-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Set Selection Start at Cursor (Ctrl+Q)</property>
+                <property name="action-name">win.set-selection-start</property>
+                <property name="focus-on-click">False</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="sel_end_button">
+                <property name="icon-name">mhw-sel-end-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Set Selection End at Cursor (Ctrl+W)</property>
+                <property name="action-name">win.set-selection-end</property>
+                <property name="focus-on-click">False</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator" id="wide_separator_2">
+                <property name="margin-start">6</property>
+                <property name="margin-end">6</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="selection_button">
+                <property name="label" translatable="yes">_Selection</property>
+                <property name="use-underline">True</property>
+                <property name="always-show-arrow">True</property>
+                <property name="focus-on-click">False</property>
+                <property name="menu-model">selection_menu</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="cursor_button">
+                <property name="label" translatable="yes">_Cursor</property>
+                <property name="use-underline">True</property>
+                <property name="always-show-arrow">True</property>
+                <property name="focus-on-click">False</property>
+                <property name="menu-model">cursor_menu</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="view_button">
+                <property name="label" translatable="yes">_View</property>
+                <property name="use-underline">True</property>
+                <property name="always-show-arrow">True</property>
+                <property name="focus-on-click">False</property>
+                <property name="menu-model">view_menu</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="narrow_space">
+                <property name="hexpand">True</property>
+                <property name="visible">False</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="effects_button">
+                <property name="label" translatable="yes">E_ffects</property>
+                <property name="use-underline">True</property>
+                <property name="always-show-arrow">True</property>
+                <property name="focus-on-click">False</property>
+                <property name="menu-model">effects_menu</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="more_button">
+                <property name="icon-name">view-more-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Selection, Cursor and View</property>
+                <property name="focus-on-click">False</property>
+                <property name="visible">False</property>
+                <property name="menu-model">more_menu</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="most_button">
+                <property name="icon-name">view-more-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Effects, Selection, Cursor and View</property>
+                <property name="focus-on-click">False</property>
+                <property name="visible">False</property>
+                <property name="menu-model">most_menu</property>
+                <style>
+                  <class name="flat"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <property name="content">
+          <object class="GtkStack" id="stack">
+            <property name="hhomogeneous">False</property>
+            <property name="vhomogeneous">False</property>
+            <child>
+              <object class="AdwStatusPage" id="empty_page">
+                <property name="icon-name">audio-x-generic-symbolic</property>
+                <property name="title" translatable="yes">No File Open</property>
+                <property name="description" translatable="yes">Open a sound file, drop one here, or make a recording</property>
+                <property name="child">
+                  <object class="AdwWrapBox">
+                    <property name="halign">center</property>
+                    <property name="align">0.5</property>
+                    <property name="child-spacing">12</property>
+                    <property name="line-spacing">12</property>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="label" translatable="yes">Open _File…</property>
+                        <property name="use-underline">True</property>
+                        <property name="action-name">win.open</property>
+                        <style>
+                          <class name="pill"/>
+                          <class name="suggested-action"/>
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="label" translatable="yes">_Record…</property>
+                        <property name="use-underline">True</property>
+                        <property name="action-name">win.record</property>
+                        <style>
+                          <class name="pill"/>
+                        </style>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwToastOverlay" id="toasts">
+                <property name="child">
+                  <object class="GtkBox">
+                    <child>
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <child>
+                          <object class="ChunkView" id="view">
+                            <property name="hexpand">True</property>
+                            <property name="vexpand">True</property>
+                            <signal name="double-click" handler="mainwindow_view_double_click"/>
+                            <signal name="resized" handler="view_resized"/>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkScrollbar">
+                            <property name="adjustment">view_adj</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox" id="sliders">
+                        <property name="margin-top">8</property>
+                        <property name="margin-bottom">8</property>
+                        <child>
+                          <object class="GtkBox" id="hzoom_box">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">4</property>
+                            <property name="margin-start">4</property>
+                            <property name="margin-end">4</property>
+                            <property name="tooltip-text" translatable="yes">Horizontal Zoom</property>
+                            <child>
+                              <object class="GtkImage">
+                                <property name="icon-name">mhw-hzoom-symbolic</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkScale" id="hzoom_slider">
+                                <property name="orientation">vertical</property>
+                                <property name="inverted">True</property>
+                                <property name="vexpand">True</property>
+                                <property name="halign">center</property>
+                                <property name="adjustment">zoom_adj</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Horizontal Zoom</property>
+                                </accessibility>
+                                <child>
+                                  <object class="GtkGestureClick">
+                                    <!-- The slider must not see the click -->
+                                    <property name="button">3</property>
+                                    <property name="propagation-phase">capture</property>
+                                    <signal name="pressed" handler="reset_slider"/>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="hzoom_label">
+                                <property name="width-chars">5</property>
+                                <style>
+                                  <class name="slider-label"/>
+                                  <class name="numbers"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkBox" id="vzoom_box">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">4</property>
+                            <property name="margin-start">4</property>
+                            <property name="margin-end">4</property>
+                            <property name="tooltip-text" translatable="yes">Vertical Zoom</property>
+                            <child>
+                              <object class="GtkImage">
+                                <property name="icon-name">mhw-vzoom-symbolic</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkScale" id="vzoom_slider">
+                                <property name="orientation">vertical</property>
+                                <property name="inverted">True</property>
+                                <property name="vexpand">True</property>
+                                <property name="halign">center</property>
+                                <property name="adjustment">vertical_zoom_adj</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Vertical Zoom</property>
+                                </accessibility>
+                                <child>
+                                  <object class="GtkGestureClick">
+                                    <!-- The slider must not see the click -->
+                                    <property name="button">3</property>
+                                    <property name="propagation-phase">capture</property>
+                                    <signal name="pressed" handler="reset_slider"/>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="vzoom_label">
+                                <property name="width-chars">5</property>
+                                <style>
+                                  <class name="slider-label"/>
+                                  <class name="numbers"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkBox" id="speed_box">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">4</property>
+                            <property name="margin-start">4</property>
+                            <property name="margin-end">4</property>
+                            <property name="tooltip-text" translatable="yes">Playback Speed</property>
+                            <child>
+                              <object class="GtkImage">
+                                <property name="icon-name">mhw-speed-symbolic</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkScale" id="speed_slider">
+                                <property name="orientation">vertical</property>
+                                <property name="inverted">True</property>
+                                <property name="vexpand">True</property>
+                                <property name="halign">center</property>
+                                <property name="adjustment">speed_adj</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Playback Speed</property>
+                                </accessibility>
+                                <child>
+                                  <object class="GtkGestureClick">
+                                    <!-- The slider must not see the click -->
+                                    <property name="button">3</property>
+                                    <property name="propagation-phase">capture</property>
+                                    <signal name="pressed" handler="reset_slider"/>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="speed_label">
+                                <property name="width-chars">5</property>
+                                <style>
+                                  <class name="slider-label"/>
+                                  <class name="numbers"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </property>
+        <child type="bottom">
+          <object class="StatusBar" id="statusbar"/>
+        </child>
+        <child type="bottom">
+          <object class="AdwMultiLayoutView" id="transport">
+            <child>
+              <object class="AdwLayout">
+                <property name="name">wide</property>
+                <property name="content">
+                  <object class="GtkCenterBox">
+                    <child type="start">
+                      <object class="AdwLayoutSlot">
+                        <property name="id">times</property>
+                      </object>
+                    </child>
+                    <child type="center">
+                      <object class="AdwLayoutSlot">
+                        <property name="id">buttons</property>
+                      </object>
+                    </child>
+                    <child type="end">
+                      <object class="AdwLayoutSlot">
+                        <property name="id">ranges</property>
+                      </object>
+                    </child>
+                    <style>
+                      <class name="transport"/>
+                    </style>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwLayout">
+                <property name="name">narrow</property>
+                <property name="content">
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">6</property>
+                    <style>
+                      <class name="transport"/>
+                    </style>
+                    <child>
+                      <object class="AdwWrapBox">
+                        <property name="justify">spread</property>
+                      <property name="justify-last-line">True</property>
+                        <property name="child-spacing">12</property>
+                        <child>
+                          <object class="AdwLayoutSlot">
+                            <property name="id">times</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwLayoutSlot">
+                            <property name="id">ranges</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwLayoutSlot">
+                        <property name="id">buttons</property>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child type="times">
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkLabel" id="cursor_label">
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="clock"/>
+                      <class name="numbers"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="cursor_caption">
+                    <property name="label" translatable="yes">Cursor</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="caption"/>
+                      <class name="dimmed"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child type="buttons">
+              <object class="GtkBox">
+                <property name="spacing">4</property>
+                <property name="halign">center</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton">
+                    <property name="icon-name">media-playback-start-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Play From Cursor (Space)</property>
+                    <property name="action-name">win.play</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="circular"/>
+                      <class name="suggested-action"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton">
+                    <property name="icon-name">mhw-play-selection-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Play Selection (/)</property>
+                    <property name="action-name">win.play-selection-or-all</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton">
+                    <property name="icon-name">media-playback-stop-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Stop (Space)</property>
+                    <property name="action-name">win.stop-playing</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton">
+                    <property name="icon-name">media-record-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Record (F12)</property>
+                    <property name="action-name">win.record</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                      <class name="error"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkMenuButton">
+                    <property name="icon-name">pan-up-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">More Playback Commands</property>
+                    <property name="focus-on-click">False</property>
+                    <property name="direction">up</property>
+                    <property name="menu-model">play_menu</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSeparator">
+                    <property name="margin-start">6</property>
+                    <property name="margin-end">6</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkToggleButton">
+                    <property name="icon-name">media-playlist-repeat-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Loop</property>
+                    <property name="action-name">win.loop</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkToggleButton">
+                    <property name="icon-name">mhw-follow-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Follow Playback</property>
+                    <property name="action-name">win.follow</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkToggleButton">
+                    <property name="icon-name">mhw-return-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Return to Start After Playing</property>
+                    <property name="action-name">win.auto-return</property>
+                    <property name="focus-on-click">False</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child type="ranges">
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkLabel" id="sel_label">
+                    <property name="ellipsize">end</property>
+                    <property name="xalign">1</property>
+                    <style>
+                      <class name="caption"/>
+                      <class name="numbers"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="view_label">
+                    <property name="ellipsize">end</property>
+                    <property name="xalign">1</property>
+                    <style>
+                      <class name="caption"/>
+                      <class name="numbers"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </property>
+  </template>
+</interface>

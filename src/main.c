@@ -88,7 +88,7 @@ static void startup(GtkApplication *app, gpointer user_data)
      session_init();
 
      /* Setup some global flags from inifile */
-     status_bar_roll_cursor=inifile_get_gboolean("rollCursor",FALSE);
+     status_bar_roll_cursor=inifile_get_gboolean("rollCursor",TRUE);
      view_follow_strict_flag = inifile_get_gboolean("centerCursor",TRUE);
      autoplay_mark_flag = inifile_get_gboolean("autoPlayMark",FALSE);
      varispeed_reset_flag = inifile_get_gboolean("speedReset",FALSE);
@@ -232,6 +232,7 @@ int main(int argc, char **argv)
 		b = conversion_selftest();
 		puts(_("Testing conversion functions finished."));
 		b = sox_dialog_selftest() || b;
+		b = mainwindow_selftest() || b;
 		return b ? 1 : 0;
 	  } else if (!strcmp(argv[i],"--perftest")) {
 	       conversion_performance_test();

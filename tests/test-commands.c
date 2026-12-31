@@ -53,8 +53,10 @@ static const Command table[] = {
      { "/Cursor/sep1" },
      { "/Cursor/Move to" },
      { "/Cursor/Move to/End", NULL, 3, { "end", activate } },
-     { "/Cursor/Top", NULL, 2, { "top", activate } },
+     { "/Cursor/Top", NULL, 2 | WHILE_BUSY, { "top", activate } },
      { NULL, NULL, 0, { "loop", NULL, NULL, "false", change_state } },
+     { NULL, NULL, WHILE_BUSY,
+       { "return", NULL, NULL, "false", change_state } },
      { NULL, NULL, 0, { "follow", NULL, NULL, "false" } }
 };
 
@@ -113,18 +115,31 @@ static gboolean get_state(GActionGroup *a, const gchar *name)
      return b;
 }
 
+static void set_enabled(GSimpleActionGroup *g, guint available, gboolean busy)
+{
+     commands_set_enabled(G_ACTION_MAP(g),table,G_N_ELEMENTS(table),available,
+			  busy);
+}
+
 static void test_actions(void)
 {
      GSimpleActionGroup *g = g_simple_action_group_new();
      GActionGroup *a = G_ACTION_GROUP(g);
 
      commands_add_actions(G_ACTION_MAP(g),table,G_N_ELEMENTS(table),&calls);
-     commands_set_enabled(G_ACTION_MAP(g),table,G_N_ELEMENTS(table),2);
+     set_enabled(g,2,FALSE);
      g_assert_true(g_action_group_get_action_enabled(a,"open"));
      g_assert_false(g_action_group_get_action_enabled(a,"close"));
      g_assert_true(g_action_group_get_action_enabled(a,"top"));
      g_assert_false(g_action_group_get_action_enabled(a,"end"));
-     commands_set_enabled(G_ACTION_MAP(g),table,G_N_ELEMENTS(table),3);
+     set_enabled(g,3,TRUE);
+     g_assert_false(g_action_group_get_action_enabled(a,"open"));
+     g_assert_false(g_action_group_get_action_enabled(a,"end"));
+     g_assert_true(g_action_group_get_action_enabled(a,"top"));
+     set_enabled(g,1,TRUE);
+     g_assert_false(g_action_group_get_action_enabled(a,"top"));
+     set_enabled(g,3,FALSE);
+     g_assert_true(g_action_group_get_action_enabled(a,"open"));
      g_assert_true(g_action_group_get_action_enabled(a,"end"));
 
      g_action_group_activate_action(a,"open",NULL);
@@ -136,9 +151,14 @@ static void test_actions(void)
      g_assert_false(get_state(a,"loop"));
      g_action_group_change_action_state(a,"loop",g_variant_new_boolean(TRUE));
      g_assert_false(get_state(a,"loop"));
+     /* The playback commands still work */
+     g_action_group_activate_action(a,"top",NULL);
+     g_assert_cmpint(calls,==,2);
+     g_action_group_activate_action(a,"return",NULL);
+     g_assert_true(get_state(a,"return"));
      operations = 0;
      g_action_group_activate_action(a,"open",NULL);
-     g_assert_cmpint(calls,==,2);
+     g_assert_cmpint(calls,==,3);
      g_action_group_activate_action(a,"loop",NULL);
      g_assert_true(get_state(a,"loop"));
      g_action_group_activate_action(a,"follow",NULL);

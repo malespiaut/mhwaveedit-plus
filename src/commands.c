@@ -27,7 +27,8 @@
 /* The bar, its menus and their submenus */
 #define MAX_DEPTH 3
 
-/* The menus and keys are blocked during an operation, but D-Bus isn't */
+/* The actions are only disabled when an operation has taken some time, so that the
+ * buttons don't flicker */
 static void block_action(GSimpleAction *action, GVariant *parameter,
 			 gpointer signal)
 {
@@ -35,14 +36,15 @@ static void block_action(GSimpleAction *action, GVariant *parameter,
 	  g_signal_stop_emission_by_name(action,signal);
 }
 
-static void connect_action(GAction *a, const gchar *signal, 
+static void connect_action(GAction *a, const gchar *signal, gboolean block,
 			   void (*handler)(GSimpleAction *, GVariant *, gpointer),
 			   gpointer user_data)
 {
      /* An action without a handler does the default of GSimpleAction */
      if (handler == NULL) return;
      /* block_action must run first */
-     g_signal_connect(a,signal,G_CALLBACK(block_action),(gpointer)signal);
+     if (block)
+	  g_signal_connect(a,signal,G_CALLBACK(block_action),(gpointer)signal);
      g_signal_connect(a,signal,G_CALLBACK(handler),user_data);
 }
 
@@ -52,28 +54,33 @@ void commands_add_actions(GActionMap *map, const Command *commands, guint n,
      guint i;
      GActionEntry e;
      GAction *a;
+     gboolean block;
      for (i=0; i<n; i++) {
 	  e = commands[i].entry;
 	  if (e.name == NULL) continue;
 	  e.activate = e.change_state = NULL;
 	  g_action_map_add_action_entries(map,&e,1,user_data);
 	  a = g_action_map_lookup_action(map,e.name);
-	  connect_action(a,"activate",commands[i].entry.activate,user_data);
-	  connect_action(a,"change-state",commands[i].entry.change_state,
+	  block = !(commands[i].needs & WHILE_BUSY);
+	  connect_action(a,"activate",block,commands[i].entry.activate,
+			 user_data);
+	  connect_action(a,"change-state",block,commands[i].entry.change_state,
 			 user_data);
      }
 }
 
 void commands_set_enabled(GActionMap *map, const Command *commands, guint n,
-			  guint available)
+			  guint available, gboolean busy)
 {
-     guint i;
+     guint i,needs;
      GAction *a;
      for (i=0; i<n; i++) {
-	  if (commands[i].needs == 0) continue;
+	  if (commands[i].entry.name == NULL) continue;
+	  needs = commands[i].needs;
 	  a = g_action_map_lookup_action(map,commands[i].entry.name);
 	  g_simple_action_set_enabled(G_SIMPLE_ACTION(a),
-				      !(commands[i].needs & ~available));
+				      !(needs & ~available & ~WHILE_BUSY) &&
+				      (!busy || (needs & WHILE_BUSY)));
      }
 }
 
