@@ -255,13 +255,14 @@ static void apply_close_click(EffectBrowser *eb)
 void effect_browser_applied(gboolean failed, gpointer user_data)
 {
      EffectBrowser *eb = EFFECT_BROWSER(user_data);
-     if (eb->list == NULL) ; /* The user has closed the window */
-     else if (eb->close_after) {
+     if (eb->close_after) {
 	  if (failed) 
 	       gtk_widget_set_visible(GTK_WIDGET(eb),TRUE);
 	  else
 	       gtk_window_close(GTK_WINDOW(eb));
-     } else if (!inifile_get_gboolean("mainwinFront",TRUE))
+     } else if (!inifile_get_gboolean("mainwinFront",TRUE) &&
+		/* Not if the user has closed the window */
+		gtk_widget_get_visible(GTK_WIDGET(eb)))
 	  gtk_window_present(GTK_WINDOW(eb));
      g_object_unref(eb);
 }
@@ -464,8 +465,8 @@ static void move_main(EffectBrowser *eb, int from, int to)
 
 static int last_index(EffectBrowser *eb)
 {
-     return g_list_model_get_n_items
-	  (G_LIST_MODEL(adw_sidebar_get_items(eb->list)))-1;
+     g_autoptr(GtkSelectionModel) items = adw_sidebar_get_items(eb->list);
+     return g_list_model_get_n_items(G_LIST_MODEL(items))-1;
 }
 
 /* The item whose menu is open, or the selected one */
