@@ -64,7 +64,5 @@ gpointer text_list_get_data(TextList *list, int index);
 int text_list_selected_index(TextList *list);
 /* Also scrolls to the row */
 void text_list_set_selection(TextList *list, int index);
-/* Returns the row at a vertical position in the list, or -1 */
-int text_list_index_at_y(TextList *list, gint y);
 
 #endif

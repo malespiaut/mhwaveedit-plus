@@ -22,7 +22,7 @@
 #ifndef COMBINECHANNELSDIALOG_H_INCLUDED
 #define COMBINECHANNELSDIALOG_H_INCLUDED
 
-#include <gtk/gtk.h>
+#include <adwaita.h>
 #include "effectdialog.h"
 #include "spin.h"
 

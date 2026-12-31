@@ -28,8 +28,8 @@
  * the associated browser is closed, the dialog will automatically
  * close as well. 
  *
- * The EffectDialog has an input area where subclasses can place widgets for
- * setting effect parameters etc. 
+ * The EffectDialog is an empty vertical box. A subclass puts its widgets there,
+ * normally with a template whose children are AdwPreferencesGroups.
  * -------------------------------------------------------------------------- */
 
 
@@ -47,7 +47,7 @@ typedef struct _EffectDialog {
 
      GtkBox box;
 
-     /* Input area - subclasses can add their own widgets here. */
+     /* The dialog itself, for subclasses without a template */
      GtkBox *input_area;
 
      /* Associated effect browser. Read-only, set this once with the

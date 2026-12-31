@@ -112,37 +112,25 @@ static void findtop(VolumeDialog *v)
 
 static void volume_dialog_init(VolumeDialog *v)
 {
-     GtkWidget *a,*b,*c;
+     gtk_widget_init_template(GTK_WIDGET(v));
+     float_spin_setup(v->start_percent,100.0,1.0);
+     float_spin_setup(v->end_percent,100.0,1.0);
+}
 
-     a = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,3);
-     gtk_box_append(GTK_BOX(EFFECT_DIALOG(v)->input_area),a);
-     b = gtk_grid_new();
-     gtk_box_append(GTK_BOX(a),b);
-     c = gtk_label_new (_("Start:"));
-     gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_RIGHT);
-     gtk_grid_attach(GTK_GRID(b),c,0,0,1,1);
-     c = gtk_label_new (_("End:"));
-     gtk_label_set_justify(GTK_LABEL(c),GTK_JUSTIFY_RIGHT);
-     gtk_grid_attach(GTK_GRID(b),c,0,1,1,1);
-     c = float_spin_new(100.0,1.0);
-     v->start_percent = GTK_SPIN_BUTTON(c);
-     set_margins(c,3,0);
-     gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
-     c = float_spin_new(100.0,1.0);
-     v->end_percent = GTK_SPIN_BUTTON(c);
-     set_margins(c,3,0);
-     gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
-     c = gtk_label_new("%");
-     gtk_grid_attach(GTK_GRID(b),c,2,0,1,1);
-     c = gtk_label_new("%");
-     gtk_grid_attach(GTK_GRID(b),c,2,1,1,1);
-     c = gtk_button_new_with_label(_("Find top volume"));
-     g_signal_connect_swapped(c,"clicked",G_CALLBACK(findtop),v);
-     gtk_widget_set_valign(c,GTK_ALIGN_END);
-     gtk_box_append(GTK_BOX(a),c);
+static void volume_dialog_dispose(GObject *object)
+{
+     gtk_widget_dispose_template(GTK_WIDGET(object),volume_dialog_get_type());
+     G_OBJECT_CLASS(volume_dialog_parent_class)->dispose(object);
 }
 
 static void volume_dialog_class_init(VolumeDialogClass *klass)
 {
+     GtkWidgetClass *wc = GTK_WIDGET_CLASS(klass);
      EFFECT_DIALOG_CLASS(klass)->apply = volume_dialog_apply;
+     G_OBJECT_CLASS(klass)->dispose = volume_dialog_dispose;
+     gtk_widget_class_set_template_from_resource
+	  (wc,"/io/github/malespiaut/mhwaveedit/volumedialog.ui");
+     gtk_widget_class_bind_template_child(wc,VolumeDialog,start_percent);
+     gtk_widget_class_bind_template_child(wc,VolumeDialog,end_percent);
+     gtk_widget_class_bind_template_callback(wc,findtop);
 }

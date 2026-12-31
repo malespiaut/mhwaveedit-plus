@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/io/github/malespiaut/mhwaveedit">
+    <file>effectbrowser.ui</file>
     <file>gotodialog.ui</file>
+    <file>mapchannelsdialog.ui</file>
+    <file>sampleratedialog.ui</file>
+    <file>samplesizedialog.ui</file>
+    <file>sandwichdialog.ui</file>
+    <file>speeddialog.ui</file>
+    <file>volumedialog.ui</file>
     <file>vzoom-symbolic.svg</file>
     <file>hzoom-symbolic.svg</file>
     <file>speed-symbolic.svg</file>

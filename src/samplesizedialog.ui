@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="SamplesizeDialog" parent="EffectDialog">
+    <property name="spacing">24</property>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="description" translatable="yes">This effect applies to the whole file, not just the selection</property>
+        <child>
+          <object class="AdwComboRow" id="type">
+            <property name="title" translatable="yes">Sample type</property>
+            <property name="model">
+              <object class="GtkStringList">
+                <items>
+                  <item translatable="yes">8 bit PCM</item>
+                  <item translatable="yes">16 bit PCM</item>
+                  <item translatable="yes">24 bit PCM</item>
+                  <item translatable="yes">32 bit PCM</item>
+                  <item translatable="yes">Floating-point, single</item>
+                  <item translatable="yes">Floating-point, double</item>
+                </items>
+              </object>
+            </property>
+            <signal name="notify::selected" handler="type_changed" swapped="yes"/>
+          </object>
+        </child>
+        <child>
+          <object class="AdwComboRow" id="sign">
+            <property name="title" translatable="yes">Signedness</property>
+            <property name="model">
+              <object class="GtkStringList">
+                <items>
+                  <item translatable="yes">Unsigned</item>
+                  <item translatable="yes">Signed</item>
+                </items>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwComboRow" id="endian">
+            <property name="title" translatable="yes">Endianness</property>
+            <property name="model">
+              <object class="GtkStringList">
+                <items>
+                  <item translatable="yes">Little endian</item>
+                  <item translatable="yes">Big endian</item>
+                </items>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwComboRow" id="packing">
+            <property name="title" translatable="yes">Alignment</property>
+            <property name="model">
+              <object class="GtkStringList">
+                <items>
+                  <item translatable="yes">Packed</item>
+                  <item translatable="yes">Top bytes</item>
+                  <item translatable="yes">Bottom bytes</item>
+                </items>
+              </object>
+            </property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <child>
+          <object class="AdwSwitchRow" id="gurumode">
+            <property name="title" translatable="yes">Don't actually change the data</property>
+            <property name="subtitle" translatable="yes">For repairing bad files etc</property>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>

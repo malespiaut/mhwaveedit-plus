@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="SandwichDialog" parent="EffectDialog">
+    <property name="spacing">24</property>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <child>
+          <object class="AdwActionRow" id="docsel_row">
+            <property name="title" translatable="yes">Add channels from</property>
+            <property name="focusable">False</property>
+            <child type="suffix">
+              <object class="DocumentList" id="docsel">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwComboRow" id="align">
+            <property name="title" translatable="yes">Alignment</property>
+            <property name="model">
+              <object class="GtkStringList">
+                <items>
+                  <item translatable="yes">Align beginning of files</item>
+                  <item translatable="yes">Align end of files</item>
+                  <item translatable="yes">Align at marker</item>
+                </items>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwEntryRow" id="marker_entry">
+            <property name="title" translatable="yes">Marker</property>
+            <property name="text">0</property>
+            <signal name="changed" handler="marker_entry_changed"/>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>
