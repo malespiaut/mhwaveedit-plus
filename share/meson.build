@@ -9,6 +9,8 @@ install_data('icons/hicolor/symbolic/apps' / app_id + '-symbolic.svg',
 # Folder: suffix, type for msgfmt, validator and its options
 foreach dir, info : {
   'applications': ['.desktop', 'desktop', 'desktop-file-validate', []],
+  'metainfo': ['.metainfo.xml', 'xml', 'appstreamcli',
+    ['validate', '--no-net', '--explain']],
 }
   if get_option('nls')
     merged = import('i18n').merge_file(

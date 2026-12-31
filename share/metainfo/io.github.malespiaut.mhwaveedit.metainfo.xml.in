@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.malespiaut.mhwaveedit</id>
+  <launchable type="desktop-id">io.github.malespiaut.mhwaveedit.desktop</launchable>
+  <metadata_license>FSFAP</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <name translate="no">mhWaveEdit</name>
+  <summary>Record, play, edit and convert sound files</summary>
+  <developer id="io.github.malespiaut">
+    <name translate="no">The mhWaveEdit project</name>
+  </developer>
+  <description>
+    <p>mhWaveEdit is a simple and fast editor for sound files. It shows the sound as a waveform, where you can select, cut, copy, paste and mix parts of it.</p>
+    <p>You can:</p>
+    <ul>
+      <li>Record from a microphone or another sound source</li>
+      <li>Open and save many formats, such as WAV, AIFF, FLAC and Ogg Vorbis</li>
+      <li>Change the volume, fade in and out, and change the speed or the sample rate</li>
+      <li>Use LADSPA plugins and the effects of SoX, if they are installed</li>
+      <li>Set marks, and play a selection again and again</li>
+      <li>Get your changes back after a crash</li>
+    </ul>
+  </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A stereo sound file with a selection</caption>
+      <image type="source" width="1200" height="675">https://raw.githubusercontent.com/malespiaut/mhwaveedit-plus/master/docs/screenshots/main-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The main window in dark mode</caption>
+      <image type="source" width="1200" height="675">https://raw.githubusercontent.com/malespiaut/mhwaveedit-plus/master/docs/screenshots/main-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The Effects window</caption>
+      <image type="source" width="1200" height="675">https://raw.githubusercontent.com/malespiaut/mhwaveedit-plus/master/docs/screenshots/effects.png</image>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/malespiaut/mhwaveedit-plus</url>
+  <url type="bugtracker">https://github.com/malespiaut/mhwaveedit-plus/issues</url>
+  <url type="vcs-browser">https://github.com/malespiaut/mhwaveedit-plus</url>
+  <translation type="gettext">mhwaveedit</translation>
+  <provides>
+    <binary>mhwaveedit</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <!-- Not released yet, so the date is only that of this entry, which a release
+         must have. Set the version, the date and the type for the release. -->
+    <release version="1.4.25pre" date="2026-12-31" type="development">
+      <description>
+        <p>Development version with a new interface that uses GTK 4 and libadwaita.</p>
+      </description>
+    </release>
+  </releases>
+</component>

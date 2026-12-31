@@ -78,3 +78,4 @@ src/mapchannelsdialog.ui
 src/sandwichdialog.c
 src/sandwichdialog.ui
 share/applications/io.github.malespiaut.mhwaveedit.desktop.in
+share/metainfo/io.github.malespiaut.mhwaveedit.metainfo.xml.in
