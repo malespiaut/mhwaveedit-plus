@@ -55,6 +55,7 @@ static void format_selector_init(FormatSelector *fs)
 {
      GtkWidget *a=GTK_WIDGET(fs),*b;
      GList *l;
+     guint i;
 
      gtk_grid_set_row_spacing(GTK_GRID(a),3);
      gtk_grid_set_column_spacing(GTK_GRID(a),4);
@@ -98,20 +99,9 @@ static void format_selector_init(FormatSelector *fs)
      fs->packing_combo = COMBO(b);
      gtk_widget_set_sensitive(b, FALSE);
      gtk_grid_attach(GTK_GRID(a),b,1,4,1,1);
-     
-     fs->channel_combo = NULL;
-     fs->rate_box = NULL;
-
-}
-
-/* Show channel and sample rate items */
-static void format_selector_show_full(FormatSelector *fs)
-{
-     GList *l=NULL;
-     GtkWidget *a=GTK_WIDGET(fs),*b;
-     guint i;
      attach_label(_("Channels: "),a,0,0);
      b = combo_new();
+     l = NULL;
      for (i=1; i<9; i++) l=g_list_append(l,g_strdup(channel_format_name(i)));
      combo_set_items(COMBO(b),l,DEFAULT_CHANS-1);
      g_list_foreach(l,(GFunc)g_free,NULL);
@@ -125,11 +115,9 @@ static void format_selector_show_full(FormatSelector *fs)
      fs->rate_box = GTK_SPIN_BUTTON(b);
 }
 
-GtkWidget *format_selector_new(gboolean show_full)
+GtkWidget *format_selector_new(void)
 {
-     GtkWidget *fs = g_object_new(format_selector_get_type(),NULL);
-     if (show_full) format_selector_show_full(FORMAT_SELECTOR(fs));
-     return fs;
+     return g_object_new(format_selector_get_type(),NULL);
 }
 
 int format_type_index(Dataformat *fmt)
@@ -163,10 +151,8 @@ void format_selector_set(FormatSelector *fs, Dataformat *fmt)
 	  combo_set_selection(fs->sign_combo, fmt->sign?1:0);
      }
      combo_set_selection(fs->endian_combo, fmt->bigendian?1:0);
-     if (fs->channel_combo != NULL)
-	  combo_set_selection(fs->channel_combo, fmt->channels-1);
-     if (fs->rate_box != NULL)
-	  int_spin_set(fs->rate_box, fmt->samplerate);
+     combo_set_selection(fs->channel_combo, fmt->channels-1);
+     int_spin_set(fs->rate_box, fmt->samplerate);
 }
 
 void format_selector_get(FormatSelector *fs, Dataformat *result)
@@ -175,22 +161,16 @@ void format_selector_get(FormatSelector *fs, Dataformat *result)
 		     combo_selected_index(fs->packing_combo));
      result->sign = combo_selected_index(fs->sign_combo);
      result->bigendian = combo_selected_index(fs->endian_combo);
-     if (fs->channel_combo != NULL) 
-	  result->channels = combo_selected_index(fs->channel_combo)+1;
-     else
-	  result->channels = DEFAULT_CHANS;
-     if (fs->rate_box != NULL) {
-	  spin_check(fs->rate_box,_("sample rate"));
-	  result->samplerate = gtk_spin_button_get_value(fs->rate_box);
-     } else
-	  result->samplerate = DEFAULT_RATE;
+     result->channels = combo_selected_index(fs->channel_combo)+1;
+     spin_check(fs->rate_box,_("sample rate"));
+     result->samplerate = gtk_spin_button_get_value(fs->rate_box);
      result->samplebytes = result->samplesize * result->channels;
 }
 
 void format_selector_set_from_inifile(FormatSelector *fs, gchar *ini_prefix)
 {
      Dataformat fmt;
-     if (dataformat_get_from_inifile(ini_prefix,fs->channel_combo!=NULL,&fmt))
+     if (dataformat_get_from_inifile(ini_prefix,TRUE,&fmt))
 	  format_selector_set(fs,&fmt);
 }
 
@@ -198,13 +178,10 @@ void format_selector_save_to_inifile(FormatSelector *fs, gchar *ini_prefix)
 {
      Dataformat f;
      format_selector_get(fs,&f);
-     dataformat_save_to_inifile(ini_prefix,&f,fs->channel_combo!=NULL);
+     dataformat_save_to_inifile(ini_prefix,&f,TRUE);
 }
 
 gboolean format_selector_check(FormatSelector *fs)
 {
-     if (fs->rate_box != NULL)
-	  return spin_check(fs->rate_box,_("sample rate"));
-     else
-	  return FALSE;
+     return spin_check(fs->rate_box,_("sample rate"));
 }

@@ -597,7 +597,7 @@ static void config_dialog_init(ConfigDialog *cd)
 				 inifile_get_gboolean("mainwinFront",TRUE));
 
 
-    w = format_selector_new(TRUE);
+    w = format_selector_new();
     format_selector_set(FORMAT_SELECTOR(w),&player_fallback_format);
     cd->fallback_format = FORMAT_SELECTOR(w);
 

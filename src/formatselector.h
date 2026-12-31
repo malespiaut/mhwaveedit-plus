@@ -46,8 +46,7 @@ typedef struct {
 } FormatSelectorClass;
 
 GType format_selector_get_type(void);
-/* show_full: Also shows the number of channels and the sample rate */
-GtkWidget *format_selector_new(gboolean show_full);
+GtkWidget *format_selector_new(void);
 void format_selector_set(FormatSelector *fs, Dataformat *format);
 void format_selector_get(FormatSelector *fs, Dataformat *result);
 void format_selector_set_from_inifile(FormatSelector *fs, gchar *ini_prefix);
