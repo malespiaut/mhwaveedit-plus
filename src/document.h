@@ -232,7 +232,7 @@ void document_set_selection_end_at_cursor(Document *d);
  *        Must be non-zero.
  */
 
-void document_zoom(Document *d, gfloat zoom, gboolean followcursor);
+void document_zoom(Document *d, gdouble zoom, gboolean followcursor);
 
 
 /* Places a mark. 

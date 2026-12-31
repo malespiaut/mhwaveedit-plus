@@ -2547,7 +2547,7 @@ static void set_zoom_label(GtkLabel *label, gdouble f)
 
 static void mainwindow_view_changed(Document *d, gpointer user_data)
 {
-     float max_samp,min_samp,current_samp;
+     gdouble max_samp,min_samp,current_samp;
      gdouble page_size = d->viewend - d->viewstart, zoom_page = 0.2;
      Mainwindow *w = MAINWINDOW(user_data);
      gtk_adjustment_configure ( w->view_adj, d->viewstart, 0, d->chunk->length,
@@ -2624,7 +2624,7 @@ static void mainwindow_zoom_changed(GtkAdjustment *adjustment,
 				    gpointer user_data)
 {
      gboolean follow_cursor;
-     float max_samp,min_samp,target_samp,current_samp;
+     gdouble max_samp,min_samp,target_samp,current_samp;
      Mainwindow *w = MAINWINDOW(user_data);
      gdouble value = gtk_adjustment_get_value(adjustment);
 

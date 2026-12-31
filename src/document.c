@@ -20,6 +20,7 @@
 
 #include <config.h>
 
+#include <math.h>
 
 #include "coreui.h"
 #include "document.h"
@@ -770,13 +771,13 @@ void document_set_selection_end_at_cursor(Document *d)
 	  document_set_selection(d,d->selstart,d->cursorpos);
 }
 
-void document_zoom(Document *d, gfloat zoom, gboolean followcursor)
+void document_zoom(Document *d, gdouble zoom, gboolean followcursor)
 {     
      off_t dist,newdist;
      off_t newstart,newend;
      /* puts("document_zoom"); */
      dist = d->viewend - d->viewstart;
-     newdist = (off_t) ((gfloat) dist / zoom);
+     newdist = (off_t)rint(dist / zoom);
      if (newdist >= d->chunk->length) {
 	  document_set_view(d,0,d->chunk->length);
 	  return;
