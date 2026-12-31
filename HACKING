@@ -268,6 +268,16 @@ the user chose is always used. forget_old_defaults() handles the colors that old
 versions saved. When you change a default, "mhwaveedit --test" prints the contrast
 and fails if it is too low.
 
+Everything must work with the keyboard and with a screen reader. A button with only an
+icon needs a tooltip, which is also its name, and mhwaveedit --test checks this. The 
+label of a widget and the unit of a number must be connected to it, which 
+effect_dialog_add_spin() and spin.h do. The ChunkView is a slider for screen readers: 
+the value is the cursor position, and the description has the selection and the length.
+It doesn't change during playback, because every change is read aloud. For the same 
+reason, a VuMeter gets a new value only once per second there. Long operations are 
+announced with status_bar_announce(). When a widget with the focus becomes insensitive,
+GTK removes the focus, and the Mainwindow gives it to the ChunkView.
+
 The icons in src/icons/ and share/icons/ were drawn for mhWaveEdit and have its 
 licence. Other symbolic icons come from the icon theme.
 

@@ -40,7 +40,7 @@ Arrow keys    Scroll left/right
 
 Home          Move view to file start
 End           Move view to file end
-Tab           Move view to cursor
+C             Move view to cursor
 Ctrl+Tab      Move cursor to center of view
 
 Space         Play/Stop
@@ -53,3 +53,11 @@ K,L           Move cursor one sample
 Ctrl+arrow    Move cursor (and playback) half second
 (             Play first 3 seconds of selection
 )             Play last 3 seconds of selection
+
+Without a mouse
+
+Tab moves the focus between the waveform, the sliders and the buttons. Return presses a button, because Space always plays or stops. On a slider, the arrow keys change its value, and everywhere else they scroll and zoom. F10 opens the main menu, and in a menu the underlined letters choose a command.
+
+To select a part of the sound, move the cursor to its start with H, J, K and L, or while listening with Space. Press Ctrl+Q, move the cursor to the end and press Ctrl+W. Ctrl+G goes to an exact position.
+
+A screen reader reads the cursor position, the selection and the length when the waveform has the focus and after every command, but not all the time during playback.
