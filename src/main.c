@@ -262,6 +262,10 @@ int main(int argc, char **argv)
 	  } else if (!strcmp(argv[i],"--")) break;
      }
 
+     /* The desktop finds the icon of a window with this name. Windows that are not
+      * in the GtkApplication, like the Effects window, have no other name. */
+     g_set_prgname(APP_ID);
+
      /* Setup GTK */
      gtk_init();
 
@@ -301,7 +305,7 @@ int main(int argc, char **argv)
 
      /* Crash recovery needs one process for each instance */
      app = GTK_APPLICATION(adw_application_new
-			   ("io.github.malespiaut.mhwaveedit",
+			   (APP_ID,
 			    G_APPLICATION_HANDLES_OPEN | 
 			    G_APPLICATION_NON_UNIQUE));
      g_signal_connect(app,"startup",G_CALLBACK(startup),NULL);

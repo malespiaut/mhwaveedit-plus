@@ -24,6 +24,8 @@
 #ifndef MAIN_H_INCLUDED
 #define MAIN_H_INCLUDED
 
+#define APP_ID "io.github.malespiaut.mhwaveedit"
+
 #include <gtk/gtk.h>
 #include "util.h"
 

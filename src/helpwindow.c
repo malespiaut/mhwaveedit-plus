@@ -24,6 +24,7 @@
 #include <string.h>
 #include "helpwindow.h"
 #include "help.h"
+#include "main.h"
 #include "sound.h"
 #include "um.h"
 #include "util.h"
@@ -280,7 +281,7 @@ void about_dialog_show(GtkWidget *parent)
 	   adw_get_minor_version(),adw_get_micro_version());
 
      adw_about_dialog_set_application_name(ad,PACKAGE);
-     adw_about_dialog_set_application_icon(ad,"mhwaveedit");
+     adw_about_dialog_set_application_icon(ad,APP_ID);
      adw_about_dialog_set_version(ad,VERSION);
      adw_about_dialog_set_developer_name(ad,"Magnus Hjorth");
      adw_about_dialog_set_comments(ad,_("Record, play, edit and convert sound "
