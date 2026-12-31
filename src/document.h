@@ -218,6 +218,12 @@ void document_scroll(Document *d, off_t distance);
 
 void document_set_selection(Document *d, off_t selstart, off_t selend);
 
+/* Move one end of the selection to the cursor. If nothing is selected, the other end
+ * is the end or the beginning of the file, and the sample at the cursor is included. 
+ * With the cursor at the end of the file, that selects nothing or the whole file. */
+void document_set_selection_start_at_cursor(Document *d);
+void document_set_selection_end_at_cursor(Document *d);
+
 
 
 /* Zoom in or out 

@@ -755,6 +755,21 @@ void document_set_selection(Document *d, off_t selstart, off_t selend)
      }
 }
 
+void document_set_selection_start_at_cursor(Document *d)
+{
+     document_set_selection(d,d->cursorpos,d->selstart == d->selend ?
+			    d->chunk->length : d->selend);
+}
+
+void document_set_selection_end_at_cursor(Document *d)
+{
+     if (d->selstart == d->selend)
+	  /* There is no sample at the cursor at the end of the file */
+	  document_set_selection(d,0,MIN(d->cursorpos+1,d->chunk->length));
+     else
+	  document_set_selection(d,d->selstart,d->cursorpos);
+}
+
 void document_zoom(Document *d, gfloat zoom, gboolean followcursor)
 {     
      off_t dist,newdist;
