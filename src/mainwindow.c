@@ -579,9 +579,8 @@ static void release_document(Mainwindow *w)
      w->doc = NULL;
 }
 
-/* This can't wait for dispose, which may come too late or never. GTK 4.24
- * doesn't release the target widget of an event if the event starts a main loop
- * in which the same event controller handles another one. */
+/* This can't wait for dispose, which comes too late if something else still has a
+ * reference to the window */
 void mainwindow_removed(GtkApplication *app, GtkWindow *window)
 {
      if (IS_RECORD_DIALOG(window))
@@ -594,9 +593,12 @@ void mainwindow_removed(GtkApplication *app, GtkWindow *window)
      if (gtk_application_get_windows(app) == NULL) {
 	  if (clipboard) g_object_unref(clipboard);
 	  clipboard = NULL;
-	  g_application_quit(g_application_get_default());
 	  geometry_stack_save_to_inifile("windowGeometry",
 					 window_geometry_stack);
+	  effect_browser_shutdown();
+	  /* The user can still see an error now */
+	  inifile_save_changes();
+	  quit_after_messages();
      }
 }
 

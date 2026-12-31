@@ -100,18 +100,13 @@ static gint notify_wd_cb(gpointer timesource, gint64 current_time,
      return 50;
 }
 
-/* TRUE while reading or creating a converter. An error message from there runs
- * the main loop, which calls player_work again. */
-static gboolean busy = FALSE;
 /* Set after a read error, so that playback ends after one message */
 static gboolean read_failed = FALSE;
 
 static guint read_audio(off_t pos, guint size, gpointer buffer)
 {
      guint i;
-     busy = TRUE;
      i = chunk_read_array(ch,pos,size,buffer,dither_playback,NULL);
-     busy = FALSE;
      if (i == 0) read_failed = TRUE;
      return i;
 }
@@ -199,7 +194,7 @@ static gboolean player_work(void)
      guint32 i;
      off_t o;
      gint64 t;
-     if (!ch || busy || !output_want_data()) return FALSE;
+     if (!ch || !output_want_data()) return FALSE;
      if (player_bufpos == player_bufsize) {
 	  /* puts("Hey 1"); */
 	  get_new_data();
@@ -294,11 +289,9 @@ static gboolean restart_converter(Dataformat *format)
 	  i = inifile_get_guint32("varispeedConv",c-1);
 	  if (i >= c) i = c-1;
 	  varispeed_driver = rateconv_driver_id(TRUE,i);
-	  busy = TRUE;
 	  varispeed_conv = rateconv_new(TRUE,varispeed_driver,format,
 					converter_outrate(format),
 					dither_playback,TRUE);
-	  busy = FALSE;
 	  update_real_speed(format);
 	  return (varispeed_conv == NULL);
      }
@@ -380,8 +373,6 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
 	  g_free(c);
      }
 
-     /* Do this while ch is NULL, so that nothing is played or reported as
-      * playing if it shows a message */
      if (restart_converter(&(chk->format))) {
 	  output_stop(FALSE);
 	  return TRUE;
@@ -402,8 +393,6 @@ static gboolean player_play_main(Chunk *chk, off_t spos, off_t epos,
      player_bufpos = player_bufsize;
      read_failed = FALSE;
      curpos = spos;
-     /* An error message from check_small_loop may let the user stop playback,
-      * and that needs the position */
      reset_realpos(spos);
      check_small_loop();
      player_work();
@@ -512,8 +501,7 @@ void player_change_range(off_t start, off_t end)
      loopend = end;
      if (start == end) loop = FALSE;
      check_small_loop();
-     /* An error message may have let the user stop playback */
-     if (flush && ch != NULL)
+     if (flush)
 	  player_set_buffer_pos(rp < end ? rp : start);
 }
 
@@ -607,8 +595,7 @@ void player_switch(Chunk *chunk, off_t movestart, off_t movedist)
      realpos_offset += dist;
      check_small_loop();
 
-     /* An error message may have let the user stop playback */
-     if (flush && ch != NULL) player_set_buffer_pos(newrp);
+     if (flush) player_set_buffer_pos(newrp);
 }
 
 gboolean player_playing(void)

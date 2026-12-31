@@ -19,7 +19,6 @@
 #include <config.h>
 
 #include "worker.h"
-#include "mainloop.h"
 
 struct operation {
      StatusBar *bar;
@@ -126,6 +125,7 @@ void worker_keep(void)
 void worker_quit(void)
 {
      quitting = TRUE;
+     /* The main loop has ended, so this is not a nested one */
      while (current != NULL) {
 	  if (current->keep) g_cancellable_cancel(current->closed);
 	  else worker_close(current->bar);
@@ -178,11 +178,7 @@ void worker_answer(int answer, gpointer question)
 int worker_ask(WorkerAsk ask, gpointer user_data)
 {
      struct question q = { ask, user_data };
-     if (!worker_is_current()) {
-	  ask(&q,NULL,user_data);
-	  while (!q.has_answer) mainloop();
-	  return q.answer;
-     }
+     g_assert(worker_is_current());
      g_idle_add_full(G_PRIORITY_DEFAULT,show_question,&q,NULL);
      g_mutex_lock(&mutex);
      while (!q.has_answer) g_cond_wait(&answered,&mutex);

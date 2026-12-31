@@ -49,7 +49,8 @@ gboolean xunlink(char *filename);
 
 gint xrename(char *oldname, char *newname, gboolean allow_copy);
 
-/* user_error() may run the main loop, so it must not be called with a lock held.
+/* user_error() waits for the user in the worker thread, so it must not be called with
+ * a lock held.
  * Between the first two calls, which can be nested, errors in the functions here
  * and those given to efile_error() are kept, to be shown by the last release. */
 

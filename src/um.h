@@ -47,8 +47,13 @@ AdwAlertDialog *ask_user(GtkWindow *parent, int type, const gchar *heading,
 			 gpointer user_data);
 
 /* Shows a message that needs no answer above the window of the widget. If the
- * widget is NULL or its window gets closed now, a suitable window is chosen. */
+ * widget is NULL or its window gets closed now, a suitable window is chosen. Does
+ * nothing if the user hasn't closed the same message yet. */
 void tell_user(gpointer widget, const gchar *msg);
+
+/* Ends the program after the user has closed the messages from tell_user(). For use
+ * when the last window is gone. */
+void quit_after_messages(void);
 
 void ask_number(GtkWindow *parent, const gchar *label, const gchar *title,
 		gfloat defvalue, GCancellable *cancellable, NumberAnswer cb,

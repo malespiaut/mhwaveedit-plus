@@ -170,8 +170,8 @@ static void shutdown_app(GtkApplication *app, gpointer user_data)
 {
      /* Ends an operation while its window and questions still exist */
      worker_quit();
-     /* Don't wait for an answer to an error message */
-     if (gtk_application_get_windows(app) != NULL) um_use_gtk = FALSE;
+     /* Nobody can read a dialog now */
+     um_use_gtk = FALSE;
      record_dialog_close(); /* Gives the recording to a window */
      session_suspend();
      mainwindow_close_all(app);

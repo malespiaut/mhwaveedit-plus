@@ -52,7 +52,6 @@ struct _StatusBar {
      off_t progress_cur,progress_max; /* Protected by the lock */
      gchar *new_description; /* Protected by the lock, usually NULL */
      guint timer; /* Shows the progress */
-     gboolean progress_break;
 
      /* These are used in regular mode: */
      GtkBox *info_box; /* Contains the labels */

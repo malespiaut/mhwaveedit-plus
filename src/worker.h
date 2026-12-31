@@ -56,7 +56,7 @@ void worker_close(StatusBar *bar);
 void worker_keep(void);
 
 /* Cancels any operation, closes its questions and waits until done has run. For the
- * end of the program. */
+ * end of the program, after the main loop. */
 void worker_quit(void);
 
 /* TRUE after worker_quit was called. Don't start the next operation then. */
@@ -70,14 +70,14 @@ gboolean worker_cancelled(void);
 
 /* Shows a question. This always runs in the main thread, and must return at once.
  * When there is an answer, worker_answer(answer,question) must be called in the
- * main thread, exactly once. It must be called soon if the cancellable (can be 
- * NULL) is cancelled. user_data is only valid until then. */
+ * main thread, exactly once. It must be called soon if the cancellable is
+ * cancelled. user_data is only valid until then. */
 typedef void (*WorkerAsk)(gpointer question, GCancellable *cancellable,
 			  gpointer user_data);
 void worker_answer(int answer, gpointer question);
 
 /* Waits for the answer to a question and returns it, or MR_CANCEL after
- * worker_close. The main thread can use this too. It runs the main loop meanwhile. */
+ * worker_close. Only for the worker thread: the main thread must not wait. */
 int worker_ask(WorkerAsk ask, gpointer user_data);
 
 #endif

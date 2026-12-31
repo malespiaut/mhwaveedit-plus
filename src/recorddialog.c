@@ -366,14 +366,12 @@ void input_ready_func(void)
 {
      RecordDialog *rd = current_dialog;
      if (rd->stopping) return;
-     g_object_ref(rd);
-     /* A message runs the main loop, so don't show it in the middle of this */
+     /* A message must come after the window has closed, which would close it too */
      efile_hold_errors();
      process_input(rd);
-     efile_release_errors();
      /* The driver can't be stopped in its own callback */
      if (rd->stopping) g_idle_add(close_stopped,g_object_ref(rd));
-     g_object_unref(rd);
+     efile_release_errors();
 }
 
 static gchar *other_dialog_get_name(void)
@@ -752,10 +750,7 @@ static void record_dialog_set_format(RecordDialog *rd)
 
 static void record_dialog_format_changed(Combo *combo, gpointer user_data)
 {
-     /* The driver can show a message that runs the main loop */
-     g_object_ref(user_data);
      record_dialog_set_format(RECORD_DIALOG(user_data));
-     g_object_unref(user_data);
 }
 
 static void record_dialog_start(GtkButton *button, gpointer user_data)

@@ -27,7 +27,7 @@ extern int stub_message_count;
 /* The last of them */
 extern char stub_message[1024];
 
-/* Called by user_error, like the main loop while a real message is shown */
+/* Called by user_error */
 extern GCallback stub_error_func;
 
 /* The answer to all questions */

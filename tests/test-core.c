@@ -5654,19 +5654,6 @@ static void test_dummy_delay(void)
 
 #ifdef HAVE_LIBSAMPLERATE
 
-/* The driver wants data and time passes while the message is shown */
-static void while_no_converter(void)
-{
-     const guint space = stub_output_space;
-     guint i;
-     for (i=0; i<3; i++) {
-	  stub_output_ready();
-	  g_usleep(60000);
-	  while (g_main_context_iteration(NULL,FALSE)) { }
-     }
-     g_assert_cmpuint(stub_output_space,==,space);
-}
-
 /* The first libsamplerate method refuses more than 128 channels. Playback must
  * stop with one message, whenever the converter is restarted. */
 static void test_player_no_converter(void)
@@ -5693,7 +5680,6 @@ static void test_player_no_converter(void)
      g_signal_connect(wide,"cursor-changed",G_CALLBACK(on_cursor_changed),
 		      &rolling);
 
-     stub_error_func = while_no_converter;
      stub_output_space = G_MAXINT;
      for (action=0; action<4; action++) {
 	  g_test_message("action: %u",action);
@@ -5746,7 +5732,6 @@ static void test_player_no_converter(void)
 	  document_stop(d,FALSE);
      }
      stub_output_space = 0;
-     stub_error_func = NULL;
      inifile_set("varispeedConv",NULL);
      g_object_unref(d);
      free_document(wide);

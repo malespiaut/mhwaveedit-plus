@@ -155,8 +155,7 @@ void pipe_dialog_stop(gpointer handle)
      pipe_dialog_close(handle);
 }
 
-/* Returns TRUE if the user has cancelled. This runs the main loop, so it only
- * looks now and then. */
+/* Returns TRUE if the user has cancelled. It only looks now and then. */
 static gboolean cancelled(StatusBar *bar, gint64 *next_check)
 {
      if (g_get_monotonic_time() < *next_check) return FALSE;

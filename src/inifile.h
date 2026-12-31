@@ -112,6 +112,9 @@ gboolean inifile_set_gfloat(gchar *setting, gdouble value);
  * shows an error, since the settings that weren't read would be lost. */
 void inifile_save(void);
 
+/* The same, but only if they were changed since the last time */
+void inifile_save_changes(void);
+
 /* Free all resources and save the settings if they were changed. */
 void inifile_quit(void);
 
