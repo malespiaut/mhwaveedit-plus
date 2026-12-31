@@ -78,8 +78,20 @@ static void update_inhibit(ListObject *list, gpointer item, gpointer user_data)
 	  gtk_application_uninhibit(app,cookie);
 }
 
+/* Return does the same as Space, and only uses the default button if the focused
+ * widget has no action. GTK only does this for the buttons, not for the rows and 
+ * switches. Text fields handle Return before this. */
+static void return_pressed(GtkWindow *window)
+{
+     GtkWidget *f = gtk_window_get_focus(window);
+     if (f == NULL || !gtk_widget_is_sensitive(f) || !gtk_widget_activate(f))
+	  g_signal_chain_from_overridden_handler(window);
+}
+
 static void startup(GtkApplication *app, gpointer user_data)
 {
+     GType windows[] = { ADW_TYPE_WINDOW, ADW_TYPE_APPLICATION_WINDOW };
+     guint i;
      GDBusConnection *bus;
 
      /* By default, GLib kills the process if the session bus goes away */
@@ -136,6 +148,11 @@ static void startup(GtkApplication *app, gpointer user_data)
 
      um_use_gtk = TRUE;
 
+     for (i=0; i<ARRAY_LENGTH(windows); i++) {
+	  g_type_class_ref(windows[i]); /* The class has the signal */
+	  g_signal_override_class_handler("activate-default",windows[i],
+					  G_CALLBACK(return_pressed));
+     }
      mainwindow_register_shortcuts(app);
 }
 
