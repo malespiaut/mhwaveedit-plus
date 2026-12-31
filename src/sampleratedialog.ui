@@ -19,7 +19,7 @@
             </child>
             <child type="suffix">
               <object class="GtkLabel">
-                <property name="label">Hz</property>
+                <property name="label" translatable="yes">Hz</property>
               </object>
             </child>
           </object>

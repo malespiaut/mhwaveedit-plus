@@ -1,8 +1,8 @@
 New features in the next version (unreleased):
 
-This version has a new interface. It uses GTK 4 and libadwaita. The commands, 
-the keys, the settings and the effects are still there, but many of them have 
-moved. All changes since 1.4.24:
+This version has a new interface. It uses GTK 4 and libadwaita. The commands 
+and the effects are still there, and so are most of the keys and settings, but 
+many of them have moved. All changes since 1.4.24:
 
  New:
 

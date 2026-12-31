@@ -307,6 +307,9 @@ reason, a VuMeter gets a new value only once per second there. Long operations a
 announced with status_bar_announce(). When a widget with the focus becomes insensitive,
 GTK removes the focus, and the Mainwindow gives it to the ChunkView.
 
+Without an accessibility bus, announcements crash in GTK 4.24.2, also those of the
+toasts. So main() turns off the accessibility part of GTK then.
+
 -- Help, documents and translations --
 
 docgen/README.docgen describes the files of the Help window. Each line there is one

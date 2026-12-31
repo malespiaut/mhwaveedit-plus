@@ -27,6 +27,10 @@
 #include <math.h>
 #include <signal.h>
 #include <adwaita.h>
+#ifdef HAVE_GTK_X11
+#include <gdk/x11/gdkx.h>
+#include <X11/Xatom.h>
+#endif
 #include "mainwindow.h"
 #include "datasource.h"
 #include "player.h"
@@ -205,6 +209,51 @@ static void shutdown_app(GtkApplication *app, gpointer user_data)
      g_assert ( chunk_alive_count() == 0 && datasource_count() == 0);     
 }
 
+#ifdef HAVE_GTK_X11
+/* GTK has no newer functions for this */
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+static gboolean x11_has_a11y_bus(void)
+{
+     GdkDisplay *display = gdk_display_get_default();
+     Display *xd;
+     Atom type;
+     int format;
+     unsigned long n = 0,left;
+     unsigned char *data = NULL;
+     if (!GDK_IS_X11_DISPLAY(display)) return FALSE;
+     xd = gdk_x11_display_get_xdisplay(display);
+     XGetWindowProperty(xd,DefaultRootWindow(xd),
+			XInternAtom(xd,"AT_SPI_BUS",False),0,1,False,XA_STRING,
+			&type,&format,&n,&left,&data);
+     if (data != NULL) XFree(data);
+     return n > 0;
+}
+G_GNUC_END_IGNORE_DEPRECATIONS
+#endif
+
+/* Looks in the same places as get_bus_address() in GTK's gtkatspicontext.c */
+static gboolean has_a11y_bus(void)
+{
+     const gchar *c = g_getenv("AT_SPI_BUS_ADDRESS");
+     g_autoptr(GDBusConnection) bus = NULL;
+     g_autoptr(GVariant) v = NULL;
+     if (c != NULL) return c[0] != 0;
+     bus = g_bus_get_sync(G_BUS_TYPE_SESSION,NULL,NULL);
+     if (bus != NULL)
+	  v = g_dbus_connection_call_sync
+	       (bus,"org.a11y.Bus","/org/a11y/bus","org.a11y.Bus","GetAddress",
+		NULL,G_VARIANT_TYPE("(s)"),G_DBUS_CALL_FLAGS_NONE,-1,NULL,NULL);
+     if (v != NULL) {
+	  g_variant_get(v,"(&s)",&c);
+	  return c[0] != 0;
+     }
+#ifdef HAVE_GTK_X11
+     return x11_has_a11y_bus();
+#else
+     return FALSE;
+#endif
+}
+
 int main(int argc, char **argv)
 {
      int i,n=1;
@@ -265,6 +314,12 @@ int main(int argc, char **argv)
 
      /* Setup GTK */
      gtk_init();
+
+     /* Without an accessibility bus, gtk_accessible_announce() in GTK 4.24.2 calls
+      * a NULL function. We use it, and so do the toasts of libadwaita. GTK reads
+      * this for the first widget, and then such calls do nothing. */
+     if (g_strcmp0(g_getenv("GTK_A11Y"),"none") != 0 && !has_a11y_bus())
+	  g_setenv("GTK_A11Y","none",TRUE);
 
      /* Check for options. */
      for (i=1; i<argc; i++) {
