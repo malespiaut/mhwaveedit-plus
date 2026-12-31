@@ -132,23 +132,36 @@ GtkWidget *format_selector_new(gboolean show_full)
      return fs;
 }
 
+int format_type_index(Dataformat *fmt)
+{
+     if (fmt->type != DATAFORMAT_PCM) 
+	  return fmt->samplesize == sizeof(float) ? 4 : 5;
+     return (fmt->samplesize == 4 && fmt->packing != 0) ? 2 : fmt->samplesize-1;
+}
+
+void format_set_type(Dataformat *result, int type, int packing)
+{
+     if (type<4) {
+	  result->type = DATAFORMAT_PCM;
+	  result->packing = (type == 2) ? packing : 0;
+	  if (type == 2)
+	       result->samplesize = (packing != 0)?4:3;
+	  else
+	       result->samplesize = type+1;
+     } else {
+	  result->type = DATAFORMAT_FLOAT;
+	  result->samplesize = (type>4)?sizeof(double):sizeof(float);
+     }
+}
+
 void format_selector_set(FormatSelector *fs, Dataformat *fmt)
 {
+     combo_set_selection(fs->samplesize_combo, format_type_index(fmt));
      if (fmt->type == DATAFORMAT_PCM) {
-	  if (fmt->samplesize == 4 && fmt->packing != 0) {
-	       combo_set_selection(fs->samplesize_combo, 2);
-	       combo_set_selection(fs->packing_combo, fmt->packing);
-	  } else {
-	       combo_set_selection(fs->samplesize_combo, fmt->samplesize-1);
-	       combo_set_selection(fs->packing_combo, 0);
-	  }
+	  combo_set_selection(fs->packing_combo, 
+			      (fmt->samplesize == 4) ? fmt->packing : 0);
 	  combo_set_selection(fs->sign_combo, fmt->sign?1:0);
-     } else {
-	  if (fmt->samplesize == sizeof(float))
-	       combo_set_selection(fs->samplesize_combo, 4);
-	  else
-	       combo_set_selection(fs->samplesize_combo, 5);
-     }     
+     }
      combo_set_selection(fs->endian_combo, fmt->bigendian?1:0);
      if (fs->channel_combo != NULL)
 	  combo_set_selection(fs->channel_combo, fmt->channels-1);
@@ -158,21 +171,8 @@ void format_selector_set(FormatSelector *fs, Dataformat *fmt)
 
 void format_selector_get(FormatSelector *fs, Dataformat *result)
 {
-     int i;
-     i = combo_selected_index(fs->samplesize_combo);
-     if (i<4) {
-	  result->type = DATAFORMAT_PCM;
-	  if (i == 2) {
-	       result->packing = combo_selected_index(fs->packing_combo);
-	       result->samplesize = (result->packing != 0)?4:3;
-	  } else {
-	       result->samplesize = i+1;
-	       result->packing = 0;
-	  }
-     } else {
-	  result->type = DATAFORMAT_FLOAT;
-	  result->samplesize = (i>4)?sizeof(double):sizeof(float);
-     }
+     format_set_type(result,combo_selected_index(fs->samplesize_combo),
+		     combo_selected_index(fs->packing_combo));
      result->sign = combo_selected_index(fs->sign_combo);
      result->bigendian = combo_selected_index(fs->endian_combo);
      if (fs->channel_combo != NULL) 
