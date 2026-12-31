@@ -357,7 +357,6 @@
     <signal name="value-changed" handler="mainwindow_value_changed"/>
   </object>
   <template class="Mainwindow" parent="AdwApplicationWindow">
-    <property name="icon-name">mhwaveedit</property>
     <property name="default-width">1100</property>
     <property name="default-height">680</property>
     <property name="width-request">360</property>
