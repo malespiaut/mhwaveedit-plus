@@ -82,7 +82,7 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
      static guint sbufsize=0;
           
      sample_t *new_values;
-     off_t *new_offsets, o;
+     off_t *new_offsets, o, left;
      gchar *new_calced;
 
      gboolean chunk_change;
@@ -97,7 +97,6 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
      gchar *c;
      guint channels = chunk?chunk->format.channels:0;
 
-     sample_t x;
      guint impr = 0;
      gint low,high;
 
@@ -398,139 +397,57 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	  *high_updated = j;
      }
 
-     if (new_spp == 0 && impr == 0) {
-	  /* CONSECUTIVE MODE */	  
-	  k = cache->offsets[j]-cache->offsets[i]; /* # of samples to read */
-	  if (k < 1) k = 1;
-	  /* Read data */
-	  m = k * channels * sizeof(sample_t); /* # of converted bytes */
-	  if (m>sbufsize) {
-	       g_free(sbuf);
-	       sbufsize = m;
-	       sbuf = g_malloc(sbufsize);
-	  }
-	  m=chunk_read_array_fp(cache->handle,cache->offsets[i],k,sbuf,
-				DITHER_NONE, NULL);
-	  g_assert(m==0 || m==k);
-
-	  if (m == 0) {
-	       /* Fill in all data as read so we don't get flooded with error
-		* messages */
-	       memset(cache->calced, CALC_DONE, xres);
-	       if (low_updated) {
-		    *low_updated = 0;
-		    *high_updated = xres;
-	       }
-	       return TRUE;
-	  }
-	  
-	  /* Calculate max/min */
-	  m = 0; /* Current full sample in sbuf */
-	  n = i; /* Current pos in calced */
-
-	  while (n<j) {	       
-	       /* Set "impossible" values */
+     /* A column can have more samples than fit in memory, so read it in parts */
+     n = MAX(65536/channels,1);
+     m = n * channels * sizeof(sample_t);
+     if (m > sbufsize) {
+	  g_free(sbuf);
+	  sbufsize = m;
+	  sbuf = g_malloc(m);
+     }
+     for (; i<j; i++) {
+	  if (impr == 0)
 	       for (l=0; l<channels; l++) {
-		    cache->values[(n*channels+l)*2] = 1.0; /* Min */
-		    cache->values[(n*channels+l)*2+1] = -1.0; /* Max */
+		    /* Set "impossible" values */
+		    cache->values[(i*channels+l)*2] = 1.0; /* Min */
+		    cache->values[(i*channels+l)*2+1] = -1.0; /* Max */
 	       }
-	       /* Go through all necessary samples */
-	       while (m+cache->offsets[i] < cache->offsets[n+1]) {
-		    for (l=0; l<channels; l++) {
-			 x = sbuf[m*channels+l];
-			 if (x < cache->values[(n*channels+l)*2])
-			      cache->values[(n*channels+l)*2] = x;
-			 if (x > cache->values[(n*channels+l)*2+1])
-			      cache->values[(n*channels+l)*2+1] = x;
-		    }
-		    m++;
-	       }
-	       n++;
-	  }
-
-     } else if (new_spp == 0) {
-
-	  /* Improvement to perfect */
-	  for (; i<j; i++) {
-
-	       k = cache->offsets[i+1]-cache->offsets[i]-impr;
-	       g_assert ( ((gint)k) >= 0 );
-
-	       l = k * channels * sizeof(sample_t);
-	       if (sbufsize < l) {
-		    g_free(sbuf);
-		    sbufsize = l;
-		    sbuf = g_malloc(sbufsize);
-	       }
-	       m = chunk_read_array_fp(cache->handle, cache->offsets[i]+impr,
-				       k, sbuf,DITHER_NONE,NULL);
+	  o = cache->offsets[i] + impr;
+	  left = (new_spp == 0) ? cache->offsets[i+1]-o : 
+	       (off_t)new_spp-impr;
+	  g_assert(left >= 0);
+	  do {
+	       k = MIN(left,n);
+	       m = chunk_read_array_fp(cache->handle,o,k,sbuf,DITHER_NONE,NULL);
+	       g_assert(m == 0 || m == k);
 	       if (m == 0) {
+		    /* Fill in all data as read so we don't get flooded with 
+		     * error messages. This also happens if there was nothing 
+		     * left to improve. */
 		    memset(cache->calced, CALC_DONE, xres);
+		    if (impr == 0) 
+			 memset(cache->values + i*2*channels, 0,
+				2*channels*sizeof(cache->values[0]));
 		    if (low_updated) {
 			 *low_updated = 0;
 			 *high_updated = xres;
 		    }
 		    return TRUE;
 	       }
-	       
-	       for (m=0; m<channels; m++) {
-		    g = cache->values[(i*channels + m)*2];
-		    h = cache->values[(i*channels + m)*2 + 1];
-		    for (n=0; n<k; n++) {
-			 f = sbuf[n*channels+m];
+	       for (l=0; l<channels; l++) {
+		    g = cache->values[(i*channels+l)*2];
+		    h = cache->values[(i*channels+l)*2+1];
+		    for (m=0; m<k; m++) {
+			 f = sbuf[m*channels+l];
 			 if (f<g) g=f;
 			 if (f>h) h=f;
 		    }
-		    cache->values[(i*channels + m)*2] = g;
-		    cache->values[(i*channels + m)*2 + 1] = h;		    
+		    cache->values[(i*channels+l)*2] = g;
+		    cache->values[(i*channels+l)*2+1] = h;
 	       }
-
-	       
-	  }
-
-     } else {
-	  
-	  /* REGULAR MODE */
-	  while (i<j) {
-	       k = (new_spp-impr) * channels * sizeof(sample_t);
-	       if (sbufsize < k) {
-		    g_free(sbuf);
-		    sbufsize = k;
-		    sbuf = g_malloc(sbufsize);
-	       }
-	       l=chunk_read_array_fp(cache->handle, cache->offsets[i]+impr, 
-				     new_spp-impr, sbuf, DITHER_NONE,NULL);
-	       g_assert(l==new_spp-impr || l==0);
-	       if (l == 0) {
-		    memset(cache->calced, CALC_DONE, xres);
-		    if (low_updated) {
-			 *low_updated = 0;
-			 *high_updated = xres;
-		    }
-		    return TRUE;
-	       }
-	       
-	       
-	       for (k=0; k<channels; k++) {
-		    if (impr == 0) {
-			 g = 1.0;
-			 h = -1.0;
-		    } else {
-			 g = cache->values[(i*channels+k)*2];
-			 h = cache->values[(i*channels+k)*2+1];
-		    }
-		    for (l=0; l<new_spp-impr; l++) {
-			 f = sbuf[l*channels+k];
-			 if (f<g) g=f;
-			 if (f>h) h=f;
-		    }
-		    cache->values[(i*channels+k)*2] = g;
-		    cache->values[(i*channels+k)*2+1] = h;
-	       }
-
-	       i++;
-	  }
-
+	       o += k;
+	       left -= k;
+	  } while (left > 0);
      }
      
      return TRUE;

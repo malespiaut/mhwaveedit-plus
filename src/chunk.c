@@ -110,8 +110,10 @@ static Chunk *chunk_new(void)
 
 Chunk *chunk_new_silent(Dataformat *format, gfloat seconds)
 {
+     /* Round, because 0.7 s * 44100 Hz can be slightly below 30870 */
      return chunk_new_from_datasource(
-	  datasource_new_silent(format, seconds * format->samplerate));
+	  datasource_new_silent(format, rint(float_to_decimal(seconds) * 
+					     format->samplerate)));
 }
 
 static void chunk_calc_length(Chunk *c)
@@ -935,7 +937,7 @@ Chunk *chunk_sandwich(Chunk *c1, Chunk *c2,
      Chunk *before, *mainpart_c1, *mainpart_c2, *mainpart_sw, *after;
      Chunk *c,*d,*c1_remap,*c2_remap;
      int *map1,*map2,outchans,i;
-     int mp_c1_maxlen,mp_c2_maxlen,mp_c1_offset,mp_c2_offset,mp_len;
+     off_t mp_c1_maxlen,mp_c2_maxlen,mp_c1_offset,mp_c2_offset,mp_len;
      off_t offset;
 
      offset = c2_align_point-c1_align_point;     

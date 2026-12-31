@@ -299,12 +299,18 @@ gchar *get_time_tail(guint32 samplerate, off_t samples, off_t samplemax,
  * drawn. off_t because 36000 * 192000 Hz doesn't fit in 32 bits. */
 static const off_t bigsizes[] = { 1, 2, 5, 10, 20, 30, 
 				 60, 120, 180, 300, 600, 
-				 900, 1800, 3600, 36000 };
+				 900, 1800, 3600, 36000, 
+				 /* A file with a low sample rate can last for
+				  * years */
+				 360000, 3600000, 36000000, 360000000, 
+				 G_GINT64_CONSTANT(3600000000), 
+				 G_GINT64_CONSTANT(36000000000) };
 /* This table is TRUE whenever the entry in the table above is
  * not an even divisor in the  entry that follows it. */ 
 static const gboolean bigskip[] = { FALSE, TRUE, FALSE, FALSE, TRUE, 
 				    FALSE, FALSE, TRUE, TRUE, FALSE, TRUE, 
-				    TRUE, FALSE, FALSE };
+				    TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, 
+				    FALSE, FALSE, FALSE };
 
 static const gint smallsizes_real[] = { 1000, 100, 10 };
 static const gint smallsizes_24fps[] = { 24, 12, 4 };

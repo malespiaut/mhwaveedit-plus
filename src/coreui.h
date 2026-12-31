@@ -105,7 +105,7 @@ gint user_choice(gchar **choices, guint def, gchar *windowtitle,
 /* Asks for the format of a file with raw data. Returns the format (valid until 
  * the next call, must not be freed) and sets offset to the number of bytes to 
  * skip, or returns NULL if the user cancelled. */
-Dataformat *rawdialog_execute(gchar *filename, gint filesize, guint *offset);
+Dataformat *rawdialog_execute(gchar *filename, off_t filesize, guint *offset);
 
 /* Asks for the MP3 encoder settings. Returns the command line arguments for 
  * lame (free with g_free) or NULL if the user cancelled. */
