@@ -226,6 +226,16 @@ tell_user() in um.h or with the file dialogs in gtkfiles.h, and continues in a
 callback. The file may be closed by then, so the commands of the main window 
 keep their data in a struct question, see mainwindow.c.
 
+-- Colors and icons --
+
+get_color() in main.c gives the colors of the waveform. The defaults follow the 
+light or dark mode, or the background color if the user chose one. A color that 
+the user chose is always used. When you change a default, "mhwaveedit --test" 
+prints the contrast and fails if it is too low.
+
+The icons in src/icons/ and share/icons/ were drawn for mhWaveEdit and have its 
+licence. Other symbolic icons come from the icon theme.
+
 -- Utility modules --
 
 The core files are built as a static library, mhwcore, without the GTK 
