@@ -41,7 +41,7 @@
 #define INI_SETTING_SPEED "showSpeed"
 #define INI_SETTING_SPEED_DEFAULT inifile_get_gboolean("varispeed",TRUE)
 #define INI_SETTING_SLABELS "showSliderLabels"
-#define INI_SETTING_SLABELS_DEFAULT FALSE
+#define INI_SETTING_SLABELS_DEFAULT TRUE
 #define INI_SETTING_BUFPOS "showBufpos"
 #define INI_SETTING_BUFPOS_DEFAULT FALSE
 #define INI_SETTING_MIXER "mixerUtility"

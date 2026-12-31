@@ -48,6 +48,8 @@ typedef struct _ChunkView {
      guint ntiles;
      int last_redraw_time,need_redraw_left,need_redraw_right;
      guint update_source;       /* Exists while the cache needs updates */
+     guint resize_source;       /* Will emit the resized signal */
+     int last_width;
 
      gfloat scale_factor; /* Vertical scaling factor (default: 1.0) */
 
@@ -79,13 +81,11 @@ typedef struct _ChunkViewClass {
       * the GTK type system */
      void (*double_click)(ChunkView *view, off_t *sample);
 
+     /* There is also a "resized" signal, emitted after the width has changed */
+
 } ChunkViewClass;
 
 GType chunk_view_get_type(void);
-
-
-/* Creates a new ChunkView */
-GtkWidget *chunk_view_new(void);
 
 
 void chunk_view_set_document(ChunkView *cv, Document *d);

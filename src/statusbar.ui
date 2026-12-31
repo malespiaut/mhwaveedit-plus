@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="StatusBar" parent="GtkBox">
+    <property name="spacing">12</property>
+    <property name="visible">False</property>
+    <style>
+      <class name="transport"/>
+    </style>
+    <child>
+      <object class="GtkLabel" id="description">
+        <property name="ellipsize">end</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkProgressBar" id="progress_bar">
+        <property name="name">status-progress</property>
+        <property name="hexpand">True</property>
+        <property name="valign">center</property>
+        <accessibility>
+          <relation name="labelled-by">description</relation>
+        </accessibility>
+      </object>
+    </child>
+    <child>
+      <object class="GtkLabel" id="percent">
+        <property name="width-chars">5</property>
+        <property name="xalign">1</property>
+        <style>
+          <class name="numbers"/>
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkButton">
+        <property name="label" translatable="yes" context="Stock label">_Cancel</property>
+        <property name="use-underline">True</property>
+        <property name="focus-on-click">False</property>
+        <property name="tooltip-text" translatable="yes">Cancel (Esc)</property>
+        <signal name="clicked" handler="status_bar_break_progress" swapped="yes"/>
+      </object>
+    </child>
+  </template>
+</interface>

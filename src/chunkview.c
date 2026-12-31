@@ -47,7 +47,7 @@ typedef struct _Tile {
 static guint font_height=0,font_width=0;
 
 enum { VIEW_CHANGED_SIGNAL, SELECTION_CHANGED_SIGNAL, CURSOR_CHANGED_SIGNAL, 
-       CHUNK_CHANGED_SIGNAL, DOUBLE_CLICK_SIGNAL, LAST_SIGNAL };
+       CHUNK_CHANGED_SIGNAL, DOUBLE_CLICK_SIGNAL, RESIZED_SIGNAL, LAST_SIGNAL };
 static guint chunk_view_signals[LAST_SIGNAL] = { 0 };
 
 static gint calc_x(ChunkView *cv, off_t sample, off_t width);
@@ -121,6 +121,7 @@ static void chunk_view_dispose(GObject *widget)
      ChunkView *cv = CHUNKVIEW(widget);
      stop_drag(cv);
      g_clear_handle_id(&cv->update_source,g_source_remove);
+     g_clear_handle_id(&cv->resize_source,g_source_remove);
      if (cv->autoscroll_source != NULL) 
 	  mainloop_time_source_free(cv->autoscroll_source);
      cv->autoscroll_source = NULL;
@@ -538,11 +539,23 @@ static void chunk_view_measure(GtkWidget *widget, GtkOrientation orientation,
 	  (orientation == GTK_ORIENTATION_HORIZONTAL) ? 300 : 50;
 }
 
+static gboolean resized(gpointer user_data)
+{
+     ChunkView *cv = CHUNKVIEW(user_data);
+     cv->resize_source = 0;
+     g_signal_emit(cv,chunk_view_signals[RESIZED_SIGNAL],0);
+     return G_SOURCE_REMOVE;
+}
+
 static void chunk_view_size_allocate(GtkWidget *widget, int width, int height,
 				     int baseline)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      Document *d = cv->doc;
+     /* The handler can change other widgets, which isn't allowed here */
+     if (width != cv->last_width && cv->resize_source == 0)
+	  cv->resize_source = g_idle_add(resized,cv);
+     cv->last_width = width;
      /* The height can be different too */
      chunk_view_changed(d,cv);
      if (d == NULL) return;
@@ -820,6 +833,9 @@ static void chunk_view_class_init(ChunkViewClass *klass)
 		      G_SIGNAL_RUN_FIRST,
 		      G_STRUCT_OFFSET(ChunkViewClass,double_click),
 		      NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_POINTER);
+     chunk_view_signals[RESIZED_SIGNAL] = 
+	 g_signal_new("resized", G_OBJECT_CLASS_TYPE(klass),
+		      G_SIGNAL_RUN_FIRST,0,NULL,NULL,NULL,G_TYPE_NONE,0);
 }
 
 static void chunk_view_init(ChunkView *cv)
@@ -863,11 +879,6 @@ static void chunk_view_init(ChunkView *cv)
 				      (gint *)&font_height);
 	  g_object_unref(pl);
      }
-}
-
-GtkWidget *chunk_view_new(void)
-{
-     return GTK_WIDGET(g_object_new(chunk_view_get_type(),NULL));
 }
 
 void chunk_view_set_document(ChunkView *cv, Document *doc)

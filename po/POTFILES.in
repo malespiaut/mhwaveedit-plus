@@ -22,6 +22,7 @@ src/ladspadialog.c
 src/listobject.c
 src/main.c
 src/mainwindow.c
+src/mainwindow.ui
 src/mp3dialog.c
 src/documentlist.c
 src/pipe.c
@@ -44,6 +45,7 @@ src/soxdialog.c
 src/speeddialog.c
 src/spin.c
 src/statusbar.c
+src/statusbar.ui
 src/tempfile.c
 src/textlist.c
 src/um.c

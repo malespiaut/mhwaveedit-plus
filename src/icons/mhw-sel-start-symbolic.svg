@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Part of mhWaveEdit. SPDX-License-Identifier: GPL-2.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">
+  <rect x="2" y="1" width="2" height="14" rx="1"/>
+  <rect x="6" y="4" width="8" height="8" rx="1" opacity=".45"/>
+</svg>

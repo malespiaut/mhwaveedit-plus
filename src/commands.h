@@ -25,23 +25,26 @@
 
 #include <gio/gio.h>
 
+/* In "needs": the command also works during an operation */
+#define WHILE_BUSY 0x80000000
+
 typedef struct {
-     /* Place in the menu, or NULL. Rows without a handler are submenus, or
+     /* Place in the menu of commands_menu_new, or NULL. Rows without a handler are submenus, or
       * the start of a section if the name begins with "sep". A submenu must
       * come right before its contents. */
      gchar *path;
      gchar *accels; /* Separated by spaces, the menu shows the first one */
-     guint needs; /* Flags for commands_set_enabled */
+     guint needs; /* Flags for commands_set_enabled and WHILE_BUSY */
      GActionEntry entry;
 } Command;
 
 void commands_add_actions(GActionMap *map, const Command *commands, guint n,
 			  gpointer user_data);
 
-/* Enables the actions whose needs are all in "available". Actions that need
- * nothing are not changed. */
+/* Enables the actions whose needs are all in "available", but if busy is TRUE, only
+ * those with WHILE_BUSY */
 void commands_set_enabled(GActionMap *map, const Command *commands, guint n,
-			  guint available);
+			  guint available, gboolean busy);
 
 /* The actions must be in the group "win" of a widget around the menu. The
  * shortcuts are only shown. */
