@@ -1,3 +1,88 @@
+New features in the next version (unreleased):
+
+This version has a new interface. It uses GTK 4 and libadwaita. The commands, 
+the keys, the settings and the effects are still there, but many of them have 
+moved. All changes since 1.4.24:
+
+ New:
+
+ * New main window. The most used commands are buttons, and the others are in 
+   the menus next to them. It also works in a narrow window
+ * Light and dark mode. The waveform follows the mode, unless you choose your 
+   own colors
+ * Long operations, such as opening, saving and effects, no longer block the 
+   window. You can keep playing, and Esc cancels
+ * After a crash, unsaved files come back as they were after the last change,
+   also after cut and paste. The same happens when the desktop session ends
+   while files are unsaved. The undo history does not come back
+ * New Preferences dialog with search. Most changes work at once
+ * New recording window. The levels are in dB, and closing it asks if you want 
+   to keep the recording
+ * Effects window with search. The SoX effects also work with current versions 
+   of SoX and with SoX_ng, and Reverb has the options of these versions
+ * Help with search and links, and a dialog with the keyboard shortcuts 
+   (Ctrl+?)
+ * All commands can be used with the keyboard, and screen readers can read the 
+   windows
+ * File managers offer mhWaveEdit for common kinds of sound files
+
+ Changed:
+
+ * GTK 4.24 and libadwaita 1.10 or newer are needed
+ * Meson replaces configure and make, see INSTALL
+ * libsndfile 1.1.0 and libsamplerate 0.2.0 or newer are needed, if they are 
+   used
+ * Tab moves to the next button. Use C to move the view to the cursor
+ * The buttons and menus are in new places. The file type is chosen before the 
+   name when you use Save As
+ * Slider labels are shown, and the cursor time moves during playback. Both can 
+   be turned off in Preferences
+ * Only you can read the settings and the temporary files
+
+ Removed:
+
+ * The sound drivers for OSS, Sun, PortAudio, SDL, EsounD and aRts. PulseAudio, 
+   JACK and ALSA are still there. If your settings have a removed driver, 
+   another one is chosen and a message tells you
+ * The positions of windows are not remembered, because GTK 4 can't set them. 
+   The sizes still are
+ * The output buffer size setting. The remaining drivers did not use it
+
+ Fixed, files:
+
+ * Saving a file after everything was cut crashed and removed the file
+ * Saving over a file changed its permissions
+ * Saving as Ogg Vorbis with libsndfile did not work
+ * 8-bit sound was saved wrong in many formats, and too loud samples were not 
+   clipped in some
+ * Crashes and errors with damaged WAV files, MP3 in WAV files and files with
+   more than 8 channels
+ * Some mp3 and WAV files were opened without all their sound. If that can't be 
+   avoided, there is a warning now
+ * A setting could be lost if it was empty, had a # in it, or if the disk was 
+   full
+
+ Fixed, editing and effects:
+
+ * Crash after Mix Paste at the end of a file, and a wrong position during 
+   playback
+ * Undo after a paste needed two steps
+ * SoX effects crashed on 24-bit and floating-point files
+ * "Don't actually change the data" changed the sample rate and the number of 
+   channels
+ * Times, and the position from Go to Position, were not exact in long files
+ * Dropping several files on the window opened only the first one
+
+ Fixed, playback and recording:
+
+ * Crash with PulseAudio
+ * ALSA: a gap after playback started, and problems with the PulseAudio and 
+   PipeWire devices of ALSA
+ * JACK: noise in recordings after an overrun or with a missing port
+ * Several wrong positions, repeated or missing samples and crashes when 
+   you jump, loop, edit or change the speed during playback
+ * Wrong RMS value in the recording window
+
 New features in version 1.4.24:
 
  * Add keyboard shortcut for Redo
