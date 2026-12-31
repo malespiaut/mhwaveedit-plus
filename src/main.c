@@ -323,14 +323,14 @@ gchar *color_names[] = {
     N_("Black"),
     N_("White"),
     N_("Background"),
-    N_("L Waveform"),
-    N_("R Waveform"),
+    N_("Left Channel"),
+    N_("Right Channel"),
     N_("Cursor"),
     N_("Marks"),
     N_("Selection"),
-    N_("Progress bar"),
-    N_("Zero-level"),
-    N_("Buffer position")
+    N_("Progress Bar"),
+    N_("Zero Line"),
+    N_("Buffer Position")
 };
 
 gchar *color_inifile_entry[] = { NULL, NULL, "colorBG", 

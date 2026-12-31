@@ -48,7 +48,9 @@ static struct {
 
 static gboolean dummy_init(gboolean silent)
 {
-     g_assert(dummy_data.state == 1);
+     /* Auto-detection also tries the current driver */
+     g_assert(dummy_data.state == 1 || dummy_data.state == 2 ||
+	      dummy_data.state == 5);
      dummy_data.state = 2;
      return TRUE;
 }

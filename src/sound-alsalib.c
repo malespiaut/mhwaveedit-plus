@@ -19,8 +19,6 @@
  */
 
 #include <alsa/asoundlib.h>
-#include <gtk/gtk.h>
-#include "main.h"
 #include "gettext.h"
 
 /* #define ALSADEBUG */
@@ -42,7 +40,6 @@ static gboolean alsa_output_want_data(void);
 
 static gboolean alsa_init(gboolean silent)
 {     
-     alsa_data.eventdriv = inifile_get_gboolean("ALSAEventDriven",TRUE);
      /* We assume that if you have alsa-lib, you're using the ALSA kernel 
       * drivers. */
      return TRUE;
@@ -92,64 +89,16 @@ static void alsa_quit(void)
      alsa_wait_drain();
 }
 
-static void alsa_prefs_ok(GtkButton *button, gpointer user_data)
-{
-     GtkWidget *w = GTK_WIDGET(user_data);
-     GtkWidget *ep,*er;
-     GtkCheckButton *tb;
-     ep = g_object_get_data(G_OBJECT(w),"playentry");
-     er = g_object_get_data(G_OBJECT(w),"recentry");
-     tb = g_object_get_data(G_OBJECT(w),"eventtb");
-     alsa_data.eventdriv = gtk_check_button_get_active(tb);
-     inifile_set("ALSAPlayDevice",(gchar *)gtk_editable_get_text(GTK_EDITABLE(ep)));
-     inifile_set("ALSARecDevice",(gchar *)gtk_editable_get_text(GTK_EDITABLE(er)));
-     inifile_set_gboolean("ALSAEventDriven",alsa_data.eventdriv);
-     gtk_window_destroy(GTK_WINDOW(w));
-}
-
-static void alsa_show_preferences(void)
-{
-     GtkWidget *a,*b,*c,*d;
-     alsa_init(TRUE); /* Read config */
-     a = gtk_window_new();
-     gtk_window_set_title(GTK_WINDOW(a),_("ALSA Preferences"));
-     gtk_window_set_modal(GTK_WINDOW(a),TRUE);
-     set_dialog_parent(GTK_WINDOW(a));
-     b = gtk_grid_new();
-     set_margins(b,5,5);
-     gtk_window_set_child(GTK_WINDOW(a),b);
-     attach_label(_("Playback device: "),b,0,0);
-     c = gtk_entry_new();
-     gtk_editable_set_text(GTK_EDITABLE(c),inifile_get("ALSAPlayDevice","default"));
-     gtk_widget_set_hexpand(c,TRUE);
-     set_margins(c,5,5);
-     gtk_grid_attach(GTK_GRID(b),c,1,0,1,1);
-     attach_label(_("Recording device: "),b,1,0);
-     g_object_set_data(G_OBJECT(a),"playentry",c);
-     c = gtk_entry_new();
-     gtk_editable_set_text(GTK_EDITABLE(c),inifile_get("ALSARecDevice","default"));
-     gtk_widget_set_hexpand(c,TRUE);
-     set_margins(c,5,5);
-     gtk_grid_attach(GTK_GRID(b),c,1,1,1,1);
-     g_object_set_data(G_OBJECT(a),"recentry",c);
-     c = gtk_check_button_new_with_label(_("Event driven I/O"));
-     gtk_check_button_set_active(GTK_CHECK_BUTTON(c),alsa_data.eventdriv);
-     set_margins(c,5,5);
-     gtk_grid_attach(GTK_GRID(b),c,0,2,2,1);
-     g_object_set_data(G_OBJECT(a),"eventtb",c);     
-     c = button_row_new();
-     gtk_widget_set_vexpand(c,TRUE);
-     gtk_widget_set_valign(c,GTK_ALIGN_CENTER);
-     set_margins(c,0,5);
-     gtk_grid_attach(GTK_GRID(b),c,0,3,2,1);
-     d = gtk_button_new_with_label(_("OK"));
-     g_signal_connect(d,"clicked",G_CALLBACK(alsa_prefs_ok),a);
-     gtk_box_append(GTK_BOX(c),d);
-     d = gtk_button_new_with_label(_("Cancel"));
-     g_signal_connect_swapped(d,"clicked",G_CALLBACK(gtk_window_destroy),a);
-     gtk_box_append(GTK_BOX(c),d);     
-     gtk_window_present(GTK_WINDOW(a));
-}
+static const SoundSetting alsa_settings[] = {
+     { SOUND_SETTING_TEXT, "ALSAPlayDevice", 1, N_("Playback Device"),
+       .text = "default" },
+     { SOUND_SETTING_TEXT, "ALSARecDevice", 1, N_("Recording Device"),
+       .text = "default" },
+     { SOUND_SETTING_SWITCH, "ALSAEventDriven", 1, N_("Let the Device Set the Pace"),
+       N_("Turn this off if playback stutters. Used from the next playback"),
+       .value = TRUE },
+     { 0 }
+};
 
 static gboolean alsa_open_rw(snd_pcm_t **handp, Dataformat *fmtp, 
 			     gchar *devini, snd_pcm_stream_t str,
@@ -392,6 +341,7 @@ static gboolean alsa_set_format(Dataformat *format,Dataformat *fmtp,
 
      memcpy(fmtp,format,sizeof(*fmtp));
      alsa_data.ready_func = ready_func;
+     alsa_data.eventdriv = inifile_get_gboolean("ALSAEventDriven",TRUE);
 
      fd_count = snd_pcm_poll_descriptors_count(*handp);
      fds = g_malloc(fd_count*sizeof(*fds));

@@ -987,6 +987,12 @@ void chunk_view_force_repaint(ChunkView *cv)
      chunk_view_changed(cv->doc,cv);
 }
 
+void chunk_view_reload(ChunkView *cv)
+{
+     view_cache_update(cv->cache,NULL,0,0,0,NULL,NULL);
+     chunk_view_changed(cv->doc,cv);
+}
+
 void chunk_view_set_scale(ChunkView *cv, gfloat scale)
 {
      cv->scale_factor = scale;

@@ -3,6 +3,7 @@ src/chunkview.c
 src/combinechannelsdialog.c
 src/combo.c
 src/configdialog.c
+src/configdialog.ui
 src/convert_inc.c
 src/dataformat.c
 src/datasource.c

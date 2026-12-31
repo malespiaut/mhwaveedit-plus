@@ -174,13 +174,6 @@ void format_selector_set_from_inifile(FormatSelector *fs, gchar *ini_prefix)
 	  format_selector_set(fs,&fmt);
 }
 
-void format_selector_save_to_inifile(FormatSelector *fs, gchar *ini_prefix)
-{
-     Dataformat f;
-     format_selector_get(fs,&f);
-     dataformat_save_to_inifile(ini_prefix,&f,TRUE);
-}
-
 gboolean format_selector_check(FormatSelector *fs)
 {
      return spin_check(fs->rate_box,_("sample rate"));

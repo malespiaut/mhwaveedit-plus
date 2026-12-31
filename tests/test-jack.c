@@ -18,15 +18,14 @@
 
 
 
-/* Tests for the ring buffers of the JACK driver. There is no JACK server: the
- * tests call the process callback themselves, with their own ports. */
+/* Tests for the ring buffers and the settings of the JACK driver. There is no JACK 
+ * server: the tests call the process callback themselves, with their own ports. */
 
 #include <config.h>
 
 #include <time.h>
+#include <glib/gstdio.h>
 
-#include "main.h"
-#include "um.h"
 #include "inifile.h"
 #include "sound.h"
 #include "stubs.h"
@@ -49,6 +48,46 @@ void *jack_port_get_buffer(jack_port_t *port, jack_nframes_t nframes)
 
 jack_nframes_t jack_last_frame_time(const jack_client_t *client) { return 0; }
 
+/* For test_settings, a port is a GString with its name */
+static GSList *ports = NULL;
+
+static gboolean name_used(const char *name)
+{
+     GSList *l;
+     for (l=ports; l!=NULL; l=l->next)
+	  if (!strcmp(((GString *)l->data)->str,name)) return TRUE;
+     return FALSE;
+}
+
+jack_port_t *jack_port_register(jack_client_t *client, const char *name,
+				const char *type, unsigned long flags,
+				unsigned long buffer_size)
+{
+     if (name_used(name)) return NULL;
+     ports = g_slist_prepend(ports,g_string_new(name));
+     return ports->data;
+}
+
+int jack_port_unregister(jack_client_t *client, jack_port_t *port)
+{
+     g_assert_nonnull(g_slist_find(ports,port));
+     ports = g_slist_remove(ports,port);
+     g_string_free((GString *)port,TRUE);
+     return 0;
+}
+
+int jack_port_rename(jack_client_t *client, jack_port_t *port, const char *name)
+{
+     g_assert_false(name_used(name));
+     g_string_assign((GString *)port,name);
+     return 0;
+}
+
+const char *jack_port_short_name(const jack_port_t *port)
+{
+     return ((const GString *)port)->str;
+}
+
 /* The driver only sleeps to wait for the callback */
 static gboolean callback_runs = FALSE;
 void g_usleep(gulong us)
@@ -57,23 +96,6 @@ void g_usleep(gulong us)
      if (callback_runs) mhjack_process_callback(BLOCK,NULL);
      else nanosleep(&ts,NULL);
 }
-
-/* ---- Only used by the preferences dialog ---- */
-
-GtkLabel *attach_label(gchar *text, GtkWidget *grid, guint y, guint x)
-{
-     g_assert_not_reached();
-}
-
-void set_margins(GtkWidget *w, gint x, gint y) { g_assert_not_reached(); }
-GtkWidget *button_row_new(void) { g_assert_not_reached(); }
-void set_dialog_parent(GtkWindow *w) { g_assert_not_reached(); }
-void tell_user(gpointer w, const gchar *msg) { g_assert_not_reached(); }
-GtkWidget *int_spin_new(gdouble value, gdouble min, gdouble max) 
-{ 
-     g_assert_not_reached(); 
-}
-gboolean spin_is_invalid(GtkSpinButton *s) { g_assert_not_reached(); }
 
 /* ---- */
 
@@ -295,9 +317,67 @@ static void test_stop(gconstpointer server_gone)
      }
 }
 
+/* Changing the settings while the driver is connected */
+static void test_settings(void)
+{
+     g_autofree gchar *home = g_dir_make_tmp("mhwaveedit-test-XXXXXX",NULL);
+     g_autofree gchar *dir = g_build_filename(home,".mhwaveedit",NULL);
+     jack_port_t *p;
+     g_setenv("HOME",home,TRUE);
+     inifile_init();
+     memset(&mhjack,0,sizeof(mhjack));
+     mhjack.myself = (jack_client_t *)&mhjack;
+     stub_message_count = 0;
+
+     mhjack_settings_changed();
+     g_assert_cmpint(g_slist_length(ports),==,4);
+     g_assert_true(name_used("inL") && name_used("inR") &&
+		   name_used("outL") && name_used("outR"));
+
+     /* A connection must survive a new name */
+     p = mhjack.outports[1];
+     inifile_set("jackOutport2","right");
+     inifile_set_guint32("jackMaxportsIn",0);
+     inifile_set_guint32("jackMaxportsOut",3);
+     mhjack_settings_changed();
+     g_assert_true(mhjack.outports[1] == p);
+     g_assert_true(name_used("right") && name_used("out3"));
+     g_assert_null(mhjack.inports[0]);
+     g_assert_null(mhjack.inports[1]);
+     g_assert_cmpint(g_slist_length(ports),==,3);
+     g_assert_cmpint(stub_message_count,==,0);
+
+     /* Two ports with the same name */
+     inifile_set("jackOutport2","outL");
+     mhjack_settings_changed();
+     g_assert_cmpint(stub_message_count,==,1);
+     g_assert_cmpstr(jack_port_short_name(p),==,"right");
+     inifile_set("jackOutport2","right");
+     inifile_set("jackInport1","right");
+     inifile_set_guint32("jackMaxportsIn",1);
+     mhjack_settings_changed();
+     g_assert_cmpint(stub_message_count,==,2);
+     g_assert_null(mhjack.inports[0]);
+     /* Without the other port, the name is free */
+     inifile_set_guint32("jackMaxportsOut",1);
+     mhjack_settings_changed();
+     g_assert_cmpint(stub_message_count,==,2);
+     g_assert_nonnull(mhjack.inports[0]);
+     g_assert_cmpint(g_slist_length(ports),==,2);
+
+     jack_port_unregister(mhjack.myself,mhjack.inports[0]);
+     jack_port_unregister(mhjack.myself,mhjack.outports[0]);
+     g_assert_null(ports);
+     memset(&mhjack,0,sizeof(mhjack));
+     stub_message_count = 0;
+     g_rmdir(dir);
+     g_rmdir(home);
+}
+
 int main(int argc, char **argv)
 {
      g_test_init(&argc,&argv,NULL);
+     g_test_add_func("/jack/settings",test_settings);
      floating_point_check();
      g_test_add_func("/jack/record-overrun",test_record_overrun);
      g_test_add_func("/jack/record-during-read",test_record_during_read);
