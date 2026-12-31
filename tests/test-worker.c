@@ -192,12 +192,8 @@ static void question_done(Chunk *result, gpointer user_data)
 
 static void test_question(void)
 {
-     int i = MR_NO;
      done_count = 0;
      worker_run(NULL,question_proc,question_done,NULL);
-     /* The main thread can ask at the same time and doesn't wait for itself */
-     g_assert_cmpint(worker_ask(ask_later,&i),==,MR_NO);
-     g_assert_cmpint(worker_ask(ask_now,&i),==,MR_NO);
      wait_done();
      g_assert_cmpint(done_count,==,1);
      assert_clean();

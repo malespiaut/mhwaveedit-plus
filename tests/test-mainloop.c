@@ -119,7 +119,6 @@ static gboolean quit_cb(gpointer loop)
      return G_SOURCE_REMOVE;
 }
 
-/* This doesn't call mainloop(), since the sources must work without it */
 static void run(int ms)
 {
      GMainLoop *loop = g_main_loop_new(NULL,FALSE);
@@ -203,7 +202,7 @@ static void test_const_repeat(void)
      id = g_timeout_add(0,glib_cb,&events);
      add_const(&high,1,FALSE);
      add_const(&low,1,TRUE);
-     for (i=0; i<50; i++) mainloop();
+     for (i=0; i<50; i++) g_main_context_iteration(NULL,TRUE);
      g_assert_cmpint(high.calls,==,50);
      g_assert_cmpint(events,==,0);
      g_assert_cmpint(low.calls,==,0);
@@ -231,28 +230,9 @@ static void test_const_enable(void)
      run(20);
      g_assert_cmpint(c.calls,==,0);
      mainloop_constant_source_enable(c.source,TRUE);
-     mainloop();
+     g_main_context_iteration(NULL,TRUE);
      g_assert_cmpint(c.calls,==,1);
      drop(&c);
-}
-
-/* status_bar_progress() needs this */
-static void test_idle_flag(void)
-{
-     struct counter high = {},low = {},poll = {};
-     int events=0,i;
-
-     add_const(&high,-1,FALSE);
-     add_const(&low,-1,TRUE);
-     add_const(&poll,0,FALSE);
-     g_timeout_add(0,once_cb,&events);
-     idle_work_flag = FALSE;
-     for (i=0; i<20 && !idle_work_flag; i++) mainloop();
-     g_assert_true(idle_work_flag);
-     g_assert_cmpint(events,==,1);
-     drop(&high);
-     drop(&low);
-     drop(&poll);
 }
 
 /* ---- Time sources ---- */
@@ -265,7 +245,7 @@ static void test_time(void)
      add_time(&once,0,30);
      add_time(&repeat,20,20);
      add_time(&nominal,-20,20);
-     while (once.calls == 0) mainloop();
+     while (once.calls == 0) g_main_context_iteration(NULL,TRUE);
      g_assert_cmpint(g_get_monotonic_time()-t,>=,30*MS);
      g_assert_false(mainloop_time_source_enabled(once.source));
      g_assert_true(mainloop_time_source_enabled(repeat.source));
@@ -403,7 +383,7 @@ static void test_free(gconstpointer recurse)
 	       sources[1] = c[1].source;
 	       mainloop_recurse_on(sources,2);
 	  } else {
-	       mainloop();
+	       g_main_context_iteration(NULL,TRUE);
 	       run(1);
 	  }
 	  /* Nothing is called after it was freed */
@@ -469,7 +449,6 @@ int main(int argc, char **argv)
      g_test_add_func("/mainloop/const-poll",test_const_poll);
      g_test_add_func("/mainloop/const-repeat",test_const_repeat);
      g_test_add_func("/mainloop/const-enable",test_const_enable);
-     g_test_add_func("/mainloop/idle-flag",test_idle_flag);
      g_test_add_func("/mainloop/time",test_time);
      g_test_add_func("/mainloop/defer",test_defer);
      g_test_add_func("/mainloop/io",test_io);

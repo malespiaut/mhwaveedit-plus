@@ -153,12 +153,12 @@ static void show_user_message(gpointer question, GCancellable *cancellable,
 int user_message(char *msg, int type)
 {
      struct message_data m = { msg, type };
-     if (!um_use_gtk) {
-	  g_assert(type == UM_OK);
-	  console_message(msg);
-	  return MR_OK;
-     }
-     return worker_ask(show_user_message,&m);
+     if (um_use_gtk && worker_is_current())
+	  return worker_ask(show_user_message,&m);
+     /* The main thread can't wait for an answer */
+     g_assert(type == UM_OK);
+     tell_user(NULL,msg);
+     return MR_OK;
 }
 
 void user_info(char *msg)
@@ -181,8 +181,30 @@ struct message {
      gchar *msg;
 };
 
-static void ignore_answer(int answer, gpointer user_data)
+/* The messages that the user hasn't closed yet */
+static GSList *messages = NULL;
+static gboolean quit_later = FALSE;
+
+static void message_closed(int answer, gpointer user_data)
 {
+     struct message *m = user_data;
+     messages = g_slist_remove(messages,m);
+     g_free(m->msg);
+     g_free(m);
+     if (quit_later && messages == NULL)
+	  g_application_quit(g_application_get_default());
+}
+
+void quit_after_messages(void)
+{
+     GApplication *app = g_application_get_default();
+     if (messages == NULL)
+	  g_application_quit(app);
+     else {
+	  /* It would end without any windows */
+	  quit_later = TRUE;
+	  g_application_hold(app);
+     }
 }
 
 static gboolean show_message(gpointer user_data)
@@ -191,23 +213,26 @@ static gboolean show_message(gpointer user_data)
      GtkWindow *w = current_window();
      if (m->widget != NULL && gtk_widget_get_mapped(m->widget))
 	  w = GTK_WINDOW(gtk_widget_get_root(m->widget));
-     ask_user(w,UM_OK,NULL,m->msg,NULL,NULL,ignore_answer,NULL);
      g_clear_object(&m->widget);
-     g_free(m->msg);
-     g_free(m);
+     ask_user(w,UM_OK,NULL,m->msg,NULL,NULL,message_closed,m);
      return FALSE;
 }
 
 void tell_user(gpointer widget, const gchar *msg)
 {
      struct message *m;
+     GSList *l;
      if (!um_use_gtk) {
 	  console_message(msg);
 	  return;
      }
+     /* Drawing a file that can't be read reports the same error again and again */
+     for (l=messages; l!=NULL; l=l->next)
+	  if (!strcmp(((struct message *)l->data)->msg,msg)) return;
      m = g_malloc(sizeof(*m));
      m->widget = widget != NULL ? g_object_ref(widget) : NULL;
      m->msg = g_strdup(msg);
+     messages = g_slist_append(messages,m);
      /* The caller may be about to show or close its window */
      g_idle_add(show_message,m);
 }

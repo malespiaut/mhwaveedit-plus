@@ -79,6 +79,9 @@ document_load() and document_save(). Things to keep in mind:
 - user_message() and the other questions show the dialog in the main thread, and 
   the worker waits for the answer (see worker_ask). If the window goes away, the 
   answer is MR_CANCEL.
+- The main thread never waits for an answer. user_error() shows its message there
+  after the caller has returned, and ask_user() in um.h calls a function with the
+  answer.
 - During an operation the window is modal and insensitive, and its commands are 
   blocked (see commands.c).
 - worker_quit() cancels the operation when the program ends. An operation that
@@ -87,9 +90,17 @@ document_load() and document_save(). Things to keep in mind:
 The timers, sound driver events and background work in mainloop.h are GSources 
 in the default GLib main context, next to the events of GTK. Their priorities 
 decide which activity runs first. The AdwApplication in main.c runs the context 
-until g_application_quit() is called. mainloop() runs one iteration of the context 
-and is used to wait inside a function, for example for the answer to an error 
-message from the player or a sound driver. New code shouldn't wait like that.
+until g_application_quit() is called. Nothing else may run it before that, because a
+function that waits in a nested main loop can find its window or document gone
+afterwards. The PulseAudio driver has to wait for its server, so it runs only its
+own sources (see mainloop_recurse_on).
+
+A ChunkView draws its waveform roughly first and improves it with an idle function,
+which exists only while there is something to improve. An idle or timeout function
+that never ends would keep the CPU busy.
+
+At the end of playback the ALSA driver drains and closes the device in a thread of
+its own, because snd_pcm_drain() blocks with the plugins for sound servers.
 
 -- File handling --
 

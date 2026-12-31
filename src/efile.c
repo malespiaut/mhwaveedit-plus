@@ -46,7 +46,6 @@ void efile_release_errors(void)
 {
      GSList *l,*m;
      if (--hold_count > 0) return;
-     /* user_error may run the main loop, which can come back here */
      l = held_errors;
      held_errors = NULL;
      for (m=l; m!=NULL; m=m->next) user_error(m->data);

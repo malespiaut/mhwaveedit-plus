@@ -33,8 +33,9 @@
 #include <glib.h>
 #include "dataformat.h"
 
-/* These functions also work in the worker thread, see worker.h. A question is then
- * shown by the main thread while the worker waits for the answer. */
+/* The worker thread (see worker.h) can call all of these. The main thread shows the
+ * questions while the worker waits for the answer. Functions that return an answer
+ * or a window are only for the worker thread. */
 
 /* ---- Progress display (statusbar.c) ---- */
 
@@ -52,8 +53,8 @@ void status_bar_begin_progress(StatusBar *sb, off_t progress_length,
 void status_bar_end_progress(StatusBar *sb);
 
 /* Update progress indicator. The status bar must be in progress mode
- * when this is called. Runs the main loop, except in the worker thread. Returns
- * TRUE if the user has cancelled. */
+ * when this is called. Only for the worker thread. Returns TRUE if the user has
+ * cancelled. */
 gboolean status_bar_progress(StatusBar *sb, off_t progress);
 
 /* Returns the sum of the progress values passed to status_bar_progress since 
@@ -83,14 +84,15 @@ extern _Thread_local gboolean um_use_gtk;
 void console_message(const char *msg);
 void console_perror(const char *msg);
 
-/* These return when the user has answered. user_message returns one of the MR_ 
- * values. */
+/* In the worker thread, these return when the user has answered. In the main thread
+ * they return at once and the message is shown later, so user_message may only be
+ * used with UM_OK there. user_message returns one of the MR_ values. */
 int user_message(char *msg, int type);
 void user_info(char *msg);
 void user_error(char *msg);
 void user_perror(const char *msg);
 void user_warning(char *msg);
-/* Same as user_error but returns immediately */
+/* Same as user_error but returns immediately. Only for the main thread. */
 void popup_error(char *msg);
 
 /* Lets the user select one of the strings in the NULL-terminated list choices. 

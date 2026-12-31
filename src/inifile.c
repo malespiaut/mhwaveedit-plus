@@ -374,9 +374,14 @@ void inifile_save(void)
      g_string_free(s,TRUE);
 }
 
-void inifile_quit(void)
+void inifile_save_changes(void)
 {
      if (settings_changed) inifile_save();
+}
+
+void inifile_quit(void)
+{
+     inifile_save_changes();
      g_hash_table_destroy(settings);
      g_free(ininame);
 }

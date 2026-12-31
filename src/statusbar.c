@@ -24,7 +24,6 @@
 #include <stdio.h>
 
 #include "statusbar.h"
-#include "mainloop.h"
 #include "gettext.h"
 #include "main.h"
 #include "worker.h"
@@ -230,7 +229,6 @@ static void status_bar_set_mode(StatusBar *sb, gint mode)
      }
      if (mode == 1) {
 	  progress_count ++;
-	  sb->progress_break = FALSE;
 	  sb->timer = g_timeout_add(PROGRESS_INTERVAL,show_progress,sb);
      } else
 	  show_mode(sb);
@@ -398,12 +396,7 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress)
      G_LOCK(progress);
      sb->progress_cur += progress;
      G_UNLOCK(progress);
-     if (worker_is_current()) return worker_cancelled();
-     /* Outside progress mode, the main loop could close the window while the 
-      * caller is still using it. */
-     idle_work_flag = (sb->mode != 1);
-     while (!idle_work_flag) mainloop();
-     return sb->progress_break;
+     return worker_cancelled();
 }
 
 off_t status_bar_get_progress(StatusBar *sb)
@@ -417,7 +410,6 @@ off_t status_bar_get_progress(StatusBar *sb)
 
 void status_bar_break_progress(StatusBar *sb)
 {
-     sb->progress_break = TRUE;
      worker_cancel(sb);
 }
 

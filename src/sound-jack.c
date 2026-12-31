@@ -761,6 +761,7 @@ static off_t mhjack_output_delay(void)
 static gboolean mhjack_output_stop(gboolean must_flush)
 {
      int pctrl = mhjack.procctrl,w;
+     gint64 end;
      if ((pctrl&MHJACK_PLAY)==0) {
 	  if (mhjack_ringbuffer_space(TRUE) == 0)
 	       return TRUE;
@@ -771,7 +772,14 @@ static gboolean mhjack_output_stop(gboolean must_flush)
      }
      pctrl |= (MHJACK_STOP | MHJACK_PLAY);
      mhjack.procctrl = pctrl;
-     while (mhjack_ringbuffer_space(TRUE) > 0) do_yield(FALSE);
+     /* The callback drops the rest in its next cycle, which takes at most 0.2 s
+      * with the largest usual buffer. It never does if the server is gone. */
+     end = g_get_monotonic_time() + 200000;
+     if (must_flush)
+	  end += mhjack_ringbuffer_space(TRUE)/sizeof(float) *
+	       G_GINT64_CONSTANT(1000000) / mhjack.current_format.samplerate;
+     while (mhjack_ringbuffer_space(TRUE) > 0 && g_get_monotonic_time() < end)
+	  g_usleep(1000);
      pctrl &= ~MHJACK_PLAY;
      mhjack.procctrl = pctrl;
      return must_flush;

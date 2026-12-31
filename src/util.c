@@ -25,15 +25,10 @@
 #include <pwd.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include <time.h>
 #include <string.h>
 #include <ctype.h>
 #include "util.h"
 #include "gettext.h"
-
-#ifdef HAVE_SCHED_H
-#include <sched.h>
-#endif
 
 int dither_editing;
 int dither_playback;
@@ -70,22 +65,6 @@ int hexval(gchar chr)
      else if (chr >= 'a' && chr <= 'f') return chr-'a'+10;
      else if (chr >= 'A' && chr <= 'F') return chr-'A'+10;
      else return -1;
-}
-
-void do_yield(gboolean may_sleep)
-{
-#ifdef HAVE_SCHED_YIELD
-     static int lasttime=0, yieldcount=0;
-     int i;
-     if (!may_sleep) { sched_yield(); return; }
-     i = time(0);
-     if (i != lasttime) { yieldcount=0; lasttime=i; }
-     sched_yield();
-     yieldcount++;
-     if (yieldcount == 20) { usleep(1000); yieldcount=0; }
-#else
-     if (may_sleep) usleep(1000);
-#endif
 }
 
 gboolean free2(gpointer key, gpointer value, gpointer user_data)

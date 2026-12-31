@@ -195,11 +195,17 @@ static void procstart(StatusBar *bar, gpointer user_data)
      gtk_window_set_modal(GTK_WINDOW(w),TRUE);
 }
 
+static void queue_view_update(Mainwindow *w)
+{
+     chunk_view_queue_update(w->view);
+}
+
 static void procend(StatusBar *bar, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
      mainwindow_set_sensitive(w,TRUE);
      mainwindow_update_texts();
+     list_object_foreach(mainwindow_objects,(GFunc)queue_view_update,NULL);
      gtk_window_set_modal(GTK_WINDOW(w),FALSE);
 }
 
@@ -573,9 +579,8 @@ static void release_document(Mainwindow *w)
      w->doc = NULL;
 }
 
-/* This can't wait for dispose, which may come too late or never. GTK 4.24
- * doesn't release the target widget of an event if the event starts a main loop
- * in which the same event controller handles another one. */
+/* This can't wait for dispose, which comes too late if something else still has a
+ * reference to the window */
 void mainwindow_removed(GtkApplication *app, GtkWindow *window)
 {
      if (IS_RECORD_DIALOG(window))
@@ -588,9 +593,12 @@ void mainwindow_removed(GtkApplication *app, GtkWindow *window)
      if (gtk_application_get_windows(app) == NULL) {
 	  if (clipboard) g_object_unref(clipboard);
 	  clipboard = NULL;
-	  g_application_quit(g_application_get_default());
 	  geometry_stack_save_to_inifile("windowGeometry",
 					 window_geometry_stack);
+	  effect_browser_shutdown();
+	  /* The user can still see an error now */
+	  inifile_save_changes();
+	  quit_after_messages();
      }
 }
 
@@ -1607,25 +1615,6 @@ static void edit_stop(GSimpleAction *action, GVariant *parameter,
 	  document_stop(w->doc, w->bouncemode);
 }
 
-
-gboolean mainwindow_update_caches(void)
-{
-     static guint last = 0;
-     guint i,s;
-     Mainwindow *wnd;
-
-     s = list_object_get_size(mainwindow_objects);
-     if (s == 0) return FALSE;
-     if (last >= s) last=0;
-     i = last+1;
-     while (1) {	  
-	  if (i >= s) i = 0;
-	  wnd = MAINWINDOW(list_object_get(mainwindow_objects, i));
-	  if (chunk_view_update_cache(wnd->view)) { last = i; return TRUE; }
-	  if (i == last) return FALSE;
-	  i++;
-     }
-}
 
 static void edit_playselection(GSimpleAction *action, GVariant *parameter,
 			       gpointer user_data)

@@ -66,10 +66,17 @@ static void chunk_view_changed(Document *d, gpointer user_data)
      ChunkView *cv = CHUNKVIEW(user_data);
      clear_tiles(cv);
      gtk_widget_queue_draw(GTK_WIDGET(cv));
+     chunk_view_queue_update(cv);
 }
 
 /* The tiles stay. Those with changed lines are drawn again. */
-static void chunk_view_queue_draw(Document *d, gpointer user_data)
+static void chunk_view_view_changed(Document *d, gpointer user_data)
+{
+     gtk_widget_queue_draw(GTK_WIDGET(user_data));
+     chunk_view_queue_update(CHUNKVIEW(user_data));
+}
+
+static void chunk_view_selection_changed(Document *d, gpointer user_data)
 {
      gtk_widget_queue_draw(GTK_WIDGET(user_data));
 }
@@ -113,6 +120,7 @@ static void chunk_view_dispose(GObject *widget)
 {
      ChunkView *cv = CHUNKVIEW(widget);
      stop_drag(cv);
+     g_clear_handle_id(&cv->update_source,g_source_remove);
      if (cv->autoscroll_source != NULL) 
 	  mainloop_time_source_free(cv->autoscroll_source);
      cv->autoscroll_source = NULL;
@@ -236,9 +244,11 @@ static void draw_waveform(ChunkView *cv, GtkSnapshot *snapshot, gint h)
      ViewCacheLine *lines,*l;
 
      /* The scale can change without a new size */
-     if (cache->calced != NULL && cache->xres != get_columns(cv))
+     if (cache->calced != NULL && cache->xres != get_columns(cv)) {
 	  view_cache_update(cache,cv->doc->chunk,cv->doc->viewstart,
 			    cv->doc->viewend,get_columns(cv),NULL,NULL);
+	  chunk_view_queue_update(cv);
+     }
      if (cache->calced == NULL || h <= 0) return;
 
      channels = cache->chunk->format.channels;
@@ -872,16 +882,18 @@ void chunk_view_set_document(ChunkView *cv, Document *doc)
      if (doc != NULL) { 
 	  g_object_ref_sink(doc); 
 	  g_signal_connect(doc,"view_changed",
-			   G_CALLBACK(chunk_view_queue_draw),cv);
+			   G_CALLBACK(chunk_view_view_changed),cv);
 	  g_signal_connect(doc,"state_changed",
 			   G_CALLBACK(chunk_view_state_changed),cv);
 	  g_signal_connect(doc,"selection_changed",
-			   G_CALLBACK(chunk_view_queue_draw),cv);
+			   G_CALLBACK(chunk_view_selection_changed),cv);
 	  g_signal_connect(doc,"cursor_changed",
 			   G_CALLBACK(chunk_view_cursor_changed),cv);
-     } else
+     } else {
 	  /* An empty view releases the chunk */
 	  view_cache_update(cv->cache,NULL,0,0,0,NULL,NULL);
+	  g_clear_handle_id(&cv->update_source,g_source_remove);
+     }
      chunk_view_changed(cv->doc,cv);
 }
 
@@ -892,7 +904,7 @@ void chunk_view_set_timescale(ChunkView *cv, gboolean scale_visible)
      chunk_view_changed(cv->doc,cv);
 }
 
-gboolean chunk_view_update_cache(ChunkView *view)
+static gboolean update_cache(ChunkView *view)
 {
      gboolean b;
      gint i,j;     
@@ -927,6 +939,21 @@ gboolean chunk_view_update_cache(ChunkView *view)
 	  }
      }
      return b;
+}
+
+static gboolean update_cb(gpointer user_data)
+{
+     ChunkView *cv = CHUNKVIEW(user_data);
+     if (status_bar_progress_count() == 0 && update_cache(cv))
+	  return G_SOURCE_CONTINUE;
+     cv->update_source = 0;
+     return G_SOURCE_REMOVE;
+}
+
+void chunk_view_queue_update(ChunkView *cv)
+{
+     if (cv->doc != NULL && cv->update_source == 0)
+	  cv->update_source = g_idle_add_full(G_PRIORITY_LOW,update_cb,cv,NULL);
 }
 
 void chunk_view_force_repaint(ChunkView *cv)

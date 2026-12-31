@@ -80,7 +80,6 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 {
      static sample_t *sbuf=NULL;
      static guint sbufsize=0;
-     static gboolean readflag = FALSE;
           
      sample_t *new_values;
      off_t *new_offsets, o;
@@ -103,7 +102,6 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
      gint low,high;
 
      /* if (xres > end_samp-start_samp) xres=end_samp-start_samp; */
-     if (readflag) return FALSE;
 
      /* Special case - empty file */
      if (end_samp == start_samp) {
@@ -339,10 +337,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	       sbufsize = m;
 	       sbuf = g_malloc(m);
 	  }
-	  readflag = TRUE;
 	  m = chunk_read_array_fp(cache->handle, cache->offsets[0], k, sbuf, 
 				  DITHER_NONE, NULL);
-	  readflag = FALSE;
 
 	  /* Nothing to draw after a read error */
 	  for (n=0; m>0 && n<xres; n++) {
@@ -413,10 +409,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 	       sbufsize = m;
 	       sbuf = g_malloc(sbufsize);
 	  }
-	  readflag = TRUE;
 	  m=chunk_read_array_fp(cache->handle,cache->offsets[i],k,sbuf,
 				DITHER_NONE, NULL);
-	  readflag = FALSE;
 	  g_assert(m==0 || m==k);
 
 	  if (m == 0) {
@@ -468,10 +462,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 		    sbufsize = l;
 		    sbuf = g_malloc(sbufsize);
 	       }
-	       readflag = TRUE;
 	       m = chunk_read_array_fp(cache->handle, cache->offsets[i]+impr,
 				       k, sbuf,DITHER_NONE,NULL);
-	       readflag = FALSE;
 	       if (m == 0) {
 		    memset(cache->calced, CALC_DONE, xres);
 		    if (low_updated) {
@@ -506,10 +498,8 @@ gboolean view_cache_update(ViewCache *cache, Chunk *chunk, off_t start_samp,
 		    sbufsize = k;
 		    sbuf = g_malloc(sbufsize);
 	       }
-	       readflag = TRUE;
 	       l=chunk_read_array_fp(cache->handle, cache->offsets[i]+impr, 
 				     new_spp-impr, sbuf, DITHER_NONE,NULL);
-	       readflag = FALSE;
 	       g_assert(l==new_spp-impr || l==0);
 	       if (l == 0) {
 		    memset(cache->calced, CALC_DONE, xres);

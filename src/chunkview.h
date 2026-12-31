@@ -47,6 +47,7 @@ typedef struct _ChunkView {
      struct _Tile *tiles;
      guint ntiles;
      int last_redraw_time,need_redraw_left,need_redraw_right;
+     guint update_source;       /* Exists while the cache needs updates */
 
      gfloat scale_factor; /* Vertical scaling factor (default: 1.0) */
 
@@ -94,9 +95,11 @@ void chunk_view_set_document(ChunkView *cv, Document *d);
 void chunk_view_set_timescale(ChunkView *cv, gboolean scale_visible);
 
 
-/* This is called when the caches should progress. */
+/* Starts updating the cache when the program is idle, until it is complete. The view
+ * does this by itself, but during an operation the updates stop, so call this
+ * afterwards. */
 
-gboolean chunk_view_update_cache(ChunkView *cv);
+void chunk_view_queue_update(ChunkView *cv);
 
 void chunk_view_force_repaint(ChunkView *cv);
 
