@@ -90,8 +90,6 @@ static void return_pressed(GtkWindow *window)
 
 static void startup(GtkApplication *app, gpointer user_data)
 {
-     GType windows[] = { ADW_TYPE_WINDOW, ADW_TYPE_APPLICATION_WINDOW };
-     guint i;
      GDBusConnection *bus;
 
      /* By default, GLib kills the process if the session bus goes away */
@@ -148,11 +146,10 @@ static void startup(GtkApplication *app, gpointer user_data)
 
      um_use_gtk = TRUE;
 
-     for (i=0; i<ARRAY_LENGTH(windows); i++) {
-	  g_type_class_ref(windows[i]); /* The class has the signal */
-	  g_signal_override_class_handler("activate-default",windows[i],
-					  G_CALLBACK(return_pressed));
-     }
+     /* The main window has no default button, so it doesn't need this */
+     g_type_class_ref(ADW_TYPE_WINDOW); /* The class has the signal */
+     g_signal_override_class_handler("activate-default",ADW_TYPE_WINDOW,
+				     G_CALLBACK(return_pressed));
      mainwindow_register_shortcuts(app);
 }
 
