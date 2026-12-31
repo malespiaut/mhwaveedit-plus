@@ -67,6 +67,7 @@ src/document.c
 src/session.c
 src/saveformat.ui
 src/sessiondialog.c
+src/sessiondialog.ui
 src/mapchannelsdialog.c
 src/mapchannelsdialog.ui
 src/sandwichdialog.c

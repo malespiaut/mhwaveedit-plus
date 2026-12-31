@@ -172,8 +172,11 @@ static Document *open_document(gchar *filename)
 }
 
 /* Starts a session and recovers the only earlier one */
+static gchar *first_name; /* What the user saw before the recovery */
+
 static GList *recover(guint n_docs)
 {
+     gchar **names;
      GList *docs;
      struct session *s;
      session_init();
@@ -181,6 +184,11 @@ static GList *recover(guint n_docs)
      s = session_list->data;
      g_assert_true(s->state == SESSION_CRASHED || 
 		   s->state == SESSION_SUSPENDED);
+     names = session_get_names(s);
+     g_assert_cmpint(g_strv_length(names),==,s->documents);
+     g_free(first_name);
+     first_name = g_strdup(names[0]);
+     g_strfreev(names);
      g_assert_false(session_recover(s,&docs));
      g_assert_null(s->datafiles);
      g_assert_cmpint(g_list_length(docs),==,n_docs);
@@ -459,6 +467,8 @@ static void test_names(void)
      make_wav(odd_name,LARGE,2);
      crash(names_child);
      docs = recover(1);
+     g_assert_cmpstr(first_name,==,
+		     "a \n\t\\n \"\xef\xbf\xbd\xef\xbf\xbd\xc3\xa9.wav");
      assert_recovered(docs);
      g_assert_true(g_utf8_validate(((Document *)docs->data)->titlename,-1,
 				   NULL));

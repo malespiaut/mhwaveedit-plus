@@ -62,6 +62,9 @@ gint session_get_id(void);
 /* Earlier sessions (struct session *) found by session_init */
 extern GList *session_list;
 
+/* The names of the unsaved documents in the session file. Free with g_strfreev. */
+gchar **session_get_names(struct session *s);
+
 /* Removes an earlier session and its files. Returns TRUE on failure */
 gboolean session_delete(struct session *s);
 
