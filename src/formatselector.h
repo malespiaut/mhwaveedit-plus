@@ -22,8 +22,7 @@
 #ifndef FORMATSELECTOR_H_INCLUDED
 #define FORMATSELECTOR_H_INCLUDED
 
-#include <gtk/gtk.h>
-#include "combo.h"
+#include <adwaita.h>
 #include "dataformat.h"
 #include "spin.h"
 
@@ -33,16 +32,16 @@
 
 typedef struct {
 
-     GtkGrid grid;
+     AdwPreferencesGroup group;
 
-     Combo *samplesize_combo,*sign_combo,*endian_combo,*packing_combo;
-     Combo *channel_combo;
+     AdwComboRow *samplesize_combo,*sign_combo,*endian_combo,*packing_combo;
+     AdwComboRow *channel_combo;
      GtkSpinButton *rate_box;
 
 } FormatSelector;
 
 typedef struct {
-     GtkGridClass grid_class;
+     AdwPreferencesGroupClass group_class;
 } FormatSelectorClass;
 
 GType format_selector_get_type(void);

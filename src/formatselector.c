@@ -26,7 +26,8 @@
 #include "inifile.h"
 #include "gettext.h"
 
-G_DEFINE_TYPE(FormatSelector,format_selector,GTK_TYPE_GRID)
+G_DEFINE_TYPE(FormatSelector,format_selector,
+	      ADW_TYPE_PREFERENCES_GROUP)
 
 #define DEFAULT_CHANS 2
 #define DEFAULT_RATE 44100
@@ -35,84 +36,75 @@ static void format_selector_class_init(FormatSelectorClass *klass)
 {
 }
 
-static void samplesize_changed(Combo *obj, gpointer user_data)
+static void samplesize_changed(AdwComboRow *row, GParamSpec *pspec,
+			       FormatSelector *fs)
 {
-     int i;
-     FormatSelector *fs = FORMAT_SELECTOR(user_data);
-     i = combo_selected_index(obj);
+     guint i = adw_combo_row_get_selected(row);
      gtk_widget_set_sensitive(GTK_WIDGET(fs->sign_combo),(i<4));
      gtk_widget_set_sensitive(GTK_WIDGET(fs->packing_combo),(i==2));
      if (i == 0)
-	  combo_set_selection(fs->sign_combo,0);
+	  adw_combo_row_set_selected(fs->sign_combo,0);
      else if (i < 4)
-	  combo_set_selection(fs->sign_combo,1);
+	  adw_combo_row_set_selected(fs->sign_combo,1);
      else
-	  combo_set_selection(fs->endian_combo,
-			      dataformat_sample_t.bigendian?1:0);
+	  adw_combo_row_set_selected(fs->endian_combo,
+				     dataformat_sample_t.bigendian?1:0);
+}
+
+static AdwComboRow *add_combo(FormatSelector *fs, const gchar *title, 
+			      const gchar **items)
+{
+     GtkWidget *row = adw_combo_row_new();
+     GtkStringList *l = gtk_string_list_new(NULL);
+     for (; *items!=NULL; items++) gtk_string_list_append(l,_(*items));
+     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),title);
+     adw_combo_row_set_use_subtitle(ADW_COMBO_ROW(row),TRUE);
+     adw_combo_row_set_model(ADW_COMBO_ROW(row),G_LIST_MODEL(l));
+     g_object_unref(l);
+     adw_preferences_group_add(ADW_PREFERENCES_GROUP(fs),row);
+     return ADW_COMBO_ROW(row);
 }
 
 static void format_selector_init(FormatSelector *fs)
 {
-     GtkWidget *a=GTK_WIDGET(fs),*b;
-     GList *l;
+     static const gchar *none[] = { NULL };
+     static const gchar *types[] = {
+	  N_("8 bit PCM"), N_("16 bit PCM"), N_("24 bit PCM"), 
+	  N_("32 bit PCM"), N_("Floating-point, single"), 
+	  N_("Floating-point, double"), NULL };
+     static const gchar *signs[] = { N_("Unsigned"), N_("Signed"), NULL };
+     static const gchar *endians[] = { N_("Little endian"), N_("Big endian"), 
+				       NULL };
+     static const gchar *packings[] = { N_("Packed"), N_("Top bytes"), 
+					N_("Bottom bytes"), NULL };
+     GtkWidget *row,*w;
+     GtkStringList *l;
      guint i;
 
-     gtk_grid_set_row_spacing(GTK_GRID(a),3);
-     gtk_grid_set_column_spacing(GTK_GRID(a),4);
-     attach_label(_("Sample type: "),a,1,0);
-     b = combo_new();
-     l = g_list_append(NULL,_("8 bit PCM"));
-     l = g_list_append(l, _("16 bit PCM"));
-     l = g_list_append(l, _("24 bit PCM"));
-     l = g_list_append(l, _("32 bit PCM"));
-     l = g_list_append(l, _("Floating-point, single"));
-     l = g_list_append(l, _("Floating-point, double"));
-     combo_set_items(COMBO(b),l,0);
-     g_list_free(l);
-     fs->samplesize_combo = COMBO(b);
-     g_signal_connect(b,"selection_changed",G_CALLBACK(samplesize_changed),
-		      fs);
-     gtk_grid_attach(GTK_GRID(a),b,1,1,1,1);
-     attach_label(_("Signedness: "),a,2,0);
-     b = combo_new();     
-     l = g_list_append(NULL, _("Unsigned"));
-     l = g_list_append(l, _("Signed"));
-     combo_set_items(COMBO(b),l,0);
-     g_list_free(l);
-     fs->sign_combo = COMBO(b);
-     gtk_grid_attach(GTK_GRID(a),b,1,2,1,1);
-     attach_label(_("Endianness: "),a,3,0);
-     b = combo_new();
-     l = g_list_append(NULL,_("Little endian"));
-     l = g_list_append(l,_("Big endian"));
-     combo_set_items(COMBO(b),l,0);
-     g_list_free(l);
-     fs->endian_combo = COMBO(b);
-     gtk_grid_attach(GTK_GRID(a),b,1,3,1,1);
-     attach_label(_("Alignment:"),a,4,0);
-     b = combo_new();
-     l = g_list_append(NULL,_("Packed"));
-     l = g_list_append(l, _("Top bytes"));
-     l = g_list_append(l, _("Bottom bytes"));
-     combo_set_items(COMBO(b),l,0);
-     g_list_free(l);
-     fs->packing_combo = COMBO(b);
-     gtk_widget_set_sensitive(b, FALSE);
-     gtk_grid_attach(GTK_GRID(a),b,1,4,1,1);
-     attach_label(_("Channels: "),a,0,0);
-     b = combo_new();
-     l = NULL;
-     for (i=1; i<9; i++) l=g_list_append(l,g_strdup(channel_format_name(i)));
-     combo_set_items(COMBO(b),l,DEFAULT_CHANS-1);
-     g_list_foreach(l,(GFunc)g_free,NULL);
-     g_list_free(l);
-     gtk_grid_attach(GTK_GRID(fs),b,1,0,1,1);
-     fs->channel_combo = COMBO(b);
-     attach_label(_("Sample rate: "),a,5,0);
-     b = int_spin_new(DEFAULT_RATE,1000,500000);
-     gtk_widget_set_halign(b,GTK_ALIGN_START);
-     gtk_grid_attach(GTK_GRID(fs),b,1,5,1,1);
-     fs->rate_box = GTK_SPIN_BUTTON(b);
+     fs->channel_combo = add_combo(fs,_("Channels"),none);
+     l = GTK_STRING_LIST(adw_combo_row_get_model(fs->channel_combo));
+     for (i=1; i<9; i++) gtk_string_list_append(l,channel_format_name(i));
+     adw_combo_row_set_selected(fs->channel_combo,DEFAULT_CHANS-1);
+     fs->samplesize_combo = add_combo(fs,_("Sample Type"),types);
+     fs->sign_combo = add_combo(fs,_("Signedness"),signs);
+     fs->endian_combo = add_combo(fs,_("Endianness"),endians);
+     fs->packing_combo = add_combo(fs,_("Alignment"),packings);
+     gtk_widget_set_sensitive(GTK_WIDGET(fs->packing_combo),FALSE);
+     g_signal_connect(fs->samplesize_combo,"notify::selected",
+		      G_CALLBACK(samplesize_changed),fs);
+
+     row = adw_action_row_new();
+     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),_("Sample Rate"));
+     w = int_spin_new(DEFAULT_RATE,1000,500000);
+     gtk_editable_set_width_chars(GTK_EDITABLE(w),6);
+     gtk_widget_set_valign(w,GTK_ALIGN_CENTER);
+     gtk_spin_button_set_activates_default(GTK_SPIN_BUTTON(w),TRUE);
+     fs->rate_box = GTK_SPIN_BUTTON(w);
+     adw_action_row_add_suffix(ADW_ACTION_ROW(row),w);
+     adw_action_row_add_suffix(ADW_ACTION_ROW(row),gtk_label_new("Hz"));
+     adw_action_row_set_activatable_widget(ADW_ACTION_ROW(row),w);
+     gtk_widget_set_focusable(row,FALSE);
+     adw_preferences_group_add(ADW_PREFERENCES_GROUP(fs),row);
 }
 
 GtkWidget *format_selector_new(void)
@@ -144,24 +136,24 @@ void format_set_type(Dataformat *result, int type, int packing)
 
 void format_selector_set(FormatSelector *fs, Dataformat *fmt)
 {
-     combo_set_selection(fs->samplesize_combo, format_type_index(fmt));
+     adw_combo_row_set_selected(fs->samplesize_combo, format_type_index(fmt));
      if (fmt->type == DATAFORMAT_PCM) {
-	  combo_set_selection(fs->packing_combo, 
+	  adw_combo_row_set_selected(fs->packing_combo, 
 			      (fmt->samplesize == 4) ? fmt->packing : 0);
-	  combo_set_selection(fs->sign_combo, fmt->sign?1:0);
+	  adw_combo_row_set_selected(fs->sign_combo, fmt->sign?1:0);
      }
-     combo_set_selection(fs->endian_combo, fmt->bigendian?1:0);
-     combo_set_selection(fs->channel_combo, fmt->channels-1);
+     adw_combo_row_set_selected(fs->endian_combo, fmt->bigendian?1:0);
+     adw_combo_row_set_selected(fs->channel_combo, fmt->channels-1);
      int_spin_set(fs->rate_box, fmt->samplerate);
 }
 
 void format_selector_get(FormatSelector *fs, Dataformat *result)
 {
-     format_set_type(result,combo_selected_index(fs->samplesize_combo),
-		     combo_selected_index(fs->packing_combo));
-     result->sign = combo_selected_index(fs->sign_combo);
-     result->bigendian = combo_selected_index(fs->endian_combo);
-     result->channels = combo_selected_index(fs->channel_combo)+1;
+     format_set_type(result,adw_combo_row_get_selected(fs->samplesize_combo),
+		     adw_combo_row_get_selected(fs->packing_combo));
+     result->sign = adw_combo_row_get_selected(fs->sign_combo);
+     result->bigendian = adw_combo_row_get_selected(fs->endian_combo);
+     result->channels = adw_combo_row_get_selected(fs->channel_combo)+1;
      spin_check(fs->rate_box,_("sample rate"));
      result->samplerate = gtk_spin_button_get_value(fs->rate_box);
      result->samplebytes = result->samplesize * result->channels;
