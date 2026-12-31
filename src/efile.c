@@ -244,31 +244,6 @@ gboolean e_fwrite0(size_t size, EFILE *stream)
      return FALSE;
 }
 
-gboolean e_fread_bswap(void *data, size_t size, EFILE *stream)
-{
-     size_t i;
-     gchar c;
-     if (e_fread(data,size,stream)) return TRUE;
-     i=0;
-     size--;
-     while (i<size) {
-	  c = ((gchar *)data)[i];
-	  ((gchar *)data)[i] = ((gchar *)data)[size];
-	  ((gchar *)data)[size] = c;
-	  i++;
-	  size--;	  
-     }
-     return FALSE;
-}
-
-gboolean e_fwrite_bswap(void *data, size_t size, EFILE *stream)
-{
-     g_autofree gchar *buf = g_malloc(size);
-     size_t i;
-     for (i=0; i<size; i++) buf[i]=((gchar *)data)[size-(1+i)];
-     return e_fwrite(buf,size,stream);
-}
-
 off_t e_ftell(EFILE *stream)
 {
      off_t l;

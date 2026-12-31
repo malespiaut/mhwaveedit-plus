@@ -76,19 +76,6 @@ gboolean ringbuf_isempty(Ringbuf *buf)
      return (buf->end == buf->start);
 }
 
-gboolean ringbuf_isfull(Ringbuf *buf)
-{
-     guint32 start,end;
-
-     start = buf->start;
-     end = buf->end;
-
-     if (start == 0)
-	  return (end == buf->size);
-     else
-	  return (end == start-1);
-}
-
 guint32 ringbuf_enqueue(Ringbuf *buf, gpointer data, guint32 datasize)
 {
      guint32 blksize;
@@ -208,49 +195,6 @@ guint32 ringbuf_dequeue(Ringbuf *buf, gpointer data, guint32 datasize)
 
      buf->start = start;
 
-     return bytes_done;
-}
-
-guint32 ringbuf_transfer ( Ringbuf *source, Ringbuf *dest )
-{
-     guint32 blksize;
-     guint32 dest_start,dest_end;
-     guint32 bytes_done = 0;
-
-     dest_start = dest->start;
-     dest_end = dest->end;
-
-     if (dest_end >= dest_start) {
-
-	  if (dest_start == 0)
-	       blksize = dest->size - dest_end;
-	  else
-	       blksize = 1+dest->size - dest_end;
-
-	  if (blksize == 0) return 0;
-	  blksize = ringbuf_dequeue(source, dest->data + dest_end, blksize);
-	  dest_end += blksize;
-	  if (dest_end == 1+dest->size) {
-	       dest_end = 0;
-	       bytes_done = blksize;
-	       /* Fall through */
-	  } else {
-	       dest->end = dest_end;
-	       return blksize;
-	  }
-     } 
-     
-     blksize = dest_start - dest_end - 1;
-
-     if (blksize == 0) { dest->end = dest_end; return bytes_done; }
-     
-     blksize = ringbuf_dequeue(source, dest->data + dest_end, blksize);
-
-     dest_end += blksize;
-     bytes_done += blksize;
-
-     dest->end = dest_end;
-     
      return bytes_done;
 }
 

@@ -49,7 +49,6 @@ typedef struct {
 } DocumentListClass;
 
 GType document_list_get_type(void);
-GtkWidget *document_list_new(Document *chosen);
 void document_list_setup(DocumentList *mwl, Document *chosen);
 
 #endif

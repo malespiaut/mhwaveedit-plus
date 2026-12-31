@@ -19,7 +19,6 @@
  */
 
 
-/* FIXME: Endian-ness stuff! */
 /* This piece of code is imported several times into dataformat.c. */
 
 /* Macros that must be defined and are undefined at the end of this file:
@@ -30,7 +29,6 @@
  */
 
 #define CASTU32(x) ((guint32)x)
-#define CASTS32(x) ((gint32)x)
 
 #define MUL(x,m) (((FTYPE)(x))*((FTYPE)(m)))
 #define DIV(x,d) (((FTYPE)(x))/((FTYPE)(d)))

@@ -67,18 +67,6 @@ extern gchar *driver_option;
 gchar *sound_driver_name(void);
 
 
-/* Returns the ID of the current output driver. The string should not be
- * freed or modified.
- */
-
-gchar *sound_driver_id(void);
-
-
-/* Returns the index of the current output driver. */
-
-int sound_driver_index(void);
-
-
 /* Returns the index of a driver ID from the settings, or -1 if it is "auto" or
  * not a valid driver ID.
  */
@@ -251,13 +239,6 @@ gboolean output_stop(gboolean must_flush);
 /* Returns TRUE iff it's possible to output more data (with output_play) */
 
 gboolean output_want_data(void); 
-
-/* Wait for output_want_data to return TRUE or a timeout expires. This call is
- * not supported on all drivers. It returns FALSE immediately if the call is not
- * supported
- */
-
-gboolean output_wait(guint timeout);
 
 /* Send as much data as possible to the output device.
  * Return the amount of data sent. 

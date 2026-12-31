@@ -46,8 +46,6 @@ typedef struct {
      gchar *current_selection_name;
      Dataformat current_selection_format;
 
-     int stored_selection_type;
-     gchar *stored_selection_name;
      Dataformat stored_selection_format;
 
      int named_preset_start,nameless_preset_start,custom_start,other_start;
@@ -80,7 +78,6 @@ gboolean record_format_combo_set_named_preset(RecordFormatCombo *rfc,
 void record_format_combo_set_format(RecordFormatCombo *rfc, Dataformat *fmt);
 
 void record_format_combo_store(RecordFormatCombo *rfc);
-void record_format_combo_recall(RecordFormatCombo *rfc);
 
 Dataformat *record_format_combo_get_format(RecordFormatCombo *rfc);
 gchar *record_format_combo_get_preset_name(RecordFormatCombo *rfc);

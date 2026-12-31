@@ -219,7 +219,7 @@ static void ladspa_path_foreach(void (*function)(gchar *dirname,
 	  function(c,user_data);
 	  c = strtok_r(NULL,":",&pos);
      }
-     free(p);
+     g_free(p);
 
 }
 
@@ -256,7 +256,6 @@ LadspaEffect *ladspa_find_effect(gchar *id)
 {
      LadspaEffect *eff;
      gchar *c,*d,*e;
-     unsigned long unid;
 
      if (effect_list == NULL) 
 	  effect_list = g_hash_table_new(g_str_hash,g_str_equal);
@@ -273,7 +272,7 @@ LadspaEffect *ladspa_find_effect(gchar *id)
      *d = 0;
      d++;
      /* c should now be UniqueID, d filename. g_free(c) frees both c & d */
-     unid = strtoul(c,&e,10);
+     strtoul(c,&e,10);
      if (*e != 0) {
 	  g_free(c);
 	  return NULL;

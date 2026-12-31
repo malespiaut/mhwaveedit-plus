@@ -338,6 +338,7 @@ and they use a temporary home directory.
   test-mainloop.c       Timers and other event sources
   test-commands.c       Tables of commands
   test-jack.c           The JACK driver, without a server
+  test-drivers.c        Sample formats of the ALSA and PulseAudio drivers
 
 Run them with the sanitizers too when you change the library. AddressSanitizer finds
 wrong use of memory and leaks, and ThreadSanitizer finds mistakes with threads, mostly
@@ -349,3 +350,29 @@ in test-threads and test-worker:
 
 The user interface has no automatic tests except mhwaveedit --test. Use a temporary
 HOME and "--driver dummy" when you try it, so that your settings stay as they are.
+
+-- Making a release --
+
+1. Choose a version number and change these places, in one pull request:
+   - meson.build: "version" in project(). The program, the settings file and the
+     name of the archive take it from there.
+   - NEWS: the first line becomes "New features in version X:".
+   - share/metainfo/*.metainfo.xml.in: replace the development entry in <releases>
+     by one with the version, the date and type="stable", and describe the
+     changes in a few points. Remove the comment above it.
+   - docs/screenshots: take new ones if the windows have changed.
+   - po/: run "meson compile -C build mhwaveedit-pot".
+2. In a clean clone, follow INSTALL. There must be no compiler warning, and all tests
+   must pass. Run them with the sanitizers too (see above).
+3. Check the installed files (PREFIX is /usr/local by default):
+     desktop-file-validate PREFIX/share/applications/io.github.malespiaut.*
+     appstreamcli validate PREFIX/share/metainfo/io.github.malespiaut.*
+   The second one also loads the screenshots from the master branch.
+4. Try the program with a real sound card, a Wayland and an X11 desktop and a screen 
+   reader, because the tests can't. The list in docs/baseline/README.md under "Smoke
+   checklist" says what to try.
+5. Merge, and tag that commit: git tag -a vX -m "Release X", then git push origin vX.
+6. "meson dist -C build" makes the source archive and a file with its checksum, and
+   tests it. Attach both to the release on GitHub.
+7. Set the version in meson.build to that of the next release with "pre", and start new
+   entries in NEWS and in the metainfo file.

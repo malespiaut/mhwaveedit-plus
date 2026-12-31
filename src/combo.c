@@ -133,17 +133,6 @@ int combo_selected_index(Combo *combo)
      return (int)gtk_drop_down_get_selected(combo->dropdown);
 }
 
-char *combo_selected_string(Combo *combo)
-{
-     GtkStringObject *o = gtk_drop_down_get_selected_item(combo->dropdown);
-     return o != NULL ? g_strdup(gtk_string_object_get_string(o)) : NULL;
-}
-
-GtkWidget *combo_new(void)
-{
-     return (GtkWidget *)g_object_new(combo_get_type(),NULL);
-}
-
 /* The default factory has made a box with a label and a check mark */
 static void limit_label(GtkSignalListItemFactory *factory, GObject *item,
 			gpointer user_data)

@@ -87,9 +87,6 @@ long int e_readline(gchar **line, size_t *size, EFILE *stream);
 gboolean e_copydata(EFILE *from, EFILE *to, off_t bytes);
 gboolean errdlg_copyfile(gchar *from, gchar *to);
 
-gboolean e_fread_bswap(void *data, size_t size, EFILE *stream);
-gboolean e_fwrite_bswap(void *data, size_t size, EFILE *stream);
-
 gboolean is_same_file(char *filename1, char *filename2);
 off_t errdlg_filesize(gchar *filename);
 
@@ -109,21 +106,6 @@ gchar *display_filename(gchar *filename);
 
 gboolean fd_canread(int fd);
 gboolean fd_canwrite(int fd);
-
-#if (G_BYTE_ORDER == G_BIG_ENDIAN)
-#define e_fwrite_le(a,b,c) e_fwrite_bswap(a,b,c)
-#define e_fread_le(a,b,c) e_fread_bswap(a,b,c)
-#define e_fwrite_be(a,b,c) e_fwrite(a,b,c)
-#define e_fread_be(a,b,c) e_fread(a,b,c)
-#else
-#define e_fwrite_le(a,b,c) e_fwrite(a,b,c)
-#define e_fread_le(a,b,c) e_fread(a,b,c)
-#define e_fwrite_be(a,b,c) e_fwrite_bswap(a,b,c)
-#define e_fread_be(a,b,c) e_fread_bswap(a,b,c)
-#endif
-
-#define e_fwrite_xe(a,b,c,be) ((be)?e_fwrite_be(a,b,c):e_fwrite_le(a,b,c))
-#define e_fread_xe(a,b,c,be) ((be)?e_fread_be(a,b,c):e_fread_le(a,b,c))
 
 gboolean e_fread_u16_xe(guint16 *data, EFILE *stream, gboolean be);
 gboolean e_fread_u32_xe(guint32 *data, EFILE *stream, gboolean be);

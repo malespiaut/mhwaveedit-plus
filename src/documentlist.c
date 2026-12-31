@@ -108,14 +108,6 @@ static void document_list_class_init(DocumentListClass *klass)
 		       NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
-GtkWidget *document_list_new(Document *chosen)
-{
-     GtkWidget *widget;
-     widget = GTK_WIDGET(g_object_new(document_list_get_type(),NULL));
-     document_list_setup(DOCUMENT_LIST(widget),chosen);
-     return widget;     
-}
-
 struct setup_func_data {
      GList *lp;
      Document *first;

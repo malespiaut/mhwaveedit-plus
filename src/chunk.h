@@ -80,7 +80,7 @@ typedef struct {
 } DataPart;
 
 
-/* Data structure used for chunk_open,chunk_read etc. */
+/* Data structure used for chunk_open, chunk_read_array etc. */
 typedef Chunk ChunkHandle; 
 
 
@@ -230,22 +230,11 @@ gboolean chunk_dump(Chunk *chunk, EFILE *file, gboolean bigendian,
 
 
 /* Open a chunk for reading. Returns a ChunkHandle that can be used with
- * chunk_read and chunk_read_array. The ChunkHandle must be released using
+ * chunk_read_fp and chunk_read_array. The ChunkHandle must be released using
  * chunk_close. 
  */
 
 ChunkHandle *chunk_open(Chunk *chunk);
-
-
-
-/* Read a raw multi-channel sample from the chunk. 
-     handle - ChunkHandle returned by chunk_open.
-     sampleno - The sample to read.
-     buffer - The buffer to read into. Must be at least chunk->samplebytes 
-       bytes long. */
-
-gboolean chunk_read(ChunkHandle *handle, off_t sampleno, void *buffer,
-		    int dither_mode);
 
 
 
@@ -325,13 +314,6 @@ Chunk *chunk_convert(Chunk *chunk, Dataformat *new_format,
 		     int dither_mode, StatusBar *bar);
 
 Chunk *chunk_byteswap(Chunk *chunk);
-
-/* Creates a new chunk with the original chunk's data but with one channel 
- * removed. */
-
-Chunk *chunk_remove_channel(Chunk *chunk, gint channel, StatusBar *bar);
-
-
 
 /* Creates a new chunk with the original chunk's data but with an extra channel
  * inserted containing a copy of another channel's data. */

@@ -483,7 +483,7 @@ static gboolean format_to_pulse(Dataformat *format, pa_sample_spec *ss_out)
 		    sf = (format->bigendian)?PA_SAMPLE_S32BE:PA_SAMPLE_S32LE;
 #ifdef HAS24
 	       else
-		    sf = (format->bigendian)?PA_SAMPLE_S24_32LE:PA_SAMPLE_S24_32BE;
+		    sf = (format->bigendian)?PA_SAMPLE_S24_32BE:PA_SAMPLE_S24_32LE;
 #endif
 	  } else
 	       return TRUE;
@@ -531,7 +531,7 @@ static gboolean pa_format_from_pulse(pa_sample_spec *ss, Dataformat *format_out)
 #ifdef HAS24
 	  } else if (i == PA_SAMPLE_S24LE || i == PA_SAMPLE_S24BE)
 	       f.samplesize = 3;
-	  else if (i == PA_SAMPLE_S24_32LE || i == PA_SAMPLE_S24_32LE) {
+	  else if (i == PA_SAMPLE_S24_32LE || i == PA_SAMPLE_S24_32BE) {
 	       f.samplesize = 4;
 	       f.packing = 2;
 #endif

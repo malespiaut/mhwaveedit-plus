@@ -156,16 +156,6 @@ gchar *sound_driver_name(void)
      return _(drivers[current_driver].name);
 }
 
-gchar *sound_driver_id(void)
-{
-     return drivers[current_driver].id;
-}
-
-int sound_driver_index(void)
-{
-     return current_driver;
-}
-
 int sound_driver_index_from_id(gchar *id)
 {
     int i;
@@ -444,7 +434,7 @@ guint output_play(gchar *buffer, guint bufsize)
 {     
      if (bufsize > 0)
 	  output_want_data_cached = FALSE;
-     if (output_byteswap_flag) {
+     if (output_byteswap_flag && bufsize > 0) {
 	  if (output_byteswap_bufsize < bufsize) {
 	       g_free(output_byteswap_buffer);
 	       output_byteswap_buffer = g_malloc(bufsize);

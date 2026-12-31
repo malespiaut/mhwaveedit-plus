@@ -71,7 +71,7 @@ foreach header : ['sys/time.h', 'sys/types.h', 'time.h']
   endif
 endforeach
 
-foreach function : ['ceill', 'fseeko', 'ftello', 'lrint', 'lrintf']
+foreach function : ['fseeko', 'lrint', 'lrintf']
   if cc.has_function(function, dependencies: m_dep)
     conf.set('HAVE_' + function.to_upper(), 1)
   endif

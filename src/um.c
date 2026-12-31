@@ -167,11 +167,6 @@ int user_message(char *msg, int type)
      return MR_OK;
 }
 
-void user_info(char *msg)
-{
-     user_message(msg,UM_OK);
-}
-
 void user_error(char *msg)
 {
      user_message(msg,UM_OK);

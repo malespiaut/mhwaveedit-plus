@@ -56,12 +56,16 @@ many of them have moved. All changes since 1.4.24:
  * Saving a file after everything was cut crashed and removed the file
  * Saving over a file changed its permissions
  * Saving as Ogg Vorbis with libsndfile did not work
+ * Saving crashed with "Open with MPlayer" as the file type, and saving 8-bit 
+   sound with big-endian byte order as WAV
  * 8-bit sound was saved wrong in many formats, and too loud samples were not 
    clipped in some
  * Crashes and errors with damaged WAV files, MP3 in WAV files and files with
    more than 8 channels
  * Some mp3 and WAV files were opened without all their sound. If that can't be 
    avoided, there is a warning now
+ * Nothing happened when lame or oggdec could not decode a file. Now there is 
+   an error message
  * A setting could be lost if it was empty, had a # in it, or if the disk was 
    full
 
@@ -79,6 +83,8 @@ many of them have moved. All changes since 1.4.24:
  Fixed, playback and recording:
 
  * Crash with PulseAudio
+ * Noise with PulseAudio and ALSA when 24-bit samples were in the bottom bytes
+   of 32 bits
  * ALSA: a gap after playback started, and problems with the PulseAudio and 
    PipeWire devices of ALSA
  * JACK: noise in recordings after an overrun or with a missing port

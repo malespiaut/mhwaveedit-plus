@@ -72,12 +72,6 @@ typedef EffectDialog *(*effect_register_get_func)(gchar *name,
 						  gchar source_tag, 
 						  gpointer user_data);
 
-#define EFFECT_PARAM_TAG 0
-#define EFFECT_PARAM_TITLE 1
-#define EFFECT_PARAM_AUTHOR 2
-#define EFFECT_PARAM_LOCATION 3
-#define EFFECT_PARAM_MAX 3
-
 void effect_register_init(void);
 void effect_register_add_source(gchar *name, gchar tag,
 				effect_register_rebuild_func rebuild_func,
@@ -91,7 +85,6 @@ void effect_register_rebuild(void);
 
 
 GType effect_browser_get_type(void);
-GtkWidget *effect_browser_new(Document *doc);
 GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect_name, 
 					  gchar source_tag, 
 					  gboolean close_after);

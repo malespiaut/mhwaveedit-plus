@@ -239,8 +239,6 @@ void datasource_close(Datasource *source);
 /* Read one/many PCM/float sample from the Data source into the buffer. The
  * sample data will always be in host endian order.  
  */
-gboolean datasource_read(Datasource *source, off_t sampleno, gpointer buffer,
-			 int dither_mode);
 gboolean datasource_read_fp(Datasource *source, off_t sampleno, 
 			    sample_t *buffer, int dither_mode);
 /* Returns number of bytes read (0 on error). If clipping != NULL and clipping
@@ -323,15 +321,5 @@ gboolean datasource_backup_unlink(gchar *filename);
 /* Returns ds->type. Another thread can change that field in
  * datasource_backup_unlink. */
 gint datasource_kind(Datasource *ds);
-
-/* Returns zero if reading the datasource does not cause clipping conversion.
- * and the datasource contains normalized data.
- * Returns non-zero if reading the datasource causes clipping conversion
- * Returns 1 if the error can be solved by normalizing the Datasource
- * Returns 2 if the error can not be solved in that way (very special cases)
- * Returns <0 if an error or break occurred while checking
- * The StatusBar must already be in progress mode.
- */
-gint datasource_clip_check(Datasource *ds, StatusBar *bar);
 
 #endif

@@ -25,6 +25,7 @@
 #include <config.h>
 
 #include <locale.h>
+#include <math.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/resource.h>
@@ -37,7 +38,6 @@
 #include <unistd.h>
 #include <glib/gstdio.h>
 #ifdef HAVE_LIBSNDFILE
-#include <math.h>
 #include <sndfile.h>
 #endif
 #include "chunk.h"
@@ -268,8 +268,6 @@ static void test_chunk_channels(void)
      three.channels = 3;
      three.samplebytes = 6;
 
-     assert_s16(chunk_remove_channel(c,0,NULL),-10,-20,-30);
-     assert_s16(chunk_remove_channel(c,1,NULL),1,2,3);
      assert_chunk(chunk_copy_channel(c,0,DITHER_NONE,NULL),&three,copied,
 		  sizeof(copied));
      assert_s16(chunk_convert_channels(c,1),1,2,3);
@@ -844,8 +842,6 @@ static void test_document_marks(void)
      g_assert_cmpint(document_get_mark(d,"t"),==,9);
      document_foreach_mark(d,sum_marks,&sum);
      g_assert_cmpint(sum,==,2*45 - 1 + (7-2));
-     document_clear_marks(d);
-     g_assert_cmpint(document_get_mark(d,"a"),==,DOCUMENT_BAD_MARK);
      free_document(d);
 }
 
@@ -1236,11 +1232,12 @@ static void test_wav(void)
 	       /* A format that wav files can't have must be converted */
 	       be = f;
 	       be.bigendian = TRUE;
-	       if (f.samplesize > 1) {
+	       if (f.samplesize > 1)
 		    d = g_object_ref_sink(chunk_convert_sampletype(c,&be));
-		    check_wav(d,&f,data,size);
-		    g_object_unref(d);
-	       }
+	       else
+		    d = new_chunk(&be,data,size);
+	       check_wav(d,&f,data,size);
+	       g_object_unref(d);
 	       g_object_unref(c);
 	  }
      }
@@ -2249,7 +2246,6 @@ static void test_efile_read_error(void)
      g_assert_nonnull(in);
      g_assert_cmpint(e_fread_upto(buf,sizeof(buf),in),==,-1);
      g_assert_true(e_fread(buf,sizeof(buf),in));
-     g_assert_true(e_fread_bswap(buf,sizeof(buf),in));
      g_assert_true(e_fread_u16_xe(&u16,in,FALSE));
      g_assert_true(e_fread_u32_xe(&u32,in,TRUE));
      g_assert_cmpint(e_readline(&line,&linesize,in),==,-1);
@@ -2259,7 +2255,7 @@ static void test_efile_read_error(void)
      g_assert_false(e_fclose_remove(out));
      g_assert_false(e_fclose(in));
      /* One message each */
-     g_assert_cmpint(stub_message_count,==,8);
+     g_assert_cmpint(stub_message_count,==,7);
      stub_message_count = 0;
 
      /* The audio must not be replaced with uninitialised memory */
@@ -2301,7 +2297,11 @@ static void test_efile_read_error(void)
  * that. */
 static void test_efile_other_charset(void)
 {
-     static const gchar *names[] = { "no\xe9.wav","no\xe9.raw","no\xe9.aiff" };
+     static const gchar *names[] = { "no\xe9.wav","no\xe9.raw",
+#ifdef HAVE_LIBSNDFILE
+				      "no\xe9.aiff"
+#endif
+     };
      gchar *filename,*dirname;
      Chunk *c;
      Document *d;
@@ -2520,6 +2520,16 @@ static void assert_file(gchar *filename, gconstpointer data, gsize size)
      g_assert_true(g_file_get_contents(filename,&contents,&length,NULL));
      g_assert_cmpmem(contents,length,data,size);
      g_free(contents);
+}
+
+/* The user can choose each of them in Save As */
+static void test_save_formats(void)
+{
+     guint i;
+     for (i=0; i<fileformat_count(); i++) {
+	  g_assert_nonnull(fileformat_name(i));
+	  g_assert_nonnull(fileformat_extension(i));
+     }
 }
 
 /* If the saving fails, the old file must still be there. main() checks that no
@@ -6061,6 +6071,7 @@ int main(int argc, char **argv)
      g_test_add_func("/convert/empty",test_convert_empty);
      g_test_add_func("/convert/default-method",test_convert_default_method);
      g_test_add_func("/convert/bad-rate",test_convert_bad_rate);
+     g_test_add_func("/save/formats",test_save_formats);
      g_test_add_func("/save/failed",test_save_failed);
      g_test_add_func("/save/link",test_save_link);
 #ifdef HAVE_LIBSNDFILE

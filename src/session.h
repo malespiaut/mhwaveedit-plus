@@ -76,9 +76,6 @@ gboolean session_recover(struct session *s, GList **docs);
 /* Forgets an earlier session, but doesn't remove any files */
 void session_free(struct session *s);
 
-/* Called periodically from main loop */
-void session_work(void);
-
 /* TRUE if there are documents that closing asks to save */
 gboolean session_unsaved(void);
 

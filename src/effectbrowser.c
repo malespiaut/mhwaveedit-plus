@@ -860,11 +860,6 @@ static void effect_browser_class_init(EffectBrowserClass *klass)
 					 NULL);
 }
 
-GtkWidget *effect_browser_new(Document *doc)
-{
-     return effect_browser_new_with_effect(doc,"volume",'B',FALSE);
-}
-
 GtkWidget *effect_browser_new_with_effect(Document *doc, gchar *effect, 
 					  gchar source_tag, 
 					  gboolean close_after)

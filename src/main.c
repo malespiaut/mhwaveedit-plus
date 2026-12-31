@@ -50,7 +50,6 @@
 #include "worker.h"
 #include "recorddialog.h"
 
-gboolean quality_mode = TRUE;
 static gboolean ladspa = TRUE;
 
 static void init_colors(void);

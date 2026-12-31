@@ -841,14 +841,6 @@ off_t document_get_mark(Document *d, const gchar *label)
      return DOCUMENT_BAD_MARK;
 }
 
-void document_clear_marks(Document *d)
-{
-     if (d->marks.length > 0) {
-	  clear_marklist(&(d->marks));
-	  g_signal_emit(d,document_signals[STATE_CHANGED_SIGNAL],0);
-     }
-}
-
 void document_foreach_mark(Document *d, 
 			   void (*func)(gchar *label, off_t position, 
 					gpointer user_data), 

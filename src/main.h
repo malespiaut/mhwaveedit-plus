@@ -29,7 +29,6 @@
 #include <gtk/gtk.h>
 #include "util.h"
 
-extern gboolean quality_mode;
 
 
 

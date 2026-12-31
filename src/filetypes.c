@@ -45,9 +45,6 @@
 
 #define MAX_REAL_SIZE inifile_get_guint32(INI_SETTING_REALMAX,INI_SETTING_REALMAX_DEFAULT)
 
-#define WAVE_FORMAT_PCM 1
-#define WAVE_FORMAT_IEEE_FLOAT 3
-
 struct file_type;
 struct file_type {
      gchar *name;
@@ -175,6 +172,8 @@ static void setup_types(void)
 				   raw_load, raw_save, 0);
      mplayer_type = register_file_type(_("Open with MPlayer"), NULL,TRUE,NULL,
 				       try_mplayer, NULL, 0);
+     /* The list is also for saving, and MPlayer can't do that */
+     file_types = g_list_remove(file_types,mplayer_type);
      g_once_init_leave(&done,1);
 }
 
@@ -659,7 +658,7 @@ static Chunk *wav_load(char *filename, int dither_mode, StatusBar *bar)
 			       "program can only work with uncompressed wav "
 			       "files."),name);
 	  user_error(c);
-	  free(c);
+	  g_free(c);
 	  return NULL;
 #endif
      }
@@ -760,7 +759,10 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	  /* Check that the sign and endian-ness is correct */
 	  if (fmt->samplesize == 1) q = FALSE;
 	  else q = TRUE;
-	  if (XOR(fmt->sign,q) || fmt->bigendian || fmt->packing!=0) {
+	  /* chunk_convert does nothing if only the byte order of 8-bit samples
+	   * is different */
+	  if (XOR(fmt->sign,q) || (fmt->bigendian && fmt->samplesize > 1) || 
+	      fmt->packing!=0) {
 	       memcpy(&cfmt,fmt,sizeof(cfmt));
 	       cfmt.sign = q;
 	       cfmt.bigendian = FALSE;
@@ -807,7 +809,7 @@ static gboolean wav_save(Chunk *chunk, char *filename, gpointer settings,
 	  */
 	  g_assert_not_reached();
      }    
-     if (fmt->type == DATAFORMAT_PCM && fmt->bigendian == TRUE) {
+     if (fmt->type == DATAFORMAT_PCM && fmt->samplesize>1 && fmt->bigendian) {
 	  /* user_error(_("wav files must be in little endian format!")); */
 	  g_assert_not_reached();
      }
@@ -1009,8 +1011,7 @@ static gboolean sndfile_check(gchar *filename)
      SNDFILE *s;
      s = sf_open(filename, SFM_READ, &info);
      if (s) sf_close(s);
-     return (s!=NULL && ((info.format&SF_FORMAT_SUBMASK) != SF_FORMAT_RAW)
-	     && ((info.format&SF_FORMAT_SUBMASK) != SF_FORMAT_VORBIS ||
+     return (s!=NULL && ((info.format&SF_FORMAT_SUBMASK) != SF_FORMAT_VORBIS ||
 		 inifile_get_guint32("sndfileOggMode",1)!=2));
 }
 
@@ -1103,7 +1104,6 @@ static SNDFILE *mpeg_open_whole(gchar *filename, sf_count_t *frames,
      guint8 b[3];
      off_t end;
      ssize_t n;
-     gchar *c;
 
      feed->file = xopen(filename,O_RDONLY,0);
      if (feed->file == -1) return NULL;
@@ -1691,12 +1691,23 @@ static Chunk *run_decoder(gchar *filename, gchar *tempname, gchar **argv,
      return r;
 }
 
+/* If the decoder made a file, wav_load has already shown the error */
+static void check_decoded(gchar *filename, gchar *tempname, StatusBar *bar)
+{
+     g_autofree gchar *name = NULL,*c = NULL;
+     if (file_exists(tempname) || status_bar_progress(bar,0)) return;
+     name = display_filename(filename);
+     c = g_strdup_printf(_("Failed to open '%s'!"),name);
+     user_error(c);
+}
+
 static Chunk *ogg_load(gchar *filename, int dither_mode, StatusBar *bar)
 {
      gchar *tempname = get_temp_filename(0);
      gchar *argv[] = { "oggdec", "--quiet", "-o", tempname, filename, NULL };
      Chunk *c;
      c = run_decoder(filename,tempname,argv,NULL,dither_mode,bar);
+     if (c == NULL) check_decoded(filename,tempname,bar);
      g_free(tempname);
      return c;
 }
@@ -1756,6 +1767,7 @@ static Chunk *mp3_load(gchar *filename, int dither_mode, StatusBar *bar)
      Chunk *c;
      c = run_decoder(filename,tempname,argv,NULL,dither_mode,bar);
      if (c != NULL) mpeg_check_rest(filename,0,c->length+MPEG_REMOVED);
+     else check_decoded(filename,tempname,bar);
      g_free(tempname);
      return c;
 }
