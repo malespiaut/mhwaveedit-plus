@@ -1,7 +1,9 @@
 Playing
 
-Playing a file is simple, just load the file and press the play button. The green play button plays from the current position. The yellow play button plays the current selection, or the entire file if nothing is selected. Stop the playback with the stop button (with the red square). 
+Playing a file is simple, just load the file and press the Play button at the bottom of the window. It plays from the cursor. The 'Play Selection' button next to it plays the current selection, or the entire file if nothing is selected. Stop the playback with the Stop button. 
 
-The playback speed can be varied by adjusting the slider to the far right. 
+The playback speed can be varied by adjusting the 'Playback Speed' slider to the right of the sample view. In a narrow window, the sliders are hidden. 
 
 You can do normal editing while the file is playing.
+
+Three more buttons change how files are played. 'Loop' plays the same part again and again. 'Follow Playback' scrolls the view with the sound. 'Return to Start After Playing' moves the cursor back to where the playback started when you stop it.

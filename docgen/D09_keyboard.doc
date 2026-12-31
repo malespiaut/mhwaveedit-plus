@@ -2,12 +2,15 @@ Keyboard shortcuts
 
 F1            Help
 F12           Record
+Ctrl+?        Keyboard shortcuts
+Esc           Cancel a long operation
 
 Ctrl+(number) Set mark
 (number)      Goto mark
 
 Ctrl+P        Preferences
 Ctrl+E        Effects
+Ctrl+N        Normalize
 
 Ctrl+O        Open file
 Ctrl+S        Save file
@@ -19,7 +22,8 @@ Ctrl+D        Delete
 Delete        Delete
 Ctrl+V        Paste
 Ctrl+Z        Undo
-Ctrl+A        Select all
+Shift+Ctrl+Z  Redo
+Ctrl+A        Select all, or nothing
 
 Ctrl+G        Position cursor (Go to)
 Ctrl+H        Position cursor at file start
@@ -36,10 +40,11 @@ Ctrl+W        Selection end at cursor
 -             Zoom out
 >             Zoom to selection
 <             Zoom all
-Arrow keys    Scroll left/right
+Left,Right    Scroll left/right
+Down,Up       Zoom in/out, ignoring the cursor
 
-Home          Move view to file start
-End           Move view to file end
+Home          Move view and cursor to file start
+End           Move view and cursor to file end
 C             Move view to cursor
 Ctrl+Tab      Move cursor to center of view
 

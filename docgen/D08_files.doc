@@ -2,12 +2,12 @@ Files
 
 mhWaveEdit creates a directory ~/.mhwaveedit where it stores configuration information. 
 
-The configuration file is called config. It can be hand edited, but the easiest way is through 'Preferences' on the Edit menu.
+The configuration file is called config. It can be hand edited while mhWaveEdit is not running, but the easiest way is through 'Preferences' on the main menu.
 
-Each mhwaveedit process creates a session file in the .mhwaveedit directory called mhwaveedit-session-<pid>-<session>-<state>, where <session> is the session ID number and <state> is a character code showing the state of the session ('r' for running sessions, 's' for sessions that were kept because the desktop session ended while there were unsaved files). 
+Each mhWaveEdit process creates a session file in the .mhwaveedit directory called mhwaveedit-session-<pid>-<session>-<state>, where <session> is the session ID number and <state> is a character code showing the state of the session ('r' for running sessions, 's' for sessions that were kept because the desktop session ended while there were unsaved files). 
 
 Temporary files are by default also stored in the ~/.mhwaveedit directory. Which directories to use can be set through the preferences dialog. To get the best performance, you should have one temporary directory for each local filesystem. The temporary files have names of the form "mhwaveedit-temp-<pid>-nnnn-<session>". Do NOT open or remove temporary files with the same pid number as a currently running mhWaveEdit.
 
 In each of these directories, mhWaveEdit creates a directory called mhwaveedit-dir-<pid>-XXXXXX that only you can open, where XXXXXX are random characters. The temporary files are stored in it. Older versions stored them directly in the temporary directory.
 
-mhWaveEdit checks on startup for leftover temporary files and lets the user open them. After opening a crashed or suspended session, the files can be saved or thrown away.
+When mhWaveEdit is started without a file name, it checks for sessions that ended with unsaved work and lets the user recover them. The files come back as they were after the last change, but without the undo history. They can then be saved or thrown away.
