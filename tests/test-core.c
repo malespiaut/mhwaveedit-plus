@@ -368,6 +368,43 @@ static void test_chunk_sandwich(void)
      assert_clean();
 }
 
+/* Lengths and positions that don't fit in 32 bits. The audio is silence, so this
+ * needs no memory or disk. */
+static void test_chunk_large(void)
+{
+     const off_t len = 3000000000;
+     Chunk *a = g_object_ref_sink(chunk_new_empty(&s16_mono,len));
+     Chunk *b = g_object_ref_sink(chunk_new_empty(&s16_mono,len));
+     Chunk *c;
+     off_t align;
+
+     /* Only 10 samples have to be combined */
+     c = g_object_ref_sink(chunk_sandwich(a,b,0,len-10,&align,DITHER_NONE,
+					  NULL));
+     g_assert_cmpint(align,==,len-10);
+     g_assert_cmpint(c->length,==,2*len-10);
+     g_assert_cmpint(c->size,==,c->length*4);
+     g_object_unref(c);
+
+     c = g_object_ref_sink(chunk_sandwich(a,b,len-10,0,&align,DITHER_NONE,
+					  NULL));
+     g_assert_cmpint(align,==,len-10);
+     g_assert_cmpint(c->length,==,2*len-10);
+     g_object_unref(c);
+
+     g_object_unref(a);
+     g_object_unref(b);
+
+     /* 2205000000 is not a multiple of 256, as large floats are */
+     a = g_object_ref_sink(chunk_new_silent(&s16_mono,50000.0));
+     g_assert_cmpint(a->length,==,(off_t)50000*s16_mono.samplerate);
+     g_object_unref(a);
+     a = g_object_ref_sink(chunk_new_silent(&s16_mono,0.7));
+     g_assert_cmpint(a->length,==,s16_mono.samplerate*7/10);
+     g_object_unref(a);
+     assert_clean();
+}
+
 /* The peak level search stops at the first sample at full level. That must not
  * look like an error, or "Normalize to..." does nothing. */
 static void test_chunk_peak_level(void)
@@ -618,6 +655,33 @@ static void free_document(Document *d)
 #define assert_selection(d,s,e) do { \
      g_assert_cmpint((d)->selstart,==,s); \
      g_assert_cmpint((d)->selend,==,e); } while (0)
+
+/* The same steps as the Delete command, and zooming, in a very long file */
+static void test_document_large(void)
+{
+     const off_t len = 3000000001;
+     Document *d = g_object_ref_sink(document_new_with_chunk(
+	  chunk_new_empty(&s16_mono,len),NULL,NULL));
+
+     document_set_mark(d,"m",len-1);
+     document_set_cursor(d,len-2);
+     document_set_selection(d,10,len-10);
+     document_update(d,chunk_remove_part(d->chunk,10,len-20),10,-(len-20));
+     g_assert_cmpint(d->chunk->length,==,20);
+     g_assert_cmpint(d->cursorpos,==,18);
+     g_assert_cmpint(document_get_mark(d,"m"),==,19);
+     document_undo(d);
+     g_assert_cmpint(d->chunk->length,==,len);
+     assert_selection(d,10,len-10);
+     g_assert_cmpint(document_get_mark(d,"m"),==,len-1);
+
+     /* What the zoom slider does when it goes back to the start */
+     document_set_view(d,1000,2000);
+     document_zoom(d,1000.0/len,FALSE);
+     g_assert_cmpint(d->viewstart,==,0);
+     g_assert_cmpint(d->viewend,==,len);
+     free_document(d);
+}
 
 static void test_document_update(void)
 {
@@ -1043,6 +1107,41 @@ static void test_view_cache_quality(void)
      assert_clean();
 }
 
+
+/* Columns with more samples than are read at once. One sample is not silent. */
+static void test_view_cache_long_columns(void)
+{
+     enum { XRES = 4, LEN = 200000 };
+     static const guint places[] = { 0, 65535, 65536, 131071, 131072, 
+				     LEN-1 };
+     gint16 *data = g_new0(gint16,XRES*LEN);
+     Chunk *c;
+     ViewCache *vc;
+     guint i,j;
+
+     for (i=0; i<XRES; i++) data[i*LEN+5] = -8192;
+     inifile_set(INI_SETTING_VIEW_QUALITY_HIGH,"0");
+     /* The second time, the columns are first drawn with fewer samples */
+     for (i=0; i<2*G_N_ELEMENTS(places); i++) {
+	  inifile_set(INI_SETTING_VIEW_QUALITY,(i%2) ? "10" : "0");
+	  for (j=0; j<XRES; j++) data[j*LEN+places[i/2]] = 8192*(j%3);
+	  c = new_chunk(&s16_mono,data,XRES*LEN*sizeof(*data));
+	  vc = view_cache_new();
+	  while (view_cache_update(vc,c,0,c->length,XRES,NULL,NULL)) { }
+	  for (j=0; j<XRES; j++) {
+	       g_assert_cmpfloat_with_epsilon(vc->values[2*j],-0.25,0.001);
+	       g_assert_cmpfloat_with_epsilon(vc->values[2*j+1],0.25*(j%3),
+					      0.001);
+	  }
+	  view_cache_free(vc);
+	  g_object_unref(c);
+	  for (j=0; j<XRES; j++) data[j*LEN+places[i/2]] = 0;
+     }
+     g_free(data);
+     inifile_set(INI_SETTING_VIEW_QUALITY,NULL);
+     inifile_set(INI_SETTING_VIEW_QUALITY_HIGH,NULL);
+     assert_clean();
+}
 
 static const guint8 wav_header[44] =
      "RIFF____WAVEfmt \20\0\0\0\1\0__\x44\xAC\0\0________data____";
@@ -3614,6 +3713,16 @@ static void test_timescale_long(void)
 	  g_assert_cmpint(npoints,==,6);
 	  for (i=0; i<npoints; i++)
 	       g_assert_cmpint(points[i],==,(off_t)time_rates[j]*36000*i);
+
+	  /* The marks must also fit in a narrow view of a very long file */
+	  for (i=0; i<5; i++) {
+	       end *= 10;
+	       npoints = nmid = 3;
+	       nminor = ARRAY_LENGTH(minor);
+	       find_timescale_points(time_rates[j],0,end,points,&npoints,mid,
+				     &nmid,minor,&nminor,TIMEMODE_REAL);
+	       g_assert_cmpint(npoints,<=,3);
+	  }
      }
 }
 
@@ -5867,12 +5976,14 @@ int main(int argc, char **argv)
      g_test_add_func("/chunk/channels",test_chunk_channels);
      g_test_add_func("/chunk/many-channels",test_chunk_many_channels);
      g_test_add_func("/chunk/sandwich",test_chunk_sandwich);
+     g_test_add_func("/chunk/large",test_chunk_large);
      g_test_add_func("/chunk/peak-level",test_chunk_peak_level);
      g_test_add_func("/convert/pcm",test_convert_pcm);
      g_test_add_func("/convert/roundtrip",test_convert_roundtrip);
      g_test_add_func("/convert/clip-low",test_convert_clip_low);
      g_test_add_func("/convert/silence",test_convert_silence);
      g_test_add_func("/convert/float",test_convert_float);
+     g_test_add_func("/document/large",test_document_large);
      g_test_add_func("/document/update",test_document_update);
      g_test_add_func("/document/update-empty",test_document_update_empty);
      g_test_add_func("/document/undo",test_document_undo);
@@ -5883,6 +5994,8 @@ int main(int argc, char **argv)
 		     test_document_selection_cursor);
      g_test_add_func("/view-cache/empty",test_view_cache_empty);
      g_test_add_func("/view-cache/lines",test_view_cache_lines);
+     g_test_add_func("/view-cache/long-columns",
+		     test_view_cache_long_columns);
      g_test_add_func("/view-cache/no-width",test_view_cache_no_width);
      g_test_add_func("/view-cache/quality",test_view_cache_quality);
      g_test_add_func("/view-cache/read-error",test_view_cache_read_error);
