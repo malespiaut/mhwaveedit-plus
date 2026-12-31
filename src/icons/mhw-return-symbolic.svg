@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Part of mhWaveEdit. SPDX-License-Identifier: GPL-2.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">
+  <path d="M6 2 1.500 6 6 10V7h4.500a2.250 2.250 0 0 1 0 4.500H5a1 1 0 0 0 0 2h5.500a4.250 4.250 0 0 0 0-8.500H6z"/>
+</svg>
