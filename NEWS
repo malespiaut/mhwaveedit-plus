@@ -79,6 +79,8 @@ many of them have moved. All changes since 1.4.24:
  Fixed, playback and recording:
 
  * Crash with PulseAudio
+ * Noise with PulseAudio and ALSA when 24-bit samples were in the bottom bytes
+   of 32 bits
  * ALSA: a gap after playback started, and problems with the PulseAudio and 
    PipeWire devices of ALSA
  * JACK: noise in recordings after an overrun or with a missing port

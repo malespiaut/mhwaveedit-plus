@@ -190,7 +190,7 @@ static snd_pcm_format_t alsa_get_format(Dataformat *format)
 			 SND_PCM_FORMAT_S24_BE:SND_PCM_FORMAT_S24_LE;
 	       else
 		    return format->bigendian?
-			 SND_PCM_FORMAT_U24_BE:SND_PCM_FORMAT_S24_LE;
+			 SND_PCM_FORMAT_U24_BE:SND_PCM_FORMAT_U24_LE;
 	  }
      }
      g_assert_not_reached();

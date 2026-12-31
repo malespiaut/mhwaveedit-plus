@@ -338,6 +338,7 @@ and they use a temporary home directory.
   test-mainloop.c       Timers and other event sources
   test-commands.c       Tables of commands
   test-jack.c           The JACK driver, without a server
+  test-drivers.c        Sample formats of the ALSA and PulseAudio drivers
 
 Run them with the sanitizers too when you change the library. AddressSanitizer finds
 wrong use of memory and leaks, and ThreadSanitizer finds mistakes with threads, mostly

@@ -72,3 +72,12 @@ if jack_dep.found()
 
   test('jack', test_jack, args: '--tap', protocol: 'tap')
 endif
+
+test_drivers = executable('test-drivers',
+  'test-drivers.c',
+  'stubs.c',
+  include_directories: include_directories('..', '../src'),
+  dependencies: [core_deps, alsa_dep, pulse_dep],
+  link_with: mhwcore)
+
+test('drivers', test_drivers, args: '--tap', protocol: 'tap')
