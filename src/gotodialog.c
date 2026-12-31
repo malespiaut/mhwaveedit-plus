@@ -21,11 +21,11 @@
 
 #include <config.h>
 #include <math.h>
-#include <stdlib.h>
 
 #include "gotodialog.h"
 #include "inifile.h"
 #include "um.h"
+#include "util.h"
 #include "gettext.h"
 
 G_DEFINE_TYPE(GotoDialog,goto_dialog,ADW_TYPE_WINDOW)
@@ -40,8 +40,7 @@ static gboolean goto_dialog_apply(GotoDialog *gd)
      guint i, j;
      if (d == NULL) return FALSE;
      c = gtk_editable_get_text(GTK_EDITABLE(gd->offset));
-     f = strtod(c,&e);
-     if (*e != 0 || !isfinite(f)) {
+     if (parse_float(c,&f) || !isfinite(f)) {
 	  e = g_strdup_printf(_("'%s' is not a number!"),c);
 	  tell_user(gd,e);
 	  g_free(e);
