@@ -103,7 +103,7 @@ static void map_channels_setup(EffectDialog *ed)
 {
     int i,j;
     GtkWidget *w;
-    GtkLabel *l;
+    gchar *c;
     guint channels_in = EFFECT_BROWSER(ed->eb)->dl->format.channels;
     MapChannelsDialog *mcd = MAP_CHANNELS_DIALOG(ed);
 
@@ -123,13 +123,16 @@ static void map_channels_setup(EffectDialog *ed)
 	 mcd->outnames[i] = GTK_WIDGET(attach_label(channel_name(i,8),
 						    mcd->grid,1,1+i));
     for (i=0; i<channels_in; i++) {
-	 l = attach_label(channel_name(i,channels_in),mcd->grid,2+i,0);
+	 attach_label(channel_name(i,channels_in),mcd->grid,2+i,0);
 	 for (j=0; j<8; j++) {
 	      w = gtk_check_button_new();
 	      gtk_check_button_set_active(GTK_CHECK_BUTTON(w),i == j);
-	      gtk_accessible_update_relation
-		   (GTK_ACCESSIBLE(w),GTK_ACCESSIBLE_RELATION_LABELLED_BY,
-		    l,mcd->outnames[j],NULL,-1);
+	      /* TRANSLATORS: Two channels, like 'Left to Right' */
+	      c = g_strdup_printf(_("%s to %s"),channel_name(i,channels_in),
+				  channel_name(j,8));
+	      gtk_accessible_update_property
+		   (GTK_ACCESSIBLE(w),GTK_ACCESSIBLE_PROPERTY_LABEL,c,-1);
+	      g_free(c);
 	      mcd->channel_map[i*8+j] = GTK_CHECK_BUTTON(w);
 	      gtk_grid_attach(GTK_GRID(mcd->grid),w,1+j,2+i,1,1);
 	 }

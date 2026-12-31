@@ -14,6 +14,7 @@
               <object class="GtkButton">
                 <property name="label" translatable="yes" context="Stock label">_Cancel</property>
                 <property name="use-underline">True</property>
+                <property name="can-shrink">True</property>
                 <signal name="clicked" handler="adw_dialog_close" swapped="yes"/>
               </object>
             </child>
@@ -21,6 +22,7 @@
               <object class="GtkButton" id="ok_button">
                 <property name="label" translatable="yes">_Open</property>
                 <property name="use-underline">True</property>
+                <property name="can-shrink">True</property>
                 <signal name="clicked" handler="raw_dialog_open" swapped="yes"/>
                 <style>
                   <class name="suggested-action"/>
@@ -45,9 +47,8 @@
                     <child type="suffix">
                       <object class="GtkSpinButton" id="offset">
                         <property name="valign">center</property>
-                        <property name="width-chars">6</property>
+                        <property name="width-chars">5</property>
                         <property name="max-width-chars">10</property>
-                        <property name="activates-default">True</property>
                       </object>
                     </child>
                     <child type="suffix">

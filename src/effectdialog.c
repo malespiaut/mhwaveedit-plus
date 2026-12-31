@@ -167,6 +167,7 @@ GtkSpinButton *effect_dialog_add_spin(GtkWidget *parent, const gchar *title,
      if (unit != NULL)
 	  adw_action_row_add_suffix(ADW_ACTION_ROW(row),gtk_label_new(unit));
      adw_action_row_set_activatable_widget(ADW_ACTION_ROW(row),spin);
+     if (unit != NULL) spin_describe_unit(GTK_SPIN_BUTTON(spin),unit);
      effect_dialog_add_row(parent,row,title);
      return GTK_SPIN_BUTTON(spin);
 }
