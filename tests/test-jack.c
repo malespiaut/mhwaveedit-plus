@@ -323,6 +323,7 @@ static void test_settings(void)
      g_autofree gchar *home = g_dir_make_tmp("mhwaveedit-test-XXXXXX",NULL);
      g_autofree gchar *dir = g_build_filename(home,".mhwaveedit",NULL);
      jack_port_t *p;
+     guint i;
      g_setenv("HOME",home,TRUE);
      inifile_init();
      memset(&mhjack,0,sizeof(mhjack));
@@ -368,6 +369,11 @@ static void test_settings(void)
      jack_port_unregister(mhjack.myself,mhjack.inports[0]);
      jack_port_unregister(mhjack.myself,mhjack.outports[0]);
      g_assert_null(ports);
+     g_free(mhjack.client_name);
+     for (i=0; i<ARRAY_LENGTH(mhjack.inportnames); i++) {
+	  g_free(mhjack.inportnames[i]);
+	  g_free(mhjack.outportnames[i]);
+     }
      memset(&mhjack,0,sizeof(mhjack));
      stub_message_count = 0;
      g_rmdir(dir);
