@@ -24,8 +24,6 @@
 
 #include "mainloop.h"
 
-gboolean idle_work_flag;
-
 /* Every source is a GSource in the default main context, so they work in any 
  * loop that runs that context. */
 
@@ -169,8 +167,6 @@ gpointer mainloop_constant_source_add(constsource_cb cb, gpointer user_data,
      /* No other source may have these priorities, see round_prepare */
      g_source_set_priority((GSource *)src,
 			   low_prio ? G_PRIORITY_LOW+1 : G_PRIORITY_HIGH-1);
-     /* The callback may open a dialog, and the others must run behind it */
-     g_source_set_can_recurse((GSource *)src,TRUE);
      return source_attach(src);
 }
 
@@ -455,16 +451,6 @@ void mainloop_io_group_free(gpointer iogroup)
 }
 
 /* ---------------------------------------- */
-
-void mainloop(void)
-{
-     /* status_bar_progress clears the flag and wants to know when there is
-      * nothing left to do. */
-     if (idle_work_flag)
-	  g_main_context_iteration(NULL,TRUE);
-     else if (!g_main_context_iteration(NULL,FALSE))
-	  idle_work_flag = TRUE;
-}
 
 /* Runs the sources that are ready and returns the time until the next one in
  * ms, 0 if any source was run or -1 if there is no time limit. */

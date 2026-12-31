@@ -23,13 +23,10 @@
 
 #include <glib.h>
 
-/* Set by mainloop() when there is nothing left to do */
-extern gboolean idle_work_flag;
+/* The sources below are GSources in the default main context. */
 
-/* Runs one iteration of the default main context. The sources below are 
- * GSources in that context, so anything else that runs it works as well. */
-void mainloop(void);
-/* Runs only the listed sources once, without running any UI code. */
+/* Runs only the listed sources once, without running any UI code. For the
+ * PulseAudio driver, which has to wait for the server. */
 void mainloop_recurse_on(gpointer *sources, int n_sources);
 
 typedef void (*iosource_cb)(gpointer iosource, int fd, gushort revents, 

@@ -87,8 +87,6 @@ gboolean free2(gpointer key, gpointer value, gpointer user_data);
 
 gchar *get_home_directory(void);
 
-void do_yield(gboolean may_sleep);
-
 int hexval(gchar chr);
 
 gchar *channel_name(guint chan, guint total);

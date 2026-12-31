@@ -65,13 +65,13 @@ conf.set('HAVE_GTK_X11', gtk_x11_dep.found())
 conf.set('_LARGEFILE_SOURCE', true)
 conf.set('SIZEOF_OFF_T', cc.sizeof('off_t', prefix: '#include <sys/types.h>'))
 
-foreach header : ['sched.h', 'sys/time.h', 'sys/types.h', 'time.h']
+foreach header : ['sys/time.h', 'sys/types.h', 'time.h']
   if cc.has_header(header)
     conf.set('HAVE_' + header.to_upper().underscorify(), 1)
   endif
 endforeach
 
-foreach function : ['ceill', 'fseeko', 'ftello', 'lrint', 'lrintf', 'sched_yield']
+foreach function : ['ceill', 'fseeko', 'ftello', 'lrint', 'lrintf']
   if cc.has_function(function, dependencies: m_dep)
     conf.set('HAVE_' + function.to_upper(), 1)
   endif
