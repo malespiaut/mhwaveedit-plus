@@ -64,6 +64,21 @@ static gchar *supported_effect_names[] = {
 
 #define COMPAND_LINES 6
 
+/* The arguments of the reverb effect after -w, with SoX's limits and defaults */
+static const struct {
+     gchar *title,*unit,*key;
+     gfloat value,min,max;
+} reverb_args[] = {
+     { N_("Reverberance"), "%", "sox_reverb_reverberance", 50.0, 0.0, 100.0 },
+     { N_("High-frequency damping"), "%", "sox_reverb_damping", 
+       50.0, 0.0, 100.0 },
+     { N_("Room size"), "%", "sox_reverb_room", 100.0, 0.0, 100.0 },
+     { N_("Stereo depth"), "%", "sox_reverb_stereo", 100.0, 0.0, 100.0 },
+     { N_("Pre-delay"), "ms", "sox_reverb_predelay", 0.0, 0.0, 500.0 },
+     { N_("Gain of the reverberation"), "dB", "sox_reverb_wetgain", 
+       0.0, -10.0, 10.0 }
+};
+
 static void add_float(GString *cmd, GtkSpinButton *spin)
 {
      g_string_append_printf(cmd," %f",spin_get_float(spin));
@@ -103,14 +118,10 @@ static gchar *sox_dialog_get_effect(EffectDialog *ed)
 		spin_get_float(sd->fb1)+f);
      } else if (!strcmp(name,"echo") || !strcmp(name,"echos") ||
 		!strcmp(name,"chorus") || !strcmp(name,"flanger") || 
-		!strcmp(name,"phaser") || !strcmp(name,"reverb")) {
+		!strcmp(name,"phaser")) {
 	  save_float(name,"gain",sd->fb1);
 	  add_float(cmd,sd->fb1);
-	  if (sd->fb2 != NULL) {
-	       save_float(name,"rtime",sd->fb2);
-	       add_float(cmd,sd->fb2);
-	  } else
-	       g_string_append(cmd," 1.000000");
+	  g_string_append(cmd," 1.000000");
 	  for (i=0; i<sd->i1; i++) {
 	       if (spin_get_float(sd->fba[0][i]) > 0.0) {
 		    for (j=0; j<4; j++) 
@@ -119,6 +130,15 @@ static gchar *sox_dialog_get_effect(EffectDialog *ed)
 			 g_string_append(cmd,adw_combo_row_get_selected
 					 (sd->ca[i]) == 0 ? " -s" : " -t");
 	       }
+	  }
+     } else if (!strcmp(name,"reverb")) {
+	  b = adw_switch_row_get_active(sd->tb1);
+	  inifile_set_gboolean("sox_reverb_wetonly",b);
+	  if (b) g_string_append(cmd," -w");
+	  for (i=0; i<ARRAY_LENGTH(reverb_args); i++) {
+	       inifile_set_gfloat(reverb_args[i].key,
+				  spin_get_float(sd->fba[0][i]));
+	       add_float(cmd,sd->fba[0][i]);
 	  }
      } else if (!strcmp(name,"lowp") || !strcmp(name,"highp") ||
 		!strcmp(name,"band") || !strcmp(name,"lowpass") || 
@@ -178,9 +198,7 @@ static gchar *sox_dialog_get_effect(EffectDialog *ed)
 	  save_float(name,"width",sd->fb2);
 	  add_float(cmd,sd->fb1);
 	  add_float(cmd,sd->fb2);
-	  /* The effect was rewritten in SoX 14.2 and has no interpolation
-	   * and fade arguments. */
-	  if (sox_version < 1402)
+	  if (sd->c1 != NULL)
 	       g_string_append_printf
 		    (cmd," %s %s",
 		     interpolations[adw_combo_row_get_selected(sd->c1)],
@@ -254,6 +272,7 @@ static gboolean sox_dialog_apply(EffectDialog *ed)
 	  NULL,NULL,NULL,NULL,NULL,_("frequency"),_("frequency"),
 	  _("window length")
      };
+     gboolean reverb = !strcmp(ed->effect_name,"reverb");
      /*
      if (chunk->format.samplesize != 1 &&
 	 chunk->format.samplesize != 2 &&
@@ -268,8 +287,26 @@ static gboolean sox_dialog_apply(EffectDialog *ed)
      for (i=0; i<ARRAY_LENGTH(sd->fba); i++)
 	  if (sd->fba[i] != NULL)	       
 	       for (j=0; j<sd->i1; j++)
-		    if (effect_dialog_check_spin(sd->fba[i][j],NULL))
+		    if (effect_dialog_check_spin
+			(sd->fba[i][j],reverb ? _(reverb_args[j].title) : NULL))
 			 return TRUE;
+     if (!strcmp(ed->effect_name,"flanger")) {
+	  /* The width argument stops at 100 % in these versions */
+	  if (sox_version >= 1300 && sox_version < 1407 &&
+	      spin_get_float(sd->fba[1][0]) > spin_get_float(sd->fb1)) {
+	       tell_user(ed,_("This version of SoX can't use a decay above the "
+			      "input gain."));
+	       return TRUE;
+	  }
+     } else if (sd->ca != NULL || g_str_has_prefix(ed->effect_name,"echo")) {
+	  /* SoX would fail, or use a delay that isn't in the panel */
+	  for (j=0; j<sd->i1; j++)
+	       if (spin_get_float(sd->fba[0][j]) > 0.0) break;
+	  if (j == sd->i1) {
+	       tell_user(ed,_("At least one delay must be above 0 ms."));
+	       return TRUE;
+	  }
+     }
      effect_dialog_run(ed,sox_dialog_apply_proc,TRUE,sox_dialog_get_effect(ed));
      return FALSE;
 }
@@ -350,8 +387,9 @@ static GtkWidget *add_expander(GtkWidget *group, const gchar *format, guint i)
 
 #define ECHOS_MAX 7
 
-/* The values are the defaults, for the first line only. A negative value means that
- * the effect doesn't have it. */
+/* The values are the defaults, for the first line only. The gain and the decay add
+ * up to 1 at most, so the effect can't clip. A negative value means that the effect
+ * doesn't have it. */
 static void setup_echos(EffectDialog *ed, gint lines, gfloat gain, gfloat delay,
 			gfloat decay, gfloat speed, gfloat depth, 
 			gboolean show_mtype)
@@ -379,12 +417,7 @@ static void setup_echos(EffectDialog *ed, gint lines, gfloat gain, gfloat delay,
 
      g_snprintf(buf,sizeof(buf),"sox_%s_gain",ed->effect_name);
      group = parent = effect_dialog_add_group(ed,NULL,NULL);
-     if (!strcmp(ed->effect_name,"reverb")) {
-	  sd->fb1 = add_saved(group,_("Output gain"),buf,gain,0.1,NULL);
-	  sd->fb2 = add_saved(group,_("Reverb time"),"sox_reverb_rtime",500.0,
-			      1.0,_("ms"));
-     } else
-	  sd->fb1 = add_saved(group,_("Input gain"),buf,gain,0.1,NULL);
+     sd->fb1 = add_saved(group,_("Input gain"),buf,gain,0.1,NULL);
      if (lines > 1)
 	  group = effect_dialog_add_group
 	       (ed,_("Delays"),_("A delay of 0 ms is not used."));
@@ -403,18 +436,30 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 {
      SoxDialog *sd = SOX_DIALOG(ed);
      GtkWidget *group,*point;
+     GtkSpinButton *spin;
      guint i;
      
      if (!strcmp(ed->effect_name,"echo") || !strcmp(ed->effect_name,"echos")) {
-	  setup_echos(ed,ECHOS_MAX,1.0,0.0,0.0,-1.0,-1.0,FALSE);
+	  setup_echos(ed,ECHOS_MAX,0.6,60.0,0.4,-1.0,-1.0,FALSE);
      } else if (!strcmp(ed->effect_name,"reverb")) {
-	  setup_echos(ed,ECHOS_MAX,1.0,0.0,-1.0,-1.0,-1.0,FALSE);
+	  group = effect_dialog_add_group(ed,NULL,NULL);
+	  sd->i1 = ARRAY_LENGTH(reverb_args);
+	  sd->fba[0] = g_new(GtkSpinButton *,sd->i1);
+	  for (i=0; i<sd->i1; i++) {
+	       spin = add_saved(group,_(reverb_args[i].title),reverb_args[i].key,
+				reverb_args[i].value,1.0,_(reverb_args[i].unit));
+	       gtk_spin_button_set_range(spin,reverb_args[i].min,
+					 reverb_args[i].max);
+	       sd->fba[0][i] = spin;
+	  }
+	  sd->tb1 = add_switch(group,_("Only the reverberation"),
+			       "sox_reverb_wetonly");
      } else if (!strcmp(ed->effect_name,"chorus")) {
-	  setup_echos(ed,ECHOS_MAX,1.0,0.0,0.0,0.0,0.0,TRUE);
+	  setup_echos(ed,ECHOS_MAX,0.5,50.0,0.5,0.25,2.0,TRUE);
      } else if (!strcmp(ed->effect_name,"flanger")) {
-	  setup_echos(ed,1,1.0,0.0,0.0,0.0,-1.0,TRUE);
+	  setup_echos(ed,1,0.6,2.0,0.4,0.5,-1.0,TRUE);
      } else if (!strcmp(ed->effect_name,"phaser")) {
-	  setup_echos(ed,1,1.0,0.0,0.0,0.0,-1.0,TRUE);
+	  setup_echos(ed,1,0.4,3.0,0.4,0.5,-1.0,TRUE);
      } else if (!strcmp(ed->effect_name,"lowp") ||
 		!strcmp(ed->effect_name,"highp") ||
 		!strcmp(ed->effect_name,"lowpass") ||
@@ -484,23 +529,27 @@ static void sox_dialog_browser_setup(EffectDialog *ed)
 	  g_object_bind_property(sd->tb1,"active",sd->fb2,"sensitive",
 				 G_BINDING_SYNC_CREATE);
      } else if (!strcmp(ed->effect_name,"pitch")) {
-	  const gchar *interpolations[] = {
-	       translate_strip(N_("Interpolation|Cubic")),
-	       translate_strip(N_("Interpolation|Linear")),NULL 
-	  };
-	  const gchar *fades[] = {
-	       translate_strip(N_("Fade|Cos")),
-	       translate_strip(N_("Fade|Hamming")),
-	       translate_strip(N_("Fade|Linear")),
-	       translate_strip(N_("Fade|Trapezoid")),NULL 
-	  };
 	  group = effect_dialog_add_group(ed,NULL,NULL);
 	  sd->fb1 = add_saved(group,_("Amount"),"sox_pitch_amount",0.0,1.0,
 			      _("cents"));
 	  sd->fb2 = add_saved(group,_("Window width"),"sox_pitch_width",20.0,
 			      1.0,_("ms"));
-	  sd->c1 = add_choice(group,_("Interpolation"),interpolations);
-	  sd->c2 = add_choice(group,_("Fade"),fades);
+	  if (sox_version < 1402) {
+	       /* This effect was rewritten in SoX 14.2 and has no interpolation
+		* and fade arguments. */
+	       const gchar *interpolations[] = {
+		    translate_strip(N_("Interpolation|Cubic")),
+		    translate_strip(N_("Interpolation|Linear")),NULL 
+	       };
+	       const gchar *fades[] = {
+		    translate_strip(N_("Fade|Cos")),
+		    translate_strip(N_("Fade|Hamming")),
+		    translate_strip(N_("Fade|Linear")),
+		    translate_strip(N_("Fade|Trapezoid")),NULL 
+	       };
+	       sd->c1 = add_choice(group,_("Interpolation"),interpolations);
+	       sd->c2 = add_choice(group,_("Fade"),fades);
+	  }
      } else if (!strcmp(ed->effect_name,"stretch")) {
 	  group = effect_dialog_add_group(ed,NULL,NULL);
 	  sd->fb1 = add_saved(group,_("Factor"),"sox_stretch_factor",1.0,0.1,

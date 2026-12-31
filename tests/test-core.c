@@ -5811,6 +5811,29 @@ static void test_sox_first_effect(void)
      sox_support_map[last] = FALSE;
 }
 
+/* The settings contain the index of a method, so the list must stay the same */
+static void test_sox_method_names(void)
+{
+     int resample = rateconv_driver_index(FALSE,"sox_resample");
+     int polyphase = rateconv_driver_index(FALSE,"sox_polyphase");
+     int old_version = sox_version;
+
+     if (resample == -1) {
+	  g_test_skip("No SoX");
+	  return;
+     }
+     g_assert_cmpint(polyphase,==,resample+1);
+     sox_version = 1403;
+     g_assert_cmpstr(rateconv_driver_name(FALSE,resample),==,
+		     "(SoX) Simulated analog filtration");
+     sox_version = 1404;
+     g_assert_cmpstr(rateconv_driver_name(FALSE,resample),==,
+		     "(SoX) High quality");
+     g_assert_cmpstr(rateconv_driver_name(FALSE,polyphase),==,
+		     "(SoX) High quality, the same as above");
+     sox_version = old_version;
+}
+
 /* ---- Main program ---- */
 
 int main(int argc, char **argv)
@@ -5964,6 +5987,7 @@ int main(int argc, char **argv)
 #endif
      g_test_add_func("/util/float-format",test_float_format);
      g_test_add_func("/sox/first-effect",test_sox_first_effect);
+     g_test_add_func("/sox/method-names",test_sox_method_names);
      r = g_test_run();
 
      inifile_quit();
