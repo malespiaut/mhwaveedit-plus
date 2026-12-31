@@ -132,6 +132,10 @@ AdwAlertDialog *ask_user(GtkWindow *parent, int type, const gchar *heading,
       * low and writes a warning. Any child gives it enough height. */
      if (extra == NULL) extra = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
      adw_alert_dialog_set_extra_child(d,extra);
+     if (heading == NULL) /* The name of the dialog for screen readers */
+	  gtk_accessible_update_property
+	       (GTK_ACCESSIBLE(d),GTK_ACCESSIBLE_PROPERTY_LABEL,
+		type == UM_OK ? _("Message") : _("Question"),-1);
      /* The question is inside the window, which can be behind others */
      if (parent != NULL && gtk_widget_get_visible(GTK_WIDGET(parent)))
 	  gtk_window_present(parent);
@@ -274,6 +278,10 @@ static void number_changed(GtkWidget *entry, AdwAlertDialog *dialog)
      adw_alert_dialog_set_response_enabled(dialog,"ok",b);
      if (b) gtk_widget_remove_css_class(entry,"error");
      else gtk_widget_add_css_class(entry,"error");
+     gtk_accessible_update_state(GTK_ACCESSIBLE(entry),
+				 GTK_ACCESSIBLE_STATE_INVALID,
+				 b ? GTK_ACCESSIBLE_INVALID_FALSE :
+				 GTK_ACCESSIBLE_INVALID_TRUE,-1);
 }
 
 static void number_answered(int answer, gpointer user_data)

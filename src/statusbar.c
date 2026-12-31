@@ -115,8 +115,23 @@ static gboolean show_progress(gpointer user_data)
      c = g_strdup_printf("%d%%",(int)(f*100.0));
      gtk_label_set_text(sb->percent,c);
      g_free(c);
-     gtk_widget_set_visible(GTK_WIDGET(sb),TRUE);
+     if (!gtk_widget_get_visible(GTK_WIDGET(sb))) {
+	  gtk_widget_set_visible(GTK_WIDGET(sb),TRUE);
+	  c = g_strdup_printf(_("%s Press Escape to cancel."),
+			      gtk_label_get_text(sb->description));
+	  status_bar_announce(sb,c);
+	  g_free(c);
+     }
      return G_SOURCE_CONTINUE;
+}
+
+void status_bar_announce(StatusBar *sb, const gchar *text)
+{
+     /* The status bar itself may be hidden */
+     GtkRoot *r = gtk_widget_get_root(GTK_WIDGET(sb));
+     if (r != NULL)
+	  gtk_accessible_announce(GTK_ACCESSIBLE(r),text,
+				  GTK_ACCESSIBLE_ANNOUNCEMENT_PRIORITY_MEDIUM);
 }
 
 void status_bar_update_color(void)

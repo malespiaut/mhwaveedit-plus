@@ -54,6 +54,7 @@ typedef struct _ChunkView {
      gfloat scale_factor; /* Vertical scaling factor (default: 1.0) */
 
      GtkGesture *drag;          /* Dragging a selection, or NULL */
+     gboolean described_playing; /* What screen readers know */
      off_t dragstart,dragend;
      gdouble drag_x;            /* Last position of the pointer */
      gboolean autoscroll;

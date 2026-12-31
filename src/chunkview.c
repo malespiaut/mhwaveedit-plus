@@ -31,8 +31,26 @@
 #include "inifile.h"
 #include "player.h"
 #include "mainloop.h"
+#include "gettext.h"
 
-G_DEFINE_TYPE(ChunkView,chunk_view,GTK_TYPE_WIDGET)
+static gboolean set_accessible_value(GtkAccessibleRange *range, double value)
+{
+     ChunkView *cv = CHUNKVIEW(range);
+     gdouble rate;
+     if (cv->doc == NULL || !gtk_widget_is_sensitive(GTK_WIDGET(cv))) return FALSE;
+     rate = cv->doc->chunk->format.samplerate;
+     document_set_cursor(cv->doc,CLAMP(value*rate,0,cv->doc->chunk->length));
+     return TRUE;
+}
+
+static void accessible_range_init(GtkAccessibleRangeInterface *iface)
+{
+     iface->set_current_value = set_accessible_value;
+}
+
+G_DEFINE_TYPE_WITH_CODE(ChunkView,chunk_view,GTK_TYPE_WIDGET,
+			G_IMPLEMENT_INTERFACE(GTK_TYPE_ACCESSIBLE_RANGE,
+					      accessible_range_init))
 
 /* Width of a tile in columns */
 #define TILE_WIDTH 128
@@ -54,6 +72,41 @@ static gint calc_x(ChunkView *cv, off_t sample, off_t width);
 static int chunk_view_autoscroll(gpointer timesource, gint64 current_time,
 				 gpointer user_data);
 
+/* For screen readers. The value is the cursor position in seconds, like in a slider
+ * for the position in a media player. */
+static void describe(ChunkView *cv)
+{
+     Document *d = cv->doc;
+     GtkAccessible *a = GTK_ACCESSIBLE(cv);
+     g_autofree gchar *sel = NULL, *len = NULL, *text = NULL;
+     gchar x[64],y[64];
+     guint32 rate;
+     off_t max;
+     if (d == NULL) return;
+     rate = d->chunk->format.samplerate;
+     max = d->chunk->length;
+     cv->described_playing = (playing_document == d);
+     if (d->selstart != d->selend)
+	  sel = g_strdup_printf(_("Selection from %s to %s"),
+				get_time(rate,d->selstart,max,x,
+					 default_time_mode),
+				get_time(rate,d->selend,max,y,
+					 default_time_mode));
+     len = g_strdup_printf(_("Length %s"),
+			   get_time(rate,max,max,x,default_time_mode));
+     text = g_strconcat(cv->described_playing ? _("Playing") : "",
+			cv->described_playing ? ". " : "",
+			sel != NULL ? sel : _("No Selection"),". ",len,NULL);
+     /* GTK only tells screen readers what is new */
+     gtk_accessible_update_property
+	  (a,GTK_ACCESSIBLE_PROPERTY_DESCRIPTION,text,
+	   GTK_ACCESSIBLE_PROPERTY_VALUE_TEXT,
+	   get_time(rate,d->cursorpos,max,y,default_time_mode),
+	   GTK_ACCESSIBLE_PROPERTY_VALUE_MIN,0.0,
+	   GTK_ACCESSIBLE_PROPERTY_VALUE_MAX,(gdouble)max/rate,
+	   GTK_ACCESSIBLE_PROPERTY_VALUE_NOW,(gdouble)d->cursorpos/rate,-1);
+}
+
 static void clear_tiles(ChunkView *cv)
 {
      guint i;
@@ -67,6 +120,7 @@ static void chunk_view_changed(Document *d, gpointer user_data)
      clear_tiles(cv);
      gtk_widget_queue_draw(GTK_WIDGET(cv));
      chunk_view_queue_update(cv);
+     describe(cv);
 }
 
 /* The tiles stay. Those with changed lines are drawn again. */
@@ -78,7 +132,9 @@ static void chunk_view_view_changed(Document *d, gpointer user_data)
 
 static void chunk_view_selection_changed(Document *d, gpointer user_data)
 {
-     gtk_widget_queue_draw(GTK_WIDGET(user_data));
+     ChunkView *cv = CHUNKVIEW(user_data);
+     gtk_widget_queue_draw(GTK_WIDGET(cv));
+     if (cv->drag == NULL) describe(cv);
 }
 
 static void chunk_view_state_changed(Document *d, gpointer user_data)
@@ -108,6 +164,10 @@ static void chunk_view_cursor_changed(Document *d, gboolean rolling,
 	  pix[i]=calc_x(cv,pos[i],w);
      for (i=0; i<npos; i+=2)
 	  if (pix[i] != pix[i+1]) gtk_widget_queue_draw(GTK_WIDGET(cv));
+
+     /* Not for every step of the playback */
+     if (!rolling || cv->described_playing != (playing_document == d))
+	  describe(cv);
 }
 
 static void stop_drag(ChunkView *cv)
@@ -500,6 +560,13 @@ static void draw_all(ChunkView *cv, GtkSnapshot *snapshot, gint width,
      guint i;
      gint h;
      struct draw_mark_data dd;
+     PangoLayout *pl;
+
+     /* The text size can change while the program runs */
+     pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );
+     pango_layout_get_pixel_size(pl, (gint *)&font_width, 
+				 (gint *)&font_height);
+     g_object_unref(pl);
 
      /* The lines end above the time scale */
      h = height;
@@ -735,7 +802,9 @@ static void chunk_view_drag_update(GtkGesture *gesture,
 static void chunk_view_drag_end(GtkGesture *gesture, 
 				GdkEventSequence *sequence, ChunkView *cv)
 {
-     if (gesture == cv->drag) stop_drag(cv);
+     if (gesture != cv->drag) return;
+     stop_drag(cv);
+     describe(cv);
 }
 
 static void chunk_view_motion(GtkEventControllerMotion *controller, 
@@ -841,6 +910,9 @@ static void chunk_view_class_init(ChunkViewClass *klass)
      GTK_WIDGET_CLASS(klass)->measure = chunk_view_measure;
      GTK_WIDGET_CLASS(klass)->size_allocate = chunk_view_size_allocate;
      GTK_WIDGET_CLASS(klass)->snapshot = chunk_view_snapshot;
+     gtk_widget_class_set_css_name(GTK_WIDGET_CLASS(klass),"waveform");
+     gtk_widget_class_set_accessible_role(GTK_WIDGET_CLASS(klass),
+					  GTK_ACCESSIBLE_ROLE_SLIDER);
      klass->double_click = NULL;
 
      chunk_view_signals[DOUBLE_CLICK_SIGNAL] = 
@@ -887,13 +959,6 @@ static void chunk_view_init(ChunkView *cv)
      g_signal_connect(c,"enter",G_CALLBACK(chunk_view_motion),cv);
      g_signal_connect(c,"motion",G_CALLBACK(chunk_view_motion),cv);
      gtk_widget_add_controller(w,c);
-     if (!font_height) {
-	  PangoLayout *pl;
-	  pl = gtk_widget_create_pango_layout( GTK_WIDGET(cv), "0123456789" );
-	  pango_layout_get_pixel_size(pl, (gint *)&font_width, 
-				      (gint *)&font_height);
-	  g_object_unref(pl);
-     }
 }
 
 void chunk_view_set_document(ChunkView *cv, Document *doc)

@@ -119,10 +119,34 @@ static void ignore_scroll(GtkWidget *w)
      }
 }
 
+void spin_describe_unit(GtkSpinButton *spin, const gchar *unit)
+{
+     GtkWidget *row = gtk_widget_get_ancestor(GTK_WIDGET(spin),
+					      ADW_TYPE_ACTION_ROW);
+     const gchar *c = row != NULL ? 
+	  adw_action_row_get_subtitle(ADW_ACTION_ROW(row)) : NULL;
+     g_autofree gchar *text = c != NULL && *c != 0 ? 
+	  g_strdup_printf("%s. %s",unit,c) : g_strdup(unit);
+     /* The row has set this to its subtitle. It comes before the property. */
+     gtk_accessible_reset_relation(GTK_ACCESSIBLE(spin),
+				   GTK_ACCESSIBLE_RELATION_DESCRIBED_BY);
+     gtk_accessible_update_property(GTK_ACCESSIBLE(spin),
+				    GTK_ACCESSIBLE_PROPERTY_DESCRIPTION,text,-1);
+}
+
+void spin_activates_default(GtkSpinButton *spin)
+{
+     /* The property of GtkSpinButton needs a second Return after a change */
+     gtk_text_set_activates_default
+	  (GTK_TEXT(gtk_editable_get_delegate(GTK_EDITABLE(spin))),TRUE);
+}
+
 static void spin_setup(GtkSpinButton *spin, gdouble value, gdouble min, 
 		       gdouble max, gdouble step, guint digits)
 {
-     GtkWidget *w = GTK_WIDGET(spin);
+     GtkWidget *w = GTK_WIDGET(spin), *l = gtk_widget_get_next_sibling(w);
+     if (GTK_IS_LABEL(l))
+	  spin_describe_unit(spin,gtk_label_get_text(GTK_LABEL(l)));
      gtk_spin_button_configure(spin,gtk_adjustment_new(value,min,max,step,
 						       step*10.0,0),
 			       step,digits);
@@ -213,11 +237,12 @@ GtkWidget *spin_scale_new(GtkSpinButton *spin, gboolean logarithmic)
 		value_to_place,place_to_value,spin,NULL);
 	  adj = place;
      }
-     w = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL,adj);
+     /* Screen readers and the keyboard use the number field */
+     w = g_object_new(GTK_TYPE_SCALE,"adjustment",adj,"accessible-role",
+		      GTK_ACCESSIBLE_ROLE_PRESENTATION,NULL);
      if (!logarithmic && gtk_spin_button_get_digits(spin) == 0)
 	  gtk_range_set_round_digits(GTK_RANGE(w),0);
      gtk_widget_set_size_request(w,140,-1);
-     /* The keyboard works in the number field */
      gtk_widget_set_focusable(w,FALSE);
      gtk_widget_set_can_focus(w,FALSE);
      ignore_scroll(w);

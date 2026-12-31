@@ -37,6 +37,7 @@
 
 int stub_message_count = 0;
 char stub_message[1024];
+char stub_announcement[64];
 GCallback stub_error_func = NULL;
 int stub_answer = MR_OK;
 gboolean stub_cancel = FALSE;
@@ -257,6 +258,10 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress)
 }
 
 off_t status_bar_get_progress(StatusBar *sb) { return 0; }
+void status_bar_announce(StatusBar *sb, const gchar *text)
+{
+     g_strlcpy(stub_announcement,text,sizeof(stub_announcement));
+}
 
 gpointer mp3_get_settings(void)
 {

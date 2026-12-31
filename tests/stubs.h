@@ -27,6 +27,9 @@ extern int stub_message_count;
 /* The last of them */
 extern char stub_message[1024];
 
+/* The last text for screen readers */
+extern char stub_announcement[64];
+
 /* Called by user_error */
 extern GCallback stub_error_func;
 

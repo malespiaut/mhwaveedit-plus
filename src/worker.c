@@ -19,6 +19,7 @@
 #include <config.h>
 
 #include "worker.h"
+#include "gettext.h"
 
 struct operation {
      StatusBar *bar;
@@ -60,13 +61,18 @@ static void finished(GObject *source, GAsyncResult *res, gpointer user_data)
 {
      struct operation *op = user_data;
      Chunk *r = g_task_propagate_pointer(G_TASK(res),NULL);
+     gboolean cancelled = g_cancellable_is_cancelled(op->cancellable);
      /* It can be too late for the worker to notice */
-     if (r != NULL && g_cancellable_is_cancelled(op->cancellable)) {
+     if (r != NULL && cancelled) {
 	  object_sink(r);
 	  r = NULL;
      }
      current = NULL;
      status_bar_end_progress(op->bar);
+     /* If it failed, there is a message. It can also have changed nothing.
+      * document_save announces the result itself. */
+     if (op->bar != NULL && !op->keep && (cancelled || r != NULL))
+	  status_bar_announce(op->bar,cancelled ? _("Canceled") : _("Finished"));
      op->done(r,op->user_data);
      if (op->bar != NULL) g_object_unref(op->bar);
      g_object_unref(op->cancellable);

@@ -501,6 +501,8 @@ static void test_document_save(void)
      g_assert_cmpint(result,==,2);
      g_assert_true(document_can_undo(d));
      g_assert_null(d->filename);
+     g_assert_cmpstr(stub_announcement,==,"Canceled");
+     stub_announcement[0] = 0;
 
      /* Cancelled after the file was written */
      document_save(d,FALSE,file,-1,TRUE,store_result,&result);
@@ -510,6 +512,7 @@ static void test_document_save(void)
      g_assert_cmpint(result,==,1);
      g_assert_false(document_can_undo(d));
      g_assert_cmpstr(d->filename,==,file);
+     g_assert_cmpstr(stub_announcement,==,"");
 
      g_assert_null(load_document("/no/such/file.wav"));
      g_assert_cmpint(stub_message_count,>,0);

@@ -198,6 +198,17 @@ static void set_level(GtkLabel *label, const gchar *format, float level)
      gtk_label_set_text(label,buf);
 }
 
+/* Tells screen readers what the labels show */
+static void describe_levels(struct record_channel *ch)
+{
+     g_autofree gchar *c = g_strjoin
+	  (", ",gtk_label_get_text(ch->peak_label),
+	   gtk_label_get_text(ch->maxpeak_label),
+	   gtk_label_get_text(ch->rms_label),
+	   gtk_label_get_text(ch->clip_label),NULL);
+     vu_meter_describe(ch->meter,c);
+}
+
 static void reset_peaks(RecordDialog *rd)
 {
      int i;
@@ -304,6 +315,8 @@ static void write_failed(RecordDialog *rd)
 
 static gboolean process_input(RecordDialog *rd)
 {
+     gint64 time = g_get_monotonic_time();
+     gboolean describe;
      guint32 x,y;
      gchar buf[4096]; 
      guint c,d,e,n;
@@ -359,6 +372,9 @@ static gboolean process_input(RecordDialog *rd)
      convert_array(rd->analysis_buf,rd->current_format,
 		   rd->analysis_sbuf,&dataformat_sample_t,
 		   rd->analysis_samples, DITHER_NONE, NULL);
+     /* Screen readers don't need 10 levels per second */
+     describe = time >= rd->describe_time;
+     if (describe) rd->describe_time = time + G_USEC_PER_SEC;
      /* Calculate statistics */
      sq = &(rd->analysis_sbuf[rd->analysis_samples]);
      d = rd->current_format->channels;
@@ -410,6 +426,7 @@ static gboolean process_input(RecordDialog *rd)
 	  else 
 	       clipping = 2;
 	  if (clipping > ch->clipping) set_clipping(ch,clipping);
+	  if (describe) describe_levels(ch);
      }
      if (rd->tf) {
 	  i = input_overrun_count();
@@ -624,7 +641,9 @@ static void set_status(RecordDialog *rd, const gchar *text)
 
 static GtkLabel *meter_label(GtkWidget *box)
 {
-     GtkWidget *l = gtk_label_new(NULL);
+     /* Screen readers get the text from the meter, less often */
+     GtkWidget *l = g_object_new(GTK_TYPE_LABEL,"accessible-role",
+				 GTK_ACCESSIBLE_ROLE_PRESENTATION,NULL);
      gtk_label_set_xalign(GTK_LABEL(l),0);
      gtk_label_set_width_chars(GTK_LABEL(l),14); /* Keeps the next one in place */
      gtk_widget_add_css_class(l,"caption");
@@ -649,6 +668,8 @@ static GtkWidget *channel_new(struct record_channel *ch, const gchar *name)
      gtk_box_append(GTK_BOX(b),l);
      ch->clip_label = GTK_LABEL(l);
      ch->meter = VU_METER(vu_meter_new());
+     gtk_accessible_update_property(GTK_ACCESSIBLE(ch->meter),
+				    GTK_ACCESSIBLE_PROPERTY_LABEL,name,-1);
      gtk_box_append(GTK_BOX(a),GTK_WIDGET(ch->meter));
      b = adw_wrap_box_new();
      adw_wrap_box_set_child_spacing(ADW_WRAP_BOX(b),6);

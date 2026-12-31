@@ -61,6 +61,9 @@ gboolean status_bar_progress(StatusBar *sb, off_t progress);
  * status_bar_begin_progress. */
 off_t status_bar_get_progress(StatusBar *sb);
 
+/* Screen readers say the text. Only for the main thread. */
+void status_bar_announce(StatusBar *sb, const gchar *text);
+
 /* Returns the number of status bars in progress mode. Only for the main thread. */
 int status_bar_progress_count(void);
 

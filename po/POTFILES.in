@@ -59,13 +59,13 @@ src/spin.c
 src/statusbar.c
 src/statusbar.ui
 src/tempfile.c
-src/textlist.c
 src/um.c
 src/util.c
 src/viewcache.c
 src/viewcachedraw.c
 src/volumedialog.c
 src/volumedialog.ui
+src/worker.c
 src/vu_meter.c
 src/document.c
 src/session.c

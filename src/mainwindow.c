@@ -180,6 +180,24 @@ static void queue_view_update(Mainwindow *w)
      chunk_view_queue_update(w->view);
 }
 
+static void find_focus(gpointer user_data)
+{
+     Mainwindow *w = MAINWINDOW(user_data);
+     if (gtk_window_get_focus(GTK_WINDOW(w)) == NULL && w->doc != NULL &&
+	 adw_application_window_get_visible_dialog
+	 (ADW_APPLICATION_WINDOW(w)) == NULL)
+	  gtk_widget_grab_focus(GTK_WIDGET(w->view));
+     g_object_unref(w);
+}
+
+/* A widget that disappears or becomes insensitive also loses the focus. After the last
+ * widget, Tab takes it away for a moment before it goes to the first one. */
+static void keep_focus(Mainwindow *w)
+{
+     if (gtk_window_get_focus(GTK_WINDOW(w)) == NULL)
+	  g_idle_add_once(find_focus,g_object_ref(w));
+}
+
 static void procend(StatusBar *bar, gpointer user_data)
 {
      Mainwindow *w = MAINWINDOW(user_data);
@@ -187,6 +205,7 @@ static void procend(StatusBar *bar, gpointer user_data)
      gtk_widget_set_sensitive(GTK_WIDGET(w->view),TRUE);
      list_object_foreach(mainwindow_objects,(GFunc)queue_view_update,NULL);
      gtk_window_set_modal(GTK_WINDOW(w),FALSE);
+     keep_focus(w);
 }
 
 static gchar *format_name(Dataformat *f)
@@ -739,7 +758,12 @@ static void edit_stop(GSimpleAction *action, GVariant *parameter,
 static void toggle_mark_key(Mainwindow *w, guint key)
 {
      gchar label[] = { '0'+key-GDK_KEY_0, 0 };
+     g_autofree gchar *c = NULL;
      mainwindow_toggle_mark(w,label);
+     c = g_strdup_printf(document_get_mark(w->doc,label) != DOCUMENT_BAD_MARK ?
+			 _("Mark %s set") : _("Mark %s removed"),label);
+     gtk_accessible_announce(GTK_ACCESSIBLE(w),c,
+			     GTK_ACCESSIBLE_ANNOUNCEMENT_PRIORITY_MEDIUM);
 }
 
 static void goto_mark_key(Mainwindow *w, guint key)
@@ -875,16 +899,13 @@ static void center_view_key(Mainwindow *w, guint key)
 		     (w->doc->viewend+w->doc->viewstart)/2);
 }
 
-/* The handler doesn't end here, GTK also handles the key */
-#define PASS_ON 1
-
 /* The keys that aren't in the table "commands", because they need a file or work in a
  * different way. They must also be in shortcutsdialog.ui. */
 static const struct key {
      guint first,last; /* All keys in between do the same */
      GdkModifierType mods; /* Shift is ignored unless it's here */
      void (*func)(Mainwindow *w, guint key);
-     guint flags; /* PASS_ON and WHILE_BUSY */
+     guint flags; /* WHILE_BUSY */
 } keys[] = {
 #define KEY(name) GDK_KEY_##name, GDK_KEY_##name
      { GDK_KEY_0, GDK_KEY_9, GDK_CONTROL_MASK, toggle_mark_key },
@@ -892,8 +913,7 @@ static const struct key {
      { KEY(KP_Left), GDK_CONTROL_MASK, half_second_key },
      { KEY(Right), GDK_CONTROL_MASK, half_second_key },
      { KEY(KP_Right), GDK_CONTROL_MASK, half_second_key },
-     /* It also moves the focus, because Tab alone can't */
-     { KEY(Tab), GDK_CONTROL_MASK, center_cursor_key, PASS_ON },
+     { KEY(Tab), GDK_CONTROL_MASK, center_cursor_key },
      { GDK_KEY_0, GDK_KEY_9, 0, goto_mark_key },
      { KEY(plus), 0, zoom_in_key },
      { KEY(KP_Add), 0, zoom_in_key },
@@ -919,11 +939,24 @@ static const struct key {
      { KEY(parenright), 0, play_part_key, WHILE_BUSY },
      { KEY(Home), 0, home_key },
      { KEY(End), 0, end_key },
-     { KEY(Tab), 0, center_view_key },
+     { KEY(c), 0, center_view_key },
      /* Only during an operation, see mainwindow_keypress */
      { KEY(Escape), 0, NULL }
 #undef KEY
 };
+
+/* Uses the menu item with this underlined letter. Returns FALSE if there is none. */
+static gboolean activate_letter(GtkWidget *w, guint key)
+{
+     GtkWidget *c;
+     if (!gtk_widget_get_mapped(w)) return FALSE;
+     if (GTK_IS_LABEL(w) && gtk_label_get_mnemonic_keyval(GTK_LABEL(w)) == key)
+	  return gtk_widget_mnemonic_activate(w,FALSE);
+     for (c=gtk_widget_get_first_child(w); c!=NULL; 
+	  c=gtk_widget_get_next_sibling(c))
+	  if (activate_letter(c,key)) return TRUE;
+     return FALSE;
+}
 
 static gboolean mainwindow_keypress(GtkEventControllerKey *controller, 
 				    guint keyval, guint keycode,
@@ -945,7 +978,7 @@ static gboolean mainwindow_keypress(GtkEventControllerKey *controller,
 	       return FALSE;
 	  /* The letters are for the menu, and the shortcuts of the window don't
 	   * work in it */
-	  gtk_event_controller_key_forward(controller,menu);
+	  activate_letter(menu,gdk_keyval_to_lower(keyval));
 	  return TRUE;
      }
      if (!w->sensitive && keyval == GDK_KEY_Escape) {
@@ -953,15 +986,22 @@ static gboolean mainwindow_keypress(GtkEventControllerKey *controller,
 	  return TRUE;
      }
      if (w->doc == NULL) return FALSE;
+     /* A slider that has the focus uses the same keys */
+     if (GTK_IS_RANGE(gtk_window_get_focus(GTK_WINDOW(w))) && 
+	 (state & GDK_CONTROL_MASK) == 0 &&
+	 ((keyval >= GDK_KEY_Home && keyval <= GDK_KEY_End) ||
+	  (keyval >= GDK_KEY_KP_Home && keyval <= GDK_KEY_KP_End)))
+	  return FALSE;
+     keyval = gdk_keyval_to_lower(keyval);
      for (i=0; i<ARRAY_LENGTH(keys); i++) {
 	  k = keys+i;
 	  if (keyval < k->first || keyval > k->last || k->func == NULL ||
-	      ((state ^ k->mods) & GDK_CONTROL_MASK) != 0 || 
+	      ((state ^ k->mods) & (GDK_CONTROL_MASK|GDK_ALT_MASK)) != 0 || 
 	      (k->mods & ~state & GDK_SHIFT_MASK) != 0) continue;
 	  /* Only the playback keys work during an operation */
 	  if (!w->sensitive && !(k->flags & WHILE_BUSY)) return FALSE;
 	  k->func(w,keyval);
-	  return !(k->flags & PASS_ON);
+	  return TRUE;
      }
      return FALSE;
 }
@@ -1151,6 +1191,7 @@ static Mainwindow *mainwindow_set_document(Mainwindow *w, Document *d,
      chunk_view_set_document ( w->view, d );
      document_set_status_bar(d, w->statusbar);
      update_page(w);
+     gtk_widget_grab_focus(GTK_WIDGET(w->view));
      fix_title(w);
      update_desc(w);
      list_object_add(mainwindow_objects,w);
@@ -1776,10 +1817,10 @@ static void recorded(Chunk *c, int noverruns, off_t *overrun_locs,
 				      overrun_locs[i]/c->format.samplebytes);
 	       }
 	       str = g_strdup_printf
-		    ("%d overruns where detected while recording. "
-		     "This means the recording may be damaged. The "
-		     "locations where the overruns happened have been "
-		     "indicated with markers.",noverruns);
+		    (_("%d overruns were detected while recording. "
+		       "This means the recording may be damaged. The "
+		       "locations where the overruns happened have been "
+		       "indicated with markers."),noverruns);
 	       tell_user(wnd,str);
 	       g_free(str);
 	  }
@@ -2456,6 +2497,81 @@ static gboolean shortcuts_selftest(void)
      return result;
 }
 
+struct ui_object {
+     gchar *class_name;
+     gboolean icon,name;
+};
+
+static void ui_start(GMarkupParseContext *context, const gchar *element,
+		     const gchar **names, const gchar **values,
+		     gpointer user_data, GError **error)
+{
+     GArray *stack = user_data;
+     struct ui_object o = { NULL }, *top;
+     guint i;
+     for (i=0; names[i]!=NULL; i++) {
+	  if (!strcmp(element,"object") && !strcmp(names[i],"class"))
+	       o.class_name = g_strdup(values[i]);
+	  if (strcmp(element,"property") || strcmp(names[i],"name") ||
+	      stack->len == 0) continue;
+	  top = &g_array_index(stack,struct ui_object,stack->len-1);
+	  if (!strcmp(values[i],"icon-name")) top->icon = TRUE;
+	  if (!strcmp(values[i],"label") || !strcmp(values[i],"tooltip-text"))
+	       top->name = TRUE;
+     }
+     if (!strcmp(element,"object")) g_array_append_val(stack,o);
+}
+
+static void ui_end(GMarkupParseContext *context, const gchar *element,
+		   gpointer user_data, GError **error)
+{
+     GArray *stack = user_data;
+     struct ui_object *top;
+     gint line;
+     if (strcmp(element,"object")) return;
+     top = &g_array_index(stack,struct ui_object,stack->len-1);
+     g_markup_parse_context_get_position(context,&line,NULL);
+     if (g_str_has_suffix(top->class_name,"Button") && top->icon && !top->name)
+	  g_set_error(error,G_MARKUP_ERROR,G_MARKUP_ERROR_INVALID_CONTENT,
+		      "The button that ends in line %d has only an icon",line);
+     g_free(top->class_name);
+     g_array_set_size(stack,stack->len-1);
+}
+
+/* Does every button with only an icon have a tooltip or a name for screen readers? */
+static gboolean names_selftest(void)
+{
+     const gchar *dir = "/io/github/malespiaut/mhwaveedit/";
+     GMarkupParser parser = { ui_start, ui_end };
+     GMarkupParseContext *context;
+     g_auto(GStrv) v = g_resources_enumerate_children(dir,0,NULL);
+     gboolean result = FALSE;
+     GArray *stack;
+     GError *e;
+     GBytes *b;
+     gchar *c;
+     guint i;
+     for (i=0; v[i]!=NULL; i++) {
+	  if (!g_str_has_suffix(v[i],".ui")) continue;
+	  c = g_strconcat(dir,v[i],NULL);
+	  b = g_resources_lookup_data(c,0,NULL);
+	  stack = g_array_new(FALSE,FALSE,sizeof(struct ui_object));
+	  context = g_markup_parse_context_new(&parser,0,stack,NULL);
+	  e = NULL;
+	  if (!g_markup_parse_context_parse(context,g_bytes_get_data(b,NULL),
+					    g_bytes_get_size(b),&e)) {
+	       printf("%s: %s\n",v[i],e->message);
+	       g_error_free(e);
+	       result = TRUE;
+	  }
+	  g_markup_parse_context_free(context);
+	  g_array_free(stack,TRUE);
+	  g_bytes_unref(b);
+	  g_free(c);
+     }
+     return result;
+}
+
 gboolean mainwindow_selftest(void)
 {
      GBytes *b = g_resources_lookup_data
@@ -2487,6 +2603,7 @@ gboolean mainwindow_selftest(void)
 	  }
      }
      g_bytes_unref(b);
+     result = names_selftest() || result;
      return shortcuts_selftest() || result;
 }
 
@@ -2521,24 +2638,40 @@ static void create_menus(Mainwindow *w)
      g_object_unref(open);
 }
 
-/* AdwSplitButton doesn't pass this property on to the buttons in it */
-static void no_focus_on_click(AdwSplitButton *button)
+/* AdwSplitButton doesn't pass these properties on to the buttons in it */
+static void setup_split_button(AdwSplitButton *button)
 {
-     GtkWidget *c;
+     GtkWidget *c = gtk_widget_get_first_child(GTK_WIDGET(button));
+     const gchar *tip = gtk_widget_get_tooltip_text(GTK_WIDGET(button));
+     /* libadwaita gives it the name of the part with the menu */
+     gtk_accessible_reset_relation(GTK_ACCESSIBLE(c),
+				   GTK_ACCESSIBLE_RELATION_LABELLED_BY);
+     gtk_accessible_reset_relation(GTK_ACCESSIBLE(c),
+				   GTK_ACCESSIBLE_RELATION_DESCRIBED_BY);
+     gtk_accessible_update_property(GTK_ACCESSIBLE(c),
+				    GTK_ACCESSIBLE_PROPERTY_LABEL,tip,-1);
      for (c=gtk_widget_get_first_child(GTK_WIDGET(button)); c!=NULL; 
 	  c=gtk_widget_get_next_sibling(c))
 	  gtk_widget_set_focus_on_click(c,FALSE);
 }
 
+/* The position of a slider says little, so screen readers get the text below it */
+static void set_slider_label(GtkLabel *label, GtkWidget *slider, const gchar *text)
+{
+     gtk_label_set_text(label,text);
+     gtk_accessible_update_property(GTK_ACCESSIBLE(slider),
+				    GTK_ACCESSIBLE_PROPERTY_VALUE_TEXT,text,-1);
+}
+
 /* Shows a zoom factor in at most 6 characters */
-static void set_zoom_label(GtkLabel *label, gdouble f)
+static void set_zoom_label(GtkLabel *label, GtkWidget *slider, gdouble f)
 {
      gchar c[32];
      if (f < 10000.0) 
 	  g_snprintf(c,sizeof(c),"%.*f×",f < 9.95 ? 1 : 0,f);
      else
 	  g_snprintf(c,sizeof(c),"%.0fk×",f/1000.0);
-     gtk_label_set_text(label,c);
+     set_slider_label(label,slider,c);
 }
 
 static void mainwindow_view_changed(Document *d, gpointer user_data)
@@ -2564,7 +2697,7 @@ static void mainwindow_view_changed(Document *d, gpointer user_data)
 	  }
      } else
 	  w->zoom_pos = log(current_samp/max_samp)/log(min_samp/max_samp);
-     set_zoom_label(w->hzoom_label,
+     set_zoom_label(w->hzoom_label,w->hzoom_slider,
 		    current_samp > 0.0 ? max_samp/current_samp : 1.0);
      gtk_adjustment_set_page_size(w->zoom_adj,zoom_page);
      gtk_adjustment_set_value(w->zoom_adj,w->zoom_pos);
@@ -2644,7 +2777,7 @@ static void mainwindow_vertical_zoom_changed(GtkAdjustment *adjustment,
      gdouble value = gtk_adjustment_get_value(adjustment);
      s = pow(100.0, value);
      chunk_view_set_scale(w->view, s);
-     set_zoom_label(w->vzoom_label,s);
+     set_zoom_label(w->vzoom_label,w->vzoom_slider,s);
 }
 
 static void mainwindow_speed_changed(GtkAdjustment *adjustment,
@@ -2657,7 +2790,7 @@ static void mainwindow_speed_changed(GtkAdjustment *adjustment,
      if (w->doc == playing_document)
 	  player_set_speed(f);
      g_snprintf(c,sizeof(c),"%d%%",(int)(f*100.0+0.5));
-     gtk_label_set_text(w->speed_label,c);
+     set_slider_label(w->speed_label,w->speed_slider,c);
 }
 
 static void dc_func(gchar *label, off_t pos, gpointer fud)
@@ -2676,11 +2809,24 @@ static void mainwindow_view_double_click(ChunkView *view, off_t *sample,
      document_set_selection(wnd->doc,o[1],o[2]);
 }
 
-/* A right click resets the slider */
-static void reset_slider(GtkGesture *gesture, gint n_press, gdouble x, gdouble y, 
-			 gpointer user_data)
+static void allow_focus(gpointer slider)
+{
+     gtk_widget_set_can_focus(slider,TRUE);
+     g_object_unref(slider);
+}
+
+/* A right click resets the slider. Another click doesn't move the focus to it, or
+ * the arrow keys would no longer scroll. */
+static void slider_pressed(GtkGesture *gesture, gint n_press, gdouble x, gdouble y, 
+			   gpointer user_data)
 {
      GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+     if (gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture)) != 
+	 GDK_BUTTON_SECONDARY) {
+	  gtk_widget_set_can_focus(w,FALSE);
+	  g_idle_add_once(allow_focus,g_object_ref(w));
+	  return;
+     }
      gtk_gesture_set_state(gesture,GTK_EVENT_SEQUENCE_CLAIMED);
      gtk_range_set_value(GTK_RANGE(w),
 			 w == MAINWINDOW(user_data)->speed_slider ? 1.0 : 0.0);
@@ -2737,7 +2883,8 @@ static void mainwindow_class_init(MainwindowClass *klass)
      gtk_widget_class_bind_template_callback(wc,mainwindow_speed_changed);
      gtk_widget_class_bind_template_callback(wc,mainwindow_view_double_click);
      gtk_widget_class_bind_template_callback(wc,view_resized);
-     gtk_widget_class_bind_template_callback(wc,reset_slider);
+     gtk_widget_class_bind_template_callback(wc,slider_pressed);
+     gtk_widget_class_bind_template_callback(wc,keep_focus);
 }
 
 static void set_vzoom_limit(Mainwindow *w)
@@ -2786,8 +2933,8 @@ static void mainwindow_init(Mainwindow *obj)
 
      create_actions(obj);
      create_menus(obj);
-     no_focus_on_click(obj->open_button);
-     no_focus_on_click(obj->paste_button);
+     setup_split_button(obj->open_button);
+     setup_split_button(obj->paste_button);
      fix_title(obj);
      update_page(obj);
      update_view_options(obj);

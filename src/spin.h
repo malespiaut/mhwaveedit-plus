@@ -40,6 +40,14 @@ void int_spin_setup(GtkSpinButton *spin, gdouble value, gdouble min,
 		    gdouble max);
 void float_spin_setup(GtkSpinButton *spin, gfloat value, gdouble step);
 
+/* Return also activates the default button */
+void spin_activates_default(GtkSpinButton *spin);
+
+/* Tells screen readers the unit, which is a separate label. Call this after
+ * adw_action_row_set_activatable_widget, which would replace it. A spin button from
+ * a template doesn't need it if the label comes right after it. */
+void spin_describe_unit(GtkSpinButton *spin, const gchar *unit);
+
 /* The value of a float_spin_new. It can be infinite. */
 gfloat spin_get_float(GtkSpinButton *spin);
 

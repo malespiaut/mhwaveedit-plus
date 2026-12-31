@@ -139,10 +139,11 @@
           </object>
         </property>
         <child type="bottom">
-          <object class="GtkBox">
-            <property name="halign">center</property>
-            <property name="homogeneous">True</property>
-            <property name="spacing">12</property>
+          <!-- Two lines when there is too little room for large text -->
+          <object class="AdwWrapBox">
+            <property name="align">0.5</property>
+            <property name="child-spacing">12</property>
+            <property name="line-spacing">12</property>
             <property name="margin-top">12</property>
             <property name="margin-bottom">12</property>
             <child>
@@ -175,4 +176,10 @@
       </object>
     </property>
   </template>
+  <object class="GtkSizeGroup">
+    <widgets>
+      <widget name="record_button"/>
+      <widget name="finish_button"/>
+    </widgets>
+  </object>
 </interface>

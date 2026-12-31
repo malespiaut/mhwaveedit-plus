@@ -72,6 +72,7 @@ typedef struct {
      gboolean discard; /* The user doesn't want the recording */
      off_t written_bytes;
      off_t shown_seconds; /* In the title */
+     gint64 describe_time; /* The next time for the levels in screen readers */
      off_t limit_bytes;
      Ringbuf *databuf;
      guint32 analysis_bytes;
