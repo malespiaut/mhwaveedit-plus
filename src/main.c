@@ -565,37 +565,6 @@ GtkWidget *focused_popover(GtkWidget *w)
      return f != NULL ? gtk_widget_get_ancestor(f,GTK_TYPE_POPOVER) : NULL;
 }
 
-static gboolean button_key(GtkWidget *button, GVariant *args, 
-			   gpointer user_data)
-{
-     /* An open list of a combo box uses the same keys */
-     if (focused_popover(button) != NULL) return FALSE;
-     g_signal_emit_by_name(button,"clicked");
-     return TRUE;
-}
-
-void add_button_key(GtkWidget *button, guint key)
-{
-     GtkEventController *c = gtk_shortcut_controller_new();
-     gtk_shortcut_controller_add_shortcut
-	  (GTK_SHORTCUT_CONTROLLER(c),
-	   gtk_shortcut_new(gtk_keyval_trigger_new(key,0),
-			    gtk_callback_action_new(button_key,NULL,NULL)));
-     gtk_shortcut_controller_set_scope(GTK_SHORTCUT_CONTROLLER(c),
-				       GTK_SHORTCUT_SCOPE_GLOBAL);
-     /* Before the focused widget */
-     gtk_event_controller_set_propagation_phase(c,GTK_PHASE_CAPTURE);
-     gtk_widget_add_controller(button,c);
-}
-
-GtkWidget *button_row_new(void)
-{
-     GtkWidget *b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0);
-     gtk_box_set_homogeneous(GTK_BOX(b),TRUE);
-     gtk_widget_set_halign(b,GTK_ALIGN_END);
-     return b;
-}
-
 struct geometry_stack_item {
      gint width, height;
      gchar *extra;
