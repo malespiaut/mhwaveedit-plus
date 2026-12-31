@@ -49,15 +49,15 @@ static gboolean spin_parse(GtkSpinButton *spin, gdouble *value)
 	  *value = gtk_spin_button_get_value(spin);
 	  return FALSE;
      }
-     if (gtk_spin_button_get_digits(spin) == 0)
+     if (gtk_spin_button_get_digits(spin) == 0) {
 	  *value = strtol(c,&d,10);
-     else {
-	  /* GtkAdjustment doesn't accept infinity, but SoX does. The largest
-	   * double is infinite again as a float. */
-	  *value = strtod(c,&d);
-	  *value = CLAMP(*value,-G_MAXDOUBLE,G_MAXDOUBLE);
+	  return *d != 0;
      }
-     return *d != 0 || isnan(*value);
+     if (parse_float(c,value)) return TRUE;
+     /* GtkAdjustment doesn't accept infinity, but SoX does. The largest
+      * double is infinite again as a float. */
+     *value = CLAMP(*value,-G_MAXDOUBLE,G_MAXDOUBLE);
+     return FALSE;
 }
 
 static gboolean spin_parse_in_range(GtkSpinButton *spin, gdouble *value)

@@ -27,6 +27,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <ctype.h>
+#include <math.h>
 #include "util.h"
 #include "gettext.h"
 
@@ -519,6 +520,14 @@ guint find_timescale_points(guint32 samplerate, off_t start_samp,
      return 1;
 }
 
+gboolean parse_float(const gchar *text, gdouble *value)
+{
+     g_autofree gchar *c = g_strdelimit(g_strdup(text),",",'.');
+     gchar *d;
+     *value = strtod(c,&d);
+     return *d != 0 || isnan(*value);
+}
+
 gdouble parse_time(gchar *timestr)
 {
      gchar *c,*d;
@@ -544,9 +553,9 @@ gdouble parse_time(gchar *timestr)
 	  c = d+1;
      }
      /* Seconds */
-     if (*c != '.') {
+     if (*c != '.' && *c != ',') {
 	  l = strtol(c,&d,10);
-	  if (l < 0 || (*d != '.' && *d != 0)) return -1.0;
+	  if (l < 0 || (*d != '.' && *d != ',' && *d != 0)) return -1.0;
 	  t += (gdouble)l;
 	  if (*d == 0) return t;
 	  c = d + 1;

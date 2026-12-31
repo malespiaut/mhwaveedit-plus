@@ -3807,7 +3807,35 @@ static void test_parse_time(void)
      g_assert_cmpfloat(parse_time("1:x"),<,0.0);
      g_assert_cmpfloat(parse_time("1.5x"),<,0.0);
      g_assert_cmpfloat(parse_time("-1"),<,0.0);
-     g_assert_cmpfloat(parse_time("1,5"),<,0.0);
+     g_assert_cmpfloat(parse_time("1,5"),==,parse_time("1.5"));
+     g_assert_cmpfloat(parse_time(",05"),==,parse_time(".05"));
+     g_assert_cmpfloat(parse_time("2'01:30,25"),==,parse_time("2'01:30.25"));
+     g_assert_cmpfloat(parse_time("1,000"),==,1.0);
+     g_assert_cmpfloat(parse_time("1,5,2"),<,0.0);
+     g_assert_cmpfloat(parse_time("1.5,2"),<,0.0);
+     g_assert_cmpfloat(parse_time("1,000.5"),<,0.0);
+     g_assert_cmpfloat(parse_time("1,5:00"),<,0.0);
+}
+
+static void test_parse_float(void)
+{
+     static const struct { gchar *text; gdouble value; } good[] = {
+	  { "50.5",50.5 }, { "50,5",50.5 }, { "-0,25",-0.25 }, { ",5",0.5 },
+	  { "5,",5.0 }, { "1,000",1.0 }, { "1,5e-3",0.0015 }, { "12",12.0 },
+	  { "",0.0 }, { "-inf",-HUGE_VAL }
+     };
+     static const gchar *bad[] = {
+	  "1,5,2","1,000.5","1.000,5","1.5.2","1,,5",",",".","x","1,5x","1, 5",
+	  "nan"
+     };
+     gdouble f;
+     guint i;
+     for (i=0; i<G_N_ELEMENTS(good); i++) {
+	  g_assert_false(parse_float(good[i].text,&f));
+	  g_assert_cmpfloat(f,==,good[i].value);
+     }
+     for (i=0; i<G_N_ELEMENTS(bad); i++) 
+	  g_assert_true(parse_float(bad[i],&f));
 }
 
 /* The record dialog shows the limit that was entered, also after a restart */
@@ -6059,6 +6087,7 @@ int main(int argc, char **argv)
      g_test_add_func("/time/scale-long",test_timescale_long);
      g_test_add_func("/time/scale-ntsc",test_timescale_ntsc);
      g_test_add_func("/time/parse",test_parse_time);
+     g_test_add_func("/number/parse",test_parse_float);
      g_test_add_func("/time/parse-roundtrip",test_parse_time_roundtrip);
      g_test_add_func("/inifile/roundtrip",test_inifile);
      g_test_add_func("/inifile/formats",test_inifile_formats);

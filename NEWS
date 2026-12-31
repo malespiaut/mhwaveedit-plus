@@ -22,6 +22,7 @@ many of them have moved. All changes since 1.4.24:
    of SoX and with SoX_ng, and Reverb has the options of these versions
  * Help with search and links, and a dialog with the keyboard shortcuts 
    (Ctrl+?)
+ * Numbers and times can be typed with a decimal comma as well as a point
  * All commands can be used with the keyboard, and screen readers can read the 
    windows
  * File managers offer mhWaveEdit for common kinds of sound files

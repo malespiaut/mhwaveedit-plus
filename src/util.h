@@ -158,8 +158,12 @@ guint find_timescale_points(guint32 samplerate,
 			    int timemode);
 
 
-/* Converts a string in the form: [H'][MM:]SS[.mmmm] to a seconds value. 
- * Returns negative value if the input is invalid. */
+/* Reads a number that the user typed. A comma is the same as a point, so 1,000 is 1.
+ * Returns TRUE if the text is not a number. An empty text is 0. */
+gboolean parse_float(const gchar *text, gdouble *value);
+
+/* Converts a string in the form: [H'][MM:]SS[.mmmm] to a seconds value. The point can
+ * be a comma. Returns negative value if the input is invalid. */
 gdouble parse_time(gchar *timestr);
 
 /* Lookup all keys corresponding to a certain value in a hash table. */

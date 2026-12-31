@@ -265,10 +265,8 @@ struct number {
 
 static gboolean parse_number(GtkWidget *entry, gdouble *result)
 {
-     gchar *d;
-     errno = 0;
-     *result = strtod(gtk_editable_get_text(GTK_EDITABLE(entry)),&d);
-     return errno == 0 && *d == 0 && isfinite(*result);
+     return !parse_float(gtk_editable_get_text(GTK_EDITABLE(entry)),result) &&
+	  isfinite(*result);
 }
 
 static void number_changed(GtkWidget *entry, AdwAlertDialog *dialog)

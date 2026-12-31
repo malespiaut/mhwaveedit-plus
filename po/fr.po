@@ -3430,7 +3430,7 @@ msgid "_Selection"
 msgstr "_Sélection"
 
 #: src/mainwindow.ui:625
-msgid "_Cursor"
+msgid "C_ursor"
 msgstr "_Curseur"
 
 #: src/mainwindow.ui:637
@@ -3466,7 +3466,7 @@ msgstr ""
 #: src/mainwindow.ui:708
 #, fuzzy
 #| msgid "Launch mixer"
-msgid "Open _File…"
+msgid "O_pen File…"
 msgstr "Lancer le mixeur"
 
 #: src/mainwindow.ui:747

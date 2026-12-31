@@ -19,6 +19,7 @@
  */
 
 #include <config.h>
+#include <math.h>
 
 #include "sound.h"
 #include "inifile.h"
@@ -207,6 +208,15 @@ static void text_left(GtkEventController *focus, gpointer user_data)
 
 /* ---- */
 
+/* Accepts a decimal comma like spin.c. The rows only hold whole numbers. */
+static gint number_input(GtkEditable *row, gdouble *value, gpointer user_data)
+{
+     if (parse_float(gtk_editable_get_text(row),value))
+	  *value = adw_spin_row_get_value(ADW_SPIN_ROW(row));
+     *value = rint(*value);
+     return TRUE;
+}
+
 static void setting_connect(ConfigDialog *cd, GtkWidget *row, struct setting *s)
 {
      GtkEventController *focus;
@@ -220,6 +230,8 @@ static void setting_connect(ConfigDialog *cd, GtkWidget *row, struct setting *s)
 	  cd->text_rows = g_slist_prepend(cd->text_rows,row);
 	  return;
      }
+     if (ADW_IS_SPIN_ROW(row))
+	  g_signal_connect(row,"input",G_CALLBACK(number_input),NULL);
      g_signal_connect(row,ADW_IS_SWITCH_ROW(row) ? "notify::active" :
 		      ADW_IS_SPIN_ROW(row) ? "notify::value" :
 		      "notify::selected",G_CALLBACK(setting_changed),s);
@@ -413,6 +425,7 @@ static void fallback_init(ConfigDialog *cd)
      for (i=0; i<ARRAY_LENGTH(rows); i++)
 	  g_signal_connect(rows[i],"notify::selected",
 			   G_CALLBACK(fallback_changed),cd);
+     g_signal_connect(cd->fallback_rate,"input",G_CALLBACK(number_input),NULL);
      g_signal_connect(cd->fallback_rate,"notify::value",
 		      G_CALLBACK(fallback_changed),cd);
      fallback_update(cd);

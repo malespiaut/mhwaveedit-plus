@@ -298,7 +298,8 @@ licence. Other symbolic icons come from the icon theme.
 -- Accessibility --
 
 Everything must work with the keyboard and with a screen reader. A button with only an
-icon needs a tooltip, which is also its name, and mhwaveedit --test checks this. The 
+icon needs a tooltip, which is also its name, and two buttons of a window must not have
+the same Alt key. mhwaveedit --test checks both in the English .ui files. The 
 label of a widget and the unit of a number must be connected to it, which 
 effect_dialog_add_spin() and spin.h do. The ChunkView is a slider for screen readers: 
 the value is the cursor position, and the description has the selection and the length.
