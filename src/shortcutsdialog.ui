@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- mhwaveedit --test compares this with the tables in mainwindow.c -->
+<!-- The self-test of the program compares this with the tables in mainwindow.c -->
 <interface>
   <object class="AdwShortcutsDialog" id="dialog">
     <child>
