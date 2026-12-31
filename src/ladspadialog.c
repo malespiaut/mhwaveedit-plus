@@ -141,6 +141,7 @@ static gboolean ladspa_dialog_apply(EffectDialog *ed)
 	  c = control_key(ld->effect,i);
 	  if (is_tb) inifile_set_gboolean(c, f != 0.0);
 	  else inifile_set_gfloat(c, f);
+	  g_free(c);
 	  ld->effect->ports[0][i].value = f;
      }
 

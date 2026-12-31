@@ -434,7 +434,7 @@ guint output_play(gchar *buffer, guint bufsize)
 {     
      if (bufsize > 0)
 	  output_want_data_cached = FALSE;
-     if (output_byteswap_flag) {
+     if (output_byteswap_flag && bufsize > 0) {
 	  if (output_byteswap_bufsize < bufsize) {
 	       g_free(output_byteswap_buffer);
 	       output_byteswap_buffer = g_malloc(bufsize);

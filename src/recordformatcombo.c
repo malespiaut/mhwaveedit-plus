@@ -44,6 +44,7 @@ static void record_format_combo_dispose(GObject *obj)
 	  g_object_unref(rfc->nameless_presets);
 	  rfc->nameless_presets = NULL;
      }
+     g_clear_pointer(&rfc->current_selection_name,g_free);
      G_OBJECT_CLASS(record_format_combo_parent_class)->dispose(obj);
 }
 
